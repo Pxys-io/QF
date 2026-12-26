@@ -234,32 +234,52 @@ def workflow_complete(key):
 @login_required
 def export(key, export_key):
     params = request.args.to_dict()
+    async_flag = str(params.get('async', '')).lower() in ('1', 'true', 'yes')
+    fmt = params.get('format') or params.get('fmt')
     try:
+        from hms.services.reporting import start_export_job, generate_export_bytes
+        if async_flag:
+            job = start_export_job(key, export_key, current_user, params, fmt=fmt, async_run=True)
+            return jsonify({'job_id': job.id, 'status': job.status,
+                            'status_url': url_for('pages.job_status', job_id=job.id),
+                            'download_url': url_for('pages.job_download', job_id=job.id)})
         spec, rows = run_page_export(key, export_key, current_user, params)
     except PageError as exc:
         flash(str(exc), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
-    output = io.StringIO()
-    writer = csv.writer(output)
-    columns = spec.get('columns')
-    if columns:
-        writer.writerow([column.get('label', column['key']) if isinstance(column, dict)
-                         else column for column in columns])
-        keys = [column['key'] if isinstance(column, dict) else column
-                for column in columns]
-    else:
-        keys = list(rows[0].keys()) if rows else []
-        writer.writerow(keys)
-    for row in rows:
-        values = []
-        for key_name in keys:
-            value = row.get(key_name, '') if isinstance(row, dict) else ''
-            if isinstance(value, (dict, list)):
-                value = json.dumps(value)
-            values.append(value)
-        writer.writerow(values)
-    filename = spec.get('filename') or f'{export_key}.csv'
-    return Response(output.getvalue(), mimetype='text/csv',
+    # sync generation
+    if fmt is None:
+        fmt = spec.get('format') or 'csv'
+    try:
+        from hms.services.reporting import generate_export_bytes
+        data, mime, filename = generate_export_bytes(spec, rows, fmt)
+    except Exception:
+        # fallback csv
+        output = io.StringIO()
+        writer = csv.writer(output)
+        columns = spec.get('columns')
+        if columns:
+            writer.writerow([column.get('label', column['key']) if isinstance(column, dict)
+                             else column for column in columns])
+            keys = [column['key'] if isinstance(column, dict) else column
+                    for column in columns]
+        else:
+            keys = list(rows[0].keys()) if rows else []
+            writer.writerow(keys)
+        for row in rows:
+            values = []
+            for key_name in keys:
+                value = row.get(key_name, '') if isinstance(row, dict) else ''
+                if isinstance(value, (dict, list)):
+                    value = json.dumps(value)
+                values.append(value)
+            writer.writerow(values)
+        data = output.getvalue().encode('utf-8')
+        mime = 'text/csv'
+        filename = spec.get('filename') or f'{export_key}.csv'
+    if fmt == 'print':
+        return Response(data, mimetype=mime)
+    return Response(data, mimetype=mime,
                     headers={'Content-Disposition': f'attachment; filename={filename}'})
 
 
@@ -292,3 +312,112 @@ def action(key, action_key):
     db.session.commit()
     flash(result.get('message') or definition.get('message', 'Saved.'), 'success')
     return redirect(redirect_for(definition, result, key, data.get('_next')))
+
+
+@pages_bp.route('/jobs/<int:job_id>')
+@login_required
+def job_status(job_id):
+    from hms.services.reporting import get_job
+    job = get_job(job_id)
+    if job is None:
+        return jsonify({'error': 'not found'}), 404
+    return jsonify({'job_id': job.id, 'status': job.status, 'progress': job.progress,
+                    'filename': job.filename, 'mime_type': job.mime_type,
+                    'row_count': job.row_count, 'error': job.error,
+                    'download_url': url_for('pages.job_download', job_id=job.id)})
+
+
+@pages_bp.route('/jobs/<int:job_id>/download')
+@login_required
+def job_download(job_id):
+    from hms.services.reporting import get_job
+    job = get_job(job_id)
+    if job is None or job.status != 'completed' or not job.file_path:
+        return jsonify({'error': 'not ready'}), 404
+    from flask import send_file
+    return send_file(job.file_path, mimetype=job.mime_type,
+                     as_attachment=True, download_name=job.filename or f'job_{job_id}')
+
+
+@pages_bp.route('/<key>/jobs/<int:job_id>')
+@login_required
+def page_job_status(key, job_id):
+    return job_status(job_id)
+
+
+@pages_bp.route('/<key>/jobs/<int:job_id>/download')
+@login_required
+def page_job_download(key, job_id):
+    return job_download(job_id)
+
+
+@pages_bp.route('/schedules', methods=['GET', 'POST'])
+@pages_bp.route('/<key>/schedules', methods=['GET', 'POST'])
+@login_required
+def schedules(key=None):
+    from hms.services.reporting import (create_scheduled_report, list_scheduled_reports,
+                                       run_scheduled_report, list_report_runs)
+    if request.method == 'POST':
+        data = request.form.to_dict() if request.form else (request.get_json(silent=True) or {})
+        name = data.get('name') or data.get('title') or 'Scheduled report'
+        page_key = data.get('page_key') or data.get('key') or key or 'reports.overview'
+        export_key = data.get('export_key') or data.get('export') or 'patients'
+        cron = data.get('cron') or data.get('schedule')
+        fmt = data.get('format') or 'csv'
+        recipients = data.get('recipients')
+        if isinstance(recipients, str):
+            recipients = [r.strip() for r in recipients.split(',') if r.strip()]
+        filters = data.get('filters')
+        if isinstance(filters, str):
+            try:
+                filters = json.loads(filters)
+            except Exception:
+                filters = {}
+        sched = create_scheduled_report(name, page_key, export_key, cron=cron, format=fmt,
+                                       filters=filters or {}, recipients=recipients or [],
+                                       actor=current_user)
+        if request.args.get('run') or data.get('run_now'):
+            run_scheduled_report(sched.id, actor=current_user)
+        return jsonify({'id': sched.id, 'name': sched.name, 'page_key': sched.page_key,
+                        'export_key': sched.export_key, 'cron': sched.cron})
+    items = list_scheduled_reports()
+    return jsonify([{'id': s.id, 'name': s.name, 'page_key': s.page_key,
+                     'export_key': s.export_key, 'cron': s.cron, 'active': s.active,
+                     'format': s.format, 'recipients': s.recipients,
+                     'last_run_at': s.last_run_at.isoformat() if s.last_run_at else None}
+                    for s in items])
+
+
+@pages_bp.route('/schedules/<int:sched_id>/run', methods=['POST'])
+@pages_bp.route('/<key>/schedules/<int:sched_id>/run', methods=['POST'])
+@login_required
+def run_schedule(sched_id, key=None):
+    from hms.services.reporting import run_scheduled_report, list_report_runs
+    data = request.form.to_dict() if request.form else (request.get_json(silent=True) or {})
+    run = run_scheduled_report(sched_id, actor=current_user, params=data or None)
+    return jsonify({'run_id': run.id, 'status': run.status, 'row_count': run.row_count,
+                    'file_path': run.file_path})
+
+
+@pages_bp.route('/report-runs')
+@pages_bp.route('/<key>/report-runs')
+@login_required
+def report_runs(key=None):
+    from hms.services.reporting import list_report_runs
+    runs = list_report_runs()
+    return jsonify([{'id': r.id, 'page_key': r.page_key, 'export_key': r.export_key,
+                     'format': r.format, 'status': r.status, 'row_count': r.row_count,
+                     'started_at': r.started_at.isoformat() if r.started_at else None,
+                     'completed_at': r.completed_at.isoformat() if r.completed_at else None,
+                     'error': r.error} for r in runs])
+
+
+@pages_bp.route('/cache/invalidate', methods=['POST'])
+@pages_bp.route('/<key>/cache/invalidate', methods=['POST'])
+@login_required
+def cache_invalidate(key=None):
+    from hms.services.reporting import invalidate_cache
+    data = request.form.to_dict() if request.form else (request.get_json(silent=True) or {})
+    deleted = invalidate_cache(page_key=data.get('page_key') or key,
+                               query_name=data.get('query') or data.get('query_name'))
+    return jsonify({'deleted': deleted})
