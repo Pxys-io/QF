@@ -28,17 +28,44 @@ _DEFAULT_PAGE_DIR = os.path.join(
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
+
+
+def page_dirs() -> list[str]:
+    """Ordered page definition directories.
+
+    Precedence:
+    1. Explicit ``QF_PAGES_DIR`` (comma/``os.pathsep`` separated). This keeps
+       standalone projects and the builder in full control.
+    2. Enabled pack page directories in ``QF_PACKS`` order (each pack may
+       declare ``pages`` in ``pack.yaml``; convention: ``packs/<name>/pages``).
+    3. Legacy ``hms/pages/definitions`` fallback (kept for compatibility).
+
+    The directories are searched in order. Shared ``_*.yaml`` fragments from
+    every directory are merged (later directories override earlier names).
+    Page definitions must be unique across directories.
+    """
+    explicit = [
+        part.strip() for part in os.environ.get('QF_PAGES_DIR', '').replace(
+            os.pathsep, ',').split(',') if part.strip()
+    ]
+    if explicit:
+        return explicit
+    try:
+        from hms.services.qf_connectors import pack_page_dirs
+        dirs = pack_page_dirs()
+    except Exception:
+        dirs = []
+    return dirs or [_DEFAULT_PAGE_DIR]
+
+
+PAGE_DIRS = page_dirs()
 PAGE_DIR = PAGE_DIRS[0]
 
 
 def _merged_library() -> LibraryDefinitions:
     definitions = {}
     widgets = {}
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         library = load_library_definitions(directory)
         definitions.update(library)
         widgets.update(getattr(library, 'widgets', None) or {})
@@ -79,27 +106,35 @@ def load_page_file(path: str) -> dict:
 
 def page_files() -> list[str]:
     files = []
-    for directory in PAGE_DIRS:
+    seen: dict[str, str] = {}
+    for directory in page_dirs():
         if not os.path.isdir(directory):
             continue
-        files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
-                     if name.endswith(('.yaml', '.yml'))
-                     and not name.startswith('_'))
-    return sorted(files)
+        for name in sorted(os.listdir(directory)):
+            if not name.endswith(('.yaml', '.yml')) or name.startswith('_'):
+                continue
+            if name in seen:
+                raise PageError(
+                    f'Duplicate page definition {name!r}: {seen[name]} and '
+                    f'{os.path.join(directory, name)}. Page definitions must be '
+                    'unique across enabled pack page directories.')
+            path = os.path.join(directory, name)
+            seen[name] = path
+            files.append(path)
+    return files
 
 
 def global_runtime_files() -> list[str]:
     """Shared ``_*.yaml`` files that may declare global queries/commands."""
     files = []
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
+                     for name in sorted(os.listdir(directory))
                      if name.endswith(('.yaml', '.yml'))
                      and name.startswith('_'))
-    return sorted(files)
+    return files
 
 
 def register_page_runtime() -> list[dict]:
@@ -133,14 +168,14 @@ def register_page_runtime() -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def _declared_page_queries() -> set:
-    """Query names declared in any page/shared YAML under ``PAGE_DIRS``.
+    """Query names declared in any page/shared YAML under enabled page dirs.
 
     Used only when a widget references a query not yet in the live registry so
     loading one page does not fail merely because its widget (or a shared
     widget) uses a query declared in another page or global file.
     """
     names = set()
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         if not os.path.isdir(directory):
             continue
         try:

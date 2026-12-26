@@ -1,0 +1,4 @@
+name: healthcare
+label: Healthcare
+pages: pages
+navigation: navigation.yaml

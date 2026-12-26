@@ -1,6 +1,6 @@
 """Global QF query registry regressions (Q1).
 
-Every query in ``hms/pages/definitions/_global.yaml`` must be QF-owned at
+Every global query declared by pack-owned page fragments must be QF-owned at
 runtime: either a declarative spec or a ``service:`` spec that wraps the
 Python connector. This test proves the registered shape and the permission
 contract on an isolated database (``/tmp/qf-q1.db``).
@@ -24,10 +24,16 @@ from hms.models import Billing, Claim, MetaTable, Patient, QrokflowWidget, User
 from hms.services.qf_language import QFLanguageError, run_query_spec
 
 app.config['WTF_CSRF_ENABLED'] = False
-DEFINITIONS = os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), 'hms', 'pages', 'definitions', '_global.yaml')
-with open(DEFINITIONS, encoding='utf-8') as handle:
-    SPECS = (yaml.safe_load(handle) or {}).get('queries') or {}
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SPECS = {}
+for rel in ('packs/core_platform/pages/_global.yaml',
+            'packs/healthcare/pages/_global.yaml'):
+    path = os.path.join(ROOT, rel)
+    with open(path, encoding='utf-8') as handle:
+        data = (yaml.safe_load(handle) or {}).get('queries') or {}
+    overlap = set(SPECS) & set(data)
+    assert not overlap, f'duplicate global query specs: {sorted(overlap)}'
+    SPECS.update(data)
 
 assert len(SPECS) == 46, f'expected 46 global queries, got {len(SPECS)}'
 
