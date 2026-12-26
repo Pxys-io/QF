@@ -207,7 +207,18 @@ def catalog_choices(spec: dict) -> list[dict]:
     key = spec.get('catalog') or spec.get('key')
     from hms.services.qf_models import get_model
     Catalog = get_model('Catalog')
-    catalog = Catalog.query.filter_by(key=key).first() if Catalog else None
+    if Catalog is None:
+        return []
+    query = Catalog.query.filter_by(key=key)
+    try:
+        from hms.services.qf_tenancy import current_tenant_context
+        tid = current_tenant_context().tenant_id
+        if tid and hasattr(Catalog, 'tenant_id'):
+            query = query.filter((Catalog.tenant_id == tid) | (Catalog.tenant_id == None))  # noqa: E711
+            query = query.order_by(Catalog.tenant_id.is_(None), Catalog.id.desc())
+    except Exception:
+        pass
+    catalog = query.first()
     if catalog is None:
         return []
     use_code = str(spec.get('use_code', False)).lower() in ('1', 'true', 'yes', 'on')
@@ -365,7 +376,20 @@ def _user_name(user_id):
 def _setting(key, default=None):
     from hms.services.qf_models import get_model
     SystemSetting = get_model('SystemSetting')
-    row = SystemSetting.query.filter_by(key=key).first()
+    if SystemSetting is None:
+        return default
+    query = SystemSetting.query.filter_by(key=key)
+    try:
+        from hms.services.qf_tenancy import current_tenant_context
+        tid = current_tenant_context().tenant_id
+        if tid and hasattr(SystemSetting, 'tenant_id'):
+            query = query.filter_by(tenant_id=tid)
+    except Exception:
+        pass
+    row = query.first()
+    if row is None:
+        # fallback: legacy/global row
+        row = SystemSetting.query.filter_by(key=key).first()
     return row.value if row is not None and row.value not in (None, '') else default
 
 
@@ -470,7 +494,15 @@ def _number_series(prefix, model_name=None, field='number', width=4):
     column = getattr(model, field, None)
     if column is None:
         return base
-    count = model.query.filter(column.like(f'{base}%')).count()
+    query = model.query.filter(column.like(f'{base}%'))
+    try:
+        from hms.services.qf_tenancy import current_tenant_context
+        tid = current_tenant_context().tenant_id
+        if tid and hasattr(model, 'tenant_id'):
+            query = query.filter(getattr(model, 'tenant_id') == tid)
+    except Exception:
+        pass
+    count = query.count()
     return f'{base}-{count + 1:0{width}d}'
 
 
@@ -853,7 +885,17 @@ def _format_value(value, fmt: str | None, spec: dict, context: dict | None):
         key = spec.get('catalog')
         from hms.services.qf_models import get_model
         Catalog = get_model('Catalog')
-        catalog = Catalog.query.filter_by(key=key).first() if Catalog else None
+        catalog = None
+        if Catalog is not None:
+            query = Catalog.query.filter_by(key=key)
+            try:
+                from hms.services.qf_tenancy import current_tenant_context
+                tid = current_tenant_context().tenant_id
+                if tid and hasattr(Catalog, 'tenant_id'):
+                    query = query.filter_by(tenant_id=tid)
+            except Exception:
+                pass
+            catalog = query.first()
         if catalog is None:
             return value
         item = next((entry for entry in catalog.items
@@ -975,6 +1017,105 @@ def _model(name: str):
     if model is None:
         raise QFLanguageError(f'Unknown Qrokflow model {name!r}.')
     return model
+
+
+def _tenant_id(context: dict | None):
+    ctx = context or {}
+    tid = ctx.get('tenant_id')
+    if tid in (None, ''):
+        tenant = ctx.get('tenant')
+        tid = getattr(tenant, 'id', None)
+    if tid in (None, ''):
+        try:
+            from hms.services.qf_tenancy import current_tenant_context
+            tid = current_tenant_context().tenant_id
+        except Exception:
+            tid = None
+    if tid in (None, ''):
+        return None
+    try:
+        return int(tid)
+    except (TypeError, ValueError):
+        return None
+
+
+def _allow_legacy_null_tenant(context: dict | None, tid):
+    """Allow legacy NULL-tenant rows only for the default tenant context.
+
+    This preserves single-tenant/backfill compatibility without cross-tenant leaks.
+    """
+    if tid is None:
+        return False
+    ctx = context or {}
+    tenant = ctx.get('tenant')
+    if tenant is not None and getattr(tenant, 'is_default', False):
+        return True
+    try:
+        from hms.services.qf_tenancy import current_tenant_context
+        resolved = current_tenant_context().tenant
+        return bool(resolved is not None and getattr(resolved, 'is_default', False)
+                    and int(getattr(resolved, 'id', 0)) == int(tid))
+    except Exception:
+        return False
+
+
+def _tenant_required(context: dict | None, model=None):
+    """Return tenant id, or fail closed for tenant-owned models."""
+    if model is not None and not hasattr(model, 'tenant_id'):
+        return None
+    if (context or {}).get('_system') or (context or {}).get('system'):
+        return _tenant_id(context)
+    tid = _tenant_id(context)
+    if tid is None and model is not None and hasattr(model, 'tenant_id'):
+        raise QFLanguageError('Tenant context is required for this operation.')
+    return tid
+
+
+def _scoped_query(model, context: dict | None):
+    query = db.session.query(model)
+    tid = _tenant_required(context, model)
+    if tid is not None and hasattr(model, 'tenant_id'):
+        col = getattr(model, 'tenant_id')
+        if _allow_legacy_null_tenant(context, tid):
+            query = query.filter((col == tid) | (col == None))  # noqa: E711
+        else:
+            query = query.filter(col == tid)
+    return query
+
+
+def _scoped_get(model, pk, context: dict | None, *, action='access'):
+    if pk in (None, ''):
+        return None
+    try:
+        row = db.session.get(model, int(pk))
+    except (TypeError, ValueError):
+        return None
+    if row is None:
+        return None
+    if hasattr(model, 'tenant_id'):
+        tid = _tenant_required(context, model)
+        row_tid = getattr(row, 'tenant_id', None)
+        if row_tid is None:
+            if not _allow_legacy_null_tenant(context, tid):
+                raise QFLanguageError(f'Cross-tenant {action} denied for this record.')
+            return row
+        if tid is None or int(row_tid) != int(tid):
+            raise QFLanguageError(f'Cross-tenant {action} denied for this record.')
+    return row
+
+
+def _assign_tenant(row, context: dict | None):
+    if row is None or not hasattr(row, 'tenant_id'):
+        return row
+    tid = _tenant_required(context, row.__class__)
+    if tid is None:
+        return row
+    current = getattr(row, 'tenant_id', None)
+    if current in (None, ''):
+        setattr(row, 'tenant_id', tid)
+    elif int(current) != int(tid):
+        raise QFLanguageError('Cross-tenant write denied for this record.')
+    return row
 
 
 def _table_for_spec(spec):
@@ -1138,7 +1279,7 @@ def _dedupe_records(records, spec):
 def _row_lookup(source: dict, record, context: dict, params: dict) -> dict:
     """Resolve one latest related record for a list row."""
     model = _model(source['model'])
-    query = db.session.query(model)
+    query = _scoped_query(model, context)
     for field_name, row_field in (source.get('match') or {}).items():
         value = (_path(record, row_field) if isinstance(row_field, str)
                  else row_field)
@@ -1457,7 +1598,7 @@ def _filter_clause(item: dict, model, context: dict, params: dict):
     if item.get('op') == 'in_query':
         query_spec = item.get('query') or {}
         query_model = _model(query_spec.get('model') or item.get('model'))
-        sub = db.session.query(getattr(query_model, item.get('column', 'id')))
+        sub = _scoped_query(query_model, context).with_entities(getattr(query_model, item.get('column', 'id')))
         for filter_item in query_spec.get('filters') or item.get('filters') or []:
             sub = _query_filter(sub, filter_item, query_model, context, params)
         return column.in_(sub)
@@ -1619,7 +1760,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
             if summary_model.__name__ in ('Catalog', 'CatalogItem'):
                 from hms.services.qf_catalogs import ensure_catalogs
                 ensure_catalogs()
-            query = db.session.query(summary_model)
+            query = _scoped_query(summary_model, context)
             for filter_item in item.get('filters') or []:
                 query = _query_filter(query, filter_item,
                                       _model(item['model']), context, params)
@@ -1676,7 +1817,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('series'):
         series_spec = spec['series']
         model = _model(series_spec['model'])
-        query = db.session.query(model)
+        query = _scoped_query(model, context)
         for item in series_spec.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         for order in series_spec.get('order') or []:
@@ -1756,7 +1897,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('board'):
         board = spec['board']
         model = _model(board['model'])
-        query = db.session.query(model)
+        query = _scoped_query(model, context)
         for item in board.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         group_by = board.get('group_by', 'zone')
@@ -1801,7 +1942,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                     and not any(key in section for key in
                                 ('summary', 'rows', 'single', 'counts'))):
                 stat_model = _model(section['model'])
-                stat_query = db.session.query(stat_model)
+                stat_query = _scoped_query(stat_model, context)
                 for item in section.get('filters') or []:
                     stat_query = _query_filter(stat_query, item, stat_model,
                                                context, params)
@@ -1813,7 +1954,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('expand'):
         expand = spec['expand']
         model = _model(expand['model'])
-        query = db.session.query(model)
+        query = _scoped_query(model, context)
         for item in expand.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         for order in expand.get('order') or []:
@@ -1849,7 +1990,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('aggregate'):
         aggregate = spec['aggregate']
         model = _model(aggregate['model'])
-        query = db.session.query(model)
+        query = _scoped_query(model, context)
         for item in aggregate.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         group_field = aggregate.get('group_by', 'id')
@@ -1963,7 +2104,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         record = None
         if value not in (None, ''):
             try:
-                record = db.session.get(model, int(value))
+                record = _scoped_get(model, value, context, action='read')
             except (TypeError, ValueError):
                 record = None
         if record is None and single.get('resolve'):
@@ -1973,7 +2114,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                 if value not in (None, ''):
                     filters[item.get('field', 'id')] = value
             if filters:
-                query = model.query.filter_by(**filters)
+                query = _scoped_query(model, context).filter_by(**filters)
                 for order in single.get('order') or []:
                     column = getattr(model, order.get('field'), None)
                     if column is not None:
@@ -2058,7 +2199,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
             values[key] = safe_eval(expression, scope)
         return values
 
-    query = db.session.query(model)
+    query = _scoped_query(model, context)
     for item in spec.get('filters') or []:
         query = _query_filter(query, item, model, context, params)
     search = spec.get('search') or []
@@ -2333,7 +2474,7 @@ def _command_value(source, data: dict, params: dict, context: dict,
             lookup = {}
             for key, val in (config.get('match') or {}).items():
                 lookup[key] = _command_value(val, data, params, context, extra)
-            record = (model.query.filter_by(**lookup).first()
+            record = (_scoped_query(model, context).filter_by(**lookup).first()
                       if model is not None else None)
             if record is None:
                 return source.get('default')
@@ -2366,7 +2507,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         for item in items:
             item_data = dict(data)
             item_data[bulk_as] = item
-            record = db.session.get(bulk_model, int(item.get('id')))
+            record = _scoped_get(bulk_model, item.get('id'), context, action='update')
             if record is None:
                 continue
             for attribute, source in (bulk.get('fields') or {}).items():
@@ -2379,7 +2520,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if header:
             header_model = _model(header['model'])
             header_id = data.get(header.get('param') or 'id')
-            header_record = (db.session.get(header_model, int(header_id))
+            header_record = (_scoped_get(header_model, header_id, context, action='update')
                              if header_id not in (None, '') else None)
             if header_record is not None:
                 for attribute, source in (header.get('fields') or {}).items():
@@ -2501,7 +2642,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         related = {}
         for name, relation in (spec.get('related') or {}).items():
             value = params.get(relation.get('param'))
-            related[name] = (db.session.get(_model(relation['model']), int(value))
+            related[name] = (_scoped_get(_model(relation['model']), value, context, action='read')
                              if value not in (None, '') else None)
         for key, source in (spec.get('defaults') or {}).items():
             if data.get(key) in (None, ''):
@@ -2548,7 +2689,15 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                     label = item.get('label') or key.replace('_', ' ').title()
                     raise QFLanguageError(
                         f'{label} must be a whole number.') from exc
-            row = SystemSetting.query.filter_by(key=key).first()
+            _sq = SystemSetting.query.filter_by(key=key)
+            try:
+                from hms.services.qf_tenancy import _tenant_id as _ctx_tid
+                _tid = _ctx_tid(context)
+                if _tid and hasattr(SystemSetting, 'tenant_id'):
+                    _sq = _sq.filter_by(tenant_id=_tid)
+            except Exception:
+                pass
+            row = _sq.first()
             if row is None:
                 row = SystemSetting(key=key)
                 db.session.add(row)
@@ -2587,24 +2736,24 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             upsert_key = spec.get('upsert_key') or []
             if lookup_value not in (None, '') and not upsert_key:
                 try:
-                    record = db.session.get(model, int(lookup_value))
+                    record = _scoped_get(model, lookup_value, context, action='update')
                 except (TypeError, ValueError):
                     record = None
             if record is None and upsert_key:
                 filters = {name: data.get(name) for name in upsert_key
                            if data.get(name) not in (None, '')}
                 if len(filters) == len(upsert_key):
-                    record = model.query.filter_by(**filters).first()
+                    record = _scoped_query(model, context).filter_by(**filters).first()
             if record is None:
                 for field_name, source in (spec.get('unique') or {}).items():
-                    record = model.query.filter_by(
+                    record = _scoped_query(model, context).filter_by(
                         **{field_name: _command_value(
                             source, data, params, context)}).first()
                     if record is not None:
                         break
         elif lookup_value not in (None, ''):
             try:
-                record = db.session.get(model, int(lookup_value))
+                record = _scoped_get(model, lookup_value, context, action=operation)
             except (TypeError, ValueError):
                 record = None
         if record is None and operation != 'create':
@@ -2661,7 +2810,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         base = generated
         suffix = 2
         while True:
-            existing = model.query.filter(
+            existing = _scoped_query(model, context).filter(
                 getattr(model, key_field) == generated).first()
             if existing is None or (record is not None and existing.id == record.id):
                 break
@@ -2674,6 +2823,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     created = record is None
     if created:
         record = model()
+        _assign_tenant(record, context)
     field_map = (spec.get('fields') if 'fields' in spec
                  else {k: k for k in data})
     for attribute, source in field_map.items():
@@ -2711,9 +2861,21 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             if isinstance(source, dict):
                 value = _transform(value, source.get('transform'), source)
             filters[field_name] = value
-        existing = model.query.filter_by(**filters).first()
+        existing = _scoped_query(model, context).filter_by(**filters).first()
         if existing is not None and (record.id is None or existing.id != record.id):
             raise QFLanguageError(spec.get('unique_error', 'Record already exists.'))
+    _assign_tenant(record, context)
+    try:
+        from hms.services.qf_tenancy import validate_cross_tenant_references
+        validate_cross_tenant_references(record, _tenant_id(context))
+    except QFLanguageError:
+        raise
+    except Exception as exc:
+        # Convert tenancy isolation errors into friendly QF errors.
+        msg = str(exc)
+        if 'Cross-tenant' in msg or 'Tenant context' in msg:
+            raise QFLanguageError(msg)
+        raise
     if created:
         db.session.add(record)
     db.session.flush()
@@ -2733,15 +2895,17 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             filters = {name: _command_value(
                 source, data, params, context, {**related, 'record': record})
                 for name, source in unique.items()}
-            if child_model.query.filter_by(**filters).first() is not None:
+            if _scoped_query(child_model, context).filter_by(**filters).first() is not None:
                 continue
         child_record = child_model()
+        _assign_tenant(child_record, context)
         for attribute, source in (child.get('fields') or {}).items():
             value = _command_value(source, data, params, context,
                                    {**related, 'record': record})
             if isinstance(source, dict):
                 value = _transform(value, source.get('transform'), source)
             setattr(child_record, attribute, value)
+        _assign_tenant(child_record, context)
         db.session.add(child_record)
         db.session.flush()
     state = spec.get('session')
@@ -2791,7 +2955,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                       else target_spec)
             if target in (None, ''):
                 continue
-            encounter = db.session.get(Encounter, int(target))
+            encounter = _scoped_get(Encounter, target, context, action='read')
             if encounter is None:
                 continue
             message = event.get('message')

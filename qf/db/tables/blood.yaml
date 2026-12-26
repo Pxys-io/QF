@@ -9,6 +9,7 @@ tables:
   blood_units:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", index: true}
       donation_number: {type: "string(40)", nullable: false, unique: true}
       blood_type: {type: "string(5)", nullable: false}
       component: {type: "string(30)", default: "packed_cells"}
@@ -30,6 +31,7 @@ tables:
   blood_crossmatches:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", index: true}
       blood_request_id: {type: "integer", nullable: false}
       blood_unit_id: {type: "integer", nullable: false}
       compatibility: {type: "string(20)", default: "compatible"}

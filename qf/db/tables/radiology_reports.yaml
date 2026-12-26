@@ -12,6 +12,7 @@ tables:
   radiology_reports:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", index: true}
       radiology_order_id: {type: "integer", nullable: false}
       version: {type: "integer", default: 1}
       report: {type: "text", nullable: false}

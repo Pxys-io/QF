@@ -44,8 +44,17 @@ def run_query(name: str, context: dict, params: dict | None = None):
     func = QUERIES.get(name)
     if func is None:
         raise QueryError(f'Qrokflow query {name!r} is not registered.')
+    context = dict(context or {})
+    # Ensure tenant/org/facility are always present in runtime context.
+    if 'tenant_id' not in context or context.get('tenant') is None:
+        try:
+            from hms.services.qf_tenancy import tenant_context_dict
+            context.update({k: v for k, v in tenant_context_dict().items()
+                            if context.get(k) is None})
+        except Exception:
+            pass
     from hms.services.qf_permissions import query_permitted
-    if not query_permitted(name, (context or {}).get('actor')):
+    if not query_permitted(name, context.get('actor')):
         raise QueryError('You do not have permission to run this query.')
     return func(context, params or {})
 

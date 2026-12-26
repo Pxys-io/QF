@@ -18,7 +18,20 @@ def login():
     form = LoginForm()
     
     if form.validate_on_submit():
-        user = User.query.filter_by(username=form.username.data).first()
+        query = User.query.filter_by(username=form.username.data)
+        try:
+            from hms.services.qf_tenancy import current_tenant_context
+            tid = current_tenant_context().tenant_id
+            if tid and hasattr(User, 'tenant_id'):
+                scoped = query.filter_by(tenant_id=tid).first()
+                if scoped is not None:
+                    user = scoped
+                else:
+                    user = query.first()
+            else:
+                user = query.first()
+        except Exception:
+            user = query.first()
         
         if user and user.is_active and check_password_hash(user.password_hash, form.password.data):
             login_user(user)

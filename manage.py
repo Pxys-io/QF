@@ -121,19 +121,40 @@ DEFAULT_QUICK_ACTIONS = [
 ]
 
 
+def _seed_tenant_id():
+    try:
+        from hms.services.qf_tenancy import current_tenant_context, ensure_default_tenant
+        ctx = current_tenant_context()
+        if ctx.tenant_id:
+            return ctx.tenant_id
+        tenant = ensure_default_tenant()
+        db.session.commit()
+        return tenant.id
+    except Exception:
+        return None
+
+
 def seed_roles():
     from hms.models import Role
     from hms.services.qf_permission_catalog import (DEFAULT_ROLE_PERMISSIONS, ROLE_DESCRIPTIONS,
                              DB_ADMIN_ROLES)
 
+    tid = _seed_tenant_id()
     created = 0
     for name, permission_names in DEFAULT_ROLE_PERMISSIONS.items():
-        role = Role.query.filter_by(name=name).first()
+        query = Role.query.filter_by(name=name)
+        if tid and hasattr(Role, 'tenant_id'):
+            query = query.filter_by(tenant_id=tid)
+        role = query.first()
         if not role:
             role = Role(name=name, is_system_role=True,
                         table_permissions={}, module_permissions={})
+            if tid and hasattr(role, 'tenant_id'):
+                role.tenant_id = tid
             db.session.add(role)
             created += 1
+        if tid and hasattr(role, 'tenant_id') and not role.tenant_id:
+            role.tenant_id = tid
         role.description = ROLE_DESCRIPTIONS.get(name, role.description)
         role.permissions = {permission: True for permission in sorted(permission_names)}
         role.is_db_admin = name in DB_ADMIN_ROLES
@@ -146,11 +167,20 @@ def seed_admin():
     from hms.models import Role, User
     from werkzeug.security import generate_password_hash
 
-    role = Role.query.filter_by(name='Admin').first()
+    tid = _seed_tenant_id()
+    role_q = Role.query.filter_by(name='Admin')
+    if tid and hasattr(Role, 'tenant_id'):
+        role_q = role_q.filter_by(tenant_id=tid)
+    role = role_q.first()
+    if not role:
+        role = Role.query.filter_by(name='Admin').first()
     if not role:
         raise RuntimeError('Admin role missing; run seed first')
 
-    user = User.query.filter_by(username=DEFAULT_ADMIN_USERNAME).first()
+    user_q = User.query.filter_by(username=DEFAULT_ADMIN_USERNAME)
+    if tid and hasattr(User, 'tenant_id'):
+        user_q = user_q.filter_by(tenant_id=tid)
+    user = user_q.first()
     if not user:
         user = User(
             username=DEFAULT_ADMIN_USERNAME,
@@ -162,12 +192,16 @@ def seed_admin():
             role_id=role.id,
             active=True,
         )
+        if tid and hasattr(user, 'tenant_id'):
+            user.tenant_id = tid
         db.session.add(user)
         print(f"  admin user: created ({DEFAULT_ADMIN_USERNAME} / {DEFAULT_ADMIN_PASSWORD})")
     else:
         user.password_hash = generate_password_hash(DEFAULT_ADMIN_PASSWORD)
         user.active = True
         user.role_id = role.id
+        if tid and hasattr(user, 'tenant_id') and not user.tenant_id:
+            user.tenant_id = tid
         print(f"  admin user: password reset ({DEFAULT_ADMIN_USERNAME} / {DEFAULT_ADMIN_PASSWORD})")
     db.session.commit()
 
@@ -309,6 +343,18 @@ def seed_pages():
 def seed_all():
     import os
     profile = os.environ.get('QF_SEED_PROFILE', '')
+    # Ensure a default tenant exists before seeding tenant-owned rows.
+    try:
+        from hms.services.qf_tenancy import ensure_default_tenant, current_tenant_context, backfill_tenant_id
+        tenant = ensure_default_tenant()
+        db.session.commit()
+        # set request-less context
+        from flask import g
+        ctx = current_tenant_context(refresh=True)
+        if ctx.tenant_id is None:
+            g.qf_tenant_context = None
+    except Exception:
+        tenant = None
     seed_roles()
     seed_admin()
     if profile in ('warehouse', 'oncology'):
@@ -319,15 +365,23 @@ def seed_all():
         seed_quick_actions()
         seed_workflows()
         seed_pages()
-        return
-    seed_clinics()
-    seed_demo_doctor()
-    seed_modules()
-    seed_menu()
-    seed_quick_actions()
-    seed_meta_tables()
-    seed_workflows()
-    seed_pages()
+    else:
+        seed_clinics()
+        seed_demo_doctor()
+        seed_modules()
+        seed_menu()
+        seed_quick_actions()
+        seed_meta_tables()
+        seed_workflows()
+        seed_pages()
+    # Backfill tenant_id for any rows created without explicit tenant.
+    try:
+        from hms.services.qf_tenancy import ensure_default_tenant, backfill_tenant_id
+        tenant = ensure_default_tenant()
+        db.session.commit()
+        backfill_tenant_id(tenant.id)
+    except Exception:
+        db.session.rollback()
 
 
 def init_db(reset=False):
@@ -463,8 +517,14 @@ def main():
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
-        'create-admin', 'shell',
+        'create-admin', 'tenant-create', 'shell',
     ])
+    parser.add_argument('--name', help='Tenant name (tenant-create)')
+    parser.add_argument('--slug', help='Tenant slug (tenant-create)')
+    parser.add_argument('--admin-username', help='Tenant admin username')
+    parser.add_argument('--admin-email', help='Tenant admin email')
+    parser.add_argument('--admin-password', help='Tenant admin password')
+    parser.add_argument('--default', action='store_true', help='Mark tenant as default')
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
@@ -493,6 +553,23 @@ def main():
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
             seed_admin()
+    elif args.command == 'tenant-create':
+        with create_app(auto_migrate=False).app_context():
+            from hms.services.qf_tenancy import provision_tenant
+            name = args.name or args.slug or 'Tenant'
+            slug = args.slug or (name.lower().replace(' ', '-'))
+            result = provision_tenant(
+                name=name,
+                slug=slug,
+                admin_username=args.admin_username,
+                admin_email=args.admin_email,
+                admin_password=args.admin_password,
+                make_default=bool(args.default),
+            )
+            tenant = result['tenant']
+            print(f"Tenant created: id={tenant.id} slug={tenant.slug} name={tenant.name}")
+            if result.get('admin_user'):
+                print(f"  admin: {result['admin_user'].username}")
     elif args.command == 'shell':
         import code
         with create_app(auto_migrate=False).app_context():

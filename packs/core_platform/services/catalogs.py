@@ -291,17 +291,31 @@ DEFAULT_CATALOGS = [
 ]
 
 
-def ensure_catalogs() -> None:
-    """Seed the default catalogs once; never overwrite tenant edits."""
+def _tenant_id():
     try:
+        from hms.services.qf_tenancy import current_tenant_context
+        return current_tenant_context().tenant_id
+    except Exception:
+        return None
+
+
+def ensure_catalogs() -> None:
+    """Seed the default catalogs once per tenant; never overwrite tenant edits."""
+    try:
+        tid = _tenant_id()
         created = False
         for order, spec in enumerate(DEFAULT_CATALOGS):
-            if Catalog.query.filter_by(key=spec['key']).first() is not None:
+            query = Catalog.query.filter_by(key=spec['key'])
+            if tid and hasattr(Catalog, 'tenant_id'):
+                query = query.filter_by(tenant_id=tid)
+            if query.first() is not None:
                 continue
             catalog = Catalog(key=spec['key'], name=spec['name'],
                               description=spec.get('description'),
                               scope=spec.get('scope', 'clinical'),
                               sort_order=order, is_active=True)
+            if tid and hasattr(catalog, 'tenant_id'):
+                catalog.tenant_id = tid
             db.session.add(catalog)
             db.session.flush()
             for index, item in enumerate(spec['items']):
@@ -309,20 +323,30 @@ def ensure_catalogs() -> None:
                     name, code = item
                 else:
                     name, code = item, ''
-                db.session.add(CatalogItem(
+                row = CatalogItem(
                     catalog_id=catalog.id, name=name, code=code or '',
-                    sort_order=index, is_active=True))
+                    sort_order=index, is_active=True)
+                if tid and hasattr(row, 'tenant_id'):
+                    row.tenant_id = tid
+                db.session.add(row)
             created = True
         if created:
             db.session.commit()
     except Exception:
-        db.session.rollback()
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
         log.exception('Could not seed clinical catalogs')
 
 
 def catalog_item_names(key: str) -> list[str]:
     ensure_catalogs()
-    catalog = Catalog.query.filter_by(key=key).first()
+    query = Catalog.query.filter_by(key=key)
+    tid = _tenant_id()
+    if tid and hasattr(Catalog, 'tenant_id'):
+        query = query.filter_by(tenant_id=tid)
+    catalog = query.first()
     if catalog is None:
         return []
     return [item.name for item in catalog.items if item.is_active]
