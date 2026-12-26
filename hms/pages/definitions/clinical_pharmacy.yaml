@@ -1,0 +1,449 @@
+key: clinical.pharmacy
+version: 1
+status: published
+name: Pharmacy
+description: WF-16 prescription queue, stock batches, dispensing and stock ledger.
+page:
+  title: Pharmacy
+  actions:
+    - {type: link, label: Receive stock, icon: 'fas fa-boxes-packing', page: clinical.pharmacy, tab: receive, variant: primary, permission: manage_pharmacy_stock}
+    - {type: link, label: Stock, icon: 'fas fa-boxes-stacked', page: clinical.pharmacy, tab: stock, variant: outline-secondary, permission: view_pharmacy}
+    - {type: link, label: Dispense queue, icon: 'fas fa-pills', page: clinical.pharmacy, tab: queue, variant: outline-secondary, permission: view_pharmacy}
+  tabs:
+    - key: queue
+      label: Dispense queue
+      icon: fas fa-prescription-bottle-medical
+      view: pharmacy.queue
+      permission: view_pharmacy
+      default: true
+    - key: dispense
+      label: Dispense
+      icon: fas fa-pills
+      view: pharmacy.dispense
+      permission: dispense_medication
+      hidden: true
+    - key: stock
+      label: Stock
+      icon: fas fa-boxes-stacked
+      view: pharmacy.stock
+      permission: view_pharmacy
+    - key: receive
+      label: Receive stock
+      icon: fas fa-boxes-packing
+      view: pharmacy.receive
+      permission: manage_pharmacy_stock
+    - key: adjust
+      label: Adjust stock
+      icon: fas fa-sliders
+      view: pharmacy.adjust
+      permission: manage_pharmacy_stock
+      hidden: true
+    - key: history
+      label: History
+      icon: fas fa-clock-rotate-left
+      view: pharmacy.history
+      permission: view_pharmacy
+views:
+  pharmacy.queue:
+    type: list
+    query: pharmacy.dispenses
+    summary_query: pharmacy.summary
+    search:
+      param: q
+      placeholder: Filter by patient or medication
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: open, options: [{value: open, label: Open (pending/prepared/partial)}, {value: pending, label: Pending}, {value: prepared, label: Prepared}, {value: partial, label: Partially dispensed}, {value: dispensed, label: Dispensed}, {value: unavailable, label: Unavailable}, {value: all, label: All}]}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: medication, label: Medication}
+      - {key: dosage, label: Dose}
+      - {key: route, label: Route}
+      - {key: frequency, label: Frequency}
+      - {key: ordered, label: Ordered}
+      - {key: dispensed, label: Dispensed}
+      - {key: remaining, label: Remaining}
+      - {key: status, label: Status, type: badge}
+      - {key: encounter, label: Visit}
+      - {key: created, label: Prescribed}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Medication, field: medication}
+        - {label: Dose, field: dosage}
+        - {label: Route, field: route, format: title}
+        - {label: Frequency, field: frequency}
+        - {label: Duration, field: duration}
+        - {label: Ordered, field: ordered}
+        - {label: Dispensed, field: dispensed}
+        - {label: Remaining, field: remaining}
+        - {label: Dispensary, field: dispensary}
+        - {label: Status, field: status, format: title}
+        - {label: Prepared, field: prepared, format: datetime}
+        - {label: Visit, field: encounter}
+      tables:
+        - title: Administration history
+          query: medication.administrations_for
+          params: {dispense_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: status, label: Status}
+            - {key: dose, label: Dose}
+            - {key: by, label: By}
+            - {key: reason, label: Reason}
+            - {key: notes, label: Notes}
+      text:
+        - {label: Instructions, field: instructions}
+        - {label: Notes, field: notes}
+    row_page: clinical.pharmacy
+    row_tab: dispense
+    row_param: dispense_id
+    row_label: Dispense
+    row_actions:
+      - {label: Prepare, action: pharmacy.prepare, params: {dispense_id: id}, variant: outline-primary, permission: dispense_medication}
+      - {label: Unavailable, action: pharmacy.mark_unavailable, params: {dispense_id: id}, variant: outline-danger, permission: dispense_medication}
+    empty: No prescriptions waiting at the pharmacy.
+  pharmacy.dispense:
+    type: form
+    query: pharmacy.dispense_form
+    action: pharmacy.dispense
+    submit: Dispense
+    cancel_page: clinical.pharmacy
+    hidden: {dispense_id: dispense_id}
+    fields:
+      - {key: medication, label: Medication, type: text, readonly: true, col: 6, permission: dispense_medication, section: Prescription, icon: 'fas fa-pills'}
+      - {key: patient, label: Patient, type: text, readonly: true, col: 6, permission: dispense_medication, section: Prescription, icon: 'fas fa-user-injured'}
+      - {key: dosage, label: Dose, type: text, readonly: true, col: 3, permission: dispense_medication, section: Prescription, icon: 'fas fa-pills'}
+      - {key: route, label: Route, type: text, readonly: true, col: 2, permission: dispense_medication, section: Prescription, icon: 'fas fa-route'}
+      - {key: frequency, label: Frequency, type: text, readonly: true, col: 3, permission: dispense_medication, section: Prescription, icon: 'fas fa-pills'}
+      - {key: duration, label: Duration, type: text, readonly: true, col: 2, permission: dispense_medication, section: Prescription, icon: 'fas fa-pills'}
+      - {key: instructions, label: Instructions, type: textarea, readonly: true, rows: 2, col: 12, permission: dispense_medication, section: Prescription, icon: 'fas fa-note-sticky'}
+      - {key: status, label: Status, type: text, readonly: true, col: 3, permission: dispense_medication, section: Prescription, icon: 'fas fa-pills'}
+      - {key: ordered, label: Ordered, type: number, readonly: true, col: 2, permission: dispense_medication, section: Quantities, icon: 'fas fa-calculator'}
+      - {key: already_dispensed, label: Already dispensed, type: number, readonly: true, col: 2, permission: dispense_medication, section: Quantities, icon: 'fas fa-calculator'}
+      - {key: remaining, label: Remaining, type: number, readonly: true, col: 2, permission: dispense_medication, section: Quantities, icon: 'fas fa-calculator'}
+      - {key: available, label: In stock, type: number, readonly: true, col: 2, permission: dispense_medication, section: Quantities, icon: 'fas fa-boxes-stacked'}
+      - {key: quantity, label: Quantity to dispense, type: number, required: true, col: 2, permission: dispense_medication, edit_permission: dispense_medication, section: Quantities, icon: 'fas fa-calculator'}
+      - {key: dispensary, label: Dispensary, type: select, col: 4, permission: dispense_medication, edit_permission: dispense_medication, section: Dispense, icon: 'fas fa-store', options: {catalog: dispensaries}}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, permission: dispense_medication, edit_permission: dispense_medication, section: Dispense, icon: 'fas fa-note-sticky'}
+  pharmacy.stock:
+    permission: view_pharmacy
+    type: list
+    query: pharmacy.stock
+    search:
+      param: q
+      placeholder: Filter by medication or batch
+    filters:
+      - {label: Low stock only, param: low, type: select, col: 2, default: '', options: [{value: '', label: All stock}, {value: y, label: At or below reorder level}]}
+    columns:
+      - {key: medication, label: Medication}
+      - {key: dispensary, label: Dispensary}
+      - {key: batch, label: Batch}
+      - {key: quantity, label: Quantity}
+      - {key: reorder_level, label: Reorder at}
+      - {key: expiry, label: Expiry}
+      - {key: low, label: Low, type: badge}
+      - {key: expiring, label: Expiring, type: badge}
+    details:
+      summary:
+        - {label: Medication, field: medication}
+        - {label: Dispensary, field: dispensary}
+        - {label: Batch, field: batch}
+        - {label: On hand, field: quantity}
+        - {label: Reorder level, field: reorder_level}
+        - {label: Expiry, field: expiry, format: date}
+        - {label: Days to expiry, field: days_to_expiry}
+        - {label: Stock status, field: stock_status}
+        - {label: Last updated, field: updated, format: datetime}
+      tables:
+        - title: Recent stock movements
+          query: pharmacy.movements_for
+          params: {stock_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: type, label: Type}
+            - {key: quantity, label: Qty}
+            - {key: reference, label: Reference}
+            - {key: notes, label: Notes}
+    row_links:
+      - {label: Adjust, field: id, param: stock_id, page: clinical.pharmacy, tab: adjust, variant: outline-primary, permission: manage_pharmacy_stock}
+    empty: No stock batches recorded.
+  pharmacy.receive:
+    type: form
+    action: pharmacy.stock.receive
+    submit: Receive stock
+    fields:
+      - {key: medication_id, label: Medication, type: autocomplete, required: true, col: 8, permission: manage_pharmacy_stock, section: Receive, icon: 'fas fa-boxes-packing', options_query: clinical.medications, options_value: id, options_label: label, live: true, free_text: false}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 2, permission: manage_pharmacy_stock, section: Receive, icon: 'fas fa-boxes-packing'}
+      - {key: dispensary, label: Dispensary, type: select, col: 4, permission: manage_pharmacy_stock, value: Main pharmacy, section: Receive, icon: 'fas fa-store', options: {catalog: dispensaries}}
+      - {key: batch, label: Batch / lot, type: text, col: 4, permission: manage_pharmacy_stock, section: Receive, icon: 'fas fa-barcode'}
+      - {key: expiry_date, label: Expiry date, type: date, col: 4, permission: manage_pharmacy_stock, section: Receive, icon: 'fas fa-calendar-day'}
+      - {key: reorder_level, label: Reorder level, type: number, col: 4, permission: manage_pharmacy_stock, value: 10, section: Receive, icon: 'fas fa-triangle-exclamation'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, permission: manage_pharmacy_stock, section: Receive, icon: 'fas fa-note-sticky'}
+  pharmacy.adjust:
+    type: form
+    action: pharmacy.stock.adjust
+    submit: Save adjustment
+    cancel_page: clinical.pharmacy
+    fields:
+      - {key: stock_id, label: Stock batch, type: autocomplete, required: true, col: 8, permission: manage_pharmacy_stock, section: Adjust, icon: 'fas fa-sliders', options_query: pharmacy.stock_options, options_value: id, options_label: name, live: true}
+      - {key: delta, label: Adjustment (+/−), type: number, required: true, col: 4, permission: manage_pharmacy_stock, section: Adjust, icon: 'fas fa-plus-minus', help: 'Use a negative number to reduce stock.'}
+      - {key: reason, label: Reason, type: textarea, rows: 3, required: true, col: 12, permission: manage_pharmacy_stock, section: Adjust, icon: 'fas fa-note-sticky'}
+  pharmacy.history:
+    permission: view_pharmacy
+    type: list
+    query: pharmacy.history
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Medication, field: medication}
+        - {label: Dose, field: dosage}
+        - {label: Route, field: route, format: title}
+        - {label: Frequency, field: frequency}
+        - {label: Ordered, field: ordered}
+        - {label: Dispensed, field: dispensed}
+        - {label: Dispensary, field: dispensary}
+        - {label: Status, field: status, format: title}
+        - {label: Dispenser, field: dispenser}
+        - {label: When, field: when, format: datetime}
+        - {label: Visit, field: encounter}
+      text:
+        - {label: Instructions, field: instructions}
+        - {label: Notes, field: notes}
+    search:
+      param: q
+      placeholder: Filter by patient or medication
+    columns:
+      - {key: patient, label: Patient}
+      - {key: medication, label: Medication}
+      - {key: quantity, label: Quantity}
+      - {key: status, label: Status, type: badge}
+      - {key: dispenser, label: Dispensed by}
+      - {key: when, label: When}
+      - {key: notes, label: Notes}
+    empty: No dispensing history.
+actions:
+  pharmacy.stock.receive:
+    command: pharmacy.stock.receive
+    permission: manage_pharmacy_stock
+    required: [medication_id, quantity]
+    redirect: {page: clinical.pharmacy, tab: stock}
+  pharmacy.stock.adjust:
+    command: pharmacy.stock.adjust
+    permission: manage_pharmacy_stock
+    required: [stock_id, delta, reason]
+    redirect: {page: clinical.pharmacy, tab: stock}
+  pharmacy.prepare:
+    command: pharmacy.prepare
+    permission: dispense_medication
+    required: [dispense_id]
+    message: Medication prepared.
+    redirect: {page: clinical.pharmacy, tab: queue}
+  pharmacy.dispense:
+    command: pharmacy.dispense
+    permission: dispense_medication
+    required: [dispense_id, quantity]
+    redirect: {page: clinical.pharmacy}
+  pharmacy.mark_unavailable:
+    command: pharmacy.mark_unavailable
+    permission: dispense_medication
+    required: [dispense_id]
+    redirect: {page: clinical.pharmacy}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+commands:
+  # QF owns the pharmacy action contracts; the connectors own batch matching,
+  # FEFO allocation, the stock ledger, queue completion, events and audit.
+  pharmacy.stock.receive:
+    service: domain.clinical
+    service_name: pharmacy.stock.receive
+    permission: manage_pharmacy_stock
+    required: [medication_id, quantity]
+
+  pharmacy.stock.adjust:
+    service: domain.clinical
+    service_name: pharmacy.stock.adjust
+    permission: manage_pharmacy_stock
+    required: [stock_id, delta, reason]
+
+  pharmacy.dispense:
+    service: domain.clinical
+    service_name: pharmacy.dispense
+    permission: dispense_medication
+    required: [dispense_id, quantity]
+
+  pharmacy.prepare:
+    model: PharmacyDispense
+    operation: update
+    permission: dispense_medication
+    lookup: {param: dispense_id, field: id}
+    not_found: Prescription line not found.
+    validate_fields: [status, medication_name]
+    validate:
+      - {expr: "status in ['pending', 'partial', 'prepared']", message: This prescription line is already closed.}
+    set:
+      status: prepared
+      prepared_by: {expr: "context.actor.id if context.actor else None"}
+      prepared_at: {expr: "now()"}
+    events:
+      - target: {expr: "record.encounter_id"}
+        type: medication_prepared
+        message: {expr: "record.medication_name + ' prepared for dispensing.'"}
+    audit: {table: pharmacy_dispenses, action: UPDATE, fields: [status]}
+    result: {dispense_id: 'row.id', status: {expr: "record.status"}}
+
+queries:
+  pharmacy.summary:
+    permission: view_pharmacy
+    summary:
+      pending:
+        model: PharmacyDispense
+        filters:
+          - {field: status, op: eq, value: pending}
+      prepared:
+        model: PharmacyDispense
+        filters:
+          - {field: status, op: eq, value: prepared}
+      partial:
+        model: PharmacyDispense
+        filters:
+          - {field: status, op: eq, value: partial}
+      dispensed_today:
+        model: PharmacyDispense
+        filters:
+          - {field: status, op: eq, value: dispensed}
+          - {field: dispensed_at, op: date, value: today}
+      low_stock:
+        model: PharmacyStock
+        filters:
+          - {field: quantity, op: column_lte, other: reorder_level}
+
+  pharmacy.dispenses:
+    permission: view_pharmacy
+    model: PharmacyDispense
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      medication: medication_name
+      dosage: dosage
+      route: route
+      frequency: frequency
+      duration: duration
+      instructions: instructions
+      ordered: quantity_ordered
+      dispensed: quantity_dispensed
+      remaining:
+        expr: "max((record.quantity_ordered or 0) - (record.quantity_dispensed or 0), 0)"
+      dispensary: dispensary
+      status: status
+      prepared: {field: prepared_at, format: datetime}
+      encounter: encounter.encounter_number
+      created: {field: created_at, format: datetime}
+      notes: notes
+    filters:
+      - {param: status, field: status, op: in, default: open,
+         map: {open: [pending, prepared, partial]}, skip: [all]}
+    search: [medication_name, patient.first_name, patient.last_name]
+    order: [{field: created_at, dir: asc}]
+    paginate: {page_param: page, size: 25}
+
+  pharmacy.stock:
+    permission: view_pharmacy
+    model: PharmacyStock
+    rows:
+      id: id
+      medication: medication.name
+      dispensary: dispensary
+      batch: {field: batch, default: '—'}
+      quantity: quantity
+      reorder_level: reorder_level
+      expiry: {field: expiry_date, format: date}
+      days_to_expiry:
+        expr: "days_between(today(), record.expiry_date) if record.expiry_date else None"
+      low:
+        expr: "'Yes' if (record.quantity or 0) <= (record.reorder_level or 0) else 'No'"
+      expiring:
+        expr: "'Yes' if record.expiry_date and days_between(today(), record.expiry_date) <= 90 else 'No'"
+      stock_status:
+        expr: "'Reorder now' if (record.quantity or 0) <= (record.reorder_level or 0) else 'Adequate'"
+      updated: {field: updated_at, format: datetime}
+    filters:
+      - {param: low, field: quantity, op: column_lte, other: reorder_level, skip: ['']}
+    search: [batch, medication.name]
+    order: [{field: expiry_date, dir: asc}]
+    paginate: {page_param: page, size: 25}
+
+  pharmacy.history:
+    permission: view_pharmacy
+    model: PharmacyDispense
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      medication: medication_name
+      dosage: dosage
+      route: route
+      frequency: frequency
+      ordered: quantity_ordered
+      dispensed: quantity_dispensed
+      quantity: quantity_dispensed
+      dispensary: dispensary
+      status: status
+      dispenser:
+        expr: "(record.dispenser.first_name + ' ' + record.dispenser.last_name) if record.dispenser else '—'"
+      when: {expr: "record.dispensed_at or record.created_at", format: datetime}
+      encounter: encounter.encounter_number
+      instructions: instructions
+      notes: notes
+    filters:
+      - {field: status, op: in, value: [dispensed, unavailable]}
+    search: [medication_name, patient.first_name, patient.last_name]
+    order: [{field: dispensed_at, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+    limit: 200
+
+  pharmacy.movements_for:
+    permission: view_pharmacy
+    model: PharmacyStockMovement
+    rows:
+      when: {field: created_at, format: datetime}
+      type: {field: movement_type, format: title}
+      quantity: quantity
+      reference: {field: reference, default: '—'}
+      notes: notes
+    filters:
+      - {param: stock_id, field: stock_id, op: eq}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 8
+
+  medication.administrations_for:
+    permission: administer_medication
+    model: MedicationAdministration
+    rows:
+      when: {field: administered_at, format: datetime}
+      status: {field: status, format: title}
+      dose: {field: dose, default: '—'}
+      by:
+        expr: "(record.user.first_name + ' ' + record.user.last_name) if record.user else '—'"
+      reason: reason
+      notes: notes
+    filters:
+      - {param: dispense_id, field: dispense_id, op: eq}
+    order: [{field: administered_at, dir: desc}]
+    paginate: false
+
+  pharmacy.stock_options:
+    permission: view_pharmacy
+    model: PharmacyStock
+    rows:
+      id: id
+      name:
+        expr: "((record.medication.name if record.medication else '—') + ' · ' + (record.batch or 'no batch') + ' · ' + str(record.quantity))"
+      quantity: quantity
+    search: [batch]
+    order: [{field: expiry_date, dir: asc}]
+    paginate: false
+    limit: 200

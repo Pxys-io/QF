@@ -1,0 +1,100 @@
+key: clinical.results
+version: 1
+status: published
+name: Investigation results
+description: WF-19 role-limited result notification, viewing and provenance.
+page:
+  title: Investigation results
+  actions:
+    - {type: link, label: Record result access, icon: 'fas fa-eye', page: clinical.results, tab: record, variant: primary, permission: record_result}
+  tabs:
+    - key: list
+      label: Result access log
+      icon: fas fa-flask-vial
+      view: results.list
+      permission: view_results
+      default: true
+    - key: record
+      label: Record result access
+      icon: fas fa-eye
+      view: results.record
+      permission: record_result
+views:
+  results.list:
+    permission: view_results
+    type: list
+    query: results.list
+    filters:
+      - {label: Type, param: result_type, type: select, col: 2, default: '', options: {catalog: result_types, use_code: true, all_label: 'All', all_value: ''}}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Result type, field: type, format: title}
+        - {label: Reference, field: reference}
+        - {label: Notification sent, field: notification, format: bool}
+        - {label: Viewed, field: viewed, format: bool}
+        - {label: Provenance, field: provenance}
+        - {label: Recorded, field: viewed_at, format: datetime}
+        - {label: Visit, field: encounter}
+      text:
+        - {label: Notes, field: notes}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: type, label: Type}
+      - {key: reference, label: Reference}
+      - {key: notification, label: Notified, type: badge}
+      - {key: viewed, label: Viewed, type: badge}
+      - {key: provenance, label: Provenance}
+      - {key: viewed_at, label: Viewed at}
+    empty: No result access has been recorded.
+  results.record:
+    type: form
+    action: result.record
+    submit: Record result access
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, required_permission: record_result, col: 6, section: Result, icon: 'fas fa-flask-vial', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: result_type, label: Result type, type: select, required: true, required_permission: record_result, col: 3, section: Result, icon: 'fas fa-flask-vial', options: {catalog: result_types, use_code: true}}
+      - {key: result_reference, label: Reference, type: text, required: true, required_permission: record_result, col: 3, section: Result, icon: 'fas fa-flask-vial'}
+      - {key: provenance, label: Source / provenance, type: text, col: 6, section: Result, icon: 'fas fa-flask-vial'}
+      - {key: notification_sent, label: Notification sent, type: checkbox, section: Result, icon: 'fas fa-flask-vial', help: 'Visible notification sent'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Result, icon: 'fas fa-flask-vial'}
+actions:
+  result.record:
+    command: result.record
+    permission: record_result
+    required: [patient_id, result_type, result_reference]
+    redirect: {page: clinical.results}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  results.list:
+    permission: view_results
+    model: ResultView
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      type: result_type
+      encounter: encounter.encounter_number
+      reference: result_reference
+      notification: notification_sent
+      viewed: viewed
+      provenance: provenance
+      viewed_at: {field: created_at, format: datetime}
+      notes: notes
+    filters:
+      - {param: result_type, field: result_type, op: eq, default: '', skip: ['']}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+commands:
+  # Result access logs reuse/open the outpatient encounter first.
+  result.record:
+    service: domain.clinical
+    service_name: result.record
+    permission: record_result
+    required: [patient_id, result_type, result_reference]

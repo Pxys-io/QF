@@ -1,0 +1,4 @@
+[llm]
+model = "moonshot/kimi-k2-0711-preview"
+# Provide the API key through the LLM_API_KEY environment variable.
+# Never commit credentials to the repository.

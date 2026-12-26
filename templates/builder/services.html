@@ -1,0 +1,77 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <div class="text-muted small">Named query/command services stored in <code>qf/services/*.yaml</code></div>
+    <div class="d-flex gap-2 mt-1">
+      <span class="badge text-bg-light border">{{ services|length }} services</span>
+      <span class="badge {{ 'text-bg-success' if bend.available else 'text-bg-danger' }}">Bend {{ 'available' if bend.available else 'missing' }}{{ ' · required' if bend.required else ' · optional' }}</span>
+      <span class="badge text-bg-light border">{{ laws|length }} Bend-validated commands</span>
+      <span class="badge text-bg-success">{{ services.values()|selectattr('provider', 'equalto', 'qf')|list|length }} declarative</span>
+      <span class="badge text-bg-warning text-dark">{{ services.values()|selectattr('provider', 'equalto', 'connector')|list|length }} connector</span>
+      {% set internal = lock.get('internal_connectors', 0) if lock else 0 %}
+      {% if internal %}<span class="badge text-bg-danger">{{ internal }} internal services still in Python</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('builder.services_build', slug=project.slug) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-secondary"><i class="fas fa-hammer me-1"></i>Build services</button>
+    </form>
+    <a class="btn btn-primary" href="{{ url_for('builder.service_new', slug=project.slug) }}"><i class="fas fa-plus me-1"></i>New service</a>
+  </div>
+</div>
+
+{% if lock and lock.get('internal_connectors') %}
+<div class="alert alert-danger py-2 small">
+  <strong>{{ lock.internal_connectors }} internal service(s) still use a Python connector.</strong>
+  Only external connectors and QF primitives may stay in Python; migrate these definitions to <code>provider: qf</code>.
+</div>
+{% endif %}
+{% if lock %}
+<div class="card mb-3">
+  <div class="card-body small">
+    <span class="fw-semibold">Last build:</span>
+    {{ lock.get('service_count', 0) }} services ·
+    {{ lock.get('query_services', 0) }} queries ·
+    {{ lock.get('command_services', 0) }} commands ·
+    {{ lock.get('declarative', 0) }} declarative ·
+    {{ lock.get('connector', 0) }} connector
+    {% if lock.get('errors') %}<div class="text-danger mt-1">{{ lock.errors|length }} error(s): {{ lock.errors[:3]|join('; ') }}</div>{% else %}<span class="text-success ms-2">clean</span>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Service</th><th>Kind</th><th>Provider</th><th>Bend law</th><th>Source</th><th>Description</th><th></th></tr></thead>
+      <tbody>
+      {% for name, entry in services.items() %}
+      <tr>
+        <td><a class="fw-semibold text-decoration-none font-monospace" href="{{ url_for('builder.service_edit', slug=project.slug, name=name) }}">{{ name }}</a></td>
+        <td><span class="badge text-bg-secondary">{{ entry.get('kind', 'query') }}</span></td>
+        <td>
+          {% if entry.get('provider', 'qf') == 'qf' %}
+          <span class="badge text-bg-success">qf</span>
+          {% else %}
+          <span class="badge text-bg-warning text-dark">connector</span>
+          {% endif %}
+        </td>
+        <td>{% if laws.get(name) %}<span class="badge text-bg-info text-dark">{{ laws.get(name) }}</span>{% else %}<span class="text-muted small">read</span>{% endif %}</td>
+        <td class="small text-muted">{{ entry.get('_source', '') }}{% if entry.get('service') %}<div><code>{{ entry.service }}</code></div>{% endif %}</td>
+        <td class="small">{{ entry.get('description', '') }}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.service_edit', slug=project.slug, name=name) }}">Edit</a>
+          <form method="post" action="{{ url_for('builder.service_delete', slug=project.slug, name=name) }}" class="d-inline" onsubmit="return confirm('Delete service?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="7" class="text-muted p-4">No services yet. Build/import a project or add one.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

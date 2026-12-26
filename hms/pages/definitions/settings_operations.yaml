@@ -1,0 +1,71 @@
+key: settings.operations
+version: 1
+status: published
+name: Operations settings
+description: Waiting-room alarms, task-monitoring windows and the organisation time zone.
+page:
+  title: Operations settings
+  tabs:
+    - key: thresholds
+      label: Waiting room & tasks
+      icon: fas fa-sliders
+      view: operations.thresholds
+      permission: manage_system
+      default: true
+views:
+  operations.thresholds:
+    type: form
+    query: settings.operations
+    action: settings.operations.save
+    submit: Save settings
+    cancel_page: home.dashboard
+    description: These thresholds drive the waiting-room alarm and task-monitoring warnings. They are operational settings, not clinical rules.
+    fields:
+      - {key: waiting_alarm_minutes, label: Waiting-room alarm after (minutes), type: number, required: true, col: 4, section: Waiting room, icon: 'fas fa-chair'}
+      - {key: task_before_minutes, label: Task warning before due (minutes), type: number, col: 4, section: Task monitoring, icon: 'fas fa-clock'}
+      - {key: task_after_minutes, label: Task overdue after (minutes), type: number, col: 4, section: Task monitoring, icon: 'fas fa-clock'}
+      - {key: procedure_warning_minutes, label: Procedure advance warning (minutes), type: number, col: 4, section: Task monitoring, icon: 'fas fa-x-ray'}
+      - {key: timezone, label: Organisation time zone, type: text, col: 4, section: Organisation, icon: 'fas fa-earth-africa', placeholder: 'Africa/Addis_Ababa'}
+actions:
+  settings.operations.save:
+    command: settings.operations.save
+    permission: manage_system
+    message: Operational settings saved.
+    redirect: {page: settings.operations}
+
+commands:
+  settings.operations.save:
+    operation: settings
+    permission: manage_system
+    settings:
+      - {key: waiting_alarm_minutes, integer: true}
+      - {key: task_before_minutes, integer: true}
+      - {key: task_after_minutes, integer: true}
+      - {key: procedure_warning_minutes, integer: true}
+      - {key: timezone}
+      - {key: hospital_name}
+      - {key: country}
+      - {key: phone}
+      - {key: address}
+      - {key: bed_count, integer: true}
+      - {key: mrn_first_number, integer: true}
+      - {key: mrn_digits, integer: true}
+    audit: {table: system_settings}
+
+queries:
+  settings.operations:
+    permission: manage_system
+    constant:
+      waiting_alarm_minutes: {expr: "setting('waiting_alarm_minutes', '30')"}
+      task_before_minutes: {expr: "setting('task_before_minutes', '30')"}
+      task_after_minutes: {expr: "setting('task_after_minutes', '30')"}
+      procedure_warning_minutes: {expr: "setting('procedure_warning_minutes', '60')"}
+      timezone: {expr: "setting('timezone', 'UTC')"}
+      hospital_name: {expr: "setting('hospital_name', 'HealthOS Hospital')"}
+      country: {expr: "setting('country', 'Ethiopia')"}
+      phone: {expr: "setting('phone', '')"}
+      address: {expr: "setting('address', '')"}
+      bed_count: {expr: "setting('bed_count', '0')"}
+      mrn_first_number: {expr: "setting('mrn_first_number', '80000000')"}
+      mrn_digits: {expr: "setting('mrn_digits', '8')"}
+

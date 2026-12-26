@@ -1,0 +1,241 @@
+key: emergency.admissions
+version: 1
+status: published
+name: Admissions
+description: Qrokflow inpatient admissions and discharges.
+page:
+  title: Admissions
+  actions:
+    - {type: link, label: New admission, icon: 'fas fa-bed-pulse', page: emergency.admissions, tab: new, variant: primary, permission: admit_emergency}
+  tabs:
+    - key: list
+      label: Admitted patients
+      icon: fas fa-bed-pulse
+      view: admissions.list
+      permission: view_patients
+      default: true
+    - key: new
+      label: New admission
+      icon: fas fa-bed-pulse
+      view: admissions.new
+      permission: admit_emergency
+    - key: move
+      label: Move bed
+      icon: fas fa-person-walking-arrow-right
+      view: admissions.move
+      permission: admit_emergency
+      hidden: true
+    - key: transfer
+      label: Transfer
+      icon: fas fa-arrow-right-arrow-left
+      view: admissions.transfer
+      permission: admit_emergency
+      hidden: true
+    - key: discharge
+      label: Discharge
+      icon: fas fa-door-open
+      view: admissions.discharge
+      permission: discharge_emergency
+      hidden: true
+views:
+  admissions.list:
+    type: list
+    query: emergency.admissions
+    columns:
+      - {key: number, label: Admission}
+      - {key: patient, label: Patient}
+      - {key: ward, label: Ward}
+      - {key: bed, label: Bed}
+      - {key: doctor, label: Clinician}
+      - {key: admitted_at, label: Admitted}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Admission, field: number}
+        - {label: Ward, field: ward}
+        - {label: Bed, field: bed}
+        - {label: Clinician, field: doctor}
+        - {label: Admitted, field: admitted_at, format: datetime}
+        - {label: Status, field: status, format: title}
+      text:
+        - {label: Chief complaint, field: chief_complaint}
+    row_links:
+      - {label: Move, field: id, param: encounter_id, page: emergency.admissions, tab: move, variant: outline-secondary, permission: admit_emergency}
+      - {label: Transfer, field: id, param: encounter_id, page: emergency.admissions, tab: transfer, variant: outline-secondary, permission: admit_emergency}
+    row_actions:
+      - {label: Discharge, action: encounter.discharge, params: {encounter_id: id}, variant: outline-danger, permission: discharge_emergency}
+    empty: No admitted patients.
+  admissions.move:
+    type: form
+    query: admission.context
+    action: encounter.move
+    submit: Move patient
+    cancel_page: emergency.admissions
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: patient, label: Patient, type: text, readonly: true, col: 6, section: Move, icon: 'fas fa-user-injured'}
+      - {key: number, label: Admission, type: text, readonly: true, col: 3, section: Move, icon: 'fas fa-bed-pulse'}
+      - {key: admitted_at, label: Admitted, type: text, readonly: true, col: 3, section: Move, icon: 'fas fa-calendar-day'}
+      - {key: ward, label: Ward, type: autocomplete, col: 6, edit_permission: admit_emergency, section: Move, icon: 'fas fa-hospital', options_query: beds.wards, options_value: id, options_label: name, free_text: true}
+      - {key: bed, label: Bed, type: autocomplete, col: 6, edit_permission: admit_emergency, section: Move, icon: 'fas fa-bed', options_query: beds.options, options_params: {ward: '$ward'}, options_value: id, options_label: name, live: true, placeholder: 'Choose a ward first'}
+      - {key: notes, label: Reason, type: textarea, rows: 2, col: 12, section: Move, icon: 'fas fa-note-sticky'}
+  admissions.transfer:
+    type: form
+    query: admission.context
+    action: encounter.transfer
+    submit: Transfer patient
+    cancel_page: emergency.admissions
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: patient, label: Patient, type: text, readonly: true, col: 6, section: Transfer, icon: 'fas fa-user-injured'}
+      - {key: number, label: Admission, type: text, readonly: true, col: 3, section: Transfer, icon: 'fas fa-bed-pulse'}
+      - {key: admitted_at, label: Admitted, type: text, readonly: true, col: 3, section: Transfer, icon: 'fas fa-calendar-day'}
+      - {key: department_id, label: Department, type: select, col: 6, edit_permission: admit_emergency, section: Transfer, icon: 'fas fa-hospital', options_query: clinical.clinics, options_value: id, options_label: label}
+      - {key: ward, label: Ward, type: autocomplete, col: 6, edit_permission: admit_emergency, section: Transfer, icon: 'fas fa-bed', options_query: beds.wards, options_value: id, options_label: name, free_text: true}
+      - {key: notes, label: Reason, type: textarea, rows: 2, col: 12, section: Transfer, icon: 'fas fa-note-sticky'}
+  admissions.discharge:
+    type: form
+    query: admission.context
+    action: encounter.discharge
+    submit: Discharge patient
+    cancel_page: emergency.admissions
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: patient, label: Patient, type: text, readonly: true, col: 6, section: Discharge, icon: 'fas fa-user-injured'}
+      - {key: number, label: Admission, type: text, readonly: true, col: 3, section: Discharge, icon: 'fas fa-bed-pulse'}
+      - {key: admitted_at, label: Admitted, type: text, readonly: true, col: 3, section: Discharge, icon: 'fas fa-calendar-day'}
+      - {key: disposition, label: Disposition, type: select, col: 6, edit_permission: discharge_emergency, section: Discharge, icon: 'fas fa-door-open', options: {catalog: discharge_dispositions, use_code: true}}
+      - {key: notes, label: Discharge notes, type: textarea, rows: 3, col: 12, edit_permission: discharge_emergency, section: Discharge, icon: 'fas fa-note-sticky'}
+  admissions.new:
+    type: form
+    query: emergency.admission_form
+    action: emergency.admission.create
+    submit: Admit patient
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, required_permission: admit_emergency, col: 6, section: Admission, icon: 'fas fa-bed-pulse', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: doctor_id, label: Clinician, type: select, col: 6, edit_permission: admit_emergency, section: Admission, icon: 'fas fa-bed-pulse', options_query: clinical.doctors, options_value: id, options_label: name}
+      - {key: ward, label: Ward, type: autocomplete, required: true, required_permission: admit_emergency, edit_permission: admit_emergency, col: 4, value: General ward, section: Admission, icon: 'fas fa-bed-pulse', options_query: beds.wards, options_value: id, options_label: name, free_text: true}
+      - {key: bed, label: Bed, type: autocomplete, col: 3, section: Admission, icon: 'fas fa-bed-pulse', options_query: beds.options, options_params: {ward: '$ward'}, options_value: id, options_label: name, live: true, placeholder: 'Choose a ward first'}
+      - {key: arrival_mode, label: Arrival, type: select, col: 4, section: Arrival, icon: 'fas fa-truck-medical', options: {catalog: arrival}}
+      - {key: mobility, label: Mobility, type: select, col: 4, section: Arrival, icon: 'fas fa-person-walking', options: {catalog: mobility}}
+      - {key: consciousness, label: Consciousness, type: select, col: 4, section: Arrival, icon: 'fas fa-brain', options: {catalog: consciousness}}
+      - {key: reason, label: Reason for admission, type: textarea, rows: 2, col: 12, section: Admission, icon: 'fas fa-bed-pulse'}
+actions:
+  emergency.admission.create:
+    command: emergency.admission.create
+    permission: admit_emergency
+    required: [patient_id, ward]
+    redirect: {page: emergency.admissions}
+  encounter.move:
+    command: encounter.move
+    permission: admit_emergency
+    required: [encounter_id]
+    message: Patient moved.
+    redirect: {page: emergency.admissions}
+  encounter.transfer:
+    command: encounter.transfer
+    permission: admit_emergency
+    required: [encounter_id]
+    message: Patient transferred.
+    redirect: {page: emergency.admissions}
+  encounter.discharge:
+    command: encounter.discharge
+    permission: discharge_emergency
+    required: [encounter_id]
+    message: Patient discharged.
+    redirect: {page: emergency.admissions}
+  emergency.admission.discharge:
+    command: emergency.admission.discharge
+    permission: discharge_emergency
+    required: [encounter_id]
+    message: Patient discharged from admission.
+    redirect: {page: emergency.admissions}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  emergency.admissions:
+    permission: view_patients
+    model: Encounter
+    rows:
+      id: id
+      patient_id: patient_id
+      number: encounter_number
+      patient: {field: patient, format: patient}
+      ward: ward
+      bed: bed
+      doctor:
+        expr: >-
+          ('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name)
+          if record.doctor else '—'
+      admitted_at: {field: admitted_at, format: datetime}
+      chief_complaint: chief_complaint
+      status: status
+    filters:
+      - {field: encounter_type, op: eq, value: inpatient}
+      - {field: status, op: eq, value: admitted}
+    order: [{field: admitted_at, dir: desc}]
+    paginate: false
+
+  emergency.admission_form:
+    permission: admit_emergency
+    constant:
+      patient_id: {param: patient_id, default: ''}
+      ward: General ward
+
+  admission.context:
+    permissions: [admit_emergency, discharge_emergency]
+    single:
+      model: Encounter
+      lookup: {param: encounter_id, field: id}
+      defaults: {}
+    rows:
+      encounter_id: id
+      number: encounter_number
+      patient: {field: patient, format: patient}
+      ward: ward
+      bed: bed
+      department_id: department_id
+      department: department.display_name
+      admitted_at: {expr: "record.admitted_at or record.created_at", format: datetime}
+      status: status
+
+commands:
+  # Elective admission: encounter numbering, bed allocation/occupancy and the
+  # ADM-GEN charge stay in the connector.
+  emergency.admission.create:
+    service: domain.clinical
+    service_name: emergency.admission.create
+    permission: admit_emergency
+    required: [patient_id, ward]
+
+  # Inpatient discharge releases the occupied bed and writes the event.
+  emergency.admission.discharge:
+    service: domain.clinical
+    service_name: emergency.admission.discharge
+    permission: discharge_emergency
+    required: [encounter_id]
+
+  # Bed move: releases the old bed, occupies the new one and records the move
+  # event across two tables, so the connector owns the transfer.
+  encounter.move:
+    service: domain.clinical
+    service_name: encounter.move
+    permission: admit_emergency
+    required: [encounter_id]
+
+  # Department/ward transfer: releases the occupied bed and records the event.
+  encounter.transfer:
+    service: domain.clinical
+    service_name: encounter.transfer
+    permission: admit_emergency
+    required: [encounter_id]
+
+  # Close any open encounter, release its bed and write the discharged event.
+  encounter.discharge:
+    service: domain.clinical
+    service_name: encounter.discharge
+    permission: discharge_emergency
+    required: [encounter_id]

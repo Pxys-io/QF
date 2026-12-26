@@ -1,0 +1,58 @@
+{% set ctx = workflow_context or {} %}
+{% set definition = ctx.get('definition') %}
+{% set instance = ctx.get('instance') %}
+{% set task = ctx.get('task') %}
+{% if definition %}
+<div class="card mb-3">
+  <div class="card-body d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+      <h5 class="mb-1"><i class="fas fa-diagram-project me-2"></i>{{ definition.name }}</h5>
+      <div class="text-muted small">{{ definition.description }}</div>
+      {% if instance %}
+      <div class="mt-2 small">
+        <span class="badge text-bg-{{ 'success' if instance.status == 'completed' else 'primary' }}">{{ instance.status }}</span>
+        <span class="ms-2">Step: <strong>{{ instance.current_step }}</strong></span>
+        {% if instance.patient %}<span class="ms-2">Patient: <strong>{{ instance.patient.first_name }} {{ instance.patient.last_name }}</strong></span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% if instance %}
+    <div class="text-end small text-muted">
+      Started {{ instance.created_at }}<br>Version {{ instance.workflow_version }}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if task %}
+{% set step = definition.definition.get('steps', {}).get(task.step_key, {}) %}
+<div class="alert alert-info">
+  <strong>{{ step.get('title', task.step_key) }}</strong>
+  {% if step.get('instructions') %}<div class="small mt-1">{{ step.instructions }}</div>{% endif %}
+  {% if task.role %}<div class="small mt-1">Assigned role: {{ task.role }}</div>{% endif %}
+</div>
+{% include 'pages/views/form.html' %}
+{% elif instance %}
+<div class="alert alert-success">
+  This workflow is {{ instance.status }}. No pending task.
+</div>
+<div class="card">
+  <div class="card-header"><strong>Timeline</strong></div>
+  <div class="list-group list-group-flush">
+    {% for event in instance.events %}
+    <div class="list-group-item small">
+      <span class="text-muted">{{ event.created_at }}</span>
+      <strong class="ms-2">{{ event.event_type }}</strong>
+      {% if event.from_step or event.to_step %}<span class="ms-2">{{ event.from_step or '—' }} → {{ event.to_step or '—' }}</span>{% endif %}
+    </div>
+    {% else %}
+    <div class="list-group-item text-muted">No events yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+{% include 'pages/views/form.html' %}
+{% endif %}
+{% else %}
+<div class="alert alert-warning mb-0">This workflow view has no published definition.</div>
+{% endif %}

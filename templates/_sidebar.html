@@ -1,0 +1,42 @@
+{% set qkey = (request.view_args or {}).get('key', '') %}
+<aside class="app-sidebar border-end">
+    <div class="app-sidebar-inner p-3">
+        {% if patient_context and app_config.show_patient_context and app_config.get('sidebar_patient_context', True) %}
+        <div class="patient-context-card mb-3">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="small text-uppercase text-muted">Patient context</div>
+                <form method="post" action="{{ url_for('pages.action', key='patient.workspace', action_key='patient.clear_context') }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-link p-0 text-decoration-none" title="Clear patient context">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+                </form>
+            </div>
+            <a href="{{ url_for('pages.page', key='patient.workspace', patient_id=patient_context.id) }}" class="d-block fw-semibold text-decoration-none text-truncate">
+                {{ patient_context.first_name }} {{ patient_context.last_name }}
+            </a>
+            <div class="small text-muted mb-2">{{ patient_context.patient_number }}</div>
+            <div class="d-grid gap-1">
+                <a class="patient-context-link" href="{{ url_for('pages.tab', key='clinical.records', tab_key='new', patient_id=patient_context.id) }}"><i class="fas fa-file-medical fa-fw"></i>New record</a>
+                <a class="patient-context-link" href="{{ url_for('pages.tab', key='clinical.appointments', tab_key='new', patient_id=patient_context.id) }}"><i class="fas fa-calendar-plus fa-fw"></i>Appointment</a>
+                <a class="patient-context-link" href="{{ url_for('pages.page', key='clinical.labs', patient_id=patient_context.id) }}"><i class="fas fa-vials fa-fw"></i>Labs</a>
+                <a class="patient-context-link" href="{{ url_for('pages.tab', key='clinical.labs', tab_key='bulk', patient_id=patient_context.id) }}"><i class="fas fa-layer-group fa-fw"></i>Bulk labs</a>
+                <a class="patient-context-link" href="{{ url_for('pages.page', key='clinical.medications', patient_id=patient_context.id) }}"><i class="fas fa-pills fa-fw"></i>Bulk prescribe</a>
+                <a class="patient-context-link" href="{{ url_for('pages.page', key='financial.billing', patient_id=patient_context.id) }}"><i class="fas fa-file-invoice-dollar fa-fw"></i>Billing</a>
+                <a class="patient-context-link" href="{{ url_for('pages.tab', key='rcm.overview', tab_key='claims', patient_id=patient_context.id) }}"><i class="fas fa-arrows-rotate fa-fw"></i>Claims</a>
+            </div>
+        </div>
+        {% endif %}
+
+        {% for group in navigation.groups %}
+        <div class="text-uppercase small fw-bold text-muted mb-2 px-2">{{ group.label }}</div>
+        <nav class="nav flex-column gap-1 mb-3">
+            {% for item in group['items'] %}
+            <a class="app-nav-link {{ 'active' if qkey == item.page }}" href="{{ item.href }}">
+                <i class="{{ item.icon or 'fas fa-circle' }} fa-fw me-2"></i>{{ item.label }}
+            </a>
+            {% endfor %}
+        </nav>
+        {% endfor %}
+    </div>
+</aside>

@@ -1,0 +1,769 @@
+# Row/field-level permission equations (Firestore style).
+#
+# Evaluated by hms/services/qf_rules.py through qf_language.safe_eval; never
+# executed as Python. Context:
+#   actor      -> .id, .role, .has('capability')
+#   resource   -> stored row (attribute or mapping access); empty on create
+#   data       -> submitted payload
+#   table      -> table name
+#   operation  -> read | create | update | delete
+#
+# Contract: every table in qf/db/tables (or the QF schema registry) must declare
+# all four operations. Fields are `table.column` with `read` and/or `write`.
+# Unknown tables, fields or operations fail closed.
+
+rules:
+  # -------------------------------------------------------------------------
+  # Core / administration
+  # -------------------------------------------------------------------------
+  catalogs:
+    read: "actor.has('view_dashboard') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  catalog_items:
+    read: "actor.has('view_dashboard') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  users:
+    read: "actor.id == resource.id or actor.has('view_staff') or actor.has('manage_users')"
+    create: "actor.has('create_user') or actor.has('manage_users')"
+    update: "actor.id == resource.id or actor.has('edit_user') or actor.has('manage_roles') or actor.has('manage_user_status')"
+    delete: "actor.has('manage_users') or actor.role == 'Admin'"
+  roles:
+    read: "actor.has('view_staff') or actor.has('manage_roles')"
+    create: "actor.has('manage_roles')"
+    update: "actor.has('manage_roles')"
+    delete: "actor.has('manage_roles')"
+  meta_tables:
+    read: "actor.has('manage_data') or actor.has('manage_system')"
+    create: "actor.has('manage_data') and actor.has('manage_system')"
+    update: "actor.has('manage_data') and actor.has('manage_system')"
+    delete: "actor.has('manage_data') and actor.has('manage_system')"
+  meta_fields:
+    read: "actor.has('manage_data') or actor.has('manage_system')"
+    create: "actor.has('manage_data') and actor.has('manage_system')"
+    update: "actor.has('manage_data') and actor.has('manage_system')"
+    delete: "actor.has('manage_data') and actor.has('manage_system')"
+  meta_relationships:
+    read: "actor.has('manage_data') or actor.has('manage_system')"
+    create: "actor.has('manage_data') and actor.has('manage_system')"
+    update: "actor.has('manage_data') and actor.has('manage_system')"
+    delete: "actor.has('manage_data') and actor.has('manage_system')"
+  system_settings:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  audit_logs:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "False"
+    delete: "False"
+  modules:
+    read: "actor.has('view_dashboard') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  quick_actions:
+    read: "actor.has('view_dashboard') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  menu_items:
+    read: "actor.has('view_dashboard') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  form_templates:
+    read: "actor.has('submit_forms') or actor.has('view_submissions') or actor.has('manage_forms')"
+    create: "actor.has('manage_forms')"
+    update: "actor.has('manage_forms')"
+    delete: "actor.has('manage_forms')"
+  form_sections:
+    read: "actor.has('submit_forms') or actor.has('view_submissions') or actor.has('manage_forms')"
+    create: "actor.has('manage_forms')"
+    update: "actor.has('manage_forms')"
+    delete: "actor.has('manage_forms')"
+  form_fields:
+    read: "actor.has('submit_forms') or actor.has('view_submissions') or actor.has('manage_forms')"
+    create: "actor.has('manage_forms')"
+    update: "actor.has('manage_forms')"
+    delete: "actor.has('manage_forms')"
+  form_submissions:
+    read: "actor.has('view_submissions') or actor.has('approve_submissions') or resource.submitted_by == actor.id"
+    create: "actor.has('submit_forms')"
+    update: "actor.has('approve_submissions')"
+    delete: "actor.has('manage_forms')"
+  form_field_values:
+    read: "actor.has('view_submissions') or actor.has('approve_submissions') or actor.has('manage_forms')"
+    create: "actor.has('submit_forms')"
+    update: "False"
+    delete: "actor.has('manage_forms')"
+  file_uploads:
+    read: "actor.id == resource.uploaded_by or actor.has('manage_system') or actor.has('manage_forms')"
+    create: "actor.has('submit_forms') or actor.has('create_patient') or actor.has('create_medical_record') or actor.has('manage_forms')"
+    update: "actor.id == resource.uploaded_by or actor.has('manage_system')"
+    delete: "actor.id == resource.uploaded_by or actor.has('manage_system')"
+  drawing_annotations:
+    read: "actor.id == resource.created_by or actor.has('view_medical_records') or actor.has('manage_forms')"
+    create: "actor.has('submit_forms') or actor.has('create_medical_record')"
+    update: "actor.id == resource.created_by or actor.has('manage_forms')"
+    delete: "actor.id == resource.created_by or actor.has('manage_forms')"
+  workflow_definitions:
+    read: "actor.has('view_workflows') or actor.has('manage_workflows')"
+    create: "actor.has('manage_workflows')"
+    update: "actor.has('manage_workflows')"
+    delete: "actor.has('manage_workflows')"
+  workflow_instances:
+    read: "actor.has('view_workflows')"
+    create: "actor.has('start_workflow') or actor.has('manage_workflows')"
+    update: "actor.has('complete_workflow_task') or actor.has('manage_workflows')"
+    delete: "actor.has('manage_workflows')"
+  workflow_tasks:
+    read: "actor.has('view_workflows') or resource.assigned_to == actor.id"
+    create: "actor.has('manage_workflows')"
+    update: "actor.has('complete_workflow_task') or actor.has('manage_workflows')"
+    delete: "actor.has('manage_workflows')"
+  workflow_events:
+    read: "actor.has('view_workflows') or actor.has('manage_workflows')"
+    create: "actor.has('start_workflow') or actor.has('complete_workflow_task') or actor.has('manage_workflows')"
+    update: "False"
+    delete: "False"
+  qrokflow_widgets:
+    read: "actor.has('view_workflows') or actor.has('manage_workflows')"
+    create: "actor.has('manage_workflows')"
+    update: "actor.has('manage_workflows')"
+    delete: "actor.has('manage_workflows')"
+  workflow_attachments:
+    read: "actor.has('view_workflows') or actor.id == resource.uploaded_by"
+    create: "actor.has('complete_workflow_task') or actor.has('manage_workflows')"
+    update: "actor.id == resource.uploaded_by or actor.has('manage_workflows')"
+    delete: "actor.has('manage_workflows')"
+  qrokflow_pages:
+    read: "actor.has('view_dashboard') or actor.has('manage_workflows')"
+    create: "actor.has('manage_workflows')"
+    update: "actor.has('manage_workflows')"
+    delete: "actor.has('manage_workflows')"
+
+  # -------------------------------------------------------------------------
+  # Healthcare / clinical
+  # -------------------------------------------------------------------------
+  clinics:
+    read: "actor.has('view_patients') or actor.has('view_appointments')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  clinic_holidays:
+    read: "actor.has('view_patients') or actor.has('view_appointments')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  clinical_codes:
+    read: "actor.has('view_medical_records')"
+    create: "actor.has('manage_data') or actor.has('manage_system')"
+    update: "actor.has('manage_data') or actor.has('manage_system')"
+    delete: "actor.has('manage_data') or actor.has('manage_system')"
+  chat_rooms:
+    read: "actor.has('view_dashboard') and (actor.role == 'Admin' or resource.created_by == actor.id)"
+    create: "actor.has('view_dashboard')"
+    update: "actor.role == 'Admin' or resource.created_by == actor.id"
+    delete: "actor.has('manage_system')"
+  chat_messages:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('view_dashboard')"
+    update: "actor.role == 'Admin' or resource.user_id == actor.id"
+    delete: "actor.role == 'Admin' or resource.user_id == actor.id"
+  chat_participants:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('view_dashboard')"
+    update: "actor.role == 'Admin' or resource.user_id == actor.id"
+    delete: "actor.role == 'Admin'"
+  medications:
+    read: "actor.has('view_medication') or actor.has('view_pharmacy') or actor.has('prescribe_medication')"
+    create: "actor.has('manage_medication_stock')"
+    update: "actor.has('manage_medication_stock')"
+    delete: "actor.has('manage_medication_stock')"
+  pharmacy_stock:
+    read: "actor.has('view_pharmacy') or actor.has('dispense_medication')"
+    create: "actor.has('manage_pharmacy_stock')"
+    update: "actor.has('manage_pharmacy_stock')"
+    delete: "actor.has('manage_pharmacy_stock')"
+  pharmacy_stock_movements:
+    read: "actor.has('view_pharmacy')"
+    create: "actor.has('manage_pharmacy_stock')"
+    update: "False"
+    delete: "False"
+  pharmacy_dispenses:
+    read: "actor.has('view_pharmacy') or actor.has('dispense_medication')"
+    create: "actor.has('dispense_medication')"
+    update: "actor.has('dispense_medication')"
+    delete: "actor.role == 'Admin' or actor.has('manage_pharmacy_stock')"
+  medication_administrations:
+    read: "actor.has('view_nursing') or actor.has('view_medication') or actor.has('administer_medication')"
+    create: "actor.has('administer_medication')"
+    update: "actor.has('administer_medication')"
+    delete: "actor.role == 'Admin'"
+  lab_test_types:
+    read: "actor.has('view_lab_tests') or actor.has('create_lab_test')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
+  service_catalog:
+    read: "actor.has('view_billing') or actor.has('create_bill')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  payers:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    create: "actor.has('manage_claims')"
+    update: "actor.has('manage_claims')"
+    delete: "actor.has('manage_claims')"
+  prior_authorizations:
+    read: "actor.has('view_billing') or actor.has('manage_authorizations')"
+    create: "actor.has('create_bill')"
+    update: "actor.has('manage_authorizations')"
+    delete: "actor.has('manage_authorizations')"
+  claims:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    create: "actor.has('create_bill')"
+    update: "actor.has('manage_claims')"
+    delete: "actor.has('manage_claims')"
+  claim_lines:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    create: "actor.has('create_bill') or actor.has('manage_claims')"
+    update: "actor.has('manage_claims')"
+    delete: "actor.has('manage_claims')"
+  claim_events:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    create: "actor.has('manage_claims')"
+    update: "False"
+    delete: "False"
+  charge_rules:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    create: "actor.has('manage_claims')"
+    update: "actor.has('manage_claims')"
+    delete: "actor.has('manage_claims')"
+  encounters:
+    read: "actor.has('view_patients')"
+    create: "actor.has('create_medical_record') or actor.has('admit_emergency')"
+    update: "actor.has('edit_medical_record') or actor.has('triage_emergency') or actor.has('manage_emergency_zone') or actor.has('discharge_emergency')"
+    delete: "actor.role == 'Admin'"
+  encounter_events:
+    read: "actor.has('view_medical_records') or actor.has('view_emergency')"
+    create: "actor.has('edit_medical_record') or actor.has('triage_emergency') or actor.has('admit_emergency') or actor.has('discharge_emergency')"
+    update: "False"
+    delete: "False"
+  patients:
+    read: "actor.has('view_patients')"
+    create: "actor.has('create_patient')"
+    update: "actor.has('edit_patient') and (actor.role == 'Admin' or resource.created_by == actor.id)"
+    delete: "actor.role == 'Admin'"
+  vital_observations:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    create: "actor.has('record_vitals')"
+    update: "actor.has('record_vitals') and (actor.role == 'Admin' or resource.recorded_by == actor.id)"
+    delete: "actor.role == 'Admin'"
+  nursing_orders:
+    read: "actor.has('view_nursing')"
+    create: "actor.has('order_nursing')"
+    update: "actor.has('order_nursing') and (actor.role == 'Admin' or resource.ordered_by == actor.id)"
+    delete: "actor.role == 'Admin'"
+  nursing_order_logs:
+    read: "actor.has('view_nursing')"
+    create: "actor.has('log_nursing')"
+    update: "False"
+    delete: "False"
+  patient_profile_entries:
+    read: "actor.has('view_medical_records') or actor.has('view_patients')"
+    create: "actor.has('edit_medical_record') or actor.has('edit_patient')"
+    update: "actor.has('edit_medical_record') and (actor.role == 'Admin' or resource.recorded_by == actor.id)"
+    delete: "actor.role == 'Admin'"
+  appointments:
+    read: "actor.has('view_appointments')"
+    create: "actor.has('create_appointment')"
+    update: "actor.has('edit_appointment') and (actor.role == 'Admin' or actor.has('view_medical_records'))"
+    delete: "actor.has('edit_appointment') and actor.role == 'Admin'"
+  medical_records:
+    read: "actor.has('view_medical_records')"
+    create: "actor.has('create_medical_record')"
+    update: "actor.has('edit_medical_record') and (actor.role == 'Admin' or resource.doctor_id == actor.id)"
+    delete: "actor.role == 'Admin'"
+  laboratory_tests:
+    read: "actor.has('view_lab_tests') or actor.has('view_lab_results')"
+    create: "actor.has('create_lab_test')"
+    update: "actor.has('enter_lab_results') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  billing:
+    read: "actor.has('view_billing')"
+    create: "actor.has('create_bill')"
+    update: "actor.has('edit_bill') and resource.payment_status != 'paid'"
+    delete: "actor.role == 'Admin'"
+  payments:
+    read: "actor.has('view_billing')"
+    create: "actor.has('process_payment')"
+    update: "False"
+    delete: "actor.role == 'Admin'"
+  referrals:
+    read: "actor.has('view_referrals')"
+    create: "actor.has('create_referral')"
+    update: "actor.has('create_referral') and (actor.role == 'Admin' or resource.created_by == actor.id)"
+    delete: "actor.role == 'Admin'"
+  service_queues:
+    read: "actor.has('view_patients') or actor.has('view_emergency')"
+    create: "actor.has('add_queue')"
+    update: "actor.has('call_queue') or actor.has('complete_queue')"
+    delete: "actor.role == 'Admin'"
+  radiology_exams:
+    read: "actor.has('view_radiology')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  radiology_orders:
+    read: "actor.has('view_radiology')"
+    create: "actor.has('order_radiology')"
+    # A performer may update the status; field rules still guard the report
+    # and reporting clinician columns with report_radiology.
+    update: "actor.has('report_radiology') or actor.has('order_radiology') or actor.has('view_radiology')"
+    delete: "actor.role == 'Admin'"
+  blood_requests:
+    read: "actor.has('view_bloodbank')"
+    create: "actor.has('request_blood')"
+    update: "actor.has('manage_blood_availability') or actor.has('issue_blood') or actor.has('transfuse_blood') or actor.has('cancel_blood_request')"
+    delete: "actor.has('cancel_blood_request') or actor.role == 'Admin'"
+  result_views:
+    read: "actor.has('view_results') or actor.has('view_medical_records')"
+    create: "actor.has('record_result') or actor.has('view_results')"
+    update: "False"
+    delete: "actor.role == 'Admin'"
+  wards:
+    read: "actor.has('view_patients') or actor.has('view_medical_records')"
+    create: "actor.has('manage_wards')"
+    update: "actor.has('manage_wards')"
+    delete: "actor.has('manage_wards')"
+  rooms:
+    read: "actor.has('view_patients') or actor.has('view_medical_records')"
+    create: "actor.has('manage_wards')"
+    update: "actor.has('manage_wards')"
+    delete: "actor.has('manage_wards')"
+  beds:
+    read: "actor.has('view_patients')"
+    create: "actor.has('manage_wards')"
+    update: "actor.has('manage_beds') or actor.has('manage_wards')"
+    delete: "actor.has('manage_wards')"
+  clinical_certificates:
+    read: "actor.has('view_medical_records') or actor.has('view_patients')"
+    create: "actor.has('create_medical_record') or actor.has('create_reports')"
+    update: "actor.has('create_reports') and (actor.role == 'Admin' or resource.created_by == actor.id)"
+    delete: "actor.role == 'Admin'"
+
+  surgery_cases:
+    read: "actor.has('view_surgery') or actor.has('view_medical_records')"
+    create: "actor.has('manage_surgery')"
+    update: "actor.has('manage_surgery')"
+    delete: "actor.has('manage_surgery')"
+  surgery_team:
+    read: "actor.has('view_surgery') or actor.has('view_medical_records')"
+    create: "actor.has('manage_surgery')"
+    update: "actor.has('manage_surgery')"
+    delete: "actor.has('manage_surgery')"
+  surgery_checklist:
+    read: "actor.has('view_surgery') or actor.has('view_medical_records')"
+    create: "actor.has('manage_surgery')"
+    update: "actor.has('manage_surgery')"
+    delete: "actor.has('manage_surgery')"
+  surgery_notes:
+    read: "actor.has('view_surgery') or actor.has('view_medical_records')"
+    create: "actor.has('manage_surgery')"
+    update: "actor.has('manage_surgery')"
+    delete: "actor.has('manage_surgery')"
+
+  dialysis_machines:
+    read: "actor.has('view_dialysis') or actor.has('view_medical_records')"
+    create: "actor.has('manage_dialysis')"
+    update: "actor.has('manage_dialysis')"
+    delete: "actor.has('manage_dialysis')"
+  dialysis_sessions:
+    read: "actor.has('view_dialysis') or actor.has('view_medical_records')"
+    create: "actor.has('manage_dialysis')"
+    update: "actor.has('manage_dialysis')"
+    delete: "actor.has('manage_dialysis')"
+  equipment_assets:
+    read: "actor.has('view_equipment') or actor.has('manage_system')"
+    create: "actor.has('manage_equipment')"
+    update: "actor.has('manage_equipment')"
+    delete: "actor.has('manage_equipment')"
+  equipment_maintenance:
+    read: "actor.has('view_equipment') or actor.has('manage_system')"
+    create: "actor.has('manage_equipment')"
+    update: "actor.has('manage_equipment')"
+    delete: "actor.has('manage_equipment')"
+  housekeeping_tasks:
+    read: "actor.has('view_housekeeping') or actor.has('view_patients')"
+    create: "actor.has('manage_housekeeping')"
+    update: "actor.has('manage_housekeeping')"
+    delete: "actor.has('manage_housekeeping')"
+
+  care_units:
+    read: "actor.has('view_criticalcare') or actor.has('view_medical_records')"
+    create: "actor.has('manage_criticalcare')"
+    update: "actor.has('manage_criticalcare')"
+    delete: "actor.has('manage_criticalcare')"
+  care_episodes:
+    read: "actor.has('view_criticalcare') or actor.has('view_medical_records')"
+    create: "actor.has('manage_criticalcare')"
+    update: "actor.has('manage_criticalcare')"
+    delete: "actor.has('manage_criticalcare')"
+  care_observations:
+    read: "actor.has('view_criticalcare') or actor.has('view_medical_records')"
+    create: "actor.has('manage_criticalcare')"
+    update: "actor.has('manage_criticalcare')"
+    delete: "actor.has('manage_criticalcare')"
+
+  lab_specimens:
+    read: "actor.has('view_lab_tests') or actor.has('view_lab_results') or actor.has('view_medical_records')"
+    create: "actor.has('enter_lab_results') or actor.has('create_lab_test')"
+    update: "actor.has('enter_lab_results')"
+    delete: "actor.has('manage_system')"
+
+  radiology_reports:
+    read: "actor.has('view_radiology') or actor.has('view_medical_records')"
+    create: "actor.has('report_radiology')"
+    update: "actor.has('report_radiology')"
+    delete: "actor.has('manage_system')"
+
+  blood_units:
+    read: "actor.has('view_bloodbank') or actor.has('view_medical_records')"
+    create: "actor.has('manage_blood_availability')"
+    update: "actor.has('manage_blood_availability') or actor.has('issue_blood')"
+    delete: "actor.has('manage_system')"
+  blood_crossmatches:
+    read: "actor.has('view_bloodbank') or actor.has('view_medical_records')"
+    create: "actor.has('issue_blood')"
+    update: "actor.has('issue_blood')"
+    delete: "actor.has('manage_system')"
+
+fields:
+  # Identity and patient safety
+  patients.codeword:
+    read: "actor.has('view_medical_records')"
+    write: "actor.has('edit_patient')"
+  patients.insurance_info:
+    read: "actor.has('view_medical_records') or actor.has('view_billing')"
+    write: "actor.has('edit_patient')"
+  patients.is_active:
+    write: "actor.has('deactivate_patient')"
+  patients.medical_record_number:
+    read: "actor.has('view_medical_records') or actor.has('view_patients')"
+    write: "actor.has('edit_patient')"
+
+  # Blood bank
+  blood_requests.availability:
+    read: "actor.has('view_bloodbank')"
+    write: "actor.has('manage_blood_availability')"
+  blood_requests.blood_type:
+    read: "actor.has('view_bloodbank')"
+    write: "actor.has('request_blood')"
+  blood_requests.product:
+    read: "actor.has('view_bloodbank')"
+    write: "actor.has('request_blood')"
+  blood_requests.units:
+    read: "actor.has('view_bloodbank')"
+    write: "actor.has('request_blood')"
+  blood_requests.status:
+    read: "actor.has('view_bloodbank')"
+    write: "actor.has('issue_blood') or actor.has('transfuse_blood') or actor.has('cancel_blood_request')"
+
+  # Payment and invoice amounts
+  billing.paid_amount:
+    read: "actor.has('view_billing')"
+    write: "actor.has('process_payment')"
+  billing.payment_status:
+    read: "actor.has('view_billing')"
+    write: "actor.has('process_payment')"
+  billing.total_amount:
+    read: "actor.has('view_billing')"
+    write: "actor.has('edit_bill')"
+  billing.services:
+    read: "actor.has('view_billing')"
+    write: "actor.has('edit_bill')"
+  payments.amount:
+    read: "actor.has('view_billing')"
+    write: "actor.has('process_payment')"
+  payments.method:
+    read: "actor.has('view_billing')"
+    write: "actor.has('process_payment')"
+  payments.payer_name:
+    read: "actor.has('view_billing')"
+    write: "actor.has('process_payment')"
+  payments.payer_reference:
+    read: "actor.has('view_billing')"
+    write: "actor.has('process_payment')"
+
+  # Revenue cycle decisions
+  claims.status:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    write: "actor.has('manage_claims')"
+  claims.approved_amount:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    write: "actor.has('manage_claims')"
+  claims.denial_reason:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    write: "actor.has('manage_claims')"
+  claims.scrub_notes:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    write: "actor.has('manage_claims')"
+  claims.total_amount:
+    read: "actor.has('view_billing') or actor.has('manage_claims')"
+    write: "actor.has('create_bill') or actor.has('manage_claims')"
+  prior_authorizations.status:
+    read: "actor.has('view_billing') or actor.has('manage_authorizations')"
+    write: "actor.has('manage_authorizations')"
+  prior_authorizations.decided_at:
+    read: "actor.has('view_billing') or actor.has('manage_authorizations')"
+    write: "actor.has('manage_authorizations')"
+  prior_authorizations.valid_until:
+    read: "actor.has('view_billing') or actor.has('manage_authorizations')"
+    write: "actor.has('manage_authorizations')"
+  prior_authorizations.amount:
+    read: "actor.has('view_billing') or actor.has('manage_authorizations')"
+    write: "actor.has('manage_authorizations')"
+  prior_authorizations.auth_number:
+    read: "actor.has('view_billing') or actor.has('manage_authorizations')"
+    write: "actor.has('manage_authorizations')"
+
+  # Role matrix and account status
+  users.role_id:
+    read: "actor.has('view_staff') or actor.has('manage_roles')"
+    write: "actor.has('manage_roles')"
+  users.active:
+    read: "actor.has('view_staff') or actor.has('manage_roles')"
+    write: "actor.has('manage_user_status')"
+  users.password_hash:
+    read: "False"
+    write: "actor.has('reset_password')"
+  roles.permissions:
+    read: "actor.has('manage_roles')"
+    write: "actor.has('manage_roles')"
+  roles.table_permissions:
+    read: "actor.has('manage_roles')"
+    write: "actor.has('manage_roles')"
+  roles.module_permissions:
+    read: "actor.has('manage_roles')"
+    write: "actor.has('manage_roles')"
+  roles.is_db_admin:
+    read: "actor.has('manage_roles')"
+    write: "actor.has('manage_roles')"
+  roles.is_system_role:
+    read: "actor.has('manage_roles')"
+    write: "actor.has('manage_roles')"
+
+  # Prescribing and medication
+  medical_records.medications:
+    read: "actor.has('view_medication')"
+    write: "actor.has('prescribe_medication')"
+  medical_records.diagnosis:
+    read: "actor.has('view_medical_records')"
+    write: "actor.has('edit_medical_record')"
+  medical_records.treatment_plan:
+    read: "actor.has('view_medical_records')"
+    write: "actor.has('edit_medical_record')"
+  pharmacy_dispenses.medication_name:
+    read: "actor.has('view_medication') or actor.has('view_pharmacy')"
+    write: "actor.has('dispense_medication')"
+  pharmacy_dispenses.quantity_dispensed:
+    read: "actor.has('view_pharmacy')"
+    write: "actor.has('dispense_medication')"
+  pharmacy_dispenses.dispensary:
+    read: "actor.has('view_pharmacy')"
+    write: "actor.has('dispense_medication')"
+  pharmacy_dispenses.status:
+    read: "actor.has('view_pharmacy')"
+    write: "actor.has('dispense_medication')"
+  pharmacy_stock.quantity:
+    read: "actor.has('view_pharmacy')"
+    write: "actor.has('manage_pharmacy_stock')"
+  pharmacy_stock.reorder_level:
+    read: "actor.has('view_pharmacy')"
+    write: "actor.has('manage_pharmacy_stock')"
+  pharmacy_stock_movements.quantity:
+    read: "actor.has('view_pharmacy')"
+    write: "actor.has('manage_pharmacy_stock')"
+  medication_administrations.medication_name:
+    read: "actor.has('view_medication') or actor.has('view_nursing')"
+    write: "actor.has('administer_medication')"
+  medication_administrations.dose:
+    read: "actor.has('view_medication') or actor.has('view_nursing')"
+    write: "actor.has('administer_medication')"
+  medication_administrations.status:
+    read: "actor.has('view_nursing') or actor.has('view_medication')"
+    write: "actor.has('administer_medication')"
+  medication_administrations.reason:
+    write: "actor.has('administer_medication')"
+  medication_administrations.notes:
+    write: "actor.has('administer_medication')"
+  medications.is_active:
+    write: "actor.has('manage_medication_stock')"
+  lab_test_types.is_active:
+    write: "actor.has('manage_data')"
+
+  # Vital signs and nursing
+  vital_observations.temperature:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.pulse:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.respiratory_rate:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.systolic:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.diastolic:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.spo2:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.weight:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.height:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.pain_score:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  vital_observations.gcs:
+    read: "actor.has('view_vitals') or actor.has('view_medical_records')"
+    write: "actor.has('record_vitals')"
+  nursing_orders.status:
+    read: "actor.has('view_nursing')"
+    write: "actor.has('order_nursing')"
+  nursing_order_logs.action:
+    read: "actor.has('view_nursing')"
+    write: "actor.has('log_nursing')"
+  nursing_order_logs.notes:
+    read: "actor.has('view_nursing')"
+    write: "actor.has('log_nursing')"
+
+  # Appointments and ownership-bearing clinical rows
+  appointments.status:
+    read: "actor.has('view_appointments')"
+    write: "actor.has('edit_appointment') and actor.has('view_medical_records')"
+  appointments.doctor_id:
+    read: "actor.has('view_appointments')"
+    write: "actor.has('edit_appointment') and actor.has('view_medical_records')"
+  appointments.department_id:
+    read: "actor.has('view_appointments')"
+    write: "actor.has('edit_appointment') and actor.has('view_medical_records')"
+  referrals.status:
+    read: "actor.has('view_referrals')"
+    write: "actor.has('create_referral')"
+
+  # Laboratory and radiology reporting
+  laboratory_tests.results:
+    read: "actor.has('view_lab_results') or actor.has('view_lab_tests')"
+    write: "actor.has('enter_lab_results')"
+  laboratory_tests.reference_ranges:
+    read: "actor.has('view_lab_results') or actor.has('view_lab_tests')"
+    write: "actor.has('enter_lab_results')"
+  laboratory_tests.status:
+    read: "actor.has('view_lab_results') or actor.has('view_lab_tests')"
+    write: "actor.has('enter_lab_results')"
+  radiology_orders.report:
+    read: "actor.has('view_radiology')"
+    write: "actor.has('report_radiology')"
+  radiology_orders.status:
+    read: "actor.has('view_radiology')"
+    # A performer may mark the exam performed; writing a report status still
+    # requires report_radiology.
+    write: "actor.has('report_radiology') or (actor.has('view_radiology') and data['status'] == 'performed')"
+  radiology_orders.reported_by:
+    read: "actor.has('view_radiology')"
+    write: "actor.has('report_radiology')"
+  radiology_exams.is_active:
+    write: "actor.has('manage_system')"
+
+  # Emergency triage, disposition and zones
+  encounters.triage_level:
+    read: "actor.has('view_medical_records') or actor.has('view_emergency')"
+    write: "actor.has('triage_emergency')"
+  encounters.triage_notes:
+    read: "actor.has('view_medical_records') or actor.has('view_emergency')"
+    write: "actor.has('triage_emergency')"
+  encounters.zone:
+    read: "actor.has('view_medical_records') or actor.has('view_emergency')"
+    write: "actor.has('manage_emergency_zone')"
+  encounters.vital_signs:
+    read: "actor.has('view_medical_records') or actor.has('view_vitals')"
+    write: "actor.has('triage_emergency') or actor.has('record_vitals')"
+  encounters.disposition:
+    read: "actor.has('view_medical_records') or actor.has('view_emergency')"
+    write: "actor.has('discharge_emergency')"
+  encounters.disposition_notes:
+    read: "actor.has('view_medical_records') or actor.has('view_emergency')"
+    write: "actor.has('discharge_emergency')"
+  result_views.viewed:
+    write: "actor.has('record_result')"
+  result_views.notification_sent:
+    write: "actor.has('record_result')"
+
+  # Ward, room, bed and clinic administration
+  beds.status:
+    read: "actor.has('view_patients')"
+    write: "actor.has('manage_beds')"
+  wards.is_active:
+    write: "actor.has('manage_wards')"
+  rooms.is_active:
+    write: "actor.has('manage_wards')"
+  clinics.is_active:
+    write: "actor.has('manage_system')"
+
+  # Forms, settings, workflow and widget payloads
+  form_submissions.status:
+    read: "actor.has('view_submissions') or actor.has('approve_submissions')"
+    write: "actor.has('approve_submissions')"
+  patient_profile_entries.severity:
+    read: "actor.has('view_medical_records')"
+    write: "actor.has('edit_medical_record')"
+  patient_profile_entries.status:
+    read: "actor.has('view_medical_records')"
+    write: "actor.has('edit_medical_record')"
+  service_catalog.unit_price:
+    read: "actor.has('view_billing')"
+    write: "actor.has('manage_system')"
+  charge_rules.requires_auth:
+    write: "actor.has('manage_claims')"
+  payers.is_active:
+    write: "actor.has('manage_claims')"
+  system_settings.value:
+    write: "actor.has('manage_system')"
+  modules.is_active:
+    write: "actor.has('manage_system')"
+  menu_items.permissions:
+    write: "actor.has('manage_system')"
+  quick_actions.permissions:
+    write: "actor.has('manage_system')"
+  catalogs.is_active:
+    write: "actor.has('manage_system')"
+  catalog_items.is_active:
+    write: "actor.has('manage_system')"
+  meta_tables.is_active:
+    write: "actor.has('manage_data') and actor.has('manage_system')"
+  file_uploads.file_path:
+    write: "actor.has('manage_system')"
+  drawing_annotations.annotation_svg:
+    write: "actor.has('submit_forms') or actor.has('manage_forms')"
+  qrokflow_widgets.html_template:
+    write: "actor.has('manage_workflows')"
+  qrokflow_widgets.css:
+    write: "actor.has('manage_workflows')"
+  qrokflow_widgets.js:
+    write: "actor.has('manage_workflows')"
+  qrokflow_pages.definition:
+    write: "actor.has('manage_workflows')"
+  workflow_definitions.definition:
+    write: "actor.has('manage_workflows')"

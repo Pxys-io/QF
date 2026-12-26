@@ -1,0 +1,74 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<form method="post" action="{{ url_for('builder.table_save', slug=project.slug, pack=pack, table=table or 'new') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="original" value="{{ table }}">
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span class="fw-semibold">{{ 'Edit table' if table else 'New table' }}</span>
+      <div class="d-flex gap-2">
+        <input class="form-control form-control-sm" name="table" value="{{ table }}" placeholder="table_name" required>
+        <input class="form-control form-control-sm" name="pack" value="{{ pack }}" placeholder="pack" style="width:120px">
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="row g-2 mb-2">
+        <div class="col-md-4"><label class="form-label">Description</label><input class="form-control" name="description" value="{{ spec.get('description', '') }}"></div>
+        <div class="col-md-8 d-flex align-items-end justify-content-end"><button type="button" class="btn btn-sm btn-outline-primary" id="add-column"><i class="fas fa-plus me-1"></i>Column</button></div>
+      </div>
+      <div class="table-responsive"><table class="table table-sm align-middle" id="columns-table">
+        <thead><tr><th>Name</th><th>Type</th><th>PK</th><th>Auto</th><th>Nullable</th><th>Unique</th><th>Index</th><th>Default</th><th>Server default</th><th></th></tr></thead>
+        <tbody>
+        {% for name, col in (spec.get('columns') or {}).items() %}
+          <tr>
+            <td><input class="form-control form-control-sm" name="col_name[]" value="{{ name }}" required></td>
+            <td><select class="form-select form-select-sm" name="col_type[]">{% for t in column_types %}<option value="{{ t }}" {{ 'selected' if col.get('type') == t }}>{{ t }}</option>{% endfor %}</select></td>
+            <td class="text-center"><input class="form-check-input" type="checkbox" name="col_pk[]" value="1" {{ 'checked' if col.get('primary_key') }}></td>
+            <td class="text-center"><input class="form-check-input" type="checkbox" name="col_auto[]" value="1" {{ 'checked' if col.get('autoincrement') }}></td>
+            <td class="text-center"><input class="form-check-input" type="checkbox" name="col_nullable[]" value="1" {{ 'checked' if col.get('nullable', True) }}></td>
+            <td class="text-center"><input class="form-check-input" type="checkbox" name="col_unique[]" value="1" {{ 'checked' if col.get('unique') }}></td>
+            <td class="text-center"><input class="form-check-input" type="checkbox" name="col_index[]" value="1" {{ 'checked' if col.get('index') }}></td>
+            <td><input class="form-control form-control-sm" name="col_default[]" value="{{ col.get('default','') if col.get('default') is not none else '' }}"></td>
+            <td><input class="form-control form-control-sm" name="col_server_default[]" value="{{ col.get('server_default','') }}"></td>
+            <td><button type="button" class="btn btn-sm btn-link text-danger remove-column"><i class="fas fa-trash"></i></button></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <div class="form-text">Types: {{ column_types|join(', ') }}. Defaults support booleans, numbers, <code>current_timestamp</code> and strings.</div>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-4"><div class="card h-100"><div class="card-header fw-semibold">Indexes</div><div class="card-body"><textarea class="form-control font-monospace" name="indexes" rows="8">{{ indexes_text }}</textarea></div></div></div>
+    <div class="col-lg-4"><div class="card h-100"><div class="card-header fw-semibold">Foreign keys</div><div class="card-body"><textarea class="form-control font-monospace" name="foreign_keys" rows="8">{{ fks_text }}</textarea></div></div></div>
+    <div class="col-lg-4"><div class="card h-100"><div class="card-header fw-semibold">Unique constraints</div><div class="card-body"><textarea class="form-control font-monospace" name="unique_constraints" rows="8">{{ unique_text }}</textarea></div></div></div>
+  </div>
+  <div class="mt-3 d-flex gap-2">
+    <button class="btn btn-primary"><i class="fas fa-save me-1"></i>Save table</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('builder.schema', slug=project.slug) }}">Cancel</a>
+  </div>
+</form>
+<template id="column-row">
+  <tr>
+    <td><input class="form-control form-control-sm" name="col_name[]" required></td>
+    <td><select class="form-select form-select-sm" name="col_type[]">{% for t in column_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></td>
+    <td class="text-center"><input class="form-check-input" type="checkbox" name="col_pk[]" value="1"></td>
+    <td class="text-center"><input class="form-check-input" type="checkbox" name="col_auto[]" value="1"></td>
+    <td class="text-center"><input class="form-check-input" type="checkbox" name="col_nullable[]" value="1" checked></td>
+    <td class="text-center"><input class="form-check-input" type="checkbox" name="col_unique[]" value="1"></td>
+    <td class="text-center"><input class="form-check-input" type="checkbox" name="col_index[]" value="1"></td>
+    <td><input class="form-control form-control-sm" name="col_default[]"></td>
+    <td><input class="form-control form-control-sm" name="col_server_default[]"></td>
+    <td><button type="button" class="btn btn-sm btn-link text-danger remove-column"><i class="fas fa-trash"></i></button></td>
+  </tr>
+</template>
+<script>
+document.getElementById('add-column').addEventListener('click', function(){
+  document.querySelector('#columns-table tbody').appendChild(document.getElementById('column-row').content.cloneNode(true));
+});
+document.addEventListener('click', function(e){
+  const btn = e.target.closest('.remove-column');
+  if (btn) btn.closest('tr').remove();
+});
+</script>
+{% endblock %}

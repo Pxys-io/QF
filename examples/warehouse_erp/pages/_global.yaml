@@ -1,0 +1,477 @@
+version: 1
+description: Warehouse ERP global queries and commands (pure QF)
+
+queries:
+
+  warehouse.dashboard:
+    permission: view_dashboard
+    summary:
+      items: {model: Items, where: {is_active: true}}
+      stock_lines: {model: StockLevels}
+      stock_units: {model: StockLevels, sum: quantity}
+      purchase_orders: {model: PurchaseOrders}
+      sales_orders: {model: SalesOrders}
+      shipments: {model: Shipments}
+
+  warehouse.categories:
+    permission: view_dashboard
+    model: ItemCategories
+    rows: {id: id, name: name, code: code}
+    filters:
+      - {param: q, field: name, op: ilike}
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.items:
+    permission: view_dashboard
+    model: Items
+    rows:
+      id: id
+      sku: sku
+      name: name
+      uom: uom
+      unit_cost: {field: unit_cost, format: money}
+      sale_price: {field: sale_price, format: money}
+      reorder_level: reorder_level
+      active: {field: is_active, format: bool}
+    lookups:
+      category:
+        model: ItemCategories
+        match: {id: category_id}
+        fields: {name: category_name}
+    filters:
+      - {param: q, field: sku, op: ilike}
+      - {param: category_id, field: category_id, op: eq, skip: ['', 0, all]}
+    search: [sku, name]
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.item:
+    permission: view_dashboard
+    single:
+      model: Items
+      lookup: {param: item_id, field: id}
+
+  warehouse.item_options:
+    permission: view_dashboard
+    model: Items
+    rows: {id: id, name: {expr: "record.sku + ' — ' + record.name"}}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.warehouses:
+    permission: view_dashboard
+    model: Warehouses
+    rows: {id: id, code: code, name: name, city: city, country: country, active: {field: is_active, format: bool}}
+    search: [code, name, city]
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.warehouse_options:
+    permission: view_dashboard
+    model: Warehouses
+    rows: {id: id, name: name}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.locations:
+    permission: view_dashboard
+    model: Locations
+    rows: {id: id, code: code, name: name, zone: zone, aisle: aisle, bin: bin}
+    filters:
+      - {param: warehouse_id, field: warehouse_id, op: eq}
+    search: [code, name, zone]
+    order: [{field: code}]
+    paginate: false
+
+  warehouse.location_options:
+    permission: view_dashboard
+    model: Locations
+    rows: {id: id, name: {expr: "record.code + ' — ' + record.name"}}
+    filters:
+      - {field: is_active, op: eq, value: true}
+      - {param: warehouse_id, field: warehouse_id, op: eq, skip: ['', 0]}
+    order: [{field: code}]
+    paginate: false
+
+  warehouse.suppliers:
+    permission: view_dashboard
+    model: Suppliers
+    rows: {id: id, code: code, name: name, contact_name: contact_name, email: email, phone: phone}
+    search: [code, name, contact_name]
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.supplier_options:
+    permission: view_dashboard
+    model: Suppliers
+    rows: {id: id, name: name}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.customers:
+    permission: view_dashboard
+    model: Customers
+    rows: {id: id, code: code, name: name, email: email, phone: phone}
+    search: [code, name, email]
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.customer_options:
+    permission: view_dashboard
+    model: Customers
+    rows: {id: id, name: name}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  warehouse.stock:
+    permission: view_dashboard
+    model: StockLevels
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      quantity: quantity
+      reserved_quantity: reserved_quantity
+      updated_at: {field: updated_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {name: item_name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {name: location_name}
+    order: [{field: updated_at, dir: desc}]
+    paginate: false
+
+  warehouse.purchase_orders:
+    permission: view_dashboard
+    model: PurchaseOrders
+    rows:
+      id: id
+      po_number: po_number
+      supplier_id: supplier_id
+      warehouse_id: warehouse_id
+      item_id: item_id
+      quantity: quantity
+      unit_cost: {field: unit_cost, format: money}
+      total_amount: {field: total_amount, format: money}
+      status: status
+      order_date: {field: order_date, format: date}
+    lookups:
+      supplier:
+        model: Suppliers
+        match: {id: supplier_id}
+        fields: {name: supplier_name}
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {name: item_name, sku: sku}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.sales_orders:
+    permission: view_dashboard
+    model: SalesOrders
+    rows:
+      id: id
+      so_number: so_number
+      customer_id: customer_id
+      warehouse_id: warehouse_id
+      item_id: item_id
+      quantity: quantity
+      unit_price: {field: unit_price, format: money}
+      total_amount: {field: total_amount, format: money}
+      status: status
+      order_date: {field: order_date, format: date}
+    lookups:
+      customer:
+        model: Customers
+        match: {id: customer_id}
+        fields: {name: customer_name}
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {name: item_name, sku: sku}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.shipments:
+    permission: view_dashboard
+    model: Shipments
+    rows:
+      id: id
+      shipment_number: shipment_number
+      sales_order_id: sales_order_id
+      warehouse_id: warehouse_id
+      status: status
+      ship_date: {field: ship_date, format: date}
+      carrier: carrier
+      tracking_number: tracking_number
+    lookups:
+      order:
+        model: SalesOrders
+        match: {id: sales_order_id}
+        fields: {so_number: so_number}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.sales_order_options:
+    permission: view_dashboard
+    model: SalesOrders
+    rows:
+      id: id
+      label: {expr: "record.so_number + ' — ' + str(record.total_amount or 0)"}
+    order: [{field: so_number, dir: desc}]
+    paginate: false
+
+  warehouse.shipment:
+    permission: view_dashboard
+    single:
+      model: Shipments
+      lookup: {param: shipment_id, field: id}
+
+commands:
+
+  warehouse.item.create:
+    model: Items
+    permission: manage_data
+    required: [sku, name]
+    law: warehouse_item_ok
+    law_args:
+      - {type: u32, value: {expr: "len(str(data.get('sku') or '').strip())"}}
+      - {type: u32, value: {expr: "len(str(data.get('name') or '').strip())"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('unit_cost') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('sale_price') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('reorder_level') or 0) * 100))"}}
+    law_message: An item needs a SKU, a name and valid prices within the allowed limits.
+    fields:
+      sku: {field: sku, transform: strip}
+      name: {field: name, transform: strip}
+      category_id: {field: category_id, transform: int_or_none}
+      uom: {field: uom}
+      unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+      sale_price: {expr: "float(data.get('sale_price') or 0)"}
+      reorder_level: {expr: "float(data.get('reorder_level') or 0)"}
+      is_active: {field: is_active, transform: bool}
+    result: {item_id: row.id}
+
+  warehouse.item.update:
+    model: Items
+    operation: update
+    lookup: {param: item_id, field: id}
+    permission: manage_data
+    required: [sku, name]
+    law: warehouse_item_ok
+    law_args:
+      - {type: u32, value: {expr: "len(str(data.get('sku') or '').strip())"}}
+      - {type: u32, value: {expr: "len(str(data.get('name') or '').strip())"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('unit_cost') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('sale_price') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('reorder_level') or 0) * 100))"}}
+    law_message: An item needs a SKU, a name and valid prices within the allowed limits.
+    fields:
+      sku: {field: sku, transform: strip}
+      name: {field: name, transform: strip}
+      category_id: {field: category_id, transform: int_or_none}
+      uom: {field: uom}
+      unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+      sale_price: {expr: "float(data.get('sale_price') or 0)"}
+      reorder_level: {expr: "float(data.get('reorder_level') or 0)"}
+      is_active: {field: is_active, transform: bool}
+
+  warehouse.create:
+    model: Warehouses
+    permission: manage_data
+    required: [code, name]
+    law: warehouse_ok
+    law_args:
+      - {type: u32, value: {expr: "len(str(data.get('code') or '').strip())"}}
+      - {type: u32, value: {expr: "len(str(data.get('name') or '').strip())"}}
+    law_message: A warehouse needs a code and a name.
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      address: {field: address}
+      city: {field: city}
+      country: {field: country}
+      is_active: {field: is_active, transform: bool}
+    result: {warehouse_id: row.id}
+
+  warehouse.location.create:
+    model: Locations
+    permission: manage_data
+    required: [warehouse_id, code, name]
+    law: warehouse_location_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('warehouse_id') or 0)"}}
+      - {type: u32, value: {expr: "len(str(data.get('code') or '').strip())"}}
+      - {type: u32, value: {expr: "len(str(data.get('name') or '').strip())"}}
+    law_message: A location needs a warehouse, a code and a name.
+    fields:
+      warehouse_id: {field: warehouse_id, transform: int}
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      zone: {field: zone}
+      aisle: {field: aisle}
+      bin: {field: bin}
+      is_active: {field: is_active, transform: bool}
+
+  warehouse.supplier.create:
+    model: Suppliers
+    permission: manage_data
+    required: [code, name]
+    law: warehouse_partner_ok
+    law_args:
+      - {type: u32, value: {expr: "len(str(data.get('code') or '').strip())"}}
+      - {type: u32, value: {expr: "len(str(data.get('name') or '').strip())"}}
+    law_message: A supplier needs a code and a name.
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      contact_name: {field: contact_name}
+      email: {field: email}
+      phone: {field: phone}
+      address: {field: address}
+      is_active: {field: is_active, transform: bool}
+
+  warehouse.customer.create:
+    model: Customers
+    permission: manage_data
+    required: [code, name]
+    law: warehouse_partner_ok
+    law_args:
+      - {type: u32, value: {expr: "len(str(data.get('code') or '').strip())"}}
+      - {type: u32, value: {expr: "len(str(data.get('name') or '').strip())"}}
+    law_message: A customer needs a code and a name.
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      email: {field: email}
+      phone: {field: phone}
+      address: {field: address}
+      is_active: {field: is_active, transform: bool}
+
+  warehouse.stock.adjust:
+    model: StockLevels
+    permission: manage_data
+    operation: create
+    upsert: true
+    upsert_key: [item_id, location_id]
+    required: [item_id, location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: {expr: "{'receipt': 0, 'receive': 0, 'issue': 1, 'dispense': 1, 'adjust': 2, 'adjustment': 2, 'transfer': 3}.get(str(data.get('movement_type') or '').strip().lower(), 4)"}}
+    law_message: Stock quantity must be positive and the movement type must be receipt, issue, adjustment or transfer.
+    fields:
+      item_id: {field: item_id, transform: int}
+      location_id: {field: location_id, transform: int}
+      quantity: {expr: "float(data.get('quantity') or 0)"}
+    children:
+      - model: StockMovements
+        fields:
+          item_id: {field: item_id, transform: int}
+          location_id: {field: location_id, transform: int}
+          movement_type: {field: movement_type}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          reference: {field: reference}
+          notes: {field: notes}
+    result: {stock_id: row.id}
+
+  warehouse.purchase_order.create:
+    model: PurchaseOrders
+    permission: manage_data
+    required: [po_number, supplier_id, warehouse_id, item_id, quantity]
+    law: purchase_order_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('supplier_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('warehouse_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(float(data.get('quantity') or 0))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('unit_cost') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * float(data.get('unit_cost') or 0) * 100))"}}
+    law_message: A purchase order needs a supplier, warehouse and item, quantity 1-40000, and a total equal to quantity × unit cost.
+    fields:
+      po_number: {field: po_number, transform: strip}
+      supplier_id: {field: supplier_id, transform: int}
+      warehouse_id: {field: warehouse_id, transform: int}
+      item_id: {field: item_id, transform: int}
+      quantity: {expr: "float(data.get('quantity') or 0)"}
+      unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+      total_amount: {expr: "float(data.get('quantity') or 0) * float(data.get('unit_cost') or 0)"}
+      status: {value: draft}
+      order_date: {field: order_date, transform: date}
+      expected_date: {field: expected_date, transform: date}
+      notes: {field: notes}
+    result: {po_id: row.id}
+
+  warehouse.sales_order.create:
+    model: SalesOrders
+    permission: manage_data
+    required: [so_number, customer_id, warehouse_id, item_id, quantity]
+    law: sales_order_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('customer_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('warehouse_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(float(data.get('quantity') or 0))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('unit_price') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * float(data.get('unit_price') or 0) * 100))"}}
+    law_message: A sales order needs a customer, warehouse and item, quantity 1-40000, and a total equal to quantity × unit price.
+    fields:
+      so_number: {field: so_number, transform: strip}
+      customer_id: {field: customer_id, transform: int}
+      warehouse_id: {field: warehouse_id, transform: int}
+      item_id: {field: item_id, transform: int}
+      quantity: {expr: "float(data.get('quantity') or 0)"}
+      unit_price: {expr: "float(data.get('unit_price') or 0)"}
+      total_amount: {expr: "float(data.get('quantity') or 0) * float(data.get('unit_price') or 0)"}
+      status: {value: draft}
+      order_date: {field: order_date, transform: date}
+      notes: {field: notes}
+    result: {so_id: row.id}
+
+  warehouse.shipment.create:
+    model: Shipments
+    permission: manage_data
+    required: [shipment_number, sales_order_id, warehouse_id]
+    law: shipment_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('sales_order_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('warehouse_id') or 0)"}}
+      - {type: u32, value: {expr: "{'pending': 0, 'picked': 0, 'shipped': 1, 'delivered': 2, 'cancelled': 3}.get(str(data.get('status') or 'pending').strip().lower(), 4)"}}
+    law_message: A shipment needs a sales order, a warehouse and a valid shipment status.
+    fields:
+      shipment_number: {field: shipment_number, transform: strip}
+      sales_order_id: {field: sales_order_id, transform: int}
+      warehouse_id: {field: warehouse_id, transform: int}
+      status: {value: pending}
+      ship_date: {field: ship_date, transform: date}
+      carrier: {field: carrier}
+      tracking_number: {field: tracking_number}
+    result: {shipment_id: row.id}
+
+  warehouse.shipment.status:
+    model: Shipments
+    operation: update
+    lookup: {param: shipment_id, field: id}
+    permission: manage_data
+    required: [shipment_id]
+    law: shipment_ok
+    law_args:
+      - {type: u32, value: {source: {model: Shipments, match: {id: {param: shipment_id}}, field: sales_order_id}, default: 0}}
+      - {type: u32, value: {source: {model: Shipments, match: {id: {param: shipment_id}}, field: warehouse_id}, default: 0}}
+      - {type: u32, value: {expr: "{'pending': 0, 'picked': 0, 'shipped': 1, 'delivered': 2, 'cancelled': 3}.get(str(data.get('status') or 'pending').strip().lower(), 4)"}}
+    law_message: This shipment needs a valid sales order, warehouse and shipment status.
+    fields:
+      status: {field: status}
+      ship_date: {field: ship_date, transform: date}
+      carrier: {field: carrier}
+      tracking_number: {field: tracking_number}

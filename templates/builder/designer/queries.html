@@ -1,0 +1,169 @@
+{% import 'builder/designer/_macros.html' as ui %}
+{% set studio = url_for('builder.page_designer', slug=project.slug, filename=filename, section='queries') %}
+{% set c = current or {} %}
+{% set mode = query_mode or 'rows' %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="text-muted small">Queries are QF language specs. Every mode is available; advanced keys live in the full YAML box.</div>
+  <a class="btn btn-primary" href="{{ studio }}&new=1"><i class="fas fa-plus me-1"></i>New query</a>
+</div>
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Key</th><th>Mode</th><th>Model / service</th><th>Permission</th><th>Shape</th><th></th></tr></thead>
+      <tbody>
+      {% for key, query in queries.items() %}
+      {% set qmode = query_modes_map.get(key, 'rows') %}
+      <tr>
+        <td><code>{{ key }}</code></td>
+        <td><span class="badge text-bg-primary">{{ qmode }}</span></td>
+        <td><code>{{ query.get('model') or query.get('service') or '—' }}</code></td>
+        <td>{% if query.get('permission') %}<span class="badge text-bg-warning-subtle text-warning-emphasis">{{ query.permission }}</span>{% else %}—{% endif %}</td>
+        <td class="small">{{ (query.get('rows') or {})|length }} rows · {{ (query.get('filters') or [])|length }} filters{% if query.get('search') %} · search{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&edit={{ key|urlencode }}">Edit</a>
+          {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='query'), {'key': key}) }}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="text-muted p-3">No queries yet. Views, forms and exports reference queries by key.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if edit_key or request.args.get('new') %}
+<div class="card">
+  <div class="card-header fw-semibold">{{ 'Edit query' if edit_key else 'New query' }}</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='query') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="original" value="{{ edit_key }}">
+      <div class="row g-2">
+        <div class="col-md-4"><label class="form-label">Key</label><input class="form-control font-monospace" name="key" value="{{ edit_key }}" required placeholder="items.list"></div>
+        <div class="col-md-2"><label class="form-label">Mode</label><select class="form-select" name="mode">{% for item in query_modes %}<option value="{{ item }}" {{ 'selected' if mode == item }}>{{ item }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">Model</label><input class="form-control" name="model" value="{{ c.get('model', '') }}" placeholder="Items"></div>
+        <div class="col-md-3"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ c.get('permission', '') }}" placeholder="view_items"></div>
+        <div class="col-md-3"><label class="form-label">Service</label><input class="form-control" name="service" value="{{ c.get('service', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Service name</label><input class="form-control" name="service_name" value="{{ c.get('service_name', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Limit</label><input class="form-control" type="number" name="limit" value="{{ c.get('limit', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Paginate</label><select class="form-select" name="paginate"><option value="">default</option><option value="yes" {{ 'selected' if c.get('paginate') is sameas true }}>yes</option><option value="no" {{ 'selected' if c.get('paginate') is sameas false }}>no</option></select></div>
+        <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="rows_only" id="q-rows" {{ 'checked' if c.get('rows_only') }}><label class="form-check-label" for="q-rows">Rows only</label></div></div>
+        <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="distinct" id="q-distinct" {{ 'checked' if c.get('distinct') }}><label class="form-check-label" for="q-distinct">Distinct</label></div></div>
+        <div class="col-md-3"><label class="form-label">Search fields (CSV)</label><input class="form-control" name="search" value="{{ (c.get('search') or [])|join(', ') }}"></div>
+        <div class="col-md-3"><label class="form-label">Search param</label><input class="form-control" name="search_param" value="{{ c.get('search_param', '') }}"></div>
+      </div>
+
+      <h6 class="mt-4">Rows mapping</h6>
+      <div class="form-text mb-1">Output key → model field, with optional format, or an <code>expr</code> expression.</div>
+      <div class="table-responsive"><table class="table table-sm align-middle" id="rows-table">
+        <thead><tr><th>Output key</th><th>Source</th><th>Kind</th><th>Format</th><th></th></tr></thead>
+        <tbody>
+        {% for key, source in (c.get('rows') or {}).items() %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="row_key[]" value="{{ key }}"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="row_source[]" value="{{ source if source is string else (source.get('field') or source.get('expr') or source|tojson) if source is mapping else source|tojson }}"></td>
+          <td><select class="form-select form-select-sm" name="row_mode[]"><option value="field" {{ 'selected' if source is string or (source is mapping and source.get('field')) }}>field</option><option value="expr" {{ 'selected' if source is mapping and source.get('expr') }}>expr</option></select></td>
+          <td><input class="form-control form-control-sm" name="row_format[]" value="{{ source.get('format', '') if source is mapping else '' }}"></td>
+          <td><button type="button" class="btn btn-sm btn-link text-danger remove-row"><i class="fas fa-trash"></i></button></td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="row_key[]" placeholder="name"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="row_source[]" placeholder="record.first_name or name"></td>
+          <td><select class="form-select form-select-sm" name="row_mode[]"><option value="field">field</option><option value="expr">expr</option></select></td>
+          <td><input class="form-control form-control-sm" name="row_format[]"></td>
+          <td><button type="button" class="btn btn-sm btn-link text-danger remove-row"><i class="fas fa-trash"></i></button></td>
+        </tr>
+        </tbody>
+      </table></div>
+      <template id="row-template"><tr>
+        <td><input class="form-control form-control-sm" name="row_key[]"></td>
+        <td><input class="form-control form-control-sm font-monospace" name="row_source[]"></td>
+        <td><select class="form-select form-select-sm" name="row_mode[]"><option value="field">field</option><option value="expr">expr</option></select></td>
+        <td><input class="form-control form-control-sm" name="row_format[]"></td>
+        <td><button type="button" class="btn btn-sm btn-link text-danger remove-row"><i class="fas fa-trash"></i></button></td>
+      </tr></template>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="add-row"><i class="fas fa-plus me-1"></i>Row</button>
+
+      <h6 class="mt-4">Filters</h6>
+      <div class="form-text mb-1">Filter ops: {% for op in filter_ops %}<code>{{ op }}</code>{{ ', ' if not loop.last }}{% endfor %}. Use <code>param</code> for URL parameters, <code>value</code> for constants.</div>
+      <div class="table-responsive"><table class="table table-sm align-middle" id="filters-table">
+        <thead><tr><th>Field</th><th>Op</th><th>Param</th><th>Value</th><th>Default</th><th>Skip</th><th>Context</th><th></th></tr></thead>
+        <tbody>
+        {% for item in c.get('filters') or [] %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="filter_field[]" value="{{ item.get('field', '') }}"></td>
+          <td><select class="form-select form-select-sm" name="filter_op[]">{% for op in filter_ops %}<option value="{{ op }}" {{ 'selected' if item.get('op', 'eq') == op }}>{{ op }}</option>{% endfor %}</select></td>
+          <td><input class="form-control form-control-sm" name="filter_param[]" value="{{ item.get('param', '') }}"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="filter_value[]" value="{{ item.get('value')|tojson if item.get('value') is not none else '' }}"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="filter_default[]" value="{{ item.get('default')|tojson if item.get('default') is not none else '' }}"></td>
+          <td><input class="form-control form-control-sm" name="filter_skip[]" value="{{ (item.get('skip') or [])|join(', ') }}"></td>
+          <td><input class="form-control form-control-sm" name="filter_context[]" value="{{ item.get('context', '') }}"></td>
+          <td><button type="button" class="btn btn-sm btn-link text-danger remove-filter"><i class="fas fa-trash"></i></button></td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="filter_field[]" placeholder="field"></td>
+          <td><select class="form-select form-select-sm" name="filter_op[]">{% for op in filter_ops %}<option value="{{ op }}">{{ op }}</option>{% endfor %}</select></td>
+          <td><input class="form-control form-control-sm" name="filter_param[]"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="filter_value[]"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="filter_default[]"></td>
+          <td><input class="form-control form-control-sm" name="filter_skip[]"></td>
+          <td><input class="form-control form-control-sm" name="filter_context[]"></td>
+          <td><button type="button" class="btn btn-sm btn-link text-danger remove-filter"><i class="fas fa-trash"></i></button></td>
+        </tr>
+        </tbody>
+      </table></div>
+      <template id="filter-template"><tr>
+        <td><input class="form-control form-control-sm" name="filter_field[]"></td>
+        <td><select class="form-select form-select-sm" name="filter_op[]">{% for op in filter_ops %}<option value="{{ op }}">{{ op }}</option>{% endfor %}</select></td>
+        <td><input class="form-control form-control-sm" name="filter_param[]"></td>
+        <td><input class="form-control form-control-sm font-monospace" name="filter_value[]"></td>
+        <td><input class="form-control form-control-sm font-monospace" name="filter_default[]"></td>
+        <td><input class="form-control form-control-sm" name="filter_skip[]"></td>
+        <td><input class="form-control form-control-sm" name="filter_context[]"></td>
+        <td><button type="button" class="btn btn-sm btn-link text-danger remove-filter"><i class="fas fa-trash"></i></button></td>
+      </tr></template>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="add-filter"><i class="fas fa-plus me-1"></i>Filter</button>
+
+      <h6 class="mt-4">Order</h6>
+      <div class="table-responsive"><table class="table table-sm align-middle" id="order-table">
+        <thead><tr><th>Field</th><th>Direction</th><th></th></tr></thead>
+        <tbody>
+        {% for item in c.get('order') or [] %}
+        <tr><td><input class="form-control form-control-sm" name="order_field[]" value="{{ item.get('field', '') }}"></td><td><select class="form-select form-select-sm" name="order_dir[]"><option value="asc" {{ 'selected' if item.get('dir', 'asc') == 'asc' }}>asc</option><option value="desc" {{ 'selected' if item.get('dir') == 'desc' }}>desc</option></select></td><td><button type="button" class="btn btn-sm btn-link text-danger remove-order"><i class="fas fa-trash"></i></button></td></tr>
+        {% endfor %}
+        <tr><td><input class="form-control form-control-sm" name="order_field[]"></td><td><select class="form-select form-select-sm" name="order_dir[]"><option value="asc">asc</option><option value="desc">desc</option></select></td><td><button type="button" class="btn btn-sm btn-link text-danger remove-order"><i class="fas fa-trash"></i></button></td></tr>
+        </tbody>
+      </table></div>
+      <template id="order-template"><tr><td><input class="form-control form-control-sm" name="order_field[]"></td><td><select class="form-select form-select-sm" name="order_dir[]"><option value="asc">asc</option><option value="desc">desc</option></select></td><td><button type="button" class="btn btn-sm btn-link text-danger remove-order"><i class="fas fa-trash"></i></button></td></tr></template>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="add-order"><i class="fas fa-plus me-1"></i>Order</button>
+
+      <div class="mt-4">
+        <label class="form-label">Mode block YAML <span class="text-muted small">({{ mode }})</span></label>
+        <textarea class="form-control font-monospace" name="mode_yaml" rows="8" placeholder="summary:&#10;  total: {model: Items}">{{ c.get(mode)|tojson(indent=2) if c.get(mode) is not none and mode != 'rows' and mode != 'service' else '' }}</textarea>
+        <div class="form-text">For <code>summary</code>, <code>series</code>, <code>board</code>, <code>aggregate</code>, <code>union</code>, <code>expand</code>, <code>context</code>, <code>constant</code>, <code>compose</code>, <code>switch</code> and <code>single</code>. The YAML is the value of that mode key.</div>
+      </div>
+      {{ ui.yaml_mode(current_yaml, 18) }}
+      {{ ui.extra_yaml('Additional query keys (lookups, counts, relations, computed, chips ...)') }}
+      {{ ui.save_cancel(studio) }}
+    </form>
+  </div>
+</div>
+<script>
+(() => {
+  const add = (button, template, table, removeClass) => {
+    const node = document.getElementById(template);
+    document.getElementById(button).addEventListener('click', () => {
+      document.querySelector('#' + table + ' tbody').appendChild(node.content.cloneNode(true));
+    });
+    document.addEventListener('click', (event) => {
+      const target = event.target.closest('.' + removeClass);
+      if (target) target.closest('tr').remove();
+    });
+  };
+  add('add-row', 'row-template', 'rows-table', 'remove-row');
+  add('add-filter', 'filter-template', 'filters-table', 'remove-filter');
+  add('add-order', 'order-template', 'order-table', 'remove-order');
+})();
+</script>
+{% endif %}

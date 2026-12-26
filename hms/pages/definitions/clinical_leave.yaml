@@ -1,0 +1,88 @@
+key: clinical.leave
+version: 1
+status: published
+name: Doctor leave
+description: Qrokflow doctor availability blocks and leave register.
+page:
+  title: Doctor leave
+  actions:
+    - {type: link, label: Block availability, icon: 'fas fa-user-clock', page: clinical.leave, tab: new, variant: primary, all_permissions: [edit_appointment, view_medical_records]}
+  tabs:
+    - key: list
+      label: Leave register
+      icon: fas fa-user-clock
+      view: leave.list
+      all_permissions: [edit_appointment, view_medical_records]
+      default: true
+    - key: new
+      label: Block time
+      icon: fas fa-user-clock
+      view: leave.new
+      all_permissions: [edit_appointment, view_medical_records]
+views:
+  leave.list:
+    type: list
+    query: leave.list
+    columns:
+      - {key: doctor, label: Clinician}
+      - {key: date, label: Starts}
+      - {key: duration, label: Minutes}
+      - {key: reason, label: Reason}
+    empty: No availability blocks.
+  leave.new:
+    type: form
+    action: leave.create
+    submit: Block availability
+    fields:
+      - {key: doctor_id, label: Clinician, type: select, required: true, col: 6, section: Leave, icon: 'fas fa-user-clock', options_query: clinical.doctors, options_value: id, options_label: name, edit_permission: {all: [edit_appointment, view_medical_records]}, required_permission: {all: [edit_appointment, view_medical_records]}}
+      - {key: date, label: Date, type: date, required: true, col: 3, section: Leave, icon: 'fas fa-user-clock', edit_permission: {all: [edit_appointment, view_medical_records]}, required_permission: {all: [edit_appointment, view_medical_records]}}
+      - {key: start_time, label: Start time, type: text, required: true, col: 3, section: Leave, icon: 'fas fa-user-clock', placeholder: '14:00', edit_permission: {all: [edit_appointment, view_medical_records]}, required_permission: {all: [edit_appointment, view_medical_records]}}
+      - {key: duration_minutes, label: Duration (minutes), type: number, col: 3, value: 60, section: Leave, icon: 'fas fa-user-clock', edit_permission: {all: [edit_appointment, view_medical_records]}}
+      - {key: reason, label: Reason, type: textarea, rows: 2, col: 12, section: Leave, icon: 'fas fa-user-clock', edit_permission: {all: [edit_appointment, view_medical_records]}}
+actions:
+  leave.create:
+    command: leave.create
+    all_permissions: [edit_appointment, view_medical_records]
+    required: [doctor_id, date, start_time]
+    message: Doctor availability blocked.
+    redirect: {page: clinical.leave}
+
+commands:
+  leave.create:
+    model: Appointment
+    operation: create
+    all_permissions: [edit_appointment, view_medical_records]
+    related:
+      doctor: {model: User, param: doctor_id}
+    fields:
+      doctor_id: {expr: "doctor.id"}
+      department_id: {expr: "doctor.department_id"}
+      appointment_date: {expr: "datetime(data.get('date'), data.get('start_time'), 'Leave')"}
+      duration_minutes: {expr: "int(data.get('duration_minutes') or 60)"}
+      status: {value: blocked}
+      appointment_type: {value: leave}
+      notes: {expr: "data.get('reason') or 'Doctor unavailable'"}
+    required: [doctor_id, date, start_time]
+    validate:
+      - {expr: "doctor is not None", message: Doctor not found.}
+    result: {doctor_id: {expr: "doctor.id"}}
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  leave.list:
+    all_permissions: [edit_appointment, view_medical_records]
+    model: Appointment
+    rows:
+      id: id
+      doctor:
+        expr: "(('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name) if record.doctor else '—')"
+      date: {field: appointment_date, format: datetime}
+      duration: duration_minutes
+      reason: notes
+    filters:
+      - {field: status, op: eq, value: blocked}
+    order: [{field: appointment_date, dir: desc}]
+    paginate: false
+    limit: 50

@@ -1,0 +1,34 @@
+{% macro yaml_mode(current_yaml, rows=14) %}
+<div class="mt-3 border rounded p-2 bg-body-tertiary">
+  <div class="form-check">
+    <input class="form-check-input" type="checkbox" name="yaml_mode" value="1" id="yaml-mode-{{ range(1, 99999)|random }}">
+    <label class="form-check-label small fw-semibold">Edit this element as full YAML (authoritative)</label>
+  </div>
+  <div class="form-text mb-1">When checked, the YAML below replaces the structured fields. This is the exact QF language element.</div>
+  <textarea class="form-control font-monospace" name="spec_yaml" rows="{{ rows }}">{{ current_yaml }}</textarea>
+</div>
+{% endmacro %}
+
+{% macro extra_yaml(label='Additional keys (advanced YAML)') %}
+<div class="mt-3">
+  <label class="form-label small text-muted">{{ label }}</label>
+  <textarea class="form-control font-monospace" name="extra_yaml" rows="4" placeholder="# extra keys merged into the element, e.g.&#10;# row_actions: []&#10;# details: {summary: []}"></textarea>
+</div>
+{% endmacro %}
+
+{% macro save_cancel(cancel_url, label='Save') %}
+<div class="d-flex gap-2 mt-3">
+  <button class="btn btn-primary"><i class="fas fa-save me-1"></i>{{ label }}</button>
+  <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel</a>
+</div>
+{% endmacro %}
+
+{% macro delete_form(action, hidden={}) %}
+<form method="post" action="{{ action }}" class="d-inline" onsubmit="return confirm('Delete this element?')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for name, value in hidden.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+</form>
+{% endmacro %}
+
+{% macro nav_count(value) %}<span class="badge rounded-pill text-bg-light border">{{ value }}</span>{% endmacro %}

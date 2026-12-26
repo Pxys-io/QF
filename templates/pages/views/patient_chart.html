@@ -1,0 +1,247 @@
+{% set d = view_data if view_data is mapping else {} %}
+{% set p = d.get('patient') or {} %}
+{% set encs = d.get('encounters') or [] %}
+{% set latest = encs[0] if encs else {} %}
+{% set labs = d.get('labs') or [] %}
+{% set diagnoses = d.get('diagnoses') or [] %}
+{% set cycles = d.get('cycles') or [] %}
+{% set orders = d.get('orders') or [] %}
+{% set insurances = d.get('insurances') or [] %}
+{% set appointments = d.get('appointments') or [] %}
+{% set allergies = d.get('allergies') or [] %}
+
+<style>
+  .visit-sheet {
+    background: #eeeeee; color: #111; font-family: Arial, Tahoma, sans-serif;
+    font-size: 12.5px; border: 1px solid #c9c9c9; border-radius: 4px;
+    padding: 10px 12px 18px; max-width: 1180px; margin: 0 auto;
+  }
+  .visit-sheet .vc-top {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; border-bottom: 2px solid #999; padding-bottom: 6px; margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .visit-sheet .vc-top .vc-title { font-size: 15px; font-weight: bold; color: #003; }
+  .visit-sheet .vc-top .vc-who { text-align: right; font-size: 12px; color: #333; }
+  .visit-sheet .vc-allergy {
+    background: #fff4e5; border: 1px solid #f0b46a; color: #7a4500;
+    padding: 6px 8px; margin: 0 0 8px; border-radius: 6px; font-size: 12px;
+  }
+  .visit-sheet .vc-allergy-chip {
+    display: inline-block; background: #fde2c4; border: 1px solid #e9a85a;
+    border-radius: 999px; padding: 1px 8px; margin-left: 4px; font-weight: 600;
+  }
+  .visit-sheet .vc-head {
+    background: #00099a; color: #fff; font-weight: bold; font-size: 13px;
+    padding: 3px 8px; margin: 10px 0 0; border: 1px solid #00077a;
+  }
+  .visit-sheet .vc-head.red { background: #990000; border-color: #770000; }
+  .visit-sheet .vc-head.green { background: #006600; border-color: #004d00; }
+  .visit-sheet .vc-head.black { background: #222; border-color: #000; }
+  .visit-sheet .vc-box {
+    background: #fff; border: 1px solid #c9c9c9; border-top: 0;
+    padding: 6px 8px; white-space: pre-wrap; min-height: 22px;
+  }
+  .visit-sheet .vc-box.empty { color: #777; font-style: italic; }
+  .visit-sheet table.vc-grid {
+    width: 100%; border-collapse: collapse; background: #fff;
+    border: 1px solid #c9c9c9; border-top: 0;
+  }
+  .visit-sheet table.vc-grid th,
+  .visit-sheet table.vc-grid td {
+    border: 1px solid #d6d6d6; padding: 3px 7px; vertical-align: top;
+    font-size: 12px; text-align: left;
+  }
+  .visit-sheet table.vc-grid th {
+    background: #e7e9f5; color: #003; font-weight: bold; white-space: nowrap;
+  }
+  .visit-sheet table.vc-grid td.lbl {
+    background: #f3f4fa; font-weight: bold; color: #003; width: 1%; white-space: nowrap;
+  }
+  .visit-sheet .vc-empty { background: #fff; border: 1px solid #c9c9c9; border-top: 0;
+    padding: 6px 8px; color: #777; font-style: italic; }
+  .visit-sheet .vc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .visit-sheet .vc-chip { background: #fff; border: 1px solid #c9c9c9; padding: 2px 8px; border-radius: 10px; }
+</style>
+
+<div class="visit-sheet">
+  <div class="vc-top">
+    <div class="vc-title">Patient Visit Date:
+      <span style="font-weight:normal">{{ latest.get('date') or p.get('created_at') or '—' }}</span>
+      {% if appointments %}<span style="font-weight:normal;margin-left:10px">Appointments: {{ appointments|length }}</span>{% endif %}
+    </div>
+    <div class="vc-who">
+      <strong>{{ p.get('name') or 'Patient' }}</strong>
+      · {{ p.get('patient_number') or '' }}
+      · {{ p.get('age') or '' }}y {{ p.get('gender') or '' }}
+    </div>
+  </div>
+
+  {% if allergies %}
+  <div class="vc-allergy">
+    <strong>Allergies:</strong>
+    {% for a in allergies %}<span class="vc-allergy-chip">{{ a.get('name') }}{% if a.get('severity') %} · {{ a.get('severity') }}{% endif %}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="vc-head">Basic Data</div>
+  <table class="vc-grid">
+    <tr><td class="lbl">Name</td><td>{{ p.get('name') or '—' }}</td>
+        <td class="lbl">Age</td><td>{{ p.get('age') or '—' }}</td>
+        <td class="lbl">Sex</td><td>{{ p.get('gender') or '—' }}</td></tr>
+    <tr><td class="lbl">Job</td><td>{{ p.get('occupation') or '—' }}</td>
+        <td class="lbl">Marital status</td><td>{{ p.get('marital_status') or '—' }}</td>
+        <td class="lbl">Phone</td><td>{{ p.get('phone') or '—' }}</td></tr>
+    <tr><td class="lbl">Address</td><td colspan="5">{{ p.get('address') or '—' }}</td></tr>
+    {% if insurances %}
+    <tr><td class="lbl">Insurance</td><td colspan="5">
+      {% for ins in insurances %}{{ ins.get('payer') or '' }} {{ ins.get('plan') or '' }}{% if ins.get('insured_id') %} · {{ ins.get('insured_id') }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
+    </td></tr>
+    {% endif %}
+  </table>
+
+  <div class="vc-head">Special Habits</div>
+  <table class="vc-grid">
+    <tr><th>Smoking</th><th>Alcohol</th><th>Diet</th><th>Caffeine</th><th>Drugs</th><th>Other</th></tr>
+    <tr>
+      <td>{{ latest.get('smoking') or '—' }}</td>
+      <td>{{ latest.get('alcohol') or '—' }}</td>
+      <td>{{ latest.get('diet') or '—' }}</td>
+      <td>{{ latest.get('caffeine') or '—' }}</td>
+      <td>{{ latest.get('drugs') or '—' }}</td>
+      <td>{{ latest.get('other_habits') or '—' }}</td>
+    </tr>
+  </table>
+
+  <div class="vc-head">To Clinic / Menopausal Status</div>
+  <table class="vc-grid">
+    <tr><td class="lbl">To Clinic</td><td>{{ latest.get('clinic_name') or '—' }} · {{ latest.get('doctor_name') or '—' }}</td>
+        <td class="lbl">Menopausal</td><td>{{ latest.get('menopausal_status') or '—' }}</td></tr>
+  </table>
+
+  <div class="vc-head">Chief Complaint / Introduction</div>
+  <table class="vc-grid">
+    <tr><td class="lbl">Chief complaint</td><td>{{ latest.get('complaint') or '—' }}</td></tr>
+    <tr><td class="lbl">Introduction</td><td>{{ latest.get('introduction') or '—' }}</td></tr>
+  </table>
+
+  <div class="vc-head">Past History</div>
+  <div class="vc-box{% if not latest.get('past_history') %} empty{% endif %}">{{ latest.get('past_history') or 'No past history recorded.' }}</div>
+
+  <div class="vc-head">Family History</div>
+  <div class="vc-box{% if not latest.get('family_history') %} empty{% endif %}">{{ latest.get('family_history') or 'No family history recorded.' }}</div>
+
+  <div class="vc-head">Present History</div>
+  {% if encs %}
+  <table class="vc-grid">
+    <tr><th style="width:90px">Date</th><th>Present History</th></tr>
+    {% for e in encs %}
+    <tr><td>{{ e.get('date') or '—' }}</td><td>{{ e.get('present_history') or '—' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="vc-empty">No present history recorded.</div>{% endif %}
+
+  <div class="vc-head">Examination</div>
+  {% if encs %}
+  <table class="vc-grid">
+    <tr><th style="width:90px">Date</th><th>General Examination</th><th>Local Examination</th></tr>
+    {% for e in encs %}
+    <tr><td>{{ e.get('date') or '—' }}</td><td>{{ e.get('examination_general') or '—' }}</td><td>{{ e.get('examination_local') or '—' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="vc-empty">No examination recorded.</div>{% endif %}
+
+  <div class="vc-head green">Investigations</div>
+  {% if labs %}
+  <table class="vc-grid">
+    <tr><th>Order</th><th>Plan Date</th><th>Test Name</th><th>Result</th><th>Result Desc.</th><th>Execution</th></tr>
+    {% for l in labs %}
+    <tr>
+      <td>{{ l.get('order_number') or '—' }}</td>
+      <td>{{ l.get('date') or '—' }}</td>
+      <td>{{ l.get('test_name') or '—' }}{% if l.get('panel') %} <span style="color:#666">({{ l.get('panel') }})</span>{% endif %}</td>
+      <td>{{ l.get('result_value') or '—' }}{% if l.get('unit') %} {{ l.get('unit') }}{% endif %}</td>
+      <td>{{ l.get('reference_range') or '—' }}</td>
+      <td>{{ l.get('status') or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="vc-empty">No investigations.</div>{% endif %}
+
+  <div class="vc-head red">Final Diagnosis</div>
+  {% if diagnoses %}
+  <table class="vc-grid">
+    <tr><th>Diagnosis Date</th><th>Code</th><th>Diagnosis</th><th>Description</th><th>Status</th><th>Comment</th></tr>
+    {% for x in diagnoses %}
+    <tr>
+      <td>{{ x.get('date') or '—' }}</td>
+      <td>{{ x.get('code') or '—' }}</td>
+      <td>{{ x.get('name') or '—' }}</td>
+      <td>{{ x.get('stage') or '' }} {{ x.get('grade') or '' }}</td>
+      <td>{{ x.get('status') or '—' }}</td>
+      <td>{{ x.get('notes') or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="vc-empty">No final diagnosis.</div>{% endif %}
+
+  <div class="vc-head red">Full Diagnosis</div>
+  <div class="vc-box{% if not diagnoses %} empty{% endif %}">
+    {% for x in diagnoses %}{{ x.get('name') or '' }}{% if x.get('stage') %} — stage {{ x.get('stage') }}{% endif %}{% if x.get('grade') %}, {{ x.get('grade') }}{% endif %}{% if not loop.last %}; {% endif %}{% else %}No full diagnosis recorded.{% endfor %}
+  </div>
+
+  <div class="vc-head black">Oncology Procedures</div>
+  <div class="vc-empty">No procedures recorded.</div>
+
+  <div class="vc-head black">Radiotherapy</div>
+  <div class="vc-empty">No radiotherapy recorded.</div>
+
+  <div class="vc-head black">Chemotherapy</div>
+  {% if cycles or orders %}
+  <table class="vc-grid">
+    <tr><th>Line No.</th><th>Start</th><th>Protocol</th><th>Cycle</th><th>Drug</th><th>Dose</th><th>Route</th><th>Status</th></tr>
+    {% for c in cycles %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ c.get('planned_date') or '—' }}</td>
+      <td>{{ c.get('protocol_name') or '—' }}</td>
+      <td>{{ c.get('cycle_number') or '—' }}</td>
+      <td>—</td><td>—</td><td>—</td><td>{{ c.get('status') or '—' }}</td>
+    </tr>
+    {% endfor %}
+    {% for o in orders %}
+    <tr>
+      <td></td><td></td><td></td>
+      <td>{{ o.get('cycle_label') or '—' }}</td>
+      <td>{{ o.get('drug_name') or '—' }}</td>
+      <td>{{ o.get('dose') or '' }} {{ o.get('dose_unit') or '' }}</td>
+      <td>{{ o.get('route') or '—' }}</td>
+      <td>{{ o.get('status') or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="vc-empty">No chemotherapy recorded.</div>{% endif %}
+
+  <div class="vc-head green">Recommendation</div>
+  {% if encs %}
+  <table class="vc-grid">
+    <tr><th style="width:90px">Date</th><th>Recommendation</th></tr>
+    {% for e in encs %}
+    <tr><td>{{ e.get('date') or '—' }}</td><td>{{ e.get('plan') or '—' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="vc-empty">No recommendations.</div>{% endif %}
+
+  <div class="vc-head green">Treatment</div>
+  {% if encs %}
+  <table class="vc-grid">
+    <tr><th style="width:90px">Date</th><th>Diagnosis / Assessment</th></tr>
+    {% for e in encs %}
+    <tr><td>{{ e.get('date') or '—' }}</td><td>{{ e.get('assessment') or '—' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<div class="vc-empty">No treatment recorded.</div>{% endif %}
+
+  <div class="vc-head black">Palliative Care</div>
+  <div class="vc-empty">No palliative care notes.</div>
+</div>

@@ -1,0 +1,60 @@
+{% import 'builder/designer/_macros.html' as ui %}
+{% set studio = url_for('builder.page_designer', slug=project.slug, filename=filename, section='actions') %}
+{% set redirect = (current or {}).get('redirect') or {} %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="text-muted small">Action registry. Actions bind a command (or an inline <code>command_spec</code>) to permissions, required fields and a redirect.</div>
+  <a class="btn btn-primary" href="{{ studio }}&new=1"><i class="fas fa-plus me-1"></i>New action</a>
+</div>
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Key</th><th>Command</th><th>Permission</th><th>Required</th><th>Message / redirect</th><th></th></tr></thead>
+      <tbody>
+      {% for key, action in actions.items() %}
+      <tr>
+        <td><code>{{ key }}</code></td>
+        <td>{% if action.get('command_spec') %}<span class="badge text-bg-info">inline spec</span>{% else %}<code>{{ action.get('command', '—') }}</code>{% endif %}</td>
+        <td class="small">{% if action.get('permission') %}<span class="badge text-bg-warning-subtle text-warning-emphasis">{{ action.permission }}</span>{% endif %}{% for p in action.get('all_permissions') or [] %}<span class="badge text-bg-light border">{{ p }}</span>{% endfor %}</td>
+        <td class="small">{{ (action.get('required') or [])|join(', ') or '—' }}</td>
+        <td class="small">{{ action.get('message', '') }}{% if action.get('redirect') %} → <code>{{ action.redirect.get('page', '') }}</code>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&edit={{ key|urlencode }}">Edit</a>
+          {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='action'), {'key': key}) }}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="text-muted p-3">No actions yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if edit_key or request.args.get('new') %}
+<div class="card">
+  <div class="card-header fw-semibold">{{ 'Edit action' if edit_key else 'New action' }}</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='action') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="original" value="{{ edit_key }}">
+      <div class="row g-2">
+        <div class="col-md-4"><label class="form-label">Key</label><input class="form-control font-monospace" name="key" value="{{ edit_key }}" required placeholder="items.create"></div>
+        <div class="col-md-4"><label class="form-label">Command</label>
+          <select class="form-select" name="command"><option value="">— inline command_spec —</option>{% for key in command_names %}<option value="{{ key }}" {{ 'selected' if current.get('command') == key }}>{{ key }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-md-4"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ current.get('permission', '') }}" placeholder="create_item"></div>
+        <div class="col-md-4"><label class="form-label">All permissions (CSV)</label><input class="form-control" name="all_permissions" value="{{ (current.get('all_permissions') or [])|join(', ') }}"></div>
+        <div class="col-md-4"><label class="form-label">Any permissions (CSV)</label><input class="form-control" name="any_permissions" value="{{ (current.get('any_permissions') or [])|join(', ') }}"></div>
+        <div class="col-md-4"><label class="form-label">Required fields (CSV)</label><input class="form-control" name="required" value="{{ (current.get('required') or [])|join(', ') }}"></div>
+        <div class="col-md-6"><label class="form-label">Success message</label><input class="form-control" name="message" value="{{ current.get('message', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Method</label><input class="form-control" name="method" value="{{ current.get('method', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Redirect page</label><input class="form-control" name="redirect_page" value="{{ redirect.get('page', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Redirect tab</label><input class="form-control" name="redirect_tab" value="{{ redirect.get('tab', '') }}"></div>
+        <div class="col-md-6"><label class="form-label">Redirect params (YAML map)</label><textarea class="form-control font-monospace" name="redirect_params_yaml" rows="2" placeholder="{item_id: '$id'}">{{ redirect.get('params')|tojson(indent=2) if redirect.get('params') else '' }}</textarea></div>
+        <div class="col-12"><label class="form-label">Inline command spec (YAML, optional)</label><textarea class="form-control font-monospace" name="command_spec_yaml" rows="7" placeholder="operation: create&#10;model: Items&#10;fields: {name: name}">{{ current.get('command_spec')|tojson(indent=2) if current.get('command_spec') else '' }}</textarea></div>
+      </div>
+      {{ ui.yaml_mode(current_yaml) }}
+      {{ ui.extra_yaml('Additional action keys (type, label, icon, variant, url, confirm ...)') }}
+      {{ ui.save_cancel(studio) }}
+    </form>
+  </div>
+</div>
+{% endif %}

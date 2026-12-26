@@ -1,0 +1,514 @@
+key: clinical.surgery
+version: 1
+status: published
+name: Operating theatre
+description: >-
+  Surgical case schedule and live theatre board: one case form captures patient,
+  procedure, surgeon, anaesthetist, room and start time; the case page carries the
+  team, the WHO checklist and the operative notes.
+page:
+  title: Operating theatre
+  actions:
+    - {type: link, label: New case, icon: 'fas fa-plus', page: clinical.surgery, tab: new, variant: primary, permission: manage_surgery}
+    - {type: command, label: Start, icon: 'fas fa-play', action: surgery.start, params: {surgery_id: $surgery_id}, when: [surgery_id], variant: outline-primary, permission: manage_surgery}
+    - {type: command, label: To recovery, icon: 'fas fa-bed-pulse', action: surgery.recover, params: {surgery_id: $surgery_id}, when: [surgery_id], variant: outline-warning, permission: manage_surgery}
+    - {type: command, label: Close case, icon: 'fas fa-check', action: surgery.complete, params: {surgery_id: $surgery_id}, when: [surgery_id], variant: outline-success, permission: manage_surgery}
+    - {type: command, label: Seed checklist, icon: 'fas fa-list-check', action: surgery.checklist.seed, params: {surgery_id: $surgery_id}, when: [surgery_id], variant: outline-secondary, permission: manage_surgery}
+    - {type: command, label: Confirm checklist, icon: 'fas fa-clipboard-check', action: surgery.checklist.confirm, params: {surgery_id: $surgery_id}, when: [surgery_id], variant: outline-secondary, permission: manage_surgery}
+  tabs:
+    - key: board
+      label: Theatre board
+      icon: fas fa-table-cells-large
+      view: surgery.board
+      permission: view_surgery
+      default: true
+    - key: cases
+      label: Case list
+      icon: fas fa-list
+      view: surgery.list
+      permission: view_surgery
+    - key: new
+      label: New case
+      icon: fas fa-plus
+      view: surgery.new
+      permission: manage_surgery
+      hidden: true
+    - key: case
+      label: Case
+      icon: fas fa-procedures
+      view: surgery.case
+      permission: view_surgery
+      hidden: true
+    - key: team
+      label: Add team member
+      icon: fas fa-users
+      view: surgery.team_new
+      permission: manage_surgery
+      hidden: true
+
+views:
+  surgery.board:
+    type: list
+    query: surgery.board
+    layout: cards
+    group_by: group
+    group_unit: case
+    filters:
+      - {label: Day, param: date, type: select, col: 2, default: today, options: [{value: today, label: Today}, {value: tomorrow, label: Tomorrow}, {value: week, label: This week}, {value: all, label: All}]}
+    card:
+      title: procedure
+      subtitle: patient
+      status: status
+      meta:
+        - {field: room, label: Room, icon: 'fas fa-door-open'}
+        - {field: start, label: Start, icon: 'fas fa-clock'}
+        - {field: surgeon, label: Surgeon, icon: 'fas fa-user-doctor'}
+        - {field: urgency, label: Urgency, icon: 'fas fa-triangle-exclamation'}
+    row_page: clinical.surgery
+    row_tab: case
+    row_param: surgery_id
+    row_key: id
+    row_label: Open case
+    empty: No theatre cases scheduled for this day.
+
+  surgery.list:
+    type: list
+    query: surgery.list
+    search:
+      param: q
+      placeholder: Patient, procedure, surgeon or room
+    filters:
+      - {label: Day, param: date, type: select, col: 2, default: today, options: [{value: today, label: Today}, {value: week, label: This week}, {value: all, label: All}]}
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All statuses}, {value: scheduled, label: Scheduled}, {value: in_theatre, label: In theatre}, {value: recovery, label: Recovery}, {value: completed, label: Completed}, {value: cancelled, label: Cancelled}]}
+      - {label: Room, param: room, type: text, col: 2, placeholder: Theatre}
+    columns:
+      - {key: start, label: Start}
+      - {key: room, label: Room}
+      - {key: patient, label: Patient}
+      - {key: procedure, label: Procedure}
+      - {key: surgeon, label: Surgeon}
+      - {key: duration, label: Minutes}
+      - {key: urgency, label: Urgency, type: badge}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Procedure, field: procedure}
+        - {label: Room, field: room}
+        - {label: Start, field: start, format: datetime}
+        - {label: Surgeon, field: surgeon}
+        - {label: Anaesthetist, field: anaesthetist}
+        - {label: Urgency, field: urgency, format: title}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Team
+          query: surgery.team_for
+          params: {case_id: id}
+          columns:
+            - {key: member, label: Member}
+            - {key: role, label: Role}
+            - {key: added, label: Added}
+        - title: WHO checklist
+          query: surgery.checklist_for
+          params: {case_id: id}
+          columns:
+            - {key: phase, label: Phase}
+            - {key: item, label: Item}
+            - {key: done, label: Done}
+      text:
+        - {label: Diagnosis, field: diagnosis}
+        - {label: Notes, field: notes}
+    row_page: clinical.surgery
+    row_tab: case
+    row_param: surgery_id
+    row_label: Open
+    row_actions:
+      - {label: Start, action: surgery.start, params: {surgery_id: id}, variant: outline-primary, permission: manage_surgery}
+      - {label: Recover, action: surgery.recover, params: {surgery_id: id}, variant: outline-warning, permission: manage_surgery}
+      - {label: Close, action: surgery.complete, params: {surgery_id: id}, variant: outline-success, permission: manage_surgery}
+      - {label: Cancel, action: surgery.cancel, params: {surgery_id: id}, variant: outline-danger, permission: manage_surgery}
+    empty: No cases match these filters.
+
+  surgery.new:
+    type: form
+    action: surgery.case.create
+    submit: Schedule case
+    fields:
+      - {use: patient_picker, with: {section: Case, icon: 'fas fa-procedures'}}
+      - {key: procedure_name, label: Procedure, type: text, required: true, col: 8, section: Case, icon: 'fas fa-procedures', placeholder: e.g. Laparoscopic cholecystectomy'}
+      - {key: procedure_code, label: Code, type: text, col: 4, section: Case, icon: 'fas fa-hashtag'}
+      - {key: surgeon_id, label: Surgeon, type: select, required: true, col: 6, section: Case, icon: 'fas fa-user-doctor', options_query: surgery.staff, options_value: id, options_label: name}
+      - {key: anaesthetist_id, label: Anaesthetist, type: select, col: 6, section: Case, icon: 'fas fa-user-nurse', options_query: surgery.staff, options_value: id, options_label: name}
+      - {key: room, label: Theatre, type: text, required: true, col: 4, section: Schedule, icon: 'fas fa-door-open', placeholder: OT-1'}
+      - {key: scheduled_date, label: Date, type: date, required: true, col: 4, section: Schedule, icon: 'fas fa-calendar'}
+      - {key: scheduled_time, label: Start time, type: time, required: true, col: 4, section: Schedule, icon: 'fas fa-clock'}
+      - {key: duration_minutes, label: Duration (minutes), type: number, value: 60, col: 4, section: Schedule, icon: 'fas fa-hourglass-half'}
+      - {key: urgency, label: Urgency, type: select, value: elective, col: 4, section: Schedule, icon: 'fas fa-triangle-exclamation', options: [{value: elective, label: Elective}, {value: urgent, label: Urgent}, {value: emergency, label: Emergency}]}
+      - {key: anaesthesia_type, label: Anaesthesia, type: select, col: 4, section: Schedule, icon: 'fas fa-syringe', options: [{value: '', label: Choose}, {value: general, label: General}, {value: regional, label: Regional}, {value: local, label: Local}, {value: sedation, label: Sedation}]}
+      - {key: diagnosis, label: Diagnosis, type: textarea, rows: 2, col: 12, section: Clinical, icon: 'fas fa-stethoscope'}
+      - {use: notes_field, with: {section: Clinical}}
+
+  surgery.case:
+    type: list
+    query: surgery.case
+    paginate: false
+    columns:
+      - {key: patient, label: Patient}
+      - {key: procedure, label: Procedure}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Procedure, field: procedure}
+        - {label: Room, field: room}
+        - {label: Start, field: start, format: datetime}
+        - {label: Duration, field: duration}
+        - {label: Surgeon, field: surgeon}
+        - {label: Anaesthetist, field: anaesthetist}
+        - {label: Urgency, field: urgency, format: title}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Team
+          query: surgery.team_for
+          params: {case_id: id}
+          columns:
+            - {key: member, label: Member}
+            - {key: role, label: Role}
+            - {key: added, label: Added}
+        - title: WHO checklist
+          query: surgery.checklist_for
+          params: {case_id: id}
+          columns:
+            - {key: phase, label: Phase}
+            - {key: item, label: Item}
+            - {key: done, label: Done}
+      text:
+        - {label: Diagnosis, field: diagnosis}
+        - {label: Notes, field: notes}
+    empty: Select a case from the board.
+
+  surgery.team_new:
+    type: form
+    action: surgery.team.add
+    submit: Add team member
+    hidden: {surgery_id: surgery_id}
+    fields:
+      - {key: user_id, label: Staff member, type: select, required: true, col: 6, section: Team, icon: 'fas fa-user', options_query: surgery.staff, options_value: id, options_label: name}
+      - {key: team_role, label: Role in case, type: select, required: true, col: 6, section: Team, icon: 'fas fa-user-tag', options: [{value: surgeon, label: Surgeon}, {value: assistant, label: Assistant surgeon}, {value: anaesthetist, label: Anaesthetist}, {value: scrub_nurse, label: Scrub nurse}, {value: circulating, label: Circulating nurse}, {value: technician, label: Technician}]}
+
+actions:
+  surgery.case.create:
+    command: surgery.case.create
+    permission: manage_surgery
+    required: [patient_id, procedure_name, room, scheduled_date, scheduled_time]
+    message: Case scheduled.
+    redirect: {page: clinical.surgery, tab: case, params: {surgery_id: '$surgery_id'}}
+  surgery.start:
+    command: surgery.start
+    permission: manage_surgery
+    required: [surgery_id]
+    message: Case started.
+    redirect: {page: clinical.surgery, tab: case, params: {surgery_id: '$surgery_id'}}
+  surgery.recover:
+    command: surgery.recover
+    permission: manage_surgery
+    required: [surgery_id]
+    message: Case moved to recovery.
+    redirect: {page: clinical.surgery, tab: case, params: {surgery_id: '$surgery_id'}}
+  surgery.complete:
+    command: surgery.complete
+    permission: manage_surgery
+    required: [surgery_id]
+    message: Case closed.
+    redirect: {page: clinical.surgery, tab: cases}
+  surgery.cancel:
+    command: surgery.cancel
+    permission: manage_surgery
+    required: [surgery_id]
+    message: Case cancelled.
+    redirect: {page: clinical.surgery, tab: cases}
+  surgery.team.add:
+    command: surgery.team.add
+    permission: manage_surgery
+    required: [surgery_id, user_id, team_role]
+    message: Team member added.
+    redirect: {page: clinical.surgery, tab: case, params: {surgery_id: '$surgery_id'}}
+  surgery.checklist.seed:
+    command: surgery.checklist.seed
+    permission: manage_surgery
+    required: [surgery_id]
+    message: WHO checklist prepared.
+    redirect: {page: clinical.surgery, tab: case, params: {surgery_id: '$surgery_id'}}
+  surgery.checklist.confirm:
+    command: surgery.checklist.confirm
+    permission: manage_surgery
+    required: [surgery_id]
+    message: WHO checklist confirmed.
+    redirect: {page: clinical.surgery, tab: case, params: {surgery_id: '$surgery_id'}}
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  surgery.board:
+    permission: view_surgery
+    model: SurgeryCases
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      procedure: procedure_name
+      surgeon: {expr: "user_name(record.surgeon_id) if record.surgeon_id else '—'"}
+      room: room
+      start: {field: scheduled_start, format: datetime}
+      duration: duration_minutes
+      urgency: urgency
+      status: status
+      group: {expr: "record.room or 'Unassigned'"}
+    filters:
+      - {param: date, field: scheduled_start, op: period, default: today}
+    order: [{field: scheduled_start, dir: asc}]
+    paginate: false
+
+  surgery.list:
+    permission: view_surgery
+    model: SurgeryCases
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      procedure: procedure_name
+      surgeon: {expr: "user_name(record.surgeon_id) if record.surgeon_id else '—'"}
+      room: room
+      start: {field: scheduled_start, format: datetime}
+      duration: duration_minutes
+      urgency: urgency
+      status: status
+    filters:
+      - {param: date, field: scheduled_start, op: period, default: today}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+      - {param: room, field: room, op: eq}
+    search: [patient.first_name, patient.last_name, procedure_name, room]
+    order: [{field: scheduled_start, dir: asc}]
+    paginate: {page_param: page, size: 20}
+
+  surgery.case:
+    permission: view_surgery
+    model: SurgeryCases
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      procedure: procedure_name
+      room: room
+      start: {field: scheduled_start, format: datetime}
+      duration: duration_minutes
+      surgeon: {expr: "user_name(record.surgeon_id) if record.surgeon_id else '—'"}
+      anaesthetist: {expr: "user_name(record.anaesthetist_id) if record.anaesthetist_id else '—'"}
+      urgency: urgency
+      status: status
+      diagnosis: diagnosis
+      notes: notes
+    filters:
+      - {context: surgery_id, field: id, op: eq}
+    paginate: false
+
+  surgery.team_for:
+    permission: view_surgery
+    model: SurgeryTeam
+    rows:
+      id: id
+      member: {expr: "user_name(record.user_id)"}
+      role: {expr: "title(record.team_role.replace('_', ' '))"}
+      added: {field: created_at, format: datetime}
+    filters:
+      - {context: case_id, field: case_id, op: eq}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  surgery.checklist_for:
+    permission: view_surgery
+    model: SurgeryChecklist
+    rows:
+      id: id
+      phase: {expr: "title(record.phase.replace('_', ' '))"}
+      item: item
+      done: {expr: "'Yes' if record.completed else 'No'"}
+    filters:
+      - {context: case_id, field: case_id, op: eq}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  surgery.notes_for:
+    permission: view_surgery
+    model: SurgeryNotes
+    rows:
+      id: id
+      kind: {expr: "title(record.note_type.replace('_', ' '))"}
+      author: {expr: "user_name(record.author_id)"}
+      body: body
+      when: {field: created_at, format: datetime}
+    filters:
+      - {context: case_id, field: case_id, op: eq}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  surgery.staff:
+    permission: view_surgery
+    model: User
+    filters:
+      - {field: is_active, op: eq, value: true}
+    rows:
+      id: id
+      name: {expr: "record.first_name + ' ' + record.last_name"}
+    search: [first_name, last_name]
+    order: [{field: last_name, dir: asc}]
+    paginate: false
+
+commands:
+  surgery.case.create:
+    model: SurgeryCases
+    operation: create
+    permission: manage_surgery
+    required: [patient_id, procedure_name, room, scheduled_date, scheduled_time]
+    law: surgery_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('patient_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('duration_minutes') or 60)"}}
+      - {type: u32, value: {expr: "0 if (data.get('urgency') or 'elective') == 'elective' else (1 if data.get('urgency') == 'urgent' else 2)"}}
+    law_message: A surgical case needs a patient, 1–720 minutes and a valid urgency.
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      surgeon_id: {expr: "int(data.get('surgeon_id')) if data.get('surgeon_id') else None"}
+      anaesthetist_id: {expr: "int(data.get('anaesthetist_id')) if data.get('anaesthetist_id') else None"}
+      procedure_name: {field: procedure_name}
+      procedure_code: {field: procedure_code}
+      diagnosis: {field: diagnosis}
+      room: {field: room}
+      scheduled_start: {expr: "datetime(data.get('scheduled_date'), data.get('scheduled_time'))"}
+      duration_minutes: {expr: "int(data.get('duration_minutes') or 60)"}
+      urgency: {expr: "data.get('urgency') or 'elective'"}
+      anaesthesia_type: {field: anaesthesia_type}
+      status: {value: scheduled}
+      notes: {field: notes}
+      created_by: {expr: "context.actor.id if context.actor else None"}
+    result: {surgery_id: id}
+
+  surgery.team.add:
+    model: SurgeryTeam
+    operation: create
+    upsert: true
+    upsert_key: [case_id, user_id, team_role]
+    permission: manage_surgery
+    required: [surgery_id, user_id, team_role]
+    fields:
+      case_id: {field: surgery_id, transform: int}
+      user_id: {field: user_id, transform: int}
+      team_role: {field: team_role}
+
+  surgery.start:
+    model: SurgeryCases
+    operation: update
+    permission: manage_surgery
+    lookup: {param: surgery_id, field: id}
+    required: [surgery_id]
+    set:
+      status: in_theatre
+      started_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') == 'scheduled'", message: Only a scheduled case can start.}
+    result: {surgery_id: id}
+
+  surgery.recover:
+    model: SurgeryCases
+    operation: update
+    permission: manage_surgery
+    lookup: {param: surgery_id, field: id}
+    required: [surgery_id]
+    set:
+      status: recovery
+      recovered_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') == 'in_theatre'", message: Only a case in theatre can move to recovery.}
+    result: {surgery_id: id}
+
+  surgery.complete:
+    model: SurgeryCases
+    operation: update
+    permission: manage_surgery
+    lookup: {param: surgery_id, field: id}
+    required: [surgery_id]
+    set:
+      status: completed
+      completed_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') in ['in_theatre', 'recovery']", message: Only a started case can be closed.}
+    result: {surgery_id: id}
+
+  surgery.cancel:
+    model: SurgeryCases
+    operation: update
+    permission: manage_surgery
+    lookup: {param: surgery_id, field: id}
+    required: [surgery_id]
+    set:
+      status: cancelled
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') not in ['completed', 'cancelled']", message: This case is already closed.}
+    result: {surgery_id: id}
+
+  surgery.checklist.seed:
+    permission: manage_surgery
+    steps:
+      - find:
+          model: SurgeryChecklist
+          where:
+            - {field: case_id, op: eq, value: {expr: "int(data.get('surgery_id') or 0)"}}
+          first: true
+          as: existing
+      - if:
+          expr: "not steps.existing"
+          then:
+            - foreach:
+                items:
+                  - {phase: sign_in, item: Patient identity and consent confirmed}
+                  - {phase: sign_in, item: Site marked and anaesthesia safety check}
+                  - {phase: sign_in, item: Pulse oximeter attached}
+                  - {phase: time_out, item: Team introductions and roles}
+                  - {phase: time_out, item: Procedure and site confirmed aloud}
+                  - {phase: time_out, item: Antibiotic prophylaxis given}
+                  - {phase: sign_out, item: Instrument and swab counts correct}
+                  - {phase: sign_out, item: Specimen labelled with patient details}
+                  - {phase: sign_out, item: Equipment and recovery concerns reviewed}
+                as: entry
+                steps:
+                  - create:
+                      model: SurgeryChecklist
+                      fields:
+                        case_id: {expr: "int(data.get('surgery_id') or 0)"}
+                        phase: {expr: "vars.entry.phase"}
+                        item: {expr: "vars.entry.item"}
+      - return: {surgery_id: {data: surgery_id}}
+
+  surgery.checklist.confirm:
+    permission: manage_surgery
+    steps:
+      - find:
+          model: SurgeryChecklist
+          where:
+            - {field: case_id, op: eq, value: {expr: "int(data.get('surgery_id') or 0)"}}
+          first: false
+          as: items
+      - foreach:
+          items: "@items"
+          as: entry
+          steps:
+            - update:
+                model: SurgeryChecklist
+                lookup: {id: {expr: "vars.entry.id"}}
+                set:
+                  completed: {value: true}
+                  completed_by: {expr: "context.actor.id if context.actor else None"}
+                  completed_at: {expr: "now()"}
+      - return: {surgery_id: {data: surgery_id}}

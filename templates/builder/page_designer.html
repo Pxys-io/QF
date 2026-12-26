@@ -1,0 +1,56 @@
+{% extends "builder/base.html" %}
+{% set views = page.get('views') or {} %}
+{% set tabs = (page.get('page') or {}).get('tabs') or [] %}
+{% set header_actions = (page.get('page') or {}).get('actions') or [] %}
+{% set actions = page.get('actions') or {} %}
+{% set queries = page.get('queries') or {} %}
+{% set commands = page.get('commands') or {} %}
+{% set exports = page.get('exports') or {} %}
+{% set field_sets = page.get('field_sets') or {} %}
+{% set widgets = page.get('widgets') or {} %}
+{% block title %}{{ page.name }} · Page Studio{% endblock %}
+{% block builder %}
+<div class="row g-4">
+  <div class="col-lg-3">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="small text-muted">Page</div>
+        <div class="fw-semibold">{{ page.name }}</div>
+        <code class="small">{{ page.key }}</code>
+        <div class="mt-2 d-flex flex-wrap gap-1">
+          <span class="badge {{ 'text-bg-success' if page.status == 'published' else 'text-bg-secondary' }}">{{ page.status }}</span>
+          <span class="badge text-bg-light border">{{ filename }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="list-group mb-3">
+      {% set studio = url_for('builder.page_designer', slug=project.slug, filename=filename) %}
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'overview' }}" href="{{ studio }}?section=overview"><span><i class="fas fa-circle-info me-2"></i>Overview</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section in ['tabs','page_actions'] }}" href="{{ studio }}?section=tabs"><span><i class="fas fa-table-columns me-2"></i>Tabs &amp; header</span><span class="badge rounded-pill text-bg-light border">{{ tabs|length }}/{{ header_actions|length }}</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'views' }}" href="{{ studio }}?section=views"><span><i class="fas fa-window-maximize me-2"></i>Views &amp; fields</span><span class="badge rounded-pill text-bg-light border">{{ views|length }}</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'actions' }}" href="{{ studio }}?section=actions"><span><i class="fas fa-bolt me-2"></i>Actions</span><span class="badge rounded-pill text-bg-light border">{{ actions|length }}</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'queries' }}" href="{{ studio }}?section=queries"><span><i class="fas fa-database me-2"></i>Queries</span><span class="badge rounded-pill text-bg-light border">{{ queries|length }}</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'commands' }}" href="{{ studio }}?section=commands"><span><i class="fas fa-terminal me-2"></i>Commands</span><span class="badge rounded-pill text-bg-light border">{{ commands|length }}</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'exports' }}" href="{{ studio }}?section=exports"><span><i class="fas fa-file-export me-2"></i>Exports</span><span class="badge rounded-pill text-bg-light border">{{ exports|length }}</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'field_sets' }}" href="{{ studio }}?section=field_sets"><span><i class="fas fa-layer-group me-2"></i>Field sets</span><span class="badge rounded-pill text-bg-light border">{{ field_sets|length }}</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'widgets' }}" href="{{ studio }}?section=widgets"><span><i class="fas fa-th-large me-2"></i>Widgets</span><span class="badge rounded-pill text-bg-light border">{{ widgets|length }}</span></a>
+    </div>
+    <div class="d-grid gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.page_edit', slug=project.slug, filename=filename) }}"><i class="fas fa-code me-1"></i>Raw YAML</a>
+      <form method="post" action="{{ url_for('builder.page_designer_validate', slug=project.slug, filename=filename) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-success w-100"><i class="fas fa-circle-check me-1"></i>Validate page</button></form>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.pages', slug=project.slug) }}"><i class="fas fa-arrow-left me-1"></i>All pages</a>
+    </div>
+  </div>
+  <div class="col-lg-9">
+    {% if validation.errors %}
+    <div class="alert alert-warning py-2 small">
+      <div class="fw-semibold"><i class="fas fa-triangle-exclamation me-1"></i>Project validation reports {{ validation.errors|length }} issue(s)</div>
+      <ul class="mb-0">{% for error in validation.errors[:4] %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% set partial = 'tabs' if section == 'page_actions' else section %}
+    {% include 'builder/designer/' ~ partial ~ '.html' %}
+  </div>
+</div>
+{% endblock %}

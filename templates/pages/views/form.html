@@ -1,0 +1,870 @@
+{% set record = view_data if view_data is mapping else {} %}
+{% set fields = view.get('fields', []) %}
+{% macro repeater_sub_input(field, sub, row) %}
+{% set current_value = row.get(sub.key, '') if row else '' %}
+{% if sub.get('type') == 'autocomplete' %}
+<input class="form-control form-control-sm" type="text"
+       data-options-list="repeater-{{ field.key }}-{{ sub.key }}-options"
+       value="{{ current_value }}"
+       placeholder="{{ sub.get('label', sub.key) }}"
+       autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
+       data-row-autocomplete="{{ field.key }}__{{ sub.key }}"
+       data-autocomplete-free="{{ '1' if sub.get('free_text') else '0' }}"
+       data-autocomplete-live="{{ '1' if sub.get('live') else '0' }}"
+       data-autocomplete-query="{{ sub.get('options_query', '') }}"
+       data-autocomplete-value="{{ sub.get('value_field', 'name') }}"
+       data-autocomplete-label="{{ sub.get('label_field', 'label') }}"
+       data-autocomplete-params='{{ (sub.get('options_params') or {})|tojson }}'
+       data-autocomplete-fill='{{ (sub.get('fill') or {})|tojson }}'>
+<input type="hidden" data-row-value="{{ sub.key }}"
+       name="{{ sub.get('name', field.key ~ '_' ~ sub.key ~ '[]') }}"
+       value="{{ current_value }}">
+<div class="form-text qf-autocomplete-status" data-row-status="{{ sub.key }}"></div>
+{% elif sub.get('type') == 'select' %}
+<select class="form-select form-select-sm" data-row-field="{{ sub.key }}"
+        name="{{ sub.get('name', field.key ~ '_' ~ sub.key ~ '[]') }}">
+  <option value="">{{ sub.get('placeholder', 'Select…') }}</option>
+  {% for option in sub.get('options', []) %}
+    {% set opt_value = option.value if option is mapping else option %}
+    {% set opt_label = option.label if option is mapping else option %}
+    <option value="{{ opt_value }}" {{ 'selected' if current_value|string == opt_value|string else '' }}>{{ opt_label }}</option>
+  {% endfor %}
+</select>
+{% else %}
+<input class="form-control form-control-sm" type="{{ sub.get('type', 'text') }}"
+       data-row-field="{{ sub.key }}"
+       name="{{ sub.get('name', field.key ~ '_' ~ sub.key ~ '[]') }}"
+       value="{{ current_value }}" placeholder="{{ sub.get('label', sub.key) }}">
+{% endif %}
+{% endmacro %}
+<style>
+.qf-autocomplete-status { min-height: 1.15rem; max-height: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qf-combobox-menu { position: fixed; z-index: 2000; display: none; overflow-y: auto; padding: .25rem 0; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .375rem; box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); }
+.qf-combobox-item { display: block; width: 100%; padding: .45rem .75rem; border: 0; background: transparent; color: var(--bs-body-color); text-align: left; font-size: .9rem; }
+.qf-combobox-item:hover, .qf-combobox-item.active { background: var(--bs-tertiary-bg); }
+.qf-combobox-empty { padding: .5rem .75rem; color: var(--bs-secondary-color); font-size: .85rem; }
+.selection-row { cursor: pointer; }
+.selection-row:hover { background: var(--bs-tertiary-bg); }
+.selection-row .selection-check { width: 3rem; text-align: center; }
+.selection-row .selection-check .form-check-input { width: 1.15rem; height: 1.15rem; margin: 0; cursor: pointer; }
+.selection-row .selection-label { cursor: pointer; display: block; }
+</style>
+<div class="card">
+  <div class="card-body">
+    {% if view.get('description') %}<p class="text-muted">{{ view.description }}</p>{% endif %}
+    {% if view.get('preview') %}
+    <div class="card mb-3" data-qf-preview='{{ view.preview|tojson }}'>
+      <div class="card-header"><strong>{{ view.preview.get('title', 'Preview') }}</strong></div>
+      <div class="card-body p-0" data-qf-preview-body>
+        <div class="p-3 text-muted small">Select a regimen and enter height/weight to preview calculated doses.</div>
+      </div>
+    </div>
+    {% endif %}
+    {% if view.get('banner') %}
+    <div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
+      <i class="fas fa-triangle-exclamation mt-1"></i>
+      <div>
+        <strong>Recorded allergies</strong> — check before prescribing:
+        {% for item in view.banner %}
+        <span class="badge text-bg-danger ms-1">{{ item.name }}{% if item.severity %} · {{ item.severity }}{% endif %}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" action="{{ view.get('action_url') or url_for('pages.action', key=page.key, action_key=view.action) }}" id="qrokflow-form" data-guard-unsaved="1"{% if view.get('defaults_from') %} data-qf-defaults='{{ view.defaults_from|tojson }}'{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_next" value="{{ request.form.get('_next') or request.args.get('next', '') }}">
+      <div data-form-error hidden>{{ form_error or '' }}</div>
+      <div class="small text-warning d-none mb-2" data-dirty-indicator>
+        <i class="fas fa-circle-exclamation me-1"></i>Unsaved changes
+      </div>
+      {% for field in fields if field.get('type') == 'hidden' %}
+      <input type="hidden" name="{{ field.key }}" value="{{ record.get(field.key, request.form.get(field.key, request.args.get(field.key, (view.get('context_values') or {}).get(field.key, field.get('value', ''))))) }}">
+      {% endfor %}
+      {% if view.get('hidden') %}
+        {% for name, source in view.hidden.items() %}
+        <input type="hidden" name="{{ name }}" value="{{ record.get(name, request.form.get(name, request.args.get(source, (view.get('context_values') or {}).get(name, '')))) }}">
+        {% endfor %}
+      {% endif %}
+
+      {% set ns = namespace(section=none) %}
+      {% for field in fields if field.get('type') != 'hidden' and (not field.get('visible_when') or qf_predicate(field.get('visible_when'), record)) %}
+        {% set section = field.get('section') %}
+        {% if section and section != ns.section %}
+          {% if ns.section %}</div></div>{% endif %}
+          <div class="card bg-body-tertiary border-0 mb-3">
+            <div class="card-body">
+              <h5 class="mb-3"><i class="{{ field.get('icon', 'fas fa-circle-info') }} me-2"></i>{{ section }}</h5>
+          {% set ns.section = section %}
+        {% elif not section and ns.section %}
+          </div></div>
+          {% set ns.section = none %}
+        {% endif %}
+        {% set value = record.get(field.key, request.form.get(field.key, request.args.get(field.key, (view.get('context_values') or {}).get(field.key, field.get('value', ''))))) %}
+        <div class="row">
+          <div class="col-md-{{ field.get('col', 6) }} mb-3">
+            <label class="form-label" for="field-{{ field.key }}">
+              {{ field.label }}{% if field.get('required') %}<span class="text-danger"> *</span>{% endif %}
+            </label>
+            {% if field.get('type') == 'static' %}
+            <div class="form-control-plaintext border rounded px-2 py-2 bg-body-tertiary"
+                 style="white-space: pre-wrap;">{{ value if value not in (none, '') else '—' }}</div>
+            {% elif field.get('type') == 'autocomplete' %}
+            {% set current = namespace(label='', found=false) %}
+            {% for option in field.get('options', []) %}
+              {% if option.value|string == value|string %}{% set current.label = option.label %}{% set current.found = true %}{% endif %}
+            {% endfor %}
+            {% if not current.found and value not in (none, '') %}{% set current.label = value %}{% endif %}
+            <input class="form-control" type="text" id="field-{{ field.key }}-label"
+                   data-options-list="field-{{ field.key }}-options"
+                   value="{{ current.label }}"
+                   placeholder="{{ field.get('placeholder', 'Type to search…') }}"
+                   autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                   {{ 'required' if field.get('required') else '' }}
+                   data-autocomplete="field-{{ field.key }}"
+                   data-autocomplete-free="{{ '1' if field.get('free_text') else '0' }}"
+                   data-autocomplete-live="{{ '1' if field.get('live') else '0' }}"
+                   {% if field.get('options_query') %}
+                   data-autocomplete-query="{{ field.options_query }}"
+                   data-autocomplete-value="{{ field.get('options_value', 'id') }}"
+                   data-autocomplete-label="{{ field.get('options_label', 'name') }}"
+                   data-autocomplete-params='{{ (field.get('options_params') or {})|tojson }}'
+                   data-autocomplete-fill='{{ (field.get('fill') or {})|tojson }}'
+                   {% endif %}>
+            <input type="hidden" name="{{ field.get('name', field.key) }}"
+                   id="field-{{ field.key }}" value="{{ value or '' }}">
+            <datalist id="field-{{ field.key }}-options">
+              {% if not current.found and value not in (none, '') %}
+              <option value="{{ value }}" data-value="{{ value }}"></option>
+              {% endif %}
+              {% for option in field.get('options', []) %}
+              <option value="{{ option.label }}" data-value="{{ option.value }}"
+                {% for key, item in (option.get('data') or {}).items() %} data-fill-{{ key }}="{{ item }}"{% endfor %}></option>
+              {% endfor %}
+            </datalist>
+            <div class="form-text qf-autocomplete-status" data-autocomplete-status="field-{{ field.key }}"></div>
+            {% elif field.get('type') == 'selection_rows' %}
+            <input type="search" class="form-control form-control-sm mb-2"
+                   placeholder="{{ field.get('search_placeholder', 'Search…') }}"
+                   data-selection-filter="{{ field.key }}">
+            <div class="table-responsive border rounded">
+              <table class="table table-sm align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th style="width:2.5rem;"></th>
+                    <th>{{ field.get('label_column', 'Item') }}</th>
+                    {% for column in field.get('row_inputs', []) %}<th>{{ column.label }}</th>{% endfor %}
+                  </tr>
+                </thead>
+                <tbody data-selection-rows="{{ field.key }}">
+                  {% for option in field.get('options', []) %}
+                  {% set row = loop.index0 %}
+                  <tr class="selection-row" data-label="{{ option.label|lower }}"
+                      data-selection-toggle="{{ field.key }}">
+                    <td class="selection-check">
+                      <input class="form-check-input" type="checkbox"
+                             id="{{ field.key }}-select-{{ row }}"
+                             aria-label="Select {{ option.label }}"
+                             name="{{ field.key }}__selected[]" value="{{ row }}">
+                    </td>
+                    <td>
+                      <label class="selection-label mb-0" for="{{ field.key }}-select-{{ row }}">
+                        {{ option.label }}
+                      </label>
+                      <input type="hidden" name="{{ field.key }}__value_{{ row }}"
+                             value="{{ option.value }}">
+                    </td>
+                    {% for column in field.get('row_inputs', []) %}
+                    <td>
+                      {% if column.get('type') == 'select' %}
+                      <select class="form-select form-select-sm"
+                              name="{{ field.key }}__{{ column.key }}_{{ row }}">
+                        {% for choice in column.get('options', []) %}
+                        <option value="{{ choice.value if choice is mapping else choice }}">{{ choice.label if choice is mapping else choice }}</option>
+                        {% endfor %}
+                      </select>
+                      {% else %}
+                      <input class="form-control form-control-sm" type="{{ column.get('type', 'text') }}"
+                             name="{{ field.key }}__{{ column.key }}_{{ row }}"
+                             placeholder="{{ column.get('placeholder', '') }}">
+                      {% endif %}
+                    </td>
+                    {% endfor %}
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% elif field.get('type') in ['select', 'multiselect'] %}
+            <select class="form-select" id="field-{{ field.key }}" name="{{ field.get('name', field.key) }}"{% if field.get('type') == 'multiselect' %} multiple size="{{ field.get('size', 8) }}"{% endif %}
+                    {{ 'required' if field.get('required') else '' }}
+                    {% if field.get('readonly') %}disabled{% endif %}
+                    {% if field.get('options_query') %}data-options-query="{{ field.options_query }}" data-options-params='{{ (field.get('options_params') or {})|tojson }}' data-options-value="{{ field.get('options_value', 'id') }}" data-options-label="{{ field.get('options_label', 'name') }}"{% endif %}
+                    {% if field.get('fills') %}data-fill-targets='{{ field.fills|tojson }}'{% endif %}
+                    {% if field.get('depends_on') %}data-depends="{{ field.depends_on|join(',') }}"{% endif %}>
+              <option value="">{{ field.get('placeholder', 'Select…') }}</option>
+              {% for option in field.get('options', []) %}
+                {% set opt_value = option.value if option is mapping else option %}
+                {% set opt_label = option.label if option is mapping else option %}
+                <option value="{{ opt_value }}" {{ 'selected' if value|string == opt_value|string else '' }}>{{ opt_label }}</option>
+              {% endfor %}
+              {% if field.get('options_query') and value not in (none, '') %}
+              <option value="{{ value }}" selected>{{ record.get(field.get('options_label', 'name'), value) }}</option>
+              {% endif %}
+            </select>
+            {% elif field.get('type') == 'file' %}
+            <input class="form-control" type="file" id="field-{{ field.key }}" name="{{ field.key }}" {{ 'multiple' if field.get('multiple') else '' }}>
+            {% if record.get(field.key) %}<div class="form-text">Current: {{ record.get(field.key) }}</div>{% endif %}
+            {% elif field.get('type') == 'textarea' %}
+            <textarea class="form-control" id="field-{{ field.key }}" name="{{ field.key }}" rows="{{ field.get('rows', 3) }}" {{ 'required' if field.get('required') else '' }} {{ 'readonly' if field.get('readonly') else '' }}>{{ value or '' }}</textarea>
+            {% elif field.get('type') == 'checkbox_group' %}
+            {% set selected_values = record.get(field.key) or [] %}
+            {% if selected_values is string %}{% set selected_values = selected_values.split(',') %}{% endif %}
+            {% set selected_strings = selected_values|map('string')|list %}
+            {% set posted_values = request.form.getlist(field.get('name')) if field.get('name') else [] %}
+            {% set posted_strings = posted_values|map('string')|list %}
+            <div class="border rounded p-2">
+              {% for option in field.get('options', []) %}
+                {% set opt_value = option.value if option is mapping else option %}
+                {% set opt_label = option.label if option is mapping else option %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox"
+                         id="field-{{ field.key }}-{{ loop.index }}"
+                         name="{{ field.get('name') or (field.get('name_prefix', '') ~ opt_value) }}"
+                         value="{{ opt_value if field.get('name') else 'y' }}"
+                         {{ 'disabled' if field.get('readonly') else '' }}
+                         {{ 'checked' if (opt_value|string in selected_strings) or (opt_value|string in posted_strings) or (not field.get('name') and request.form.get(field.get('name_prefix', '') ~ opt_value)) else '' }}>
+                  <label class="form-check-label" for="field-{{ field.key }}-{{ loop.index }}">{{ opt_label }}</label>
+                </div>
+              {% endfor %}
+            </div>
+            {% elif field.get('type') == 'checkbox' %}
+            <div class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" id="field-{{ field.key }}" name="{{ field.key }}" value="{{ field.get('value', 'y') }}" {{ 'checked' if value else '' }} {{ 'disabled' if field.get('readonly') else '' }}>
+              <label class="form-check-label" for="field-{{ field.key }}">{{ field.get('help', 'Enabled') }}</label>
+            </div>
+            {% elif field.get('type') == 'repeater' %}
+            {% set existing = record.get(field.key) if record.get(field.key) is sequence and record.get(field.key) is not string and record.get(field.key) is not mapping else [] %}
+            <div class="repeater border rounded p-2" data-repeater data-repeater-key="{{ field.key }}">
+              {% for sub in field.get('fields', []) if sub.get('type') == 'autocomplete' %}
+              <datalist id="repeater-{{ field.key }}-{{ sub.key }}-options">
+                {% for option in sub.get('options', []) %}
+                <option value="{{ option.label }}" data-value="{{ option.value }}"
+                  {% for key, item in (option.get('data') or {}).items() %} data-fill-{{ key }}="{{ item }}"{% endfor %}></option>
+                {% endfor %}
+              </datalist>
+              {% endfor %}
+              <div class="repeater-rows">
+                {% for row in existing %}
+                <div class="row g-2 mb-2 repeater-row">
+                  {% for sub in field.get('fields', []) %}
+                  <div class="col-md-{{ sub.get('col', 3) }}">
+                    {{ repeater_sub_input(field, sub, row) }}
+                  </div>
+                  {% endfor %}
+                  <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-danger" data-remove-row><i class="fas fa-minus"></i></button></div>
+                </div>
+                {% endfor %}
+              </div>
+              <template>
+                <div class="row g-2 mb-2 repeater-row">
+                  {% for sub in field.get('fields', []) %}
+                  <div class="col-md-{{ sub.get('col', 3) }}">
+                    {{ repeater_sub_input(field, sub, {}) }}
+                  </div>
+                  {% endfor %}
+                  <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-danger" data-remove-row><i class="fas fa-minus"></i></button></div>
+                </div>
+              </template>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-add-row><i class="fas fa-plus me-1"></i>Add row</button>
+            </div>
+            {% else %}
+            <input class="form-control" type="{{ field.get('type', 'text') }}" id="field-{{ field.key }}"
+                   name="{{ field.key }}" value="{{ value or '' }}"
+                   placeholder="{{ field.get('placeholder', '') }}"
+                   {{ 'required' if field.get('required') else '' }}
+                   {{ 'readonly' if field.get('readonly') else '' }}>
+            {% endif %}
+            {% if field.get('help') and field.get('type') != 'checkbox' %}<div class="form-text">{{ field.help }}</div>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+      {% if ns.section %}</div></div>{% endif %}
+
+      <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-primary" type="submit">
+          <i class="fas fa-floppy-disk me-1"></i>{{ view.get('submit', 'Save') }}
+        </button>
+        {% if view.get('cancel_page') %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.cancel_page) }}">Cancel</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  const form = document.getElementById('qrokflow-form');
+  if (!form) return;
+
+  form.querySelectorAll('[data-repeater]').forEach(function (repeater) {
+    const rows = repeater.querySelector('.repeater-rows');
+    const template = repeater.querySelector('template');
+    repeater.querySelector('[data-add-row]').addEventListener('click', function () {
+      rows.appendChild(template.content.cloneNode(true));
+    });
+    repeater.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-remove-row]');
+      if (button) button.closest('.repeater-row').remove();
+    });
+  });
+
+  function applyFills(select) {
+    let map = {};
+    try { map = JSON.parse(select.dataset.fillTargets || '{}'); } catch (error) { return; }
+    const option = select.options[select.selectedIndex];
+    if (!option) return;
+    Object.keys(map).forEach(function (target) {
+      const input = form.querySelector('[name="' + target + '"]');
+      if (!input) return;
+      const value = option.getAttribute('data-fill-' + map[target]);
+      if (value !== null) input.value = value;
+    });
+  }
+
+  function loadOptions(select) {
+    const query = select.dataset.optionsQuery;
+    if (!query) return;
+    const params = new URLSearchParams(new FormData(form));
+    params.delete('csrf_token');
+    try {
+      const extra = JSON.parse(select.dataset.optionsParams || '{}');
+      Object.keys(extra).forEach(function (key) {
+        let value = extra[key];
+        if (typeof value === 'string' && value.charAt(0) === '$') {
+          const source = form.querySelector('[name="' + value.slice(1) + '"]');
+          value = source ? source.value : '';
+        } else if (typeof value === 'string' && value.charAt(0) === '=') {
+          value = value.slice(1);
+        }
+        if (value !== null && value !== undefined) {
+          params.set(key, value);
+        }
+      });
+    } catch (error) { /* keep form params */ }
+    fetch('/q/api/query/' + encodeURIComponent(query) + '?' + params.toString())
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (!Array.isArray(data)) return;
+        const current = select.value;
+        while (select.options.length > 1) select.remove(1);
+        data.forEach(function (item) {
+          const value = typeof item === 'object' ? (item[select.dataset.optionsValue || 'id'] ?? item.value ?? item.id) : item;
+          const label = typeof item === 'object' ? (item[select.dataset.optionsLabel || 'name'] ?? item.label ?? item.name ?? value) : item;
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = label;
+          if (typeof item === 'object' && item !== null) {
+            Object.keys(item).forEach(function (key) {
+              const extra = item[key];
+              if (extra !== null && extra !== undefined) {
+                option.setAttribute('data-fill-' + key, extra);
+              }
+            });
+          }
+          if (String(value) === String(current)) option.selected = true;
+          select.appendChild(option);
+        });
+        if (window.jQuery && jQuery(select).data('select2')) {
+          jQuery(select).select2('destroy');
+        }
+        if (window.initSearchableSelects) { window.initSearchableSelects(document); }
+        if (select.dataset.fillTargets) { applyFills(select); }
+        select.dispatchEvent(new CustomEvent('qf:options-loaded', {bubbles: true}));
+      })
+      .catch(function () {});
+  }
+
+  function autocompleteList(input) {
+    const id = input.dataset.optionsList;
+    return id ? document.getElementById(id) : null;
+  }
+
+  function autocompleteOption(input) {
+    const list = autocompleteList(input);
+    if (!list) return null;
+    const value = (input.value || '').trim();
+    if (!value) return null;
+    return Array.from(list.options).find(function (option) {
+      return option.value.trim().toLowerCase() === value.toLowerCase();
+    }) || null;
+  }
+
+  function autocompleteStatus(input, message, variant) {
+    const isRow = input.hasAttribute('data-row-autocomplete');
+    let node;
+    if (isRow) {
+      const row = input.closest('.repeater-row');
+      const key = (input.dataset.rowAutocomplete || '').split('__').pop();
+      node = row ? row.querySelector('[data-row-status="' + key + '"]') : null;
+    } else {
+      node = document.querySelector(
+        '[data-autocomplete-status="' + input.dataset.autocomplete + '"]');
+    }
+    if (!node) return;
+    node.textContent = message || '';
+    node.className = 'form-text qf-autocomplete-status' + (variant ? ' text-' + variant : '');
+  }
+
+  function autocompleteTarget(input, key) {
+    const row = input.closest('.repeater-row');
+    return row ? row.querySelector('[data-row-field="' + key + '"]')
+               : document.getElementById('field-' + key);
+  }
+
+  function applyAutocompleteFill(input, option) {
+    if (!option) return;
+    let fill = {};
+    try { fill = JSON.parse(input.dataset.autocompleteFill || '{}'); } catch (e) { return; }
+    Object.keys(fill).forEach(function (targetKey) {
+      const value = option.getAttribute('data-fill-' + fill[targetKey]);
+      const target = autocompleteTarget(input, targetKey);
+      if (target && value !== null) target.value = value;
+    });
+  }
+
+  function hiddenFor(input) {
+    if (input.hasAttribute('data-row-autocomplete')) {
+      const row = input.closest('.repeater-row');
+      const key = (input.dataset.rowAutocomplete || '').split('__').pop();
+      return row ? row.querySelector('[data-row-value="' + key + '"]') : null;
+    }
+    return document.getElementById(input.dataset.autocomplete);
+  }
+
+  const comboboxMenu = document.createElement('div');
+  comboboxMenu.className = 'qf-combobox-menu';
+  comboboxMenu.setAttribute('role', 'listbox');
+  document.body.appendChild(comboboxMenu);
+  let comboboxInput = null;
+  let comboboxItems = [];
+  let comboboxIndex = -1;
+
+  function closeCombobox() {
+    comboboxMenu.style.display = 'none';
+    if (comboboxInput) comboboxInput.setAttribute('aria-expanded', 'false');
+    comboboxInput = null;
+    comboboxItems = [];
+    comboboxIndex = -1;
+  }
+
+  function positionCombobox(input, adjustHeight) {
+    const rect = input.getBoundingClientRect();
+    const margin = 8;
+    let left = Math.max(rect.left, margin);
+    let width = Math.max(rect.width, 160);
+    if (left + width > window.innerWidth - margin) {
+      width = window.innerWidth - margin - left;
+    }
+    if (width < 160) {
+      left = margin;
+      width = Math.min(Math.max(rect.width, 160), window.innerWidth - margin * 2);
+    }
+    let top = rect.bottom + 2;
+    let maxHeight = Math.min(240, window.innerHeight - top - margin);
+    if (maxHeight < 140 && rect.top > 180) {
+      maxHeight = Math.min(240, rect.top - margin);
+      top = rect.top - maxHeight - 2;
+    }
+    comboboxMenu.style.left = left + 'px';
+    comboboxMenu.style.top = top + 'px';
+    comboboxMenu.style.width = width + 'px';
+    if (adjustHeight !== false) {
+      comboboxMenu.style.maxHeight = Math.max(maxHeight, 100) + 'px';
+    }
+  }
+
+  function renderCombobox(input) {
+    const list = autocompleteList(input);
+    if (!list) return;
+    comboboxInput = input;
+    const term = (input.value || '').trim().toLowerCase();
+    comboboxItems = Array.from(list.options).filter(function (option) {
+      return !term || option.value.toLowerCase().indexOf(term) !== -1;
+    }).slice(0, 50);
+    comboboxIndex = -1;
+    comboboxMenu.innerHTML = '';
+    if (!comboboxItems.length) {
+      const empty = document.createElement('div');
+      empty.className = 'qf-combobox-empty';
+      empty.textContent = term.length >= 2
+        ? 'No match. Type a free value or change the search.'
+        : 'Type to search…';
+      comboboxMenu.appendChild(empty);
+    } else {
+      comboboxItems.forEach(function (option) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'qf-combobox-item';
+        item.setAttribute('role', 'option');
+        item.textContent = option.value;
+        item.addEventListener('mousedown', function (event) {
+          event.preventDefault();
+          chooseComboboxOption(input, option);
+        });
+        comboboxMenu.appendChild(item);
+      });
+    }
+    positionCombobox(input, true);
+    comboboxMenu.style.display = 'block';
+    input.setAttribute('aria-expanded', 'true');
+  }
+
+  function filterCombobox(input) {
+    if (comboboxInput !== input) return;
+    const term = (input.value || '').trim().toLowerCase();
+    let visible = 0;
+    comboboxMenu.querySelectorAll('.qf-combobox-item').forEach(function (item) {
+      const matches = !term || item.textContent.toLowerCase().indexOf(term) !== -1;
+      item.style.display = matches ? '' : 'none';
+      if (matches) visible += 1;
+    });
+    const empty = comboboxMenu.querySelector('.qf-combobox-empty');
+    if (!visible && !empty) {
+      const node = document.createElement('div');
+      node.className = 'qf-combobox-empty';
+      node.textContent = 'No match. Type a free value or change the search.';
+      comboboxMenu.appendChild(node);
+    } else if (visible && empty) {
+      empty.remove();
+    }
+  }
+
+  function appendComboboxItems(input) {
+    const list = autocompleteList(input) || [];
+    const existing = new Set(Array.from(
+      comboboxMenu.querySelectorAll('.qf-combobox-item')
+    ).map(function (item) { return item.textContent; }));
+    Array.from(list.options || []).forEach(function (option) {
+      if (existing.has(option.value)) return;
+      existing.add(option.value);
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'qf-combobox-item';
+      item.setAttribute('role', 'option');
+      item.textContent = option.value;
+      item.addEventListener('mousedown', function (event) {
+        event.preventDefault();
+        chooseComboboxOption(input, option);
+      });
+      comboboxMenu.appendChild(item);
+    });
+    filterCombobox(input);
+  }
+
+  function updateComboboxActive() {
+    const items = comboboxMenu.querySelectorAll('.qf-combobox-item');
+    items.forEach(function (item, index) {
+      item.classList.toggle('active', index === comboboxIndex);
+    });
+    if (items[comboboxIndex]) items[comboboxIndex].scrollIntoView({block: 'nearest'});
+  }
+
+  function chooseComboboxOption(input, option) {
+    input.value = option.value;
+    const hidden = hiddenFor(input);
+    if (hidden) {
+      hidden.value = option.dataset.value !== undefined ? option.dataset.value : option.value;
+    }
+    applyAutocompleteFill(input, option);
+    input.classList.remove('is-invalid');
+    input.setCustomValidity('');
+    closeCombobox();
+    autocompleteStatus(input, '', '');
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+  }
+
+  form.addEventListener('click', function (event) {
+    const input = event.target.closest('[data-autocomplete], [data-row-autocomplete]');
+    if (input) renderCombobox(input);
+  });
+
+  form.addEventListener('focusout', function (event) {
+    const input = event.target.closest('[data-autocomplete], [data-row-autocomplete]');
+    if (!input) return;
+    // Only close if this input still owns the menu. Moving focus to another
+    // autocomplete must not close that new menu via a stale timeout.
+    setTimeout(function () {
+      if (comboboxInput === input) closeCombobox();
+    }, 120);
+  });
+
+  form.addEventListener('keydown', function (event) {
+    const input = event.target.closest('[data-autocomplete], [data-row-autocomplete]');
+    if (!input) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (comboboxMenu.style.display !== 'block' || comboboxInput !== input) {
+        renderCombobox(input);
+      }
+      if (!comboboxItems.length) return;
+      event.preventDefault();
+      comboboxIndex = (comboboxIndex + (event.key === 'ArrowDown' ? 1 : -1) +
+                       comboboxItems.length) % comboboxItems.length;
+      updateComboboxActive();
+    } else if (event.key === 'Enter') {
+      if (comboboxInput === input && comboboxMenu.style.display === 'block' &&
+          comboboxIndex >= 0) {
+        event.preventDefault();
+        chooseComboboxOption(input, comboboxItems[comboboxIndex]);
+      }
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
+      closeCombobox();
+    }
+  });
+
+  let comboboxScrollScheduled = false;
+  window.addEventListener('scroll', function (event) {
+    // The menu itself scrolls its option list; never treat that as page scroll.
+    if (event.target === comboboxMenu || comboboxMenu.contains(event.target)) return;
+    if (!comboboxInput || comboboxScrollScheduled) return;
+    comboboxScrollScheduled = true;
+    requestAnimationFrame(function () {
+      comboboxScrollScheduled = false;
+      if (comboboxInput && comboboxMenu.style.display === 'block') {
+        positionCombobox(comboboxInput, false);
+      }
+    });
+  }, {capture: true, passive: true});
+  window.addEventListener('resize', function () {
+    if (comboboxInput) positionCombobox(comboboxInput, true);
+  });
+
+  function syncAutocomplete(input) {
+    const option = autocompleteOption(input);
+    const hidden = hiddenFor(input);
+    if (option) {
+      if (hidden) hidden.value = option.dataset.value !== undefined ? option.dataset.value : option.value;
+      input.classList.remove('is-invalid');
+      input.setCustomValidity('');
+      applyAutocompleteFill(input, option);
+      autocompleteStatus(input, '', '');
+      return;
+    }
+    if (input.dataset.autocompleteFree === '1') {
+      if (hidden) hidden.value = input.value;
+      input.classList.remove('is-invalid');
+      input.setCustomValidity('');
+      autocompleteStatus(input, input.value ? 'New value — saved as typed.' : '', 'muted');
+      return;
+    }
+    if (hidden) hidden.value = '';
+    const typed = (input.value || '').trim().length > 0;
+    input.classList.toggle('is-invalid', typed);
+    input.setCustomValidity(typed ? 'Select a value from the list.' : '');
+    autocompleteStatus(input, typed ? 'Choose a value from the list.' : '',
+                       typed ? 'danger' : '');
+  }
+
+  function populateAutocomplete(input, items, append) {
+    const list = autocompleteList(input);
+    if (!list) return;
+    const valueField = input.dataset.autocompleteValue || 'id';
+    const labelField = input.dataset.autocompleteLabel || 'name';
+    if (!append) {
+      // A <datalist> is not a <select>: remove its options, never the node.
+      list.innerHTML = '';
+    }
+    const existing = new Set(Array.from(list.options).map(function (option) {
+      return option.value;
+    }));
+    items.forEach(function (item) {
+      if (item === null || typeof item !== 'object') return;
+      const value = item[valueField] !== undefined ? item[valueField]
+                   : (item.value !== undefined ? item.value : '');
+      const label = item[labelField] !== undefined ? item[labelField]
+                    : (item.label || item.name || value);
+      if (existing.has(label)) return;
+      existing.add(label);
+      const option = document.createElement('option');
+      option.value = label;
+      option.setAttribute('data-value', value);
+      Object.keys(item).forEach(function (key) {
+        if (key === valueField || key === labelField) return;
+        const extra = item[key];
+        if (extra === null || extra === undefined || typeof extra === 'object') return;
+        option.setAttribute('data-fill-' + key, extra);
+      });
+      list.appendChild(option);
+    });
+  }
+
+  function requestAutocomplete(input, term, online, sequence, append) {
+    const query = input.dataset.autocompleteQuery;
+    if (!query) return Promise.resolve([]);
+    const params = new URLSearchParams();
+    let extra = {};
+    try { extra = JSON.parse(input.dataset.autocompleteParams || '{}'); } catch (e) {}
+    Object.keys(extra).forEach(function (key) {
+      let value = extra[key];
+      if (typeof value === 'string' && value.charAt(0) === '$') {
+        const source = form.querySelector('[name="' + value.slice(1) + '"]');
+        value = source ? source.value : '';
+      }
+      if (value !== '' && value !== null && value !== undefined) {
+        params.set(key, value);
+      }
+    });
+    params.set('q', term);
+    params.set('online', online ? '1' : '0');
+    return fetch('/q/api/query/' + encodeURIComponent(query) + '?' + params.toString())
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (sequence !== input._autocompleteSeq || !Array.isArray(data)) return [];
+        if (data.length) {
+          populateAutocomplete(input, data, append);
+          syncAutocomplete(input);
+          if (comboboxInput === input && comboboxMenu.style.display === 'block') {
+            appendComboboxItems(input);
+          }
+        }
+        return data;
+      })
+      .catch(function () { return []; });
+  }
+
+  function liveAutocomplete(input) {
+    const query = input.dataset.autocompleteQuery;
+    if (!query || input.dataset.autocompleteLive !== '1') return;
+    clearTimeout(input._autocompleteTimer);
+    input._autocompleteTimer = setTimeout(function () {
+      const term = input.value.trim();
+      if (term.length < 2) return;
+      const sequence = (input._autocompleteSeq || 0) + 1;
+      input._autocompleteSeq = sequence;
+      autocompleteStatus(input, 'Searching…', 'muted');
+      requestAutocomplete(input, term, false, sequence, false).then(function (local) {
+        if (sequence !== input._autocompleteSeq) return;
+        if (local.length) {
+          autocompleteStatus(input, local.length + ' match' +
+                             (local.length === 1 ? '' : 'es') + ' (local dictionary).',
+                             'muted');
+        }
+      });
+    }, 250);
+  }
+
+  form.addEventListener('input', function (event) {
+    const input = event.target.closest('[data-autocomplete], [data-row-autocomplete]');
+    if (!input) return;
+    if (comboboxInput === input && comboboxMenu.style.display === 'block') {
+      filterCombobox(input);
+    }
+    liveAutocomplete(input);
+    syncAutocomplete(input);
+  });
+
+  form.addEventListener('change', function (event) {
+    const input = event.target.closest('[data-autocomplete], [data-row-autocomplete]');
+    if (input) syncAutocomplete(input);
+  });
+
+  form.querySelectorAll('[data-autocomplete], [data-row-autocomplete]').forEach(syncAutocomplete);
+
+  form.querySelectorAll('select[data-options-query]').forEach(function (select) {
+    loadOptions(select);
+    if (select.dataset.fillTargets) {
+      select.addEventListener('change', function () { applyFills(select); });
+    }
+    const depends = (select.dataset.depends || '').split(',').filter(Boolean);
+    depends.forEach(function (name) {
+      const input = form.querySelector('[name="' + name + '"]');
+      if (input) input.addEventListener('change', function () { loadOptions(select); });
+    });
+  });
+
+  form.querySelectorAll('[data-selection-filter]').forEach(function (input) {
+    input.addEventListener('input', function () {
+      const key = input.dataset.selectionFilter;
+      const term = input.value.trim().toLowerCase();
+      form.querySelectorAll('[data-selection-rows="' + key + '"] .selection-row')
+        .forEach(function (row) {
+          const matches = !term || (row.dataset.label || '').indexOf(term) !== -1;
+          row.style.display = matches ? '' : 'none';
+        });
+    });
+  });
+
+  form.addEventListener('click', function (event) {
+    const row = event.target.closest('.selection-row');
+    if (!row) return;
+    if (event.target.closest('input, select, textarea, button, a, label')) return;
+    const checkbox = row.querySelector('input[type="checkbox"]');
+    if (checkbox) checkbox.checked = !checkbox.checked;
+  });
+
+  // --- Deterministic, error-accommodating form behaviour -------------------
+  const dirtyIndicator = form.querySelector('[data-dirty-indicator]');
+  let dirty = false;
+  function markDirty() {
+    dirty = true;
+    if (dirtyIndicator) dirtyIndicator.classList.remove('d-none');
+  }
+  form.addEventListener('input', markDirty);
+  form.addEventListener('change', markDirty);
+
+  form.addEventListener('submit', function (event) {
+    form.querySelectorAll('[data-autocomplete][required]').forEach(syncAutocomplete);
+    if (!form.checkValidity()) {
+      event.preventDefault();
+      const firstInvalid = form.querySelector(':invalid');
+      if (firstInvalid) {
+        firstInvalid.focus();
+        firstInvalid.scrollIntoView({block: 'center', behavior: 'smooth'});
+      }
+      return;
+    }
+    form.dataset.submitting = '1';
+    dirty = false;
+    if (dirtyIndicator) dirtyIndicator.classList.add('d-none');
+    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+      button.disabled = true;
+      if (button.tagName === 'BUTTON') {
+        button.dataset.originalHtml = button.innerHTML;
+        button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+      }
+    });
+  });
+
+  form.addEventListener('keydown', function (event) {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      if (form.requestSubmit) form.requestSubmit();
+      else form.submit();
+    }
+  });
+
+  if (document.activeElement === document.body) {
+    const first = form.querySelector(
+      'input:not([type="hidden"]):not([readonly]):not([disabled]), ' +
+      'select:not([disabled]), textarea:not([readonly]):not([disabled])');
+    if (first) first.focus();
+  }
+
+  const errorNode = form.querySelector('[data-form-error]');
+  const errorText = errorNode ? (errorNode.textContent || '').trim().toLowerCase() : '';
+  if (errorText) {
+    form.querySelectorAll('.mb-3').forEach(function (group) {
+      const label = group.querySelector('label');
+      if (!label) return;
+      const labelText = label.textContent.replace('*', '').trim().toLowerCase();
+      if (labelText && errorText.indexOf(labelText) !== -1) {
+        group.querySelectorAll('input, select, textarea').forEach(function (element) {
+          element.classList.add('is-invalid');
+          element.setAttribute('aria-invalid', 'true');
+        });
+      }
+    });
+  }
+})();
+</script>

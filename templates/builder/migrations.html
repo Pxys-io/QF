@@ -1,0 +1,49 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card p-3 h-100"><div class="small text-muted">Migration status</div><pre class="mb-0 small">{{ status }}</pre></div></div>
+  <div class="col-md-8"><div class="card p-3 h-100"><div class="small text-muted">Schema diff</div><pre class="mb-0 small">{{ diff }}</pre></div></div>
+</div>
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Migrations</span>
+    <div class="d-flex gap-2">
+      <form method="post" action="{{ url_for('builder.migration_new', slug=project.slug) }}" class="d-flex gap-1">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input class="form-control form-control-sm" name="name" placeholder="add item status" style="width:190px">
+        <button class="btn btn-sm btn-outline-primary"><i class="fas fa-plus me-1"></i>New</button>
+      </form>
+      <form method="post" action="{{ url_for('builder.migration_baseline', slug=project.slug) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Generate baseline</button></form>
+      <form method="post" action="{{ url_for('builder.migration_apply', slug=project.slug) }}" class="d-flex align-items-center gap-2">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="destructive" value="1" id="allow-destructive"><label class="form-check-label small" for="allow-destructive">allow destructive</label></div>
+        <button class="btn btn-sm btn-primary"><i class="fas fa-play me-1"></i>Apply schema + migrations</button>
+      </form>
+    </div>
+  </div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>ID</th><th>Description</th><th>Operations</th><th></th></tr></thead><tbody>
+    {% for m in migrations %}
+    <tr class="{{ 'table-warning' if m.get('error') }}">
+      <td><a href="{{ url_for('builder.migration_edit', slug=project.slug, filename=m.get('filename', m.id ~ '.yaml')) }}"><code>{{ m.get('id','') }}</code></a></td>
+      <td>{{ m.get('description','') }}{% if m.get('error') %}<div class="small text-danger">{{ m.error }}</div>{% endif %}</td>
+      <td>{{ m.get('operations','') }}</td>
+      <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.migration_edit', slug=project.slug, filename=m.get('filename', m.id ~ '.yaml')) }}">Edit</a></td>
+    </tr>
+    {% else %}<tr><td colspan="4" class="text-muted p-3">No migration files.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Operation reference</div>
+  <div class="card-body small">
+    <div class="row g-2">
+      <div class="col-md-6"><code>{type: create_table, table: items}</code><div class="text-muted">Create a table from its QF schema definition.</div></div>
+      <div class="col-md-6"><code>{type: add_column, table: items, column: status, spec: {type: string(40)}}</code><div class="text-muted">Add one column, optionally with an inline spec.</div></div>
+      <div class="col-md-6"><code>{type: create_index, table: items, index: {name: ix_items_sku, columns: [sku]}}</code><div class="text-muted">Create an index.</div></div>
+      <div class="col-md-6"><code>{type: rebuild_table, table: items}</code><div class="text-muted">Destructive rebuild; opt-in only.</div></div>
+    </div>
+  </div>
+</div>
+<p class="small text-muted">Applying uses the project's own <code>app.db</code> and records each id in <code>qf_schema_migrations</code>. Destructive rebuilds are skipped unless the apply form opts in.</p>
+{% endblock %}

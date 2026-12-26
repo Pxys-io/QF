@@ -1,0 +1,40 @@
+# Critical care relations.
+
+version: 1
+
+relations:
+  care_episodes_unit:
+    type: belongs_to
+    from: care_episodes
+    to: care_units
+    foreign_key: unit_id
+    name: unit
+    backref: episodes
+  care_episodes_patient:
+    type: belongs_to
+    from: care_episodes
+    to: patients
+    foreign_key: patient_id
+    name: patient
+    backref: care_episodes
+  care_episodes_bed:
+    type: belongs_to
+    from: care_episodes
+    to: beds
+    foreign_key: bed_id
+    name: bed
+    backref: care_episodes
+  care_episodes_attending:
+    type: belongs_to
+    from: care_episodes
+    to: users
+    foreign_key: attending_id
+    name: attending
+    backref: care_episodes
+  care_observations_episode:
+    type: belongs_to
+    from: care_observations
+    to: care_episodes
+    foreign_key: episode_id
+    name: episode
+    backref: observations

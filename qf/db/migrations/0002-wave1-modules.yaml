@@ -1,0 +1,20 @@
+# Wave 1 operational modules.
+#
+# Adds the surgery, dialysis, equipment and housekeeping tables introduced by
+# the HoloolHIS parity programme. Tables are created from the registry specs in
+# qf/db/tables; this file only declares order (parents before children).
+id: 0002-wave1-modules
+description: Wave 1 operational modules (surgery, dialysis, equipment, housekeeping)
+operations:
+  - {type: create_table, table: surgery_cases}
+  - {type: create_table, table: surgery_team}
+  - {type: create_table, table: surgery_checklist}
+  - {type: create_table, table: surgery_notes}
+
+  - {type: create_table, table: dialysis_machines}
+  - {type: create_table, table: dialysis_sessions}
+
+  - {type: create_table, table: equipment_assets}
+  - {type: create_table, table: equipment_maintenance}
+
+  - {type: create_table, table: housekeeping_tasks}

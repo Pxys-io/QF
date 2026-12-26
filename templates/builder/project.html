@@ -1,0 +1,40 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Tables</div><div class="h3 mb-0">{{ project.tables }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Relations</div><div class="h3 mb-0">{{ project.relations }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Pages</div><div class="h3 mb-0">{{ project.pages }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Validation</div><div class="h3 mb-0 {{ 'text-success' if validation.ok else 'text-danger' }}">{{ 'OK' if validation.ok else validation.errors|length ~ ' errors' }}</div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header fw-semibold">Project files</div>
+      <div class="card-body small">
+        <div><code>app.yaml</code> identity + login branding</div>
+        <div><code>navigation.yaml</code> top-level QF navigation</div>
+        <div><code>qf/db/tables/*.yaml</code> tables + columns</div>
+        <div><code>qf/db/relations/*.yaml</code> named relations</div>
+        <div><code>qf/db/permissions/*.yaml</code> CRUD + rule equations</div>
+        <div><code>qf/db/migrations/*.yaml</code> declarative migrations</div>
+        <div><code>pages/*.yaml</code> pages, tabs, views, fields, actions, queries, commands</div>
+        <div class="mt-2 text-muted">Database: <code>{{ project.path }}/app.db</code></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header fw-semibold">Next</div>
+      <div class="card-body d-grid gap-2">
+        <a class="btn btn-outline-primary" href="{{ url_for('builder.schema', slug=project.slug) }}"><i class="fas fa-table me-1"></i>Design schema</a>
+        <a class="btn btn-outline-primary" href="{{ url_for('builder.permissions', slug=project.slug) }}"><i class="fas fa-shield-halved me-1"></i>Permissions &amp; rules</a>
+        <a class="btn btn-outline-primary" href="{{ url_for('builder.pages', slug=project.slug) }}"><i class="fas fa-window-maximize me-1"></i>Pages &amp; views</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('builder.migrations', slug=project.slug) }}"><i class="fas fa-database me-1"></i>Migrations &amp; apply</a>
+      </div>
+    </div>
+    {% if not validation.ok %}
+    <div class="card border-danger mt-3"><div class="card-header text-danger fw-semibold">Validation</div><div class="card-body small"><ul class="mb-0">{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

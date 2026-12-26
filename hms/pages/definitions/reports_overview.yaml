@@ -1,0 +1,412 @@
+key: reports.overview
+version: 1
+status: published
+name: Reports
+description: Qrokflow reporting dashboard, financial, activity, appointment and audit reports with CSV exports.
+page:
+  title: Reports
+  actions:
+    - {type: link, label: Export patients, icon: 'fas fa-file-csv', endpoint: pages.export, params: {key: '=reports.overview', export_key: '=patients'}, variant: outline-secondary, permission: export_data}
+    - {type: link, label: Export appointments, icon: 'fas fa-file-csv', endpoint: pages.export, params: {key: '=reports.overview', export_key: '=appointments'}, variant: outline-secondary, permission: export_data}
+    - {type: link, label: Export billing, icon: 'fas fa-file-csv', endpoint: pages.export, params: {key: '=reports.overview', export_key: '=billing'}, variant: outline-secondary, all_permissions: [export_data, view_financial_reports]}
+    - {type: link, label: Export KPIs, icon: 'fas fa-file-csv', endpoint: pages.export, params: {key: '=reports.overview', export_key: '=kpis'}, variant: outline-secondary, permission: export_data}
+  tabs:
+    - key: dashboard
+      label: Overview
+      icon: fas fa-chart-pie
+      view: reports.dashboard
+      permission: view_reports
+      default: true
+    - key: kpis
+      label: KPIs
+      icon: fas fa-chart-line
+      view: reports.kpis
+      permission: view_reports
+    - key: financial
+      label: Financial
+      icon: fas fa-file-invoice-dollar
+      view: reports.financial
+      permission: view_financial_reports
+    - key: activity
+      label: Patient activity
+      icon: fas fa-users
+      view: reports.activity
+      permission: view_reports
+    - key: appointments
+      label: Appointments
+      icon: fas fa-calendar-check
+      view: reports.appointments
+      permission: view_reports
+    - key: audit
+      label: Audit trail
+      icon: fas fa-clipboard-list
+      view: reports.audit
+      permission: view_reports
+    - key: certificates
+      label: Certificates
+      icon: fas fa-certificate
+      view: reports.certificates
+      permission: view_reports
+    - key: certificate-new
+      label: Issue certificate
+      icon: fas fa-certificate
+      view: reports.certificate_new
+      permission: create_reports
+      hidden: true
+    - key: certificate-view
+      label: Certificate
+      icon: fas fa-certificate
+      view: reports.certificate_view
+      permission: view_reports
+      hidden: true
+    - key: builder
+      label: Report builder
+      icon: fas fa-tools
+      view: reports.builder
+      permission: create_reports
+views:
+  reports.dashboard:
+    type: report
+    query: reports.summary
+  reports.kpis:
+    type: report
+    query: reports.kpis
+    filters:
+      - {label: Period, param: period, type: select, col: 2, default: month, options: [{value: month, label: This month}, {value: quarter, label: This quarter}, {value: year, label: This year}, {value: custom, label: Custom}]}
+      - {label: Start, param: start, type: date, col: 2}
+      - {label: End, param: end, type: date, col: 2}
+    metrics:
+      - {key: new_patients, label: New patients, previous: new_patients}
+      - {key: outpatient_visits, label: Outpatient visits, previous: outpatient_visits}
+      - {key: admissions, label: Admissions, previous: admissions}
+      - {key: discharges, label: Discharges, previous: discharges}
+      - {key: active_admissions, label: Inpatients now}
+      - {key: laboratory_orders, label: Laboratory orders, previous: laboratory_orders}
+      - {key: radiology_orders, label: Imaging orders, previous: radiology_orders}
+      - {key: prescriptions, label: Prescriptions, previous: prescriptions}
+      - {key: units_dispensed, label: Units dispensed, previous: units_dispensed}
+      - {key: revenue_billed, label: Revenue billed, previous: revenue_billed, money: true}
+      - {key: revenue_collected, label: Revenue collected, previous: revenue_collected, money: true}
+      - {key: outstanding, label: Outstanding, previous: outstanding, money: true, direction: down}
+      - {key: bed_occupancy, label: Bed occupancy}
+      - {key: average_length_of_stay_days, label: Average length of stay, previous: average_length_of_stay_days, direction: down, suffix: ' days'}
+    empty: No KPI data for this period.
+  reports.financial:
+    type: report
+    query: financial.report
+    filters:
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+  reports.activity:
+    type: report
+    query: reports.patient_activity
+    filters:
+      - {label: Report, param: report_type, type: select, col: 2, default: registrations, options: [{value: registrations, label: Registrations}, {value: appointments, label: Appointments}, {value: visits, label: Visits}]}
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+  reports.appointments:
+    type: report
+    query: reports.appointment_report
+    filters:
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+  reports.certificates:
+    type: list
+    query: certificates.list
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Certificate, field: type}
+        - {label: Signed by, field: signer}
+        - {label: Status, field: status, format: title}
+        - {label: Issued, field: issued_at, format: datetime}
+      text:
+        - {label: Content, field: content}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: type, label: Certificate}
+      - {key: signer, label: Signer}
+      - {key: status, label: Status, type: badge}
+      - {key: issued_at, label: Issued}
+    row_page: reports.overview
+    row_tab: certificate-view
+    row_param: certificate_id
+    row_label: View
+    empty: No certificates issued.
+  reports.certificate_new:
+    type: form
+    action: certificate.issue
+    submit: Issue certificate
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Certificate, icon: 'fas fa-certificate', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: certificate_type, label: Type, type: select, col: 3, section: Certificate, icon: 'fas fa-certificate', options: {catalog: document_types}, placeholder: Choose a document type}
+      - {key: signer, label: Signer, type: text, col: 3, section: Certificate, icon: 'fas fa-certificate'}
+      - {key: content, label: Content, type: textarea, rows: 6, col: 12, section: Certificate, icon: 'fas fa-certificate'}
+  reports.certificate_view:
+    type: print
+    query: certificates.get
+    title: Certificate
+    back_page: reports.overview
+  reports.builder:
+    type: report
+    query: reports.builder
+    filters:
+      - {label: Table, param: table, type: select, col: 3, options_query: reports.tables, options_value: id, options_label: name}
+      - {label: Fields (comma separated), param: fields, type: text, col: 3}
+      - {label: Filter field, param: filter_field, type: text, col: 2}
+      - {label: Filter value, param: filter_value, type: text, col: 2}
+      - {label: Sort field, param: sort_field, type: text, col: 2}
+      - {label: Order, param: sort_order, type: select, col: 1, default: ASC, options: [{value: ASC, label: Asc}, {value: DESC, label: Desc}]}
+  reports.audit:
+    type: list
+    query: reports.audit
+    filters:
+      - {label: Table, param: table, type: text, col: 2, default: all}
+      - {label: Action, param: action, type: select, col: 2, default: all, options: [{value: all, label: All actions}, {value: CREATE, label: Create}, {value: UPDATE, label: Update}, {value: DEACTIVATE, label: Deactivate}, {value: PAYMENT, label: Payment}, {value: PASSWORD_RESET, label: Password reset}]}
+      - {label: User ID, param: user, type: text, col: 2, default: all}
+    columns:
+      - {key: when, label: When}
+      - {key: table, label: Table}
+      - {key: record, label: Record}
+      - {key: action, label: Action, type: badge}
+      - {key: user, label: User ID}
+      - {key: ip, label: IP}
+    empty: No audit events match these filters.
+exports:
+  patients:
+    query: reports.patients_export
+    permission: export_data
+    filename: patients_report.csv
+    columns:
+      - {key: patient_number, label: Patient Number}
+      - {key: first_name, label: First Name}
+      - {key: last_name, label: Last Name}
+      - {key: date_of_birth, label: Date of Birth}
+      - {key: gender, label: Gender}
+      - {key: phone, label: Phone}
+      - {key: email, label: Email}
+      - {key: registration_date, label: Registration Date}
+  appointments:
+    query: reports.appointments_export
+    permission: export_data
+    filename: appointments_report.csv
+    columns:
+      - {key: appointment_date, label: Appointment Date}
+      - {key: patient, label: Patient}
+      - {key: doctor, label: Doctor}
+      - {key: type, label: Type}
+      - {key: status, label: Status}
+      - {key: duration, label: Duration}
+      - {key: notes, label: Notes}
+  billing:
+    query: reports.billing_export
+    all_permissions: [export_data, view_financial_reports]
+    filename: billing_report.csv
+    columns:
+      - {key: invoice_number, label: Invoice Number}
+      - {key: patient, label: Patient}
+      - {key: invoice_date, label: Invoice Date}
+      - {key: total, label: Total}
+      - {key: paid, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status}
+      - {key: due_date, label: Due Date}
+  kpis:
+    query: reports.kpis_export
+    permission: export_data
+    filename: kpi_report.csv
+    columns:
+      - {key: metric, label: Metric}
+      - {key: value, label: Value}
+
+actions:
+  certificate.issue:
+    command: certificate.issue
+    permission: create_reports
+    required: [patient_id, certificate_type]
+    redirect: {page: reports.overview, tab: certificates}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  certificates.list:
+    permission: view_reports
+    model: ClinicalCertificate
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      type: certificate_type
+      signer: signer
+      status: status
+      issued_at: {field: issued_at, format: datetime}
+      content: content
+    order: [{field: issued_at, dir: desc}]
+    paginate: false
+
+
+  certificates.get:
+    permission: view_reports
+    single:
+      model: ClinicalCertificate
+      lookup: {param: certificate_id, field: id}
+      defaults: {}
+    rows:
+      patient: {field: patient, format: patient}
+      type: certificate_type
+      content: {field: content, default: ''}
+      signer: {field: signer, default: ''}
+      status: status
+      issued_at: {field: issued_at, format: datetime}
+
+  reports.summary:
+    permission: view_reports
+    summary:
+      total_patients: {model: Patient, where: {is_active: true}}
+      total_appointments: {model: Appointment}
+      total_bills: {model: Billing}
+      total_revenue: {model: Billing, sum: paid_amount}
+      pending_labs: {model: LaboratoryTest, where: {status: pending}}
+      active_staff: {model: User, where: {active: true}}
+
+  reports.tables:
+    permission: view_reports
+    model: MetaTable
+    rows:
+      id: name
+      name: display_name
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: display_name, dir: asc}]
+    paginate: false
+
+  reports.audit:
+    permission: view_reports
+    model: AuditLog
+    rows:
+      id: id
+      when: {field: timestamp, format: datetime}
+      table: table_name
+      record: record_id
+      action: action
+      user: user_id
+      ip: ip_address
+    filters:
+      - {param: table, field: table_name, op: eq, default: all, skip: [all]}
+      - {param: action, field: action, op: eq, default: all, skip: [all]}
+      - {param: user, field: user_id, op: eq, default: all, skip: [all]}
+    order: [{field: timestamp, dir: desc}]
+    paginate: {page_param: page, size: 50}
+
+  reports.patients_export:
+    all_permissions: [export_data, view_reports]
+    model: Patient
+    rows:
+      patient_number: patient_number
+      first_name: first_name
+      last_name: last_name
+      date_of_birth: {field: date_of_birth, format: date}
+      gender: {field: gender, default: ''}
+      phone: {field: phone, default: ''}
+      email: {field: email, default: ''}
+      registration_date: {field: registration_date, format: datetime}
+    filters:
+      - {param: start_date, field: registration_date, op: gte}
+      - {param: end_date, field: registration_date, op: lte}
+    order: [{field: registration_date, dir: asc}]
+    paginate: false
+
+  reports.appointments_export:
+    all_permissions: [export_data, view_reports]
+    model: Appointment
+    rows:
+      appointment_date: {field: appointment_date, format: datetime}
+      patient: {field: patient, format: patient}
+      doctor:
+        expr: "(record.doctor.first_name + ' ' + record.doctor.last_name) if record.doctor else ''"
+      type: {field: appointment_type, default: ''}
+      status: status
+      duration: duration_minutes
+      notes: {field: notes, default: ''}
+    filters:
+      - {param: start_date, field: appointment_date, op: gte}
+      - {param: end_date, field: appointment_date, op: lte}
+    order: [{field: appointment_date, dir: asc}]
+    paginate: false
+
+  reports.billing_export:
+    all_permissions: [export_data, view_financial_reports]
+    model: Billing
+    rows:
+      invoice_number: invoice_number
+      patient: {field: patient, format: patient}
+      invoice_date: {field: invoice_date, format: date}
+      total: total_amount
+      paid: paid_amount
+      outstanding: {expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"}
+      status: payment_status
+      due_date: {field: due_date, format: date}
+    filters:
+      - {param: start_date, field: invoice_date, op: gte}
+      - {param: end_date, field: invoice_date, op: lte}
+    order: [{field: invoice_date, dir: asc}]
+    paginate: false
+
+  reports.appointment_report:
+    permission: view_reports
+    flatten_compose: true
+    compose:
+      dates:
+        constant:
+          start_date: {expr: "date(params.get('start_date') or days_ago(30)).isoformat()"}
+          end_date: {expr: "date(params.get('end_date') or today()).isoformat()"}
+      summary:
+        summary:
+          total_appointments:
+            model: Appointment
+            filters:
+              - {param: start_date, field: appointment_date, op: gte, default_expr: "days_ago(30)"}
+              - {param: end_date, field: appointment_date, op: lte, default_expr: "today()"}
+      status_breakdown:
+        aggregate:
+          model: Appointment
+          group_by: status
+          filters:
+            - {param: start_date, field: appointment_date, op: gte, default_expr: "days_ago(30)"}
+            - {param: end_date, field: appointment_date, op: lte, default_expr: "today()"}
+          rows: {status: group, count: count}
+          order: [{field: count, dir: desc}]
+      type_breakdown:
+        aggregate:
+          model: Appointment
+          group_by: appointment_type
+          filters:
+            - {param: start_date, field: appointment_date, op: gte, default_expr: "days_ago(30)"}
+            - {param: end_date, field: appointment_date, op: lte, default_expr: "today()"}
+          rows: {type: group, count: count}
+          order: [{field: count, dir: desc}]
+      daily_counts:
+        aggregate:
+          model: Appointment
+          group_by: appointment_date
+          group_date: true
+          filters:
+            - {param: start_date, field: appointment_date, op: gte, default_expr: "days_ago(30)"}
+            - {param: end_date, field: appointment_date, op: lte, default_expr: "today()"}
+          rows: {date: {expr: "str(group)"}, count: count}
+          order: [{field: date, dir: asc}]
+
+commands:
+  certificate.issue:
+    permission: create_reports
+    model: ClinicalCertificate
+    operation: create
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      certificate_type: {field: certificate_type, default: Medical certificate, transform: strip}
+      content: {field: content}
+      signer: {field: signer}
+      created_by: {expr: "context.actor.id"}
+    required: [patient_id]
+    result: {certificate_id: id}

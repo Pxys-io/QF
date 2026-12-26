@@ -1,0 +1,579 @@
+version: 1
+services:
+  rcm.auth.request:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Request prior authorization for a service.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert: {expr: "bool(steps.patient)", message: Patient is required.}
+        - find:
+            model: ServiceCatalog
+            where: [{field: code, op: eq, value: '$service_code'}]
+            as: service
+        - create:
+            model: PriorAuthorization
+            fields:
+              patient_id: '@patient.id'
+              service_code: {expr: "data.get('service_code') or 'CUSTOM'"}
+              service_name: {expr: "steps.service.name if steps.service else (data.get('service_name') or 'Service')"}
+              status: pending
+              amount: {expr: "float(data.get('amount') or 0)"}
+              notes: {expr: "data.get('notes')"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: auth
+        - return:
+            auth_id: '@auth.id'
+            message: {expr: "'Prior authorization #' + str(steps.auth.id) + ' requested.'"}
+
+  rcm.claim.create:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Create a revenue-cycle claim for a patient.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert: {expr: "bool(steps.patient)", message: Patient is required.}
+        - find:
+            model: Billing
+            where: [{field: id, op: eq, value: '$billing_id'}]
+            as: billing
+        - find:
+            model: Payer
+            where: [{field: id, op: eq, value: '$payer_id'}]
+            as: payer
+        - if:
+            expr: "bool(steps.billing)"
+            then:
+              - find:
+                  model: Claim
+                  where: [{field: billing_id, op: eq, value: '@billing.id'}]
+                  as: existing_claim
+              - assert:
+                  expr: "not steps.existing_claim"
+                  message:
+                    expr: "'Invoice ' + steps.billing.invoice_number + ' already has claim ' + steps.existing_claim.claim_number + '.' if steps.existing_claim else 'Claim exists.'"
+        - primitive: {name: next_number, prefix: CLM, model: Claim, field: claim_number, as: claim_number}
+        - create:
+            model: Claim
+            fields:
+              claim_number: '@claim_number'
+              patient_id: '@patient.id'
+              payer_id: {expr: "steps.payer.id if steps.payer else None"}
+              billing_id: {expr: "steps.billing.id if steps.billing else None"}
+              status: draft
+              total_amount: 0
+              approved_amount: 0
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: claim
+        - if:
+            expr: "bool(steps.billing)"
+            then:
+              - foreach:
+                  items: {expr: "steps.billing.services or []"}
+                  as: line
+                  steps:
+                    - create:
+                        model: ClaimLine
+                        fields:
+                          claim_id: '@claim.id'
+                          service_code: {expr: "vars.line.get('code')"}
+                          description: {expr: "vars.line.get('name') or vars.line.get('description') or 'Service'"}
+                          quantity: {expr: "int(vars.line.get('quantity') or 1)"}
+                          unit_price: {expr: "float(vars.line.get('amount') or vars.line.get('unit_price') or 0)"}
+                          total: {expr: "float(vars.line.get('total') or 0)"}
+                          trigger_source: invoice
+              - sum:
+                  model: ClaimLine
+                  field: total
+                  where: [{field: claim_id, op: eq, value: '@claim.id'}]
+                  as: total
+              - update:
+                  model: Claim
+                  lookup: {id: '@claim.id'}
+                  fields: {total_amount: {expr: "steps.total"}}
+                  as: claim
+        - create:
+            model: ClaimEvent
+            fields:
+              claim_id: '@claim.id'
+              event_type: created
+              message: {expr: "data.get('notes') or ('Draft claim created from invoice ' + steps.billing.invoice_number + '.' if steps.billing else 'Draft claim created manually.')"}
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - return:
+            claim_id: '@claim.id'
+            claim_number: '@claim.claim_number'
+            message: {expr: "'Claim ' + steps.claim.claim_number + ' created.'"}
+
+  rcm.claim.from_bill:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Transfer an invoice into a linked claim.
+    spec:
+      steps:
+        - find:
+            model: Billing
+            where: [{field: id, op: eq, value: '$bill_id'}]
+            as: bill
+        - assert: {expr: "bool(steps.bill)", message: Invoice not found.}
+        - find:
+            model: Claim
+            where: [{field: billing_id, op: eq, value: '@bill.id'}]
+            as: claim
+        - if:
+            expr: "not steps.claim"
+            then:
+              - find:
+                  model: Claim
+                  where:
+                    - {field: patient_id, op: eq, value: '@bill.patient_id'}
+                    - {field: billing_id, op: eq, value: null}
+                    - {field: status, op: in, value: [draft, ready, hold]}
+                  order: [{field: id, dir: desc}]
+                  as: claim
+        - if:
+            expr: "not steps.claim"
+            then:
+              - find:
+                  model: Payer
+                  where: [{field: id, op: eq, value: '$payer_id'}]
+                  as: payer
+              - primitive: {name: next_number, prefix: CLM, model: Claim, field: claim_number, as: claim_number}
+              - create:
+                  model: Claim
+                  fields:
+                    claim_number: '@claim_number'
+                    patient_id: '@bill.patient_id'
+                    payer_id: {expr: "steps.payer.id if steps.payer else None"}
+                    billing_id: '@bill.id'
+                    status: draft
+                    total_amount: 0
+                    approved_amount: 0
+                    created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+                  as: claim
+        - delete:
+            model: ClaimLine
+            where: [{field: claim_id, op: eq, value: '@claim.id'}]
+            many: true
+        - foreach:
+            items: {expr: "steps.bill.services or []"}
+            as: line
+            steps:
+              - create:
+                  model: ClaimLine
+                  fields:
+                    claim_id: '@claim.id'
+                    service_code: {expr: "vars.line.get('code')"}
+                    description: {expr: "vars.line.get('name') or vars.line.get('description') or 'Service'"}
+                    quantity: {expr: "int(vars.line.get('quantity') or 1)"}
+                    unit_price: {expr: "float(vars.line.get('amount') or vars.line.get('unit_price') or 0)"}
+                    total: {expr: "float(vars.line.get('total') or 0)"}
+                    trigger_source: invoice
+        - sum:
+            model: ClaimLine
+            field: total
+            where: [{field: claim_id, op: eq, value: '@claim.id'}]
+            as: total
+        - update:
+            model: Claim
+            lookup: {id: '@claim.id'}
+            fields:
+              billing_id: '@bill.id'
+              total_amount: {expr: "steps.total"}
+            as: claim
+        - create:
+            model: ClaimEvent
+            fields:
+              claim_id: '@claim.id'
+              event_type: invoice_transferred
+              message: {expr: "'Invoice ' + steps.bill.invoice_number + ' transferred to the claim.'"}
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - return:
+            claim_id: '@claim.id'
+            claim_number: '@claim.claim_number'
+            message: {expr: "'Invoice transferred to claim ' + steps.claim.claim_number + '.'"}
+
+  rcm.claim.charge:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Add a catalog charge to a claim.
+    spec:
+      steps:
+        - find:
+            model: Claim
+            where: [{field: id, op: eq, value: '$claim_id'}]
+            as: claim
+        - assert: {expr: "bool(steps.claim)", message: Claim not found.}
+        - find:
+            model: ServiceCatalog
+            where: [{field: code, op: eq, value: '$service_code'}]
+            as: service
+        - assert: {expr: "bool(steps.service)", message: Unknown service code.}
+        - set:
+            quantity: {expr: "int(data.get('quantity') or 1)"}
+            price: {expr: "float(steps.service.unit_price or 0)"}
+            total: {expr: "float(steps.service.unit_price or 0) * int(data.get('quantity') or 1)"}
+        - create:
+            model: ClaimLine
+            fields:
+              claim_id: '@claim.id'
+              service_code: '@service.code'
+              description: '@service.name'
+              quantity: {expr: "vars.quantity"}
+              unit_price: {expr: "vars.price"}
+              total: {expr: "vars.total"}
+              trigger_source: manual
+            as: line
+        - sum:
+            model: ClaimLine
+            field: total
+            where: [{field: claim_id, op: eq, value: '@claim.id'}]
+            as: claim_total
+        - update:
+            model: Claim
+            lookup: {id: '@claim.id'}
+            fields: {total_amount: {expr: "steps.claim_total"}}
+            as: claim
+        - find:
+            model: ChargeRule
+            where: [{field: trigger_key, op: eq, value: {expr: "'service:' + steps.service.code"}}]
+            as: rule
+        - if:
+            expr: "bool(steps.rule and steps.rule.requires_auth)"
+            then:
+              - find:
+                  model: PriorAuthorization
+                  where:
+                    - {field: patient_id, op: eq, value: '@claim.patient_id'}
+                    - {field: service_code, op: eq, value: '@service.code'}
+                    - {field: status, op: eq, value: pending}
+                  as: auth
+              - if:
+                  expr: "not steps.auth"
+                  then:
+                    - create:
+                        model: PriorAuthorization
+                        fields:
+                          patient_id: '@claim.patient_id'
+                          payer_id: '@claim.payer_id'
+                          service_code: '@service.code'
+                          service_name: '@service.name'
+                          status: pending
+                          amount: {expr: "vars.total"}
+                          created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - return:
+            claim_id: '@claim.id'
+            message: {expr: "steps.service.name + ' added to the claim.'"}
+
+  rcm.claim.invoice:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Generate an invoice from a claim.
+    spec:
+      steps:
+        - find:
+            model: Claim
+            where: [{field: id, op: eq, value: '$claim_id'}]
+            as: claim
+        - assert: {expr: "bool(steps.claim)", message: Claim not found.}
+        - find:
+            model: Billing
+            where: [{field: id, op: eq, value: '@claim.billing_id'}]
+            as: bill
+        - find:
+            model: ClaimLine
+            where: [{field: claim_id, op: eq, value: '@claim.id'}]
+            first: false
+            select: {code: service_code, name: description, amount: unit_price, quantity: quantity, total: total}
+            as: lines
+        - map:
+            items: {expr: "steps.lines"}
+            as: item
+            into: services
+            fields:
+              code: {expr: "vars.item.get('code') or ''"}
+              name: {expr: "vars.item.get('name')"}
+              amount: {expr: "float(vars.item.get('amount') or 0)"}
+              quantity: {expr: "int(vars.item.get('quantity') or 1)"}
+              total: {expr: "float(vars.item.get('total') or 0)"}
+        - if:
+            expr: "not steps.bill"
+            then:
+              - primitive: {name: number, kind: invoice, as: invoice_number}
+              - create:
+                  model: Billing
+                  fields:
+                    patient_id: '@claim.patient_id'
+                    invoice_number: '@invoice_number'
+                    invoice_date: {expr: "today()"}
+                    due_date: {expr: "today() + timedelta(days=30)"}
+                    total_amount: '@claim.total_amount'
+                    paid_amount: 0
+                    payment_status: pending
+                    services: {expr: "steps.services"}
+                    created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+                  as: bill
+              - update:
+                  model: Claim
+                  lookup: {id: '@claim.id'}
+                  fields: {billing_id: '@bill.id'}
+                  as: claim
+            else:
+              - update:
+                  model: Billing
+                  lookup: {id: '@bill.id'}
+                  fields:
+                    total_amount: '@claim.total_amount'
+                    services: {expr: "steps.services"}
+                  as: bill
+        - create:
+            model: ClaimEvent
+            fields:
+              claim_id: '@claim.id'
+              event_type: invoiced
+              message: {expr: "'Invoice ' + steps.bill.invoice_number + ' generated.'"}
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - return:
+            claim_id: '@claim.id'
+            bill_id: '@bill.id'
+            message: {expr: "'Invoice ' + steps.bill.invoice_number + ' generated.'"}
+
+  rcm.claim.scrub:
+    kind: command
+    provider: qf
+    permission: manage_claims
+    db_guard: false
+    description: Run claim scrubbing rules.
+    spec:
+      steps:
+        - find:
+            model: Claim
+            where: [{field: id, op: eq, value: '$claim_id'}]
+            as: claim
+        - assert: {expr: "bool(steps.claim)", message: Claim not found.}
+        - count:
+            model: ClaimLine
+            where: [{field: claim_id, op: eq, value: '@claim.id'}]
+            as: line_count
+        - primitive:
+            name: bend_law
+            law: claim_ok
+            args:
+              - {type: u32, value: {expr: "int(float(steps.claim.total_amount or 0))"}}
+              - {type: u32, value: {expr: "int(float(steps.claim.total_amount or 0))"}}
+              - {type: u32, value: {expr: "int(float(steps.claim.approved_amount or 0))"}}
+            message: Bend refused the claim total; approved exceeds the claim total.
+        - find:
+            model: Claim
+            where:
+              - {field: id, op: ne, value: '@claim.id'}
+              - {field: patient_id, op: eq, value: '@claim.patient_id'}
+              - {field: total_amount, op: eq, value: '@claim.total_amount'}
+              - {field: status, op: in, value: [submitted, pending, approved]}
+            as: duplicate
+        - map:
+            items: {expr: "steps.claim.lines"}
+            as: line
+            into: auth_issues
+            steps:
+              - find:
+                  model: ChargeRule
+                  where: [{field: trigger_key, op: eq, value: {expr: "'service:' + (vars.line.service_code or '')"}}, {field: requires_auth, op: eq, value: true}, {field: is_active, op: eq, value: true}]
+                  as: rule
+              - find:
+                  model: PriorAuthorization
+                  where:
+                    - {field: patient_id, op: eq, value: '@claim.patient_id'}
+                    - {field: service_code, op: eq, value: {expr: "vars.line.service_code"}}
+                    - {field: status, op: eq, value: approved}
+                  order: [{field: id, dir: desc}]
+                  as: auth
+              - return:
+                  value: {expr: "'' if (not steps.rule or (steps.auth and (not steps.auth.valid_until or steps.auth.valid_until >= today()))) else ('Prior authorization required for ' + vars.line.description + '.')"}
+        - filter:
+            items: {expr: "steps.auth_issues"}
+            as: item
+            expr: "bool(vars.item)"
+            into: valid_issues
+        - set:
+            base_issues:
+              expr: "([] if steps.line_count else ['Claim has no service lines.']) + (['Claim total is zero - price the service lines.'] if float(steps.claim.total_amount or 0) <= 0 else []) + (['No payer is attached to the claim.'] if not steps.claim.payer_id else []) + (['Possible duplicate of ' + steps.duplicate.claim_number + '.'] if steps.duplicate else [])"
+            issues: {expr: "vars.base_issues + steps.valid_issues"}
+        - update:
+            model: Claim
+            lookup: {id: '@claim.id'}
+            fields:
+              scrub_notes: {expr: "join_with(' | ', vars.issues) if vars.issues else 'All checks passed.'"}
+              status: {expr: "'hold' if vars.issues else 'ready'"}
+            as: claim
+        - create:
+            model: ClaimEvent
+            fields:
+              claim_id: '@claim.id'
+              event_type: scrubbed
+              status: '@claim.status'
+              message: {expr: "steps.claim.scrub_notes"}
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - return:
+            claim_id: '@claim.id'
+            ok: {expr: "not vars.issues"}
+            issues: {expr: "vars.issues"}
+            message: {expr: "'Claim passed scrubbing.' if not vars.issues else 'Scrubbing found: ' + '; '.join(vars.issues)"}
+
+  rcm.claim.submit:
+    kind: command
+    provider: qf
+    permission: manage_claims
+    db_guard: false
+    description: Submit a scrubbed claim to the payer.
+    spec:
+      steps:
+        - service: {name: rcm.claim.scrub, params: {expr: "data"}, as: scrub}
+        - assert:
+            expr: "steps.scrub['ok']"
+            message: {expr: "'Cannot submit: ' + '; '.join(steps.scrub['issues'])"}
+        - find:
+            model: Claim
+            where: [{field: id, op: eq, value: '$claim_id'}]
+            as: claim
+        - primitive:
+            name: bend_law
+            law: claim_ok
+            args:
+              - {type: u32, value: {expr: "int(float(steps.claim.total_amount or 0))"}}
+              - {type: u32, value: {expr: "int(float(steps.claim.total_amount or 0))"}}
+              - {type: u32, value: {expr: "int(float(steps.claim.approved_amount or 0))"}}
+            message: Bend refused the claim total; approved exceeds the claim total.
+        - primitive:
+            name: bend_law
+            law: claim_transition_ok
+            args:
+              - {type: u32, value: 1}
+              - {type: u32, value: 2}
+            message: Bend refused the claim submission transition.
+        - update:
+            model: Claim
+            lookup: {id: '@claim.id'}
+            fields: {status: submitted, submitted_at: {expr: "now()"}}
+            as: claim
+        - create:
+            model: ClaimEvent
+            fields:
+              claim_id: '@claim.id'
+              event_type: submitted
+              message: Claim submitted to payer.
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - service: {name: rcm.claim.invoice, params: {claim_id: '@claim.id'}, as: invoice}
+        - return:
+            claim_id: '@claim.id'
+            bill_id: {expr: "steps.invoice.get('bill_id') if steps.invoice else None"}
+            message: Claim submitted.
+
+  rcm.claim.resubmit:
+    kind: command
+    provider: qf
+    permission: manage_claims
+    db_guard: false
+    description: Resubmit a denied or held claim with a reason.
+    spec:
+      steps:
+        - find:
+            model: Claim
+            where: [{field: id, op: eq, value: '$claim_id'}]
+            as: claim
+        - assert: {expr: "bool(steps.claim)", message: Claim not found.}
+        - primitive:
+            name: bend_law
+            law: claim_ok
+            args:
+              - {type: u32, value: {expr: "int(float(steps.claim.total_amount or 0))"}}
+              - {type: u32, value: {expr: "int(float(steps.claim.total_amount or 0))"}}
+              - {type: u32, value: {expr: "int(float(steps.claim.approved_amount or 0))"}}
+            message: Bend refused the claim total; approved exceeds the claim total.
+        - primitive:
+            name: bend_law
+            law: claim_transition_ok
+            args:
+              - {type: u32, value: {expr: "3 if steps.claim.status == 'denied' else 5"}}
+              - {type: u32, value: 2}
+            message: Bend refused the claim resubmission transition.
+        - update:
+            model: Claim
+            lookup: {id: '@claim.id'}
+            fields:
+              status: resubmitted
+              resubmission_count: {expr: "int(steps.claim.resubmission_count or 0) + 1"}
+              denial_reason: {expr: "data.get('reason')"}
+            as: claim
+        - create:
+            model: ClaimEvent
+            fields:
+              claim_id: '@claim.id'
+              event_type: resubmitted
+              message: {expr: "data.get('reason') or 'Claim resubmitted.'"}
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - return:
+            claim_id: '@claim.id'
+            message: {expr: "'Claim resubmitted: ' + (data.get('reason') or '')"}
+
+  rcm.claim.response:
+    kind: command
+    provider: qf
+    permission: manage_claims
+    db_guard: false
+    description: Record a payer response and approved amount.
+    spec:
+      steps:
+        - find:
+            model: Claim
+            where: [{field: id, op: eq, value: '$claim_id'}]
+            as: claim
+        - assert: {expr: "bool(steps.claim)", message: Claim not found.}
+        - set:
+            status: {expr: "data.get('status') or 'pending'"}
+            approved: {expr: "float(data.get('approved_amount') or 0)"}
+        - primitive:
+            name: bend_law
+            law: claim_response_ok
+            args:
+              - {type: u32, value: {expr: "int(vars.approved)"}}
+              - {type: u32, value: {expr: "int(float(steps.claim.total_amount or 0))"}}
+              - {type: u32, value: 0}
+            message: Bend refused the payer response; approved exceeds the claim total.
+        - update:
+            model: Claim
+            lookup: {id: '@claim.id'}
+            fields:
+              status: {expr: "vars.status"}
+              approved_amount: {expr: "vars.approved"}
+              denial_reason: {expr: "data.get('denial_reason')"}
+              last_response_at: {expr: "now()"}
+            as: claim
+        - create:
+            model: ClaimEvent
+            fields:
+              claim_id: '@claim.id'
+              event_type: response
+              status: {expr: "vars.status"}
+              message: {expr: "'Payer response: ' + vars.status + '. ' + (data.get('denial_reason') or '')"}
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - return:
+            claim_id: '@claim.id'
+            message: {expr: "'Payer response recorded: ' + vars.status + '.'"}

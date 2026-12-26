@@ -1,0 +1,45 @@
+key: clinical.medications
+version: 1
+status: published
+name: Bulk prescribing
+description: Qrokflow bulk medication order for a patient.
+page:
+  title: Bulk prescribing
+  tabs:
+    - key: order
+      label: Medication order
+      icon: fas fa-pills
+      view: medication.new
+      permission: prescribe_medication
+      default: true
+views:
+  medication.new:
+    type: form
+    action: medication.bulk
+    banner_query: patient.allergies
+    submit: Order medications
+    cancel_page: patient.list
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, permission: prescribe_medication, section: Order, icon: 'fas fa-pills', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: medications, label: Medications, type: repeater, permission: prescribe_medication, section: Order, icon: 'fas fa-pills', fields: [{key: name, name: 'medication_name[]', label: Medication, col: 4, type: autocomplete, options_query: clinical.medications, value_field: name, label_field: label, fill: {dosage: strength}, free_text: true, live: true}, {key: dosage, name: 'medication_dosage[]', label: Dose, col: 2}, {key: route, name: 'medication_route[]', label: Route, col: 2, type: select, options: {catalog: medication_routes, use_code: true}}, {key: frequency, name: 'medication_frequency[]', label: Frequency, col: 2}, {key: duration, name: 'medication_duration[]', label: Duration, col: 1}, {key: quantity, name: 'medication_quantity[]', label: Qty, col: 1, type: number, value: 1}, {key: instructions, name: 'medication_instructions[]', label: Instructions, col: 12}]}
+      - {key: notes, label: Notes, type: textarea, rows: 3, col: 12, permission: prescribe_medication, section: Order, icon: 'fas fa-pills'}
+actions:
+  medication.bulk:
+    command: medication.bulk
+    permission: prescribe_medication
+    required: [patient_id, medication_name]
+    message: Medications ordered.
+    redirect: {page: clinical.records}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+commands:
+  # QF owns the prescribing contract; the connector builds the medical record,
+  # one dispense line per drug and the pharmacy queue entry.
+  medication.bulk:
+    service: domain.clinical
+    service_name: medication.bulk
+    permission: prescribe_medication
+    required: [patient_id, medication_name]

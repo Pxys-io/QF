@@ -1,0 +1,297 @@
+version: 1
+services:
+  staff.permissions:
+    kind: query
+    provider: qf
+    permission: view_staff
+    db_guard: false
+    description: Permission catalogue grouped for role administration.
+    spec:
+      steps:
+        - primitive: {name: permission_catalog, as: permissions}
+      returns: permissions
+
+  staff.search:
+    kind: query
+    provider: qf
+    permission: view_staff
+    db_guard: false
+    description: Search active staff by name, username or employee id.
+    spec:
+      steps:
+        - if:
+            expr: "len(data.get('q') or '') < 2"
+            then:
+              - set: {users: []}
+            else:
+              - find:
+                  model: Role
+                  where: [{field: name, op: eq, value: '$role'}]
+                  as: role
+              - if:
+                  expr: "bool(steps.role)"
+                  then:
+                    - find:
+                        model: User
+                        where:
+                          - {field: active, op: eq, value: true}
+                          - {field: role_id, op: eq, value: '@role.id'}
+                        search: [first_name, last_name, username]
+                        search_param: q
+                        first: false
+                        limit: 10
+                        select: {id: id, username: username, first_name: first_name, last_name: last_name, role: role.name, employee_id: employee_id}
+                        as: rows
+                  else:
+                    - find:
+                        model: User
+                        where: [{field: active, op: eq, value: true}]
+                        search: [first_name, last_name, username]
+                        search_param: q
+                        first: false
+                        limit: 10
+                        select: {id: id, username: username, first_name: first_name, last_name: last_name, role: role.name, employee_id: employee_id}
+                        as: rows
+              - map:
+                  items: {expr: "steps.rows"}
+                  as: item
+                  into: users
+                  fields:
+                    id: {expr: "vars.item['id']"}
+                    name: {expr: "vars.item['first_name'] + ' ' + vars.item['last_name']"}
+                    username: {expr: "vars.item['username']"}
+                    role: {expr: "vars.item['role']"}
+                    employee_id: {expr: "vars.item['employee_id']"}
+      returns: users
+
+  staff.user.create:
+    kind: command
+    provider: qf
+    permission: create_user
+    db_guard: false
+    description: Create a staff account with a role and initial password.
+    spec:
+      steps:
+        - primitive: {name: permission_check, permission: manage_roles, as: can_manage_roles}
+        - assert:
+            expr: "bool(steps.can_manage_roles)"
+            message: Role assignment requires manage_roles.
+        - assert:
+            expr: "bool((data.get('username') or '').strip() and (data.get('email') or '').strip())"
+            message: Username and email are required.
+        - assert:
+            expr: "bool(data.get('role_id'))"
+            message: Role is required.
+        - find:
+            model: User
+            where:
+              - {field: username, op: eq, value: {expr: "data.get('username','').strip()"}}
+            as: existing
+        - assert:
+            expr: "not steps.existing"
+            message: Username or email already exists.
+        - primitive: {name: password_hash, password: {expr: "data.get('password') or 'password123'"}, as: password_hash}
+        - create:
+            model: User
+            fields:
+              username: {expr: "data.get('username','').strip()"}
+              email: {expr: "data.get('email','').strip()"}
+              first_name: {expr: "data.get('first_name')"}
+              last_name: {expr: "data.get('last_name')"}
+              employee_id: {expr: "data.get('employee_id') or None"}
+              role_id: {expr: "int(data.get('role_id'))"}
+              department_id: {expr: "int(data.get('clinic_id')) if data.get('clinic_id') not in (None,'','0') else None"}
+              doctor_level: {expr: "data.get('doctor_level') or None"}
+              active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+              password_hash: '@password_hash'
+            as: user
+        - primitive:
+            name: audit
+            table: users
+            record_id: '@user.id'
+            action: CREATE
+            values: {username: '@user.username', email: '@user.email'}
+        - return:
+            user_id: '@user.id'
+            message: User created successfully.
+
+  staff.user.update:
+    kind: command
+    provider: qf
+    permission: edit_user
+    db_guard: false
+    description: Update a staff account without privilege escalation.
+    spec:
+      steps:
+        - find:
+            model: User
+            where: [{field: id, op: eq, value: '$user_id'}]
+            as: user
+        - assert:
+            expr: "bool(steps.user)"
+            message: User not found.
+        - find:
+            model: User
+            where:
+              - {field: id, op: ne, value: '$user_id'}
+              - {field: username, op: eq, value: {expr: "data.get('username','').strip()"}}
+            as: conflict
+        - assert:
+            expr: "not steps.conflict"
+            message: Username or email already exists.
+        - update:
+            model: User
+            lookup: {id: '$user_id'}
+            fields:
+              username: {expr: "data.get('username','').strip()"}
+              email: {expr: "data.get('email','').strip()"}
+              first_name: {expr: "data.get('first_name')"}
+              last_name: {expr: "data.get('last_name')"}
+              employee_id: {expr: "data.get('employee_id') or None"}
+              department_id: {expr: "int(data.get('clinic_id')) if data.get('clinic_id') not in (None,'','0') else None"}
+              doctor_level: {expr: "data.get('doctor_level') or None"}
+            as: user
+        - primitive: {name: permission_check, permission: manage_roles, as: can_manage_roles}
+        - if:
+            expr: "bool(data.get('role_id')) and bool(steps.can_manage_roles)"
+            then:
+              - update:
+                  model: User
+                  lookup: {id: '$user_id'}
+                  fields: {role_id: {expr: "int(data.get('role_id'))"}}
+        - primitive: {name: permission_check, permission: manage_user_status, as: can_manage_status}
+        - if:
+            expr: "'is_active' in data and bool(steps.can_manage_status)"
+            then:
+              - update:
+                  model: User
+                  lookup: {id: '$user_id'}
+                  fields: {active: {expr: "str(data.get('is_active')).lower() in ('y','yes','true','1','on')"}}
+        - find:
+            model: User
+            where: [{field: id, op: eq, value: '$user_id'}]
+            as: user
+        - primitive:
+            name: audit
+            table: users
+            record_id: '@user.id'
+            values: {username: '@user.username', email: '@user.email', role_id: '@user.role_id', is_active: '@user.active'}
+        - return:
+            user_id: '@user.id'
+            message: User information updated successfully.
+
+  staff.user.reset_password:
+    kind: command
+    provider: qf
+    permission: reset_password
+    db_guard: false
+    description: Reset a staff password.
+    spec:
+      steps:
+        - find:
+            model: User
+            where: [{field: id, op: eq, value: '$user_id'}]
+            as: user
+        - assert:
+            expr: "bool(steps.user)"
+            message: User not found.
+        - primitive: {name: password_hash, password: {expr: "data.get('password') or 'temp123'"}, as: password_hash}
+        - update:
+            model: User
+            lookup: {id: '$user_id'}
+            fields: {password_hash: '@password_hash'}
+            as: user
+        - primitive:
+            name: audit
+            table: users
+            record_id: '@user.id'
+            action: PASSWORD_RESET
+        - return:
+            user_id: '@user.id'
+            message: {expr: "'Password reset for ' + steps.user.username + '. New password: ' + (data.get('password') or 'temp123')"}
+
+  staff.user.toggle_status:
+    kind: command
+    provider: qf
+    permission: manage_user_status
+    db_guard: false
+    description: Activate or deactivate a staff account, protecting the last admin.
+    spec:
+      steps:
+        - find:
+            model: User
+            where: [{field: id, op: eq, value: '$user_id'}]
+            as: user
+        - assert:
+            expr: "bool(steps.user)"
+            message: User not found.
+        - if:
+            expr: "steps.user.role and steps.user.role.name.lower() == 'admin' and steps.user.active"
+            then:
+              - primitive: {name: active_admin_count, as: admins}
+              - assert:
+                  expr: "steps.admins > 1"
+                  message: Cannot deactivate the last admin user.
+        - update:
+            model: User
+            lookup: {id: '$user_id'}
+            fields: {active: {expr: "not steps.user.active"}}
+            as: user
+        - primitive:
+            name: audit
+            table: users
+            record_id: '@user.id'
+            action: {expr: "'ACTIVATE' if steps.user.active else 'DEACTIVATE'"}
+            values: {is_active: '@user.active'}
+        - return:
+            user_id: '@user.id'
+            message: {expr: "'User ' + steps.user.username + ' has been ' + ('activated' if steps.user.active else 'deactivated') + '.'"}
+
+  system.menu_items:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Published navigation menu tree.
+    spec:
+      steps:
+        - primitive: {name: menu_items, as: menu}
+      returns: menu
+
+  system.role.permissions:
+    kind: command
+    provider: qf
+    permission: manage_roles
+    db_guard: false
+    description: Save role permissions, table and module grants.
+    spec:
+      steps:
+        - find:
+            model: Role
+            where: [{field: id, op: eq, value: '$role_id'}]
+            as: role
+        - assert:
+            expr: "bool(steps.role)"
+            message: Role not found.
+        - primitive: {name: role_permissions, as: payload}
+        - update:
+            model: Role
+            lookup: {id: '$role_id'}
+            fields:
+              is_db_admin: {expr: "steps.payload['is_db_admin']"}
+              permissions: {expr: "steps.payload['permissions']"}
+              table_permissions: {expr: "steps.payload['table_permissions']"}
+              module_permissions: {expr: "steps.payload['module_permissions']"}
+            as: role
+        - primitive:
+            name: audit
+            table: roles
+            record_id: '@role.id'
+            values:
+              permissions: {expr: "steps.payload['permissions']"}
+              table_permissions: {expr: "steps.payload['table_permissions']"}
+              module_permissions: {expr: "steps.payload['module_permissions']"}
+              is_db_admin: {expr: "steps.payload['is_db_admin']"}
+        - return:
+            role_id: '@role.id'
+            message: {expr: "'Permissions updated for role \"' + steps.role.name + '\".'"}

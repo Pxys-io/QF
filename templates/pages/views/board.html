@@ -1,0 +1,42 @@
+{% set data = view_data if view_data is mapping else {} %}
+{% if data.get('stats') is mapping %}
+<div class="row g-3 mb-3">
+  {% for key, value in data.stats.items() %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="card card-body">
+      <div class="text-muted small text-uppercase">{{ key|replace('_', ' ') }}</div>
+      <div class="fs-4 fw-semibold">{{ value }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+<div class="d-flex gap-3 overflow-auto pb-2">
+  {% for lane in data.get('lanes', []) %}
+  <div class="card flex-shrink-0" style="width: 18rem;">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong>{{ lane.label }}</strong>
+      <span class="badge text-bg-{{ lane.get('color', 'secondary') }}">{{ lane.get('items', [])|length }}</span>
+    </div>
+    <div class="list-group list-group-flush">
+      {% for item in lane.get('items', []) %}
+      <div class="list-group-item">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="fw-semibold">{{ item.get('title', item.get('name', '—')) }}</div>
+            {% if item.get('subtitle') %}<div class="small text-muted">{{ item.subtitle }}</div>{% endif %}
+            {% if item.get('meta') %}<div class="small">{{ item.meta }}</div>{% endif %}
+          </div>
+          {% if item.get('badge') %}<span class="badge text-bg-{{ item.get('badge_color', 'secondary') }}">{{ item.badge }}</span>{% endif %}
+        </div>
+        {% if view.get('item_page') and item.get('id') %}
+        <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('pages.page', key=view.item_page, **{view.get('item_param', 'id'): item.id}) }}">{{ view.get('item_label', 'Open') }}</a>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="list-group-item text-muted small">{{ lane.get('empty', 'Empty') }}</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>

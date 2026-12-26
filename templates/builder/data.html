@@ -1,0 +1,28 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3"><div><span class="h5">{{ table }}</span> <span class="text-muted small">{{ result.total }} rows</span></div><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.schema', slug=project.slug) }}">Schema</a></div>
+{% if result.error %}<div class="alert alert-warning"><strong>Table is not in the project database yet.</strong><div class="small mt-1">{{ result.error }}</div><div class="small mt-1">Apply the schema from <a href="{{ url_for('builder.migrations', slug=project.slug) }}">Migrations</a>.</div></div>{% endif %}
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+<thead><tr>{% for c in result.columns %}<th>{{ c }}</th>{% endfor %}<th></th></tr></thead>
+<tbody>
+{% for row in result.rows %}
+<tr><form method="post" action="{{ url_for('builder.data_update', slug=project.slug, table=table, row_id=row.get('id', 0)) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% for c in result.columns %}<td>{% if c == 'id' %}<code>{{ row.get(c,'') }}</code>{% else %}<input class="form-control form-control-sm" name="{{ c }}" value="{{ row.get(c,'') if row.get(c) is not none else '' }}">{% endif %}</td>{% endfor %}
+<td class="text-nowrap"><button class="btn btn-sm btn-outline-primary">Save</button></form><form method="post" action="{{ url_for('builder.data_delete', slug=project.slug, table=table, row_id=row.get('id', 0)) }}" class="d-inline" onsubmit="return confirm('Delete row?')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Del</button></form></td></tr>
+{% else %}<tr><td colspan="{{ result.columns|length + 1 }}" class="text-muted p-4">No rows.</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="small text-muted">Showing {{ result.rows|length }} of {{ result.total }} rows</div>
+  <div class="btn-group">
+    <a class="btn btn-sm btn-outline-secondary {{ 'disabled' if not request.args.get('offset') }}" href="{{ url_for('builder.data_table', slug=project.slug, table=table, offset=(request.args.get('offset', 0)|int - 50) if (request.args.get('offset', 0)|int) >= 50 else 0) }}">Previous</a>
+    <a class="btn btn-sm btn-outline-secondary {{ 'disabled' if (request.args.get('offset', 0)|int + result.rows|length) >= result.total }}" href="{{ url_for('builder.data_table', slug=project.slug, table=table, offset=(request.args.get('offset', 0)|int + 50)) }}">Next</a>
+  </div>
+</div>
+<div class="card"><div class="card-header fw-semibold">Insert row</div><div class="card-body"><form method="post" action="{{ url_for('builder.data_insert', slug=project.slug, table=table) }}" class="row g-2">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% for c in result.columns if c != 'id' %}<div class="col-md-3"><label class="form-label small">{{ c }}</label><input class="form-control form-control-sm" name="{{ c }}"></div>{% endfor %}
+<div class="col-12"><button class="btn btn-primary btn-sm mt-2">Insert</button></div>
+</form></div></div>
+{% endblock %}

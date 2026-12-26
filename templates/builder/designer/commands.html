@@ -1,0 +1,128 @@
+{% import 'builder/designer/_macros.html' as ui %}
+{% set studio = url_for('builder.page_designer', slug=project.slug, filename=filename, section='commands') %}
+{% set c = current or {} %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="text-muted small">Commands are QF language specs: create, update, upsert, delete, soft delete, settings and service-backed connectors.</div>
+  <a class="btn btn-primary" href="{{ studio }}&new=1"><i class="fas fa-plus me-1"></i>New command</a>
+</div>
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Key</th><th>Operation</th><th>Model / service</th><th>Permission</th><th>Fields</th><th></th></tr></thead>
+      <tbody>
+      {% for key, command in commands.items() %}
+      <tr>
+        <td><code>{{ key }}</code></td>
+        <td><span class="badge text-bg-primary">{{ command.get('operation', 'create') }}</span></td>
+        <td><code>{{ command.get('model') or command.get('service') or '—' }}</code></td>
+        <td>{% if command.get('permission') %}<span class="badge text-bg-warning-subtle text-warning-emphasis">{{ command.permission }}</span>{% endif %}{% for p in command.get('all_permissions') or [] %}<span class="badge text-bg-light border">{{ p }}</span>{% endfor %}</td>
+        <td class="small">{{ (command.get('fields') or {})|length }}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&edit={{ key|urlencode }}">Edit</a>
+          {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='command'), {'key': key}) }}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="text-muted p-3">No commands yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if edit_key or request.args.get('new') %}
+<div class="card">
+  <div class="card-header fw-semibold">{{ 'Edit command' if edit_key else 'New command' }}</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='command') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="original" value="{{ edit_key }}">
+      <div class="row g-2">
+        <div class="col-md-4"><label class="form-label">Key</label><input class="form-control font-monospace" name="key" value="{{ edit_key }}" required placeholder="items.create"></div>
+        <div class="col-md-3"><label class="form-label">Operation</label><select class="form-select" name="operation">{% for op in command_operations %}<option value="{{ op }}" {{ 'selected' if c.get('operation', 'create') == op }}>{{ op }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">Model</label><input class="form-control" name="model" value="{{ c.get('model', '') }}" placeholder="Items"></div>
+        <div class="col-md-2"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ c.get('permission', '') }}" placeholder="create_item"></div>
+        <div class="col-md-4"><label class="form-label">Service</label><input class="form-control" name="service" value="{{ c.get('service', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Service name</label><input class="form-control" name="service_name" value="{{ c.get('service_name', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Required fields (CSV)</label><input class="form-control" name="required" value="{{ (c.get('required') or [])|join(', ') }}"></div>
+        <div class="col-md-4"><label class="form-label">All permissions (CSV)</label><input class="form-control" name="all_permissions" value="{{ (c.get('all_permissions') or [])|join(', ') }}"></div>
+        <div class="col-md-4"><label class="form-label">Any permissions (CSV)</label><input class="form-control" name="any_permissions" value="{{ (c.get('any_permissions') or [])|join(', ') }}"></div>
+        <div class="col-md-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="upsert" id="c-upsert" {{ 'checked' if c.get('upsert') }}><label class="form-check-label" for="c-upsert">Upsert</label></div></div>
+      </div>
+
+      <h6 class="mt-4">Field mapping</h6>
+      <div class="form-text mb-1">Model attribute → submitted field, <code>expr</code>, or YAML value object/transform.</div>
+      <div class="table-responsive"><table class="table table-sm align-middle" id="command-fields">
+        <thead><tr><th>Attribute</th><th>Source</th><th>Kind</th><th></th></tr></thead>
+        <tbody>
+        {% for attr, source in (c.get('fields') or {}).items() %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="command_field[]" value="{{ attr }}"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="command_source[]" value="{{ source if source is string else (source.get('expr') if source is mapping else source|tojson) }}"></td>
+          <td><select class="form-select form-select-sm" name="command_kind[]"><option value="field" {{ 'selected' if source is string }}>field</option><option value="expr" {{ 'selected' if source is mapping and source.get('expr') }}>expr</option><option value="yaml" {{ 'selected' if source is mapping and not source.get('expr') }}>yaml</option></select></td>
+          <td><button type="button" class="btn btn-sm btn-link text-danger remove-command-field"><i class="fas fa-trash"></i></button></td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="command_field[]" placeholder="name"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="command_source[]" placeholder="name"></td>
+          <td><select class="form-select form-select-sm" name="command_kind[]"><option value="field">field</option><option value="expr">expr</option><option value="yaml">yaml</option></select></td>
+          <td><button type="button" class="btn btn-sm btn-link text-danger remove-command-field"><i class="fas fa-trash"></i></button></td>
+        </tr>
+        </tbody>
+      </table></div>
+      <template id="command-field-template"><tr>
+        <td><input class="form-control form-control-sm" name="command_field[]"></td>
+        <td><input class="form-control form-control-sm font-monospace" name="command_source[]"></td>
+        <td><select class="form-select form-select-sm" name="command_kind[]"><option value="field">field</option><option value="expr">expr</option><option value="yaml">yaml</option></select></td>
+        <td><button type="button" class="btn btn-sm btn-link text-danger remove-command-field"><i class="fas fa-trash"></i></button></td>
+      </tr></template>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="add-command-field"><i class="fas fa-plus me-1"></i>Field</button>
+
+      <div class="accordion mt-4">
+        <div class="accordion-item">
+          <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#command-advanced">Command contract (YAML)</button></h2>
+          <div id="command-advanced" class="accordion-collapse collapse">
+            <div class="accordion-body">
+              <div class="row g-2">
+                {% for name, label, placeholder in [
+                  ('defaults','Defaults','{status: draft}'),
+                  ('set','Set values','{updated_by: {expr: "context.actor.id"}}'),
+                  ('validate','Validation rules','- {expr: "data.qty > 0", message: Qty must be positive}'),
+                  ('key','Generated key','{field: sku, from: name, transform: slug}'),
+                  ('unique','Unique keys','{sku: sku}'),
+                  ('unique_error','Unique error message',''),
+                  ('lookup','Lookup','{field: item_id}'),
+                  ('related','Related records','{warehouse: {model: Warehouses, param: warehouse_id}}'),
+                  ('children','Child rows','- {model: Items, fields: {}}'),
+                  ('audit','Audit','{table: items, fields: [name, sku]}'),
+                  ('events','Events','- {type: item.created, target: {expr: "data.encounter_id"}}'),
+                  ('session','Session','{set: {item_id: id}}'),
+                  ('result','Result mapping','{item_id: id}'),
+                  ('settings','Settings entries','- {key: app_name, label: App name}'),
+                  ('active_field','Soft-delete field','is_active'),
+                  ('expression_fields','Expression fields','[total]'),
+                ] %}
+                <div class="col-md-6"><label class="form-label small">{{ label }}</label><textarea class="form-control font-monospace" name="{{ name }}_yaml" rows="3" placeholder="{{ placeholder }}">{{ c.get(name)|tojson(indent=2) if c.get(name) is not none else '' }}</textarea></div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {{ ui.yaml_mode(current_yaml, 18) }}
+      {{ ui.extra_yaml('Additional command keys (not_found, upsert_key, validate_fields ...)') }}
+      {{ ui.save_cancel(studio) }}
+    </form>
+  </div>
+</div>
+<script>
+(() => {
+  document.getElementById('add-command-field').addEventListener('click', () => {
+    document.querySelector('#command-fields tbody').appendChild(document.getElementById('command-field-template').content.cloneNode(true));
+  });
+  document.addEventListener('click', (event) => {
+    const target = event.target.closest('.remove-command-field');
+    if (target) target.closest('tr').remove();
+  });
+})();
+</script>
+{% endif %}

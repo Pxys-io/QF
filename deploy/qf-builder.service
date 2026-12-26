@@ -1,0 +1,18 @@
+[Unit]
+Description=QF Builder standalone application
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/HMS-rewrite
+EnvironmentFile=-/root/HMS-rewrite/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=DATABASE_URL=sqlite:////root/HMS-rewrite/instance/hms.db
+Environment=BIND=127.0.0.1:5001
+Environment=GUNICORN_RELOAD=0
+ExecStart=/root/HMS-rewrite/.venv/bin/gunicorn --config /root/HMS-rewrite/gunicorn.conf.py app_builder:app
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

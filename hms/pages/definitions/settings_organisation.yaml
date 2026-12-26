@@ -1,0 +1,37 @@
+key: settings.organisation
+version: 1
+status: published
+name: Organisation settings
+description: Hospital identity, capacity and medical-record-number rules.
+page:
+  title: Organisation settings
+  tabs:
+    - key: profile
+      label: Organisation
+      icon: fas fa-building
+      view: organisation.profile
+      permission: manage_system
+      default: true
+views:
+  organisation.profile:
+    type: form
+    query: settings.operations
+    action: settings.operations.save
+    submit: Save organisation
+    cancel_page: home.dashboard
+    description: These values identify the organisation and define how medical record numbers are issued.
+    fields:
+      - {key: hospital_name, label: Hospital name, type: text, required: true, col: 6, section: Organisation, icon: 'fas fa-hospital'}
+      - {key: country, label: Country, type: text, col: 3, section: Organisation, icon: 'fas fa-earth-africa'}
+      - {key: phone, label: Central phone, type: tel, col: 3, section: Organisation, icon: 'fas fa-phone'}
+      - {key: address, label: Address, type: textarea, rows: 2, col: 8, section: Organisation, icon: 'fas fa-location-dot'}
+      - {key: bed_count, label: Number of beds, type: number, col: 4, section: Organisation, icon: 'fas fa-bed'}
+      - {key: mrn_first_number, label: First MRN number, type: number, required: true, col: 3, section: Medical record numbers, icon: 'fas fa-hashtag'}
+      - {key: mrn_digits, label: MRN digits, type: number, required: true, col: 3, section: Medical record numbers, icon: 'fas fa-1'}
+      - {key: mrn_rule, label: MRN rules, type: text, readonly: true, value: 'Numbers are never issued twice and numbers with three equal digits in a row are skipped.', col: 6, section: Medical record numbers, icon: 'fas fa-circle-info'}
+actions:
+  settings.operations.save:
+    command: settings.operations.save
+    permission: manage_system
+    message: Organisation settings saved.
+    redirect: {page: settings.organisation}

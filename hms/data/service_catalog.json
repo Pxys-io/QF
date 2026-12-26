@@ -1,0 +1,182 @@
+[
+ {
+  "code": "CONS-OPD",
+  "name": "Outpatient consultation",
+  "category": "Consultation",
+  "unit_price": 50
+ },
+ {
+  "code": "CONS-SPEC",
+  "name": "Specialist consultation",
+  "category": "Consultation",
+  "unit_price": 100
+ },
+ {
+  "code": "CONS-ER",
+  "name": "Emergency department visit",
+  "category": "Emergency",
+  "unit_price": 150
+ },
+ {
+  "code": "CONS-HOME",
+  "name": "Home consultation",
+  "category": "Consultation",
+  "unit_price": 120
+ },
+ {
+  "code": "ADM-GEN",
+  "name": "General admission (per day)",
+  "category": "Admission",
+  "unit_price": 200
+ },
+ {
+  "code": "ADM-ICU",
+  "name": "Intensive care admission (per day)",
+  "category": "Admission",
+  "unit_price": 800
+ },
+ {
+  "code": "ER-TRIAGE",
+  "name": "Emergency triage and assessment",
+  "category": "Emergency",
+  "unit_price": 75
+ },
+ {
+  "code": "ER-RESUS",
+  "name": "Resuscitation room fee",
+  "category": "Emergency",
+  "unit_price": 400
+ },
+ {
+  "code": "ER-SUTURE",
+  "name": "Suturing / wound repair",
+  "category": "Procedure",
+  "unit_price": 120
+ },
+ {
+  "code": "ER-SHORT",
+  "name": "Short-stay observation (per hour)",
+  "category": "Emergency",
+  "unit_price": 40
+ },
+ {
+  "code": "LAB-CBC",
+  "name": "Complete Blood Count (CBC)",
+  "category": "Laboratory",
+  "unit_price": 15
+ },
+ {
+  "code": "LAB-BMP",
+  "name": "Basic Metabolic Panel",
+  "category": "Laboratory",
+  "unit_price": 20
+ },
+ {
+  "code": "LAB-CMP",
+  "name": "Comprehensive Metabolic Panel",
+  "category": "Laboratory",
+  "unit_price": 30
+ },
+ {
+  "code": "LAB-LIPID",
+  "name": "Lipid Panel",
+  "category": "Laboratory",
+  "unit_price": 25
+ },
+ {
+  "code": "LAB-HBA1C",
+  "name": "HbA1c",
+  "category": "Laboratory",
+  "unit_price": 18
+ },
+ {
+  "code": "LAB-TSH",
+  "name": "Thyroid Function Tests",
+  "category": "Laboratory",
+  "unit_price": 28
+ },
+ {
+  "code": "LAB-URINE",
+  "name": "Urinalysis",
+  "category": "Laboratory",
+  "unit_price": 10
+ },
+ {
+  "code": "IMG-XRAY",
+  "name": "X-ray (single view)",
+  "category": "Imaging",
+  "unit_price": 45
+ },
+ {
+  "code": "IMG-XRAY2",
+  "name": "X-ray (two views)",
+  "category": "Imaging",
+  "unit_price": 65
+ },
+ {
+  "code": "IMG-US",
+  "name": "Ultrasound scan",
+  "category": "Imaging",
+  "unit_price": 90
+ },
+ {
+  "code": "IMG-CT",
+  "name": "CT scan",
+  "category": "Imaging",
+  "unit_price": 250
+ },
+ {
+  "code": "IMG-MRI",
+  "name": "MRI scan",
+  "category": "Imaging",
+  "unit_price": 450
+ },
+ {
+  "code": "IMG-ECG",
+  "name": "Electrocardiogram (ECG)",
+  "category": "Imaging",
+  "unit_price": 30
+ },
+ {
+  "code": "PROC-IV",
+  "name": "Intravenous cannulation",
+  "category": "Procedure",
+  "unit_price": 25
+ },
+ {
+  "code": "PROC-CATH",
+  "name": "Urinary catheterisation",
+  "category": "Procedure",
+  "unit_price": 35
+ },
+ {
+  "code": "PROC-DRESS",
+  "name": "Wound dressing",
+  "category": "Procedure",
+  "unit_price": 20
+ },
+ {
+  "code": "PROC-INJ",
+  "name": "Injection / immunisation",
+  "category": "Procedure",
+  "unit_price": 15
+ },
+ {
+  "code": "PHAR-DISP",
+  "name": "Pharmacy dispensing fee",
+  "category": "Pharmacy",
+  "unit_price": 8
+ },
+ {
+  "code": "WARD-GEN",
+  "name": "General ward bed (per day)",
+  "category": "Admission",
+  "unit_price": 120
+ },
+ {
+  "code": "WARD-ISO",
+  "name": "Isolation room (per day)",
+  "category": "Admission",
+  "unit_price": 300
+ }
+]

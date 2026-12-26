@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}QF Builder{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { min-height: 100vh; background: #0f172a; }
+    .builder-shell { min-height: 100vh; }
+    .builder-topbar { background: #111827; border-bottom: 1px solid #1f2937; }
+    .builder-brand { color: #f8fafc; text-decoration: none; font-weight: 700; letter-spacing: .02em; }
+    .builder-brand:hover { color: #93c5fd; }
+    .card { border-color: #263244; }
+    .table > :not(caption) > * > * { background: transparent; }
+    .form-control, .form-select { background-color: #0b1220; color: #e5e7eb; border-color: #334155; }
+    .form-control:focus, .form-select:focus { background-color: #0b1220; color: #fff; }
+    .font-monospace { font-size: .82rem; }
+    code { color: #93c5fd; }
+    .nav-tabs .nav-link { color: #cbd5e1; }
+    .nav-tabs .nav-link.active { background: #0f172a; color: #fff; border-color: #263244 #263244 #0f172a; }
+    .bg-body-tertiary { background-color: #111827 !important; }
+    .text-muted { color: #94a3b8 !important; }
+  </style>
+</head>
+<body>
+  <div class="builder-shell d-flex flex-column">
+    <nav class="navbar navbar-expand-lg builder-topbar">
+      <div class="container-fluid px-4">
+        <a class="builder-brand navbar-brand" href="{{ url_for('builder.dashboard') }}">
+          <i class="fas fa-wand-magic-sparkles me-2 text-primary"></i>QF Builder
+        </a>
+        <div class="navbar-nav me-auto">
+          <a class="nav-link" href="{{ url_for('builder.dashboard') }}">Projects</a>
+          <a class="nav-link" href="{{ url_for('builder.language') }}">QF language</a>
+          <a class="nav-link" href="/" target="_blank" rel="noopener">Main application <i class="fas fa-arrow-up-right-from-square ms-1 small"></i></a>
+        </div>
+        {% if current_user.is_authenticated %}
+        <div class="navbar-nav">
+          <span class="navbar-text small me-3">{{ current_user.first_name }} {{ current_user.last_name }}</span>
+          <a class="nav-link" href="{{ url_for('builder_auth.logout') }}"><i class="fas fa-right-from-bracket me-1"></i>Sign out</a>
+        </div>
+        {% endif %}
+      </div>
+    </nav>
+
+    <main class="flex-grow-1">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="container-fluid px-4 pt-3">
+          {% for category, message in messages %}
+          <div class="alert alert-{{ 'danger' if category == 'error' else category }} py-2 mb-2">{{ message }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="text-center text-muted small py-3 border-top border-secondary-subtle">
+      QF Builder · standalone Qrokflow authoring surface
+    </footer>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

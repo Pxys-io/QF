@@ -1,0 +1,19 @@
+# External terminology connectors. These are the only services allowed to call
+# an outside system through Python; every internal service is declarative.
+version: 1
+services:
+  clinical.codes:
+    kind: query
+    provider: connector
+    external: true
+    service: domain.clinical
+    service_name: clinical.codes
+    description: External clinical terminology search (ICD/ICHI/HCPCS).
+
+  clinical.code_systems:
+    kind: query
+    provider: connector
+    external: true
+    service: domain.clinical
+    service_name: clinical.code_systems
+    description: External clinical code-system catalogue.

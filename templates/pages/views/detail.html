@@ -1,0 +1,69 @@
+{% set record = view_data if view_data is mapping else {} %}
+{% macro is_money(key) %}{{ key in ('amount', 'total', 'paid', 'outstanding', 'balance', 'deposit_balance', 'unit_price', 'total_amount', 'paid_amount') or 'amount' in key or 'total' in key or 'balance' in key }}{% endmacro %}
+{% macro render_value(key, value) %}
+  {% if value is boolean %}
+    <span class="badge text-bg-{{ 'success' if value else 'secondary' }}">{{ 'Yes' if value else 'No' }}</span>
+  {% elif value is mapping %}
+    {% for sub_key, sub_value in value.items() %}
+      <div><span class="text-muted">{{ sub_key|replace('_', ' ')|title }}:</span> {{ sub_value }}</div>
+    {% endfor %}
+  {% elif value is sequence and value is not string %}
+    {% if value and value[0] is mapping %}
+    <div class="table-responsive">
+      <table class="table table-sm table-striped mb-0">
+        <thead><tr>{% for column in value[0].keys() %}<th class="text-capitalize">{{ column|replace('_', ' ') }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in value %}
+          <tr>{% for column in row.keys() %}<td>{% if is_money(column)|trim == 'True' %}{{ row[column]|money }}{% else %}{{ row[column] }}{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ value|join(', ') }}
+    {% endif %}
+  {% elif value in (none, '') %}
+    <span class="text-muted">—</span>
+  {% else %}
+    {% if is_money(key)|trim == 'True' %}{{ value|money }}{% else %}{{ value|short_datetime }}{% endif %}
+  {% endif %}
+{% endmacro %}
+{% macro render_row(key, value) %}
+  <dt class="col-sm-4 text-capitalize text-muted fw-normal">{{ key|replace('_', ' ') }}</dt>
+  <dd class="col-sm-8">{{ render_value(key, value) }}</dd>
+{% endmacro %}
+{% set sections = view.get('sections', []) %}
+{% if record and sections %}
+<div class="row g-3">
+  {% for section in sections %}
+  <div class="col-lg-{{ section.get('col', 6) }}">
+    <div class="card h-100">
+      <div class="card-header">
+        <strong>{% if section.get('icon') %}<i class="{{ section.icon }} me-2 text-muted"></i>{% endif %}{{ section.title }}</strong>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          {% for key in section.get('keys', []) %}
+            {% if key in record %}{{ render_row(key, record.get(key)) }}{% endif %}
+          {% endfor %}
+        </dl>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="card-body">
+    {% if record %}
+    <dl class="row mb-0">
+      {% for key, value in record.items() %}
+        {{ render_row(key, value) }}
+      {% endfor %}
+    </dl>
+    {% else %}
+    <p class="text-muted mb-0">{{ view.get('empty', 'No detail data.') }}</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

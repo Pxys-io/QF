@@ -1,0 +1,18 @@
+# Single source of truth for all DB-related abstraction.
+version: 1
+name: hms-db
+description: Tables, relations, migrations, CRUD permissions and rule equations.
+
+paths:
+  tables: tables
+  relations: relations
+  migrations: migrations
+  permissions: permissions
+
+packs:
+  core:
+    tables: [core.yaml]
+    relations: [core.yaml]
+  healthcare:
+    tables: [healthcare.yaml, surgery.yaml, dialysis.yaml, equipment.yaml, housekeeping.yaml, care.yaml, lab.yaml, radiology_reports.yaml, blood.yaml]
+    relations: [healthcare.yaml, surgery.yaml, dialysis.yaml, equipment.yaml, housekeeping.yaml, care.yaml, lab.yaml, radiology_reports.yaml, blood.yaml]

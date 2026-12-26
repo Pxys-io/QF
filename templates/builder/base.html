@@ -1,0 +1,45 @@
+{% extends base_template|default('base.html') %}
+{% block title %}{{ project.name if project else 'QF Builder' }} · QF Builder{% endblock %}
+{% block content %}
+<div class="container-fluid py-3 px-4">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <div>
+      <h1 class="h3 mb-0"><i class="fas fa-wand-magic-sparkles me-2 text-primary"></i>QF Builder</h1>
+      <div class="text-muted small">
+        {% if project %}{{ project.name }} · <code>{{ project.slug }}</code>{% else %}Projects, schema, permissions, pages and migrations{% endif %}
+      </div>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('builder.dashboard') }}"><i class="fas fa-arrow-left me-1"></i>Projects</a>
+  </div>
+
+  {% if project %}
+  <ul class="nav nav-tabs mb-3">
+    {% set tab = request.endpoint %}
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.project' }}" href="{{ url_for('builder.project', slug=project.slug) }}">Overview</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab in ['builder.identity','builder.navigation'] }}" href="{{ url_for('builder.identity', slug=project.slug) }}">Identity &amp; nav</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab in ['builder.schema','builder.table_edit'] }}" href="{{ url_for('builder.schema', slug=project.slug) }}">Schema</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.relations' }}" href="{{ url_for('builder.relations', slug=project.slug) }}">Relations</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.permissions' }}" href="{{ url_for('builder.permissions', slug=project.slug) }}">Permissions</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab in ['builder.pages','builder.page_edit','builder.page_designer'] }}" href="{{ url_for('builder.pages', slug=project.slug) }}">Pages</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab in ['builder.services','builder.service_edit'] }}" href="{{ url_for('builder.services', slug=project.slug) }}">Services</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab in ['builder.fragments','builder.fragment_edit'] }}" href="{{ url_for('builder.fragments', slug=project.slug) }}">Fragments</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.migrations' }}" href="{{ url_for('builder.migrations', slug=project.slug) }}">Migrations</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.data_table' }}" href="{{ url_for('builder.schema', slug=project.slug) }}">Data</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.validate' }}" href="{{ url_for('builder.validate', slug=project.slug) }}">Validate</a></li>
+    <li class="nav-item ms-auto"><a class="nav-link {{ 'active' if tab == 'builder.language' }}" href="{{ url_for('builder.language') }}"><i class="fas fa-book-open me-1"></i>QF language</a></li>
+  </ul>
+  {% else %}
+  <ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link active" href="{{ url_for('builder.language') }}">QF language coverage</a></li>
+  </ul>
+  {% endif %}
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ 'danger' if category == 'error' else category }} py-2">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  {% block builder %}{% endblock %}
+</div>
+{% endblock %}

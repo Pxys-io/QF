@@ -1,0 +1,92 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="small text-muted">Coarse CRUD contract + row/field rule equations.</div>
+  <form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="generate" value="1"><button class="btn btn-outline-secondary btn-sm"><i class="fas fa-rotate me-1"></i>Generate baseline</button></form>
+</div>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card mb-3">
+    <div class="card-header fw-semibold">CRUD matrix</div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Table</th><th>Read</th><th>Create</th><th>Update</th><th>Delete</th></tr></thead>
+      <tbody>
+      {% for table in tables %}
+      <tr>
+        <td class="fw-semibold"><code>{{ table }}</code></td>
+        {% for op in ['read','create','update','delete'] %}
+        <td>
+          <select class="form-select form-select-sm" name="crud__{{ table }}__{{ op }}" multiple size="4">
+            {% for role in roles %}<option value="{{ role }}" {{ 'selected' if role in (crud.get(table, {}).get(op) or []) }}>{{ role }}</option>{% endfor %}
+          </select>
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="card mb-3">
+    <div class="card-header fw-semibold">Rule equations (Firestore style)</div>
+    <div class="card-body">
+      <p class="small text-muted">Context: <code>actor</code> (<code>has(permission)</code>, <code>role</code>), <code>resource</code>, <code>data</code>, <code>table</code>, <code>operation</code>. Unknown tables/expressions fail closed.</p>
+      <textarea class="form-control font-monospace" name="rules" rows="24">{{ rules_text }}</textarea>
+    </div>
+  </div>
+  {% if not validation.ok %}
+  <div class="alert alert-danger"><ul class="mb-0">{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  <button class="btn btn-primary"><i class="fas fa-save me-1"></i>Save permissions</button>
+</form>
+
+<form method="post" action="{{ url_for('builder.field_rules_save', slug=project.slug) }}" class="mt-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span class="fw-semibold">Field rules</span>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="add-field-rule"><i class="fas fa-plus me-1"></i>Field rule</button>
+    </div>
+    <div class="card-body">
+      <p class="small text-muted"><code>table.column</code> → read/write equations. Field rules are evaluated after the table rule and fail closed. Leave an expression blank to inherit the table rule.</p>
+      <div class="table-responsive" style="max-height:55vh">
+        <table class="table table-sm align-middle" id="field-rules-table">
+          <thead class="sticky-top bg-body"><tr><th>Table.column</th><th>Read equation</th><th>Write equation</th><th></th></tr></thead>
+          <tbody>
+          {% for key, rule in field_rules.items() %}
+          <tr>
+            <td><input class="form-control form-control-sm font-monospace" name="field_key[]" value="{{ key }}"></td>
+            <td><input class="form-control form-control-sm font-monospace" name="field_read[]" value="{{ rule.get('read', '') if rule is mapping else rule }}"></td>
+            <td><input class="form-control form-control-sm font-monospace" name="field_write[]" value="{{ rule.get('write', '') if rule is mapping else '' }}"></td>
+            <td><button type="button" class="btn btn-sm btn-link text-danger remove-field-rule"><i class="fas fa-trash"></i></button></td>
+          </tr>
+          {% endfor %}
+          <tr>
+            <td><input class="form-control form-control-sm font-monospace" name="field_key[]" placeholder="items.cost"></td>
+            <td><input class="form-control form-control-sm font-monospace" name="field_read[]" placeholder="actor.has('view_cost')"></td>
+            <td><input class="form-control form-control-sm font-monospace" name="field_write[]" placeholder="actor.has('edit_cost')"></td>
+            <td><button type="button" class="btn btn-sm btn-link text-danger remove-field-rule"><i class="fas fa-trash"></i></button></td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <button class="btn btn-primary mt-2"><i class="fas fa-save me-1"></i>Save field rules</button>
+    </div>
+  </div>
+</form>
+<template id="field-rule-template"><tr>
+  <td><input class="form-control form-control-sm font-monospace" name="field_key[]"></td>
+  <td><input class="form-control form-control-sm font-monospace" name="field_read[]"></td>
+  <td><input class="form-control form-control-sm font-monospace" name="field_write[]"></td>
+  <td><button type="button" class="btn btn-sm btn-link text-danger remove-field-rule"><i class="fas fa-trash"></i></button></td>
+</tr></template>
+<script>
+document.getElementById('add-field-rule').addEventListener('click', function(){
+  document.querySelector('#field-rules-table tbody').appendChild(document.getElementById('field-rule-template').content.cloneNode(true));
+});
+document.addEventListener('click', function(e){
+  const btn = e.target.closest('.remove-field-rule');
+  if (btn) btn.closest('tr').remove();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold">Shared fragments</span><span class="small text-muted"><code>_*.yaml</code></span></div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>File</th><th>Definitions</th><th>Queries</th><th>Commands</th><th>Widgets</th><th></th></tr></thead>
+        <tbody>
+        {% for fragment in fragments %}
+        <tr>
+          <td><a class="fw-semibold text-decoration-none" href="{{ url_for('builder.fragment_edit', slug=project.slug, filename=fragment.filename) }}"><code>{{ fragment.filename }}</code></a><div class="small text-muted">{{ fragment.description }}</div></td>
+          <td>{{ fragment.definitions }}</td><td>{{ fragment.queries }}</td><td>{{ fragment.commands }}</td><td>{{ fragment.widgets }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.fragment_edit', slug=project.slug, filename=fragment.filename) }}">Edit</a>
+            <form method="post" action="{{ url_for('builder.fragment_delete', slug=project.slug, filename=fragment.filename) }}" class="d-inline" onsubmit="return confirm('Delete fragment?')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+          </td>
+        </tr>
+        {% else %}<tr><td colspan="6" class="text-muted p-4">No fragments. Add <code>_shared.yaml</code> for reusable fields, widgets and global queries.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header fw-semibold">New fragment</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.fragment_new', slug=project.slug) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="form-label">Filename</label>
+          <div class="input-group mb-2"><span class="input-group-text">_</span><input class="form-control" name="filename" placeholder="shared.yaml" required></div>
+          <button class="btn btn-primary"><i class="fas fa-plus me-1"></i>Create fragment</button>
+        </form>
+        <hr>
+        <div class="small text-muted">Fragments can define:
+          <ul class="mb-0 mt-1">
+            <li><code>definitions</code> — reusable fields expanded by <code>use:</code></li>
+            <li><code>queries</code> — global QF queries</li>
+            <li><code>commands</code> — global QF commands</li>
+            <li><code>widgets</code> — shared display widgets reused by pages</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

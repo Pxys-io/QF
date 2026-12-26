@@ -1,0 +1,39 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header fw-semibold">Relations</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Name</th><th>Type</th><th>From → To</th><th>FK</th><th></th></tr></thead>
+        <tbody>
+        {% for pack, items in relations.items() %}
+          {% for name, rel in items.items() %}
+          <tr><td class="fw-semibold">{{ name }}</td><td><span class="badge text-bg-secondary">{{ rel.get('type','') }}</span></td><td><code>{{ rel.get('from','') }} → {{ rel.get('to','') }}</code></td><td><code>{{ rel.get('foreign_key','') }}</code></td>
+            <td class="text-end"><form method="post" action="{{ url_for('builder.relation_delete', slug=project.slug, pack=pack, name=name) }}" onsubmit="return confirm('Delete relation?')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td></tr>
+          {% endfor %}
+        {% else %}<tr><td colspan="5" class="text-muted p-3">No relations yet.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card"><div class="card-header fw-semibold">Add relation</div><div class="card-body">
+      <form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2"><label class="form-label">Name</label><input class="form-control" name="name" required placeholder="order_customer"></div>
+        <div class="mb-2"><label class="form-label">Type</label><select class="form-select" name="type"><option value="belongs_to">belongs_to</option><option value="has_many">has_many</option><option value="many_to_many">many_to_many</option></select></div>
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label">From</label><select class="form-select" name="from_table">{% for t in tables %}<option>{{ t }}</option>{% endfor %}</select></div>
+          <div class="col-6"><label class="form-label">To</label><select class="form-select" name="to_table">{% for t in tables %}<option>{{ t }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="mb-2 mt-2"><label class="form-label">Foreign key</label><input class="form-control" name="foreign_key" placeholder="customer_id"></div>
+        <div class="mb-2"><label class="form-label">Pack</label><input class="form-control" name="pack" value="app"></div>
+        <div class="mb-2"><label class="form-label">Full relation YAML (optional)</label><textarea class="form-control font-monospace" name="spec_yaml" rows="4" placeholder="# overrides the fields above, e.g.&#10;# type: has_many&#10;# order: {created_at: desc}"></textarea></div>
+        <button class="btn btn-primary">Save relation</button>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

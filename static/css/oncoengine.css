@@ -1,0 +1,288 @@
+/* OncoEngine — Pulsonics-inspired clinical UI (light) */
+
+body.pulsonics {
+  background: #f4f6fa;
+  color: #111827;
+  font-family: "Inter", -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* top bar */
+body.pulsonics .navbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e5e9f0;
+  padding: 6px 18px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .03);
+}
+body.pulsonics .navbar-brand {
+  color: #1a73e8 !important;
+  font-weight: 700;
+  letter-spacing: -.2px;
+}
+body.pulsonics .navbar .nav-link { color: #374151 !important; }
+body.pulsonics .navbar .nav-link:hover { color: #1a73e8 !important; }
+body.pulsonics .navbar .dropdown-menu { border-color: #e5e9f0; border-radius: 12px; }
+
+/* shell */
+body.pulsonics .app-shell { min-height: calc(100vh - 120px); }
+body.pulsonics .app-sidebar {
+  background: #ffffff;
+  width: 252px;
+  border-right: 1px solid #e5e9f0;
+}
+body.pulsonics .app-sidebar-inner { padding: 16px 12px !important; }
+body.pulsonics .app-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #374151;
+  text-decoration: none;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-weight: 500;
+  transition: background .12s ease, color .12s ease;
+}
+body.pulsonics .app-nav-link:hover { background: #f1f5fb; color: #1a73e8; }
+body.pulsonics .app-nav-link.active {
+  background: #e8f0fe;
+  color: #1a73e8;
+  font-weight: 600;
+}
+body.pulsonics .app-content {
+  background: #f4f6fa;
+  padding: 18px 22px 42px;
+}
+
+/* headings */
+body.pulsonics h2 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -.2px;
+  color: #0f172a;
+}
+body.pulsonics h3, body.pulsonics h4, body.pulsonics h5 {
+  font-weight: 650;
+  letter-spacing: -.1px;
+}
+body.pulsonics .text-muted { color: #6b7280 !important; }
+
+/* tabs (Pulsonics underline, centered) */
+body.pulsonics .nav-tabs {
+  border-bottom: 1px solid #e5e9f0;
+  justify-content: center;
+  gap: 26px;
+}
+body.pulsonics .nav-tabs .nav-item { margin: 0; }
+body.pulsonics .nav-tabs .nav-link {
+  border: 0;
+  border-radius: 0;
+  color: #6b7280;
+  padding: 10px 2px;
+  font-weight: 500;
+  background: transparent;
+}
+body.pulsonics .nav-tabs .nav-link:hover { color: #1a73e8; }
+body.pulsonics .nav-tabs .nav-link.active {
+  color: #1a73e8;
+  background: transparent;
+  border-bottom: 2px solid #1a73e8;
+  font-weight: 600;
+}
+body.pulsonics .nav-pills { border-radius: 12px; }
+
+/* cards */
+body.pulsonics .card {
+  background: #ffffff;
+  border: 1px solid #e5e9f0;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .03);
+  transition: none;
+}
+body.pulsonics .card:hover { transform: none; }
+body.pulsonics .card-header {
+  background: #ffffff;
+  border-bottom: 1px solid #eef1f5;
+  border-radius: 14px 14px 0 0 !important;
+  font-weight: 600;
+}
+body.pulsonics .card-body { padding: 16px; }
+
+/* tables */
+body.pulsonics .table {
+  --bs-table-bg: transparent;
+  color: #1f2937;
+  margin-bottom: 0;
+}
+body.pulsonics .table > :not(caption) > * > * {
+  border-color: #eef1f5;
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+body.pulsonics .table thead th {
+  background: #f8fafc;
+  color: #6b7280;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+body.pulsonics .table-hover tbody tr:hover > * { background: #f9fbfd; }
+body.pulsonics .table-responsive { border-radius: 12px; }
+
+/* buttons */
+body.pulsonics .btn {
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 13.5px;
+  padding: 7px 14px;
+}
+body.pulsonics .btn-sm { padding: 4px 10px; font-size: 12.5px; }
+body.pulsonics .btn-primary {
+  background: #1a73e8;
+  border-color: #1a73e8;
+  color: #fff;
+}
+body.pulsonics .btn-primary:hover,
+body.pulsonics .btn-primary:focus { background: #1667d2; border-color: #1667d2; }
+body.pulsonics .btn-outline-primary { color: #1a73e8; border-color: #bfd3f5; }
+body.pulsonics .btn-outline-primary:hover { background: #e8f0fe; color: #1a73e8; border-color: #1a73e8; }
+body.pulsonics .btn-link { text-decoration: none; }
+
+/* forms */
+body.pulsonics .form-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #6b7280;
+  margin-bottom: 4px;
+}
+body.pulsonics .form-control,
+body.pulsonics .form-select {
+  background: #ffffff;
+  border: 1px solid #d9dee7;
+  border-radius: 10px;
+  min-height: 40px;
+  color: #111827;
+  font-size: 14px;
+}
+body.pulsonics .form-control:focus,
+body.pulsonics .form-select:focus {
+  border-color: #1a73e8;
+  box-shadow: 0 0 0 3px rgba(26, 115, 232, .15);
+}
+body.pulsonics .form-text { color: #8a94a6; }
+body.pulsonics .select2-container--bootstrap-5 .select2-selection {
+  min-height: 40px;
+  border-radius: 10px;
+  border-color: #d9dee7;
+}
+
+/* badges / chips */
+body.pulsonics .badge { border-radius: 999px; font-weight: 600; letter-spacing: .01em; }
+body.pulsonics .text-bg-secondary { background: #eef1f5 !important; color: #4b5563 !important; }
+
+/* patient banner (shell context bar) */
+body.pulsonics .patient-context-bar {
+  background: #ffffff !important;
+  border: 1px solid #bfd3f5 !important;
+  border-radius: 16px;
+  padding: 12px 16px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, .05);
+}
+body.pulsonics .patient-context-bar > i.fa-user-injured {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e8f0fe;
+  color: #1a73e8 !important;
+  display: inline-grid;
+  place-items: center;
+  font-size: 18px;
+}
+body.pulsonics .patient-context-bar strong { font-size: 17px; font-weight: 650; }
+body.pulsonics .patient-context-bar .badge { background: #e8f0fe !important; color: #1a73e8 !important; }
+
+/* sidebar patient card (when enabled) */
+body.pulsonics .patient-context-card {
+  background: #ffffff;
+  border: 1px solid #bfd3f5;
+  border-radius: 14px;
+  padding: 12px;
+}
+body.pulsonics .patient-context-link {
+  display: block;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: #374151;
+  text-decoration: none;
+  font-size: 13px;
+}
+body.pulsonics .patient-context-link:hover { background: #f1f5fb; color: #1a73e8; }
+
+/* alerts */
+body.pulsonics .alert { border-radius: 12px; border-width: 1px; }
+body.pulsonics .alert-info { background: #e8f0fe; border-color: #c7dbfa; color: #174ea6; }
+
+/* footer */
+body.pulsonics footer {
+  background: #ffffff !important;
+  color: #8a94a6 !important;
+  border-top: 1px solid #e5e9f0;
+  font-size: 12px;
+  margin-top: 0 !important;
+  padding: 12px 0 !important;
+}
+
+/* details expansions */
+body.pulsonics tr[id^="details-"] > td { background: #f9fbfd; }
+body.pulsonics .qrokflow-custom-widget { border-radius: 14px; }
+
+/* Pulsonics journey: grouped area cards */
+body.pulsonics .chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 10px; border-radius: 999px;
+  background: #f1f5fb; border: 1px solid #e5e9f0;
+  font-size: 12px; color: #4b5563;
+}
+body.pulsonics .area-card {
+  background: #fff; border: 1px solid #e5e9f0; border-radius: 14px;
+  margin-bottom: 10px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04);
+}
+body.pulsonics .area-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 13px 16px; cursor: pointer; list-style: none;
+}
+body.pulsonics .area-head::-webkit-details-marker { display: none; }
+body.pulsonics .area-chevron { color: #6b7280; transition: transform .15s ease; }
+body.pulsonics details[open] .area-chevron { transform: rotate(90deg); }
+body.pulsonics .area-title { font-weight: 650; }
+body.pulsonics .area-sub { color: #6b7280; font-size: 12px; margin-left: 8px; }
+body.pulsonics .area-body { border-top: 1px solid #eef1f5; }
+
+/* Pulsonics bottom nav */
+.mobile-bottom-nav { display: none; }
+@media (max-width: 991.98px) {
+  .mobile-bottom-nav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030;
+    justify-content: space-around; background: #fff;
+    border-top: 1px solid #e5e9f0; padding: 6px 0 8px;
+  }
+  .mobile-bottom-nav a {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 11px; color: #6b7280; text-decoration: none; min-width: 56px;
+  }
+  .mobile-bottom-nav a.active { color: #1a73e8; }
+  .mobile-bottom-nav i { font-size: 18px; }
+  body.pulsonics .app-content { padding-bottom: 76px; }
+}
+
+/* light surface for expanded rows (never the dark fallback) */
+body.pulsonics tr[id^="details-"] > td { background: #f8fafc !important; color: #111827 !important; }
+body.pulsonics tr[id^="details-"] .bg-body-tertiary,
+body.pulsonics tr[id^="details-"] .bg-body-secondary {
+  background: #f8fafc !important; color: #111827 !important;
+}
+body.pulsonics tr[id^="details-"] .text-muted { color: #6b7280 !important; }
+body.pulsonics tr[id^="details-"] .fw-semibold { color: #0f172a !important; }

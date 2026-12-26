@@ -1,0 +1,6 @@
+# Blood bank inventory and crossmatch.
+id: 0006-blood-bank
+description: Blood units, crossmatch, issue and return
+operations:
+  - {type: create_table, table: blood_units}
+  - {type: create_table, table: blood_crossmatches}

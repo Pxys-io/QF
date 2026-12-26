@@ -1,0 +1,36 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div><span class="h5">DB manifest</span><div class="small text-muted"><code>qf/db/manifest.yaml</code> · packs, table/relation files and paths</div></div>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.schema', slug=project.slug) }}">Schema</a>
+</div>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card"><div class="card-body">
+      <form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <textarea class="form-control font-monospace" name="manifest" rows="24">{{ manifest_text }}</textarea>
+        <div class="form-text">Saving validates the whole registry with <code>qf_db.validate</code>; invalid pack/file references revert the file.</div>
+        <button class="btn btn-primary mt-2"><i class="fas fa-save me-1"></i>Save manifest</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card"><div class="card-header fw-semibold">Shape</div><div class="card-body small">
+      <pre class="mb-0">version: 1
+name: my-app
+paths:
+  tables: tables
+  relations: relations
+  migrations: migrations
+  permissions: permissions
+packs:
+  core:
+    tables: [core.yaml]
+  app:
+    tables: [app.yaml]
+    relations: [app.yaml]</pre>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

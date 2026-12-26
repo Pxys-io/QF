@@ -1,0 +1,305 @@
+version: 1
+services:
+  dashboard.queues:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Action-first operational counters for the home dashboard.
+    spec:
+      steps:
+        - count: {model: ServiceQueue, where: [{field: status, op: eq, value: waiting}], as: waiting}
+        - count: {model: ServiceQueue, where: [{field: status, op: eq, value: waiting}, {field: queue_type, op: eq, value: triage}], as: triage}
+        - count: {model: LaboratoryTest, where: [{field: status, op: in, value: [pending, preliminary]}], as: labs}
+        - count: {model: RadiologyOrder, where: [{field: status, op: in, value: [ordered, scheduled, in_progress]}], as: imaging}
+        - count: {model: PharmacyDispense, where: [{field: status, op: in, value: [pending, partial]}], as: pharmacy}
+        - count: {model: Billing, where: [{field: payment_status, op: in, value: [draft, pending, partial]}], as: bills}
+        - count: {model: Encounter, where: [{field: status, op: in, value: [active, triaged, in_consultation, admitted]}], as: open_visits}
+        - count: {model: Bed, where: [{field: status, op: eq, value: available}], as: beds_free}
+        - set:
+            tiles:
+              expr: "[{'label': 'Waiting now', 'value': steps.waiting, 'caption': str(steps.triage) + ' awaiting triage', 'icon': 'fas fa-list-ol', 'variant': 'warning', 'url': page_url('clinical.queue')}, {'label': 'Laboratory', 'value': steps.labs, 'caption': 'Results outstanding', 'icon': 'fas fa-vials', 'variant': 'info', 'url': page_url('clinical.labs')}, {'label': 'Imaging', 'value': steps.imaging, 'caption': 'Orders awaiting report', 'icon': 'fas fa-x-ray', 'variant': 'primary', 'url': page_url('clinical.radiology')}, {'label': 'Pharmacy', 'value': steps.pharmacy, 'caption': 'Doses to prepare', 'icon': 'fas fa-pills', 'variant': 'success', 'url': page_url('clinical.pharmacy')}, {'label': 'Billing', 'value': steps.bills, 'caption': 'Invoices open', 'icon': 'fas fa-file-invoice-dollar', 'variant': 'danger', 'url': page_url('financial.billing')}, {'label': 'Open visits', 'value': steps.open_visits, 'caption': str(steps.beds_free) + ' beds available', 'icon': 'fas fa-hospital-user', 'variant': 'secondary', 'url': page_url('patient.list')}]"
+      returns: tiles
+
+  dashboard.summary:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Dashboard statistics, recent patients and appointments.
+    spec:
+      steps:
+        - count: {model: Patient, where: [{field: is_active, op: eq, value: true}], as: total_patients}
+        - count: {model: Appointment, as: total_appointments}
+        - count: {model: User, where: [{field: active, op: eq, value: true}], as: total_staff}
+        - count: {model: Billing, where: [{field: payment_status, op: eq, value: pending}], as: pending_bills}
+        - count:
+            model: Appointment
+            where:
+              - {field: appointment_date, op: gte, value: {expr: "today()"}}
+              - {field: appointment_date, op: lt, value: {expr: "today() + timedelta(days=1)"}}
+            as: todays_appointments
+        - count:
+            model: Appointment
+            where:
+              - {field: appointment_date, op: gte, value: {expr: "now()"}}
+              - {field: status, op: in, value: [scheduled, confirmed]}
+            as: scheduled_appointments
+        - count: {model: LaboratoryTest, where: [{field: status, op: eq, value: pending}], as: pending_tests}
+        - sum: {model: Billing, field: paid_amount, as: revenue_this_month}
+        - sum:
+            model: Billing
+            expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"
+            where: [{field: payment_status, op: ne, value: paid}]
+            as: outstanding_amount
+        - set:
+            stats:
+              expr: "{'total_patients': steps.total_patients, 'total_appointments': steps.total_appointments, 'total_staff': steps.total_staff, 'pending_bills': steps.pending_bills, 'todays_appointments': steps.todays_appointments, 'scheduled_appointments': steps.scheduled_appointments, 'pending_tests': steps.pending_tests, 'revenue_this_month': float(steps.revenue_this_month), 'outstanding_amount': float(steps.outstanding_amount)}"
+        - find:
+            model: Patient
+            where: [{field: is_active, op: eq, value: true}]
+            order: [{field: created_at, dir: desc}]
+            first: false
+            limit: 5
+            select: {id: id, first_name: first_name, last_name: last_name, patient_number: patient_number, created_at: created_at}
+            as: recent_patients
+        - find:
+            model: Appointment
+            order: [{field: appointment_date, dir: desc}]
+            first: false
+            limit: 5
+            select: {id: id, appointment_date: appointment_date, status: status, patient: patient, patient_id: patient_id}
+            as: recent_appointment_rows
+        - map:
+            items: {expr: "steps.recent_appointment_rows"}
+            as: item
+            into: recent_appointments
+            fields:
+              id: {expr: "vars.item['id']"}
+              appointment_date: {expr: "vars.item['appointment_date'].isoformat() if vars.item['appointment_date'] else None"}
+              status: {expr: "vars.item['status']"}
+              patient_name: {expr: "(vars.item['patient'].first_name + ' ' + vars.item['patient'].last_name) if vars.item['patient'] else '-'"}
+        - service: {name: dashboard.queues, params: {}, as: queues}
+        - set:
+            summary:
+              expr: "{'stats': vars.stats, 'recent_patients': steps.recent_patients, 'recent_appointments': steps.recent_appointments, 'queues': steps.queues}"
+      returns: summary
+
+  reports.builder:
+    kind: query
+    provider: qf
+    permission: view_reports
+    db_guard: false
+    description: Build a report over a dynamic table.
+    spec:
+      steps:
+        - primitive: {name: reports_builder, as: report}
+      returns: report
+
+  reports.kpis:
+    kind: query
+    provider: qf
+    permission: view_reports
+    db_guard: false
+    description: Period KPI metrics and service breakdowns.
+    spec:
+      steps:
+        - set:
+            bounds: {expr: "period_range(data.get('period') or 'month', data.get('start'), data.get('end'))"}
+            start: {expr: "date(vars.bounds['start'])"}
+            end: {expr: "to_datetime(vars.bounds['end']) + timedelta(hours=23, minutes=59, seconds=59)"}
+        - count:
+            model: Patient
+            where:
+              - {field: registration_date, op: gte, value: {expr: "vars.start"}}
+              - {field: registration_date, op: lte, value: {expr: "vars.end"}}
+            as: new_patients
+        - count:
+            model: Encounter
+            where:
+              - {field: created_at, op: gte, value: {expr: "vars.start"}}
+              - {field: created_at, op: lte, value: {expr: "vars.end"}}
+              - {field: encounter_type, op: in, value: [outpatient, home_consultation]}
+            as: outpatient_visits
+        - count:
+            model: Encounter
+            where:
+              - {field: encounter_type, op: eq, value: inpatient}
+              - {field: admitted_at, op: gte, value: {expr: "vars.start"}}
+              - {field: admitted_at, op: lte, value: {expr: "vars.end"}}
+            as: admissions
+        - count:
+            model: Encounter
+            where:
+              - {field: encounter_type, op: eq, value: inpatient}
+              - {field: discharged_at, op: gte, value: {expr: "vars.start"}}
+              - {field: discharged_at, op: lte, value: {expr: "vars.end"}}
+            as: discharges
+        - count:
+            model: LaboratoryTest
+            where:
+              - {field: test_date, op: gte, value: {expr: "vars.start"}}
+              - {field: test_date, op: lte, value: {expr: "vars.end"}}
+            as: laboratory_orders
+        - count:
+            model: RadiologyOrder
+            where:
+              - {field: created_at, op: gte, value: {expr: "vars.start"}}
+              - {field: created_at, op: lte, value: {expr: "vars.end"}}
+            as: radiology_orders
+        - count:
+            model: MedicalRecord
+            where:
+              - {field: created_at, op: gte, value: {expr: "vars.start"}}
+              - {field: created_at, op: lte, value: {expr: "vars.end"}}
+              - {field: medications, op: not_null}
+            as: prescriptions
+        - sum:
+            model: PharmacyDispense
+            field: quantity_dispensed
+            where:
+              - {field: dispensed_at, op: gte, value: {expr: "vars.start"}}
+              - {field: dispensed_at, op: lte, value: {expr: "vars.end"}}
+            as: units_dispensed
+        - sum:
+            model: Billing
+            field: total_amount
+            where:
+              - {field: invoice_date, op: gte, value: {expr: "vars.start"}}
+              - {field: invoice_date, op: lte, value: {expr: "vars.end"}}
+            as: revenue_billed
+        - sum:
+            model: Payment
+            field: amount
+            where:
+              - {field: direction, op: eq, value: payment}
+              - {field: created_at, op: gte, value: {expr: "vars.start"}}
+              - {field: created_at, op: lte, value: {expr: "vars.end"}}
+            as: revenue_collected
+        - sum:
+            model: Billing
+            expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"
+            where:
+              - {field: invoice_date, op: gte, value: {expr: "vars.start"}}
+              - {field: invoice_date, op: lte, value: {expr: "vars.end"}}
+            as: outstanding
+        - count: {model: Encounter, where: [{field: encounter_type, op: eq, value: inpatient}, {field: status, op: eq, value: admitted}], as: active_admissions}
+        - count: {model: Bed, as: total_beds}
+        - count: {model: Bed, where: [{field: status, op: eq, value: occupied}], as: occupied_beds}
+        - find:
+            model: Payment
+            where:
+              - {field: direction, op: eq, value: payment}
+              - {field: created_at, op: gte, value: {expr: "vars.start"}}
+              - {field: created_at, op: lte, value: {expr: "vars.end"}}
+            first: false
+            select: {method: method, amount: amount}
+            as: payment_rows
+        - group:
+            items: {expr: "steps.payment_rows"}
+            by: method
+            sum: amount
+            rows: {method: group, amount: sum}
+            as: collections
+        - find:
+            model: Encounter
+            where:
+              - {field: created_at, op: gte, value: {expr: "vars.start"}}
+              - {field: created_at, op: lte, value: {expr: "vars.end"}}
+            first: false
+            select: {department_id: department_id}
+            as: encounter_rows
+        - group:
+            items: {expr: "steps.encounter_rows"}
+            by: department_id
+            rows: {department: group, visits: count}
+            as: service_rows
+        - map:
+            items: {expr: "steps.service_rows"}
+            as: item
+            into: services
+            fields:
+              service: {expr: "'Department ' + str(vars.item['department']) if vars.item.get('department') else 'Unassigned'"}
+              visits: {expr: "vars.item['visits']"}
+        - set:
+            kpis:
+              expr: "{'period': data.get('period') or 'month', 'period_start': vars.bounds['start'], 'period_end': vars.bounds['end'], 'previous_period_start': str(date(vars.bounds['start']) - timedelta(days=30)), 'previous_period_end': str(date(vars.bounds['start']) - timedelta(days=1)), 'new_patients': steps.new_patients, 'outpatient_visits': steps.outpatient_visits, 'admissions': steps.admissions, 'discharges': steps.discharges, 'laboratory_orders': steps.laboratory_orders, 'radiology_orders': steps.radiology_orders, 'prescriptions': steps.prescriptions, 'units_dispensed': int(steps.units_dispensed), 'revenue_billed': round(float(steps.revenue_billed), 2), 'revenue_collected': round(float(steps.revenue_collected), 2), 'outstanding': round(float(steps.outstanding), 2), 'average_length_of_stay_days': 0.0, 'active_admissions': steps.active_admissions, 'bed_occupancy': (str(round(steps.occupied_beds / steps.total_beds * 100, 1)) + '%' if steps.total_beds else '0%'), 'by_service': steps.services, 'collections_by_method': steps.collections, 'previous': {'new_patients': 0, 'outpatient_visits': 0, 'admissions': 0, 'discharges': 0, 'laboratory_orders': 0, 'radiology_orders': 0, 'prescriptions': 0, 'units_dispensed': 0, 'revenue_billed': 0.0, 'revenue_collected': 0.0, 'outstanding': 0.0, 'average_length_of_stay_days': 0.0}}"
+      returns: kpis
+
+  reports.kpis_export:
+    kind: query
+    provider: qf
+    permission: export_data
+    db_guard: false
+    description: Flat export rows for the KPI report.
+    spec:
+      steps:
+        - service: {name: reports.kpis, params: {expr: "data"}, as: kpis}
+        - set: {rows: {expr: "metric_rows(steps.kpis)"}}
+      returns: rows
+
+  reports.patient_activity:
+    kind: query
+    provider: qf
+    permission: view_reports
+    db_guard: false
+    description: Registration, visit or appointment activity report.
+    spec:
+      steps:
+        - set:
+            start: {expr: "date(data.get('start')) or (today() - timedelta(days=30))"}
+            end: {expr: "to_datetime(data.get('end')) + timedelta(hours=23, minutes=59, seconds=59) if data.get('end') else (now())"}
+            report_type: {expr: "data.get('report_type') or 'registrations'"}
+        - if:
+            expr: "vars.report_type == 'appointments'"
+            then:
+              - find:
+                  model: Appointment
+                  where:
+                    - {field: appointment_date, op: gte, value: {expr: "vars.start"}}
+                    - {field: appointment_date, op: lte, value: {expr: "vars.end"}}
+                  order: [{field: appointment_date, dir: desc}]
+                  first: false
+                  select: {date: appointment_date, patient: patient, clinician: doctor, type: appointment_type, status: status}
+                  as: raw_records
+        - if:
+            expr: "vars.report_type == 'visits'"
+            then:
+              - find:
+                  model: MedicalRecord
+                  where:
+                    - {field: visit_date, op: gte, value: {expr: "vars.start"}}
+                    - {field: visit_date, op: lte, value: {expr: "vars.end"}}
+                  order: [{field: visit_date, dir: desc}]
+                  first: false
+                  select: {date: visit_date, patient: patient, clinician: doctor, complaint: chief_complaint}
+                  as: raw_records
+        - if:
+            expr: "vars.report_type not in ('appointments','visits')"
+            then:
+              - set: {report_type: registrations}
+              - find:
+                  model: Patient
+                  where:
+                    - {field: registration_date, op: gte, value: {expr: "vars.start"}}
+                    - {field: registration_date, op: lte, value: {expr: "vars.end"}}
+                  order: [{field: registration_date, dir: desc}]
+                  first: false
+                  select: {date: registration_date, patient_number: patient_number, name: name, age: age, gender: gender, patient: patient}
+                  as: raw_records
+        - map:
+            items: {expr: "steps.raw_records or []"}
+            as: item
+            into: records
+            fields:
+              date: {expr: "vars.item['date'].isoformat() if vars.item.get('date') else None"}
+              patient: {expr: "((vars.item['patient'].first_name + ' ' + vars.item['patient'].last_name) if vars.item.get('patient') else vars.item.get('name') or 'Unknown')"}
+              clinician: {expr: "((vars.item['clinician'].first_name + ' ' + vars.item['clinician'].last_name) if vars.item.get('clinician') else 'Unassigned')"}
+              type: {expr: "vars.item.get('type') or vars.item.get('gender') or ''"}
+              status: {expr: "vars.item.get('status') or ('Completed' if vars.report_type == 'visits' else 'Registered')"}
+              patient_number: {expr: "vars.item.get('patient_number')"}
+              age: {expr: "vars.item.get('age')"}
+        - set:
+            report:
+              expr: "{'report_type': vars.report_type, 'start_date': str(vars.start), 'end_date': str(vars.end)[:10], 'total_count': len(steps.records), 'daily_average': round(len(steps.records) / max((date(str(vars.end)[:10]) - date(str(vars.start)) ).days + 1, 1), 1), 'peak_day': 'N/A', 'growth_rate': 0, 'records': steps.records}"
+      returns: report

@@ -1,0 +1,139 @@
+{% import 'builder/designer/_macros.html' as ui %}
+{% set studio = url_for('builder.page_designer', slug=project.slug, filename=filename, section='tabs') %}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">Header widgets</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_header_widgets', slug=project.slug, filename=filename) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% set header_refs = (page.get('page') or {}).get('header_widgets') or (page.get('page') or {}).get('header_widget') %}
+      <label class="form-label">Widgets above the tab bar (YAML list or single name)</label>
+      <textarea class="form-control font-monospace" name="header_widgets_yaml" rows="3" placeholder="- kpi_users">{{ header_refs|tojson(indent=2) if header_refs else '' }}</textarea>
+      <div class="form-text">
+        Rendered on every tab of this page using the Widgets section definitions.
+        {% set page_widgets = (page.get('widgets') or {}) %}
+        {% if page_widgets %}Available: {% for name in page_widgets %}<code class="me-1">{{ name }}</code>{% endfor %}{% else %}Define widgets in the Widgets section first.{% endif %}
+      </div>
+      <button class="btn btn-sm btn-primary mt-2"><i class="fas fa-save me-1"></i>Save header widgets</button>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Tabs</span>
+    <a class="btn btn-sm btn-primary" href="{{ studio }}&new=1"><i class="fas fa-plus me-1"></i>New tab</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Key</th><th>Label</th><th>View</th><th>Permission</th><th>Flags</th><th></th></tr></thead>
+      <tbody>
+      {% for tab in tabs %}
+      <tr>
+        <td><code>{{ tab.get('key') }}</code></td>
+        <td><i class="{{ tab.get('icon', 'fas fa-circle') }} me-1 text-muted"></i>{{ tab.get('label', '') }}</td>
+        <td><code>{{ tab.get('view', '') }}</code></td>
+        <td>{% if tab.get('permission') %}<span class="badge text-bg-warning-subtle text-warning-emphasis">{{ tab.permission }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td class="small">
+          {% if tab.get('default') %}<span class="badge text-bg-primary">default</span>{% endif %}
+          {% if tab.get('hidden') %}<span class="badge text-bg-secondary">hidden</span>{% endif %}
+          {% if tab.get('subtabs') %}<span class="badge text-bg-light border">{{ tab.subtabs|length }} subtabs</span>{% endif %}
+        </td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&edit={{ tab.get('key')|urlencode }}">Edit</a>
+          {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='tab'), {'key': tab.get('key')}) }}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="text-muted p-3">No tabs. A page needs at least one tab to be usable.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if section == 'tabs' and (edit_key or request.args.get('new')) %}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">{{ 'Edit tab' if edit_key else 'New tab' }}</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='tab') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="original" value="{{ edit_key }}">
+      <div class="row g-2">
+        <div class="col-md-3"><label class="form-label">Key</label><input class="form-control" name="key" value="{{ current.get('key', '') }}" required placeholder="overview"></div>
+        <div class="col-md-3"><label class="form-label">Label</label><input class="form-control" name="label" value="{{ current.get('label', '') }}" required placeholder="Overview"></div>
+        <div class="col-md-3"><label class="form-label">Icon</label><input class="form-control" name="icon" value="{{ current.get('icon', '') }}" placeholder="fas fa-gauge-high"></div>
+        <div class="col-md-3"><label class="form-label">View</label>
+          <select class="form-select" name="view">
+            <option value="">— choose view —</option>
+            {% for key in views.keys() %}<option value="{{ key }}" {{ 'selected' if current.get('view') == key }}>{{ key }}</option>{% endfor %}
+          </select>
+          <div class="form-text">Views are created under <a href="{{ url_for('builder.page_designer', slug=project.slug, filename=filename, section='views') }}">Views</a>.</div>
+        </div>
+        <div class="col-md-4"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ current.get('permission', '') }}" placeholder="view_items"></div>
+        <div class="col-md-4"><label class="form-label">Description</label><input class="form-control" name="description" value="{{ current.get('description', '') }}"></div>
+        <div class="col-md-4 d-flex align-items-end gap-3">
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="default" id="tab-default" {{ 'checked' if current.get('default') }}><label class="form-check-label" for="tab-default">Default tab</label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="hidden" id="tab-hidden" {{ 'checked' if current.get('hidden') }}><label class="form-check-label" for="tab-hidden">Hidden</label></div>
+        </div>
+        <div class="col-md-6"><label class="form-label">Params (YAML map)</label><textarea class="form-control font-monospace" name="params_yaml" rows="3">{{ current.get('params')|tojson(indent=2) if current.get('params') else '' }}</textarea></div>
+        <div class="col-md-6"><label class="form-label">Subtabs (YAML list)</label><textarea class="form-control font-monospace" name="subtabs_yaml" rows="3" placeholder="- {key: details, label: Details, view: item.details}">{{ current.get('subtabs')|tojson(indent=2) if current.get('subtabs') else '' }}</textarea></div>
+      </div>
+      {{ ui.yaml_mode(current_yaml) }}
+      {{ ui.extra_yaml() }}
+      {{ ui.save_cancel(studio) }}
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Header actions</span>
+    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.page_designer', slug=project.slug, filename=filename, section='page_actions') }}&new=1"><i class="fas fa-plus me-1"></i>New header action</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Label</th><th>Type</th><th>Target</th><th>Permission</th><th></th></tr></thead>
+      <tbody>
+      {% for action in header_actions %}
+      <tr>
+        <td><i class="{{ action.get('icon', 'fas fa-link') }} me-1 text-muted"></i>{{ action.get('label') }}</td>
+        <td><span class="badge text-bg-secondary">{{ action.get('type', 'link') }}</span></td>
+        <td><code>{{ action.get('page') or action.get('url') or action.get('endpoint') or '—' }}</code>{% if action.get('tab') %} · tab <code>{{ action.tab }}</code>{% endif %}</td>
+        <td>{{ action.get('permission', '—') }}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.page_designer', slug=project.slug, filename=filename, section='page_actions') }}&edit={{ action.get('label')|urlencode }}">Edit</a>
+          {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='page_action'), {'key': action.get('label')}) }}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="5" class="text-muted p-3">No header actions.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if section == 'page_actions' and (edit_key or request.args.get('new')) %}
+<div class="card mt-4">
+  <div class="card-header fw-semibold">{{ 'Edit header action' if edit_key else 'New header action' }}</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='page_action') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="original" value="{{ edit_key }}">
+      <div class="row g-2">
+        <div class="col-md-4"><label class="form-label">Label</label><input class="form-control" name="label" value="{{ current.get('label', '') }}" required></div>
+        <div class="col-md-3"><label class="form-label">Type</label><select class="form-select" name="type">{% for type in ['link', 'route', 'endpoint', 'command', 'modal'] %}<option value="{{ type }}" {{ 'selected' if current.get('type', 'link') == type }}>{{ type }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">Icon</label><input class="form-control" name="icon" value="{{ current.get('icon', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Variant</label><input class="form-control" name="variant" value="{{ current.get('variant', '') }}" placeholder="primary"></div>
+        <div class="col-md-4"><label class="form-label">Page</label><input class="form-control" name="page" value="{{ current.get('page', '') }}" placeholder="warehouse.items"></div>
+        <div class="col-md-2"><label class="form-label">Tab</label><input class="form-control" name="tab" value="{{ current.get('tab', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">URL</label><input class="form-control" name="url" value="{{ current.get('url', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Endpoint</label><input class="form-control" name="endpoint" value="{{ current.get('endpoint', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ current.get('permission', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Confirm text</label><input class="form-control" name="confirm" value="{{ current.get('confirm', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Params (YAML map)</label><textarea class="form-control font-monospace" name="params_yaml" rows="2">{{ current.get('params')|tojson(indent=2) if current.get('params') else '' }}</textarea></div>
+      </div>
+      {{ ui.yaml_mode(current_yaml) }}
+      {{ ui.extra_yaml() }}
+      {{ ui.save_cancel(studio) }}
+    </form>
+  </div>
+</div>
+{% endif %}

@@ -1,0 +1,62 @@
+{% extends "builder/base.html" %}
+{% block title %}QF language coverage{% endblock %}
+{% block builder %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">QF language coverage</span>
+        <span class="badge {{ 'text-bg-success' if not manifest.parity_errors else 'text-bg-danger' }}">{{ 'in parity' if not manifest.parity_errors else manifest.parity_errors|length ~ ' gaps' }}</span>
+      </div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Language surface</th><th>Builder panel</th></tr></thead>
+        <tbody>{% for item in manifest.coverage %}<tr><td>{{ item.language }}</td><td class="text-muted">{{ item.builder }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    {% if manifest.parity_errors %}
+    <div class="alert alert-danger"><div class="fw-semibold">Vocabulary gaps</div><ul class="mb-0">{% for error in manifest.parity_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
+    {% endif %}
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Vocabulary</div>
+      <div class="card-body small">
+        {% for label, values in [
+          ('View types', manifest.view_types),
+          ('Field types', manifest.field_types),
+          ('Query modes', manifest.query_modes),
+          ('Filter operators', manifest.filter_ops),
+          ('Command operations', manifest.command_operations),
+          ('Widget types', manifest.widget_types),
+          ('Column types', manifest.column_types),
+          ('Page statuses', manifest.page_statuses),
+        ] %}
+        <div class="mb-3"><div class="fw-semibold text-uppercase text-muted small">{{ label }}</div>
+          <div class="d-flex flex-wrap gap-1 mt-1">{% for value in values %}<span class="badge text-bg-light border">{{ value }}</span>{% endfor %}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header fw-semibold">Editable keys</div>
+      <div class="card-body small">
+        {% for label, values in [
+          ('Tab', manifest.tab_keys),
+          ('View', manifest.view_keys),
+          ('Query', manifest.query_keys),
+          ('Command', manifest.command_keys),
+          ('Action', manifest.action_keys),
+          ('Widget', manifest.widget_keys),
+          ('Export', manifest.export_keys),
+          ('Field', manifest.field_keys),
+          ('Column', manifest.column_keys),
+        ] %}
+        <details class="mb-2"><summary class="fw-semibold">{{ label }} <span class="text-muted">({{ values|length }})</span></summary>
+          <div class="d-flex flex-wrap gap-1 mt-1">{% for value in values %}<code class="small">{{ value }}</code>{% endfor %}</div>
+        </details>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

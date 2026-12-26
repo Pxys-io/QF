@@ -1,0 +1,88 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <span class="h5 font-monospace">{{ name or 'New service' }}</span>
+    <div class="small text-muted">Service definition stored in the project. <code>provider: qf</code> executes the spec; <code>provider: connector</code> is explicit migration debt.</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.services', slug=project.slug) }}">All services</a>
+    {% if name %}
+    <form method="post" action="{{ url_for('builder.service_delete', slug=project.slug, name=name) }}" onsubmit="return confirm('Delete service?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-danger">Delete</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-md-5"><label class="form-label">Name</label><input class="form-control font-monospace" name="name" value="{{ name or entry.get('name', '') }}" required placeholder="financial.deposit_balance"></div>
+            <div class="col-md-3"><label class="form-label">Kind</label><select class="form-select" name="kind">{% for kind in ['query', 'command'] %}<option value="{{ kind }}" {{ 'selected' if entry.get('kind', 'query') == kind }}>{{ kind }}</option>{% endfor %}</select></div>
+            <div class="col-md-4"><label class="form-label">Provider</label><select class="form-select" name="provider">{% for provider in ['qf', 'connector'] %}<option value="{{ provider }}" {{ 'selected' if entry.get('provider', 'qf') == provider }}>{{ provider }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><label class="form-label">Description</label><input class="form-control" name="description" value="{{ entry.get('description', '') }}"></div>
+            <div class="col-md-3"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ entry.get('permission', '') }}"></div>
+            <div class="col-md-3"><label class="form-label">Connector domain</label><input class="form-control" name="service" value="{{ entry.get('service', '') }}" placeholder="domain.system"></div>
+            <div class="col-md-4"><label class="form-label">Connector name</label><input class="form-control" name="service_name" value="{{ entry.get('service_name', '') }}"></div>
+            <div class="col-md-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="db_guard_off" value="1" id="db-guard-off" {{ 'checked' if entry.get('db_guard') is sameas false }}><label class="form-check-label small" for="db-guard-off">Skip table CRUD guard (outer action contract still applies)</label></div></div>
+          </div>
+
+          <div class="mt-3">
+            <label class="form-label">Declarative spec (YAML)</label>
+            <textarea class="form-control font-monospace" name="spec_yaml" rows="14" placeholder="operation: create&#10;model: Payment&#10;fields: {amount: amount}">{{ spec_text }}</textarea>
+            <div class="form-text">Any QF query spec (<code>rows</code>, <code>summary</code>, <code>compose</code>, <code>series</code>, <code>aggregate</code> ...) or command spec (<code>operation</code>, <code>model</code>, <code>fields</code>, <code>defaults</code>, <code>validate</code>, <code>children</code> ...).</div>
+          </div>
+          <div class="row g-2 mt-1">
+            <div class="col-md-6"><label class="form-label">Result mapping (YAML)</label><textarea class="form-control font-monospace" name="result_yaml" rows="4" placeholder="balance: totals.deposits - totals.applied">{{ result_text }}</textarea></div>
+            <div class="col-md-6"><label class="form-label">Connector contract (YAML)</label><textarea class="form-control font-monospace" name="contract_yaml" rows="4" placeholder="required: [patient_id]">{{ contract_text }}</textarea></div>
+          </div>
+
+          <details class="mt-3">
+            <summary class="fw-semibold small">Full service YAML mode</summary>
+            <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="yaml_mode" value="1" id="service-yaml-mode"><label class="form-check-label small" for="service-yaml-mode">Use the full YAML below as authoritative</label></div>
+            <textarea class="form-control font-monospace" name="entry_yaml" rows="18">{{ entry_yaml }}</textarea>
+          </details>
+
+          <div class="d-flex gap-2 mt-3">
+            <button class="btn btn-primary" name="save" value="1"><i class="fas fa-save me-1"></i>Save service</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('builder.services', slug=project.slug) }}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Execute</div>
+      <div class="card-body">
+        {% if not project.has_db %}
+        <div class="alert alert-warning py-2 small">Project database does not exist. Apply the schema in <a href="{{ url_for('builder.migrations', slug=project.slug) }}">Migrations</a> first.</div>
+        {% endif %}
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="run" value="1">
+          <label class="form-label">Parameters (JSON object)</label>
+          <textarea class="form-control font-monospace" name="params_json" rows="4">{}</textarea>
+          <button class="btn btn-outline-primary mt-2" {{ 'disabled' if not name or not project.has_db }}><i class="fas fa-play me-1"></i>Run service</button>
+        </form>
+        {% if run_error %}<div class="alert alert-danger mt-3 mb-0 small">{{ run_error }}</div>{% endif %}
+        {% if run_result is not none %}<div class="mt-3"><div class="small text-muted mb-1">Result</div><pre class="small bg-body-tertiary border rounded p-2 mb-0">{{ run_result|tojson(indent=2) }}</pre></div>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header fw-semibold">Provider</div>
+      <div class="card-body small">
+        <p><span class="badge text-bg-success">qf</span> the engine executes the YAML spec. No Python business function is involved.</p>
+        <p class="mb-0"><span class="badge text-bg-warning text-dark">connector</span> still calls the registered external connector. The builder keeps it visible so it can be replaced with a declarative spec.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

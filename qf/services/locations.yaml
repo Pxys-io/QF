@@ -1,0 +1,364 @@
+version: 1
+services:
+  ward.save:
+    kind: command
+    provider: qf
+    permission: manage_wards
+    db_guard: false
+    description: Create or update a ward.
+    spec:
+      steps:
+        - find:
+            model: Ward
+            where: [{field: id, op: eq, value: '$ward_id'}]
+            as: ward
+        - assert:
+            expr: "bool((data.get('name') or '').strip())"
+            message: Ward name is required.
+        - find:
+            model: Ward
+            where: [{field: name, op: eq, value: {expr: "data.get('name','').strip()"}}]
+            as: duplicate
+        - assert:
+            expr: "not steps.duplicate or (steps.ward and steps.duplicate.id == steps.ward.id)"
+            message: A ward with that name already exists.
+        - if:
+            expr: "bool(steps.ward)"
+            then:
+              - update:
+                  model: Ward
+                  lookup: {id: '$ward_id'}
+                  fields:
+                    name: {expr: "data.get('name','').strip()"}
+                    department_id: {expr: "int(data['department_id']) if data.get('department_id') else None"}
+                    floor: {expr: "(data.get('floor') or '').strip() or None"}
+                    description: {expr: "(data.get('description') or '').strip() or None"}
+                    is_active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+                  as: ward
+            else:
+              - create:
+                  model: Ward
+                  fields:
+                    name: {expr: "data.get('name','').strip()"}
+                    department_id: {expr: "int(data['department_id']) if data.get('department_id') else None"}
+                    floor: {expr: "(data.get('floor') or '').strip() or None"}
+                    description: {expr: "(data.get('description') or '').strip() or None"}
+                    is_active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+                  as: ward
+        - primitive:
+            name: audit
+            table: wards
+            record_id: '@ward.id'
+            action: {expr: "'UPDATE' if data.get('ward_id') else 'CREATE'"}
+            values:
+              name: '@ward.name'
+              department_id: '@ward.department_id'
+        - return:
+            ward_id: '@ward.id'
+            message: {expr: "'Ward ' + steps.ward.name + ' saved.'"}
+
+  room.save:
+    kind: command
+    provider: qf
+    permission: manage_wards
+    db_guard: false
+    description: Create or update a room in a ward.
+    spec:
+      steps:
+        - find:
+            model: Ward
+            where: [{field: id, op: eq, value: '$ward_id'}]
+            as: ward
+        - assert:
+            expr: "bool(steps.ward)"
+            message: Choose a ward first.
+        - assert:
+            expr: "bool((data.get('number') or '').strip())"
+            message: Room number is required.
+        - find:
+            model: Room
+            where: [{field: id, op: eq, value: '$room_id'}]
+            as: room
+        - find:
+            model: Room
+            where:
+              - {field: ward_id, op: eq, value: '$ward_id'}
+              - {field: number, op: like, value: {expr: "data.get('number','').strip()"}}
+            as: duplicate
+        - assert:
+            expr: "not steps.duplicate or (steps.room and steps.duplicate.id == steps.room.id)"
+            message: A room with that number already exists in this ward.
+        - if:
+            expr: "bool(steps.room)"
+            then:
+              - update:
+                  model: Room
+                  lookup: {id: '$room_id'}
+                  fields:
+                    ward_id: '$ward_id'
+                    number: {expr: "data.get('number','').strip()"}
+                    room_type: {expr: "data.get('room_type') or 'general'"}
+                    capacity: {expr: "max(int(data.get('capacity') or 1), 1)"}
+                    is_active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+                  as: room
+            else:
+              - create:
+                  model: Room
+                  fields:
+                    ward_id: '$ward_id'
+                    number: {expr: "data.get('number','').strip()"}
+                    room_type: {expr: "data.get('room_type') or 'general'"}
+                    capacity: {expr: "max(int(data.get('capacity') or 1), 1)"}
+                    is_active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+                  as: room
+        - primitive:
+            name: audit
+            table: rooms
+            record_id: '@room.id'
+            action: {expr: "'UPDATE' if data.get('room_id') else 'CREATE'"}
+            values:
+              ward_id: '@room.ward_id'
+              number: '@room.number'
+        - return:
+            room_id: '@room.id'
+            ward_id: '$ward_id'
+            message: {expr: "'Room ' + steps.room.number + ' saved in ' + steps.ward.name + '.'"}
+
+  bed.save:
+    kind: command
+    provider: qf
+    permission: manage_wards
+    db_guard: false
+    description: Create or update a bed, including legacy ward-name imports.
+    spec:
+      steps:
+        - find:
+            model: Ward
+            where: [{field: id, op: eq, value: '$ward_id'}]
+            as: ward
+        - if:
+            expr: "not steps.ward and bool((data.get('ward') or '').strip())"
+            then:
+              - find:
+                  model: Ward
+                  where: [{field: name, op: eq, value: {expr: "data.get('ward','').strip()"}}]
+                  as: ward
+              - if:
+                  expr: "not steps.ward"
+                  then:
+                    - create:
+                        model: Ward
+                        fields:
+                          name: {expr: "data.get('ward','').strip()"}
+                          is_active: true
+                        as: ward
+        - assert:
+            expr: "bool(steps.ward)"
+            message: Choose a ward for the bed.
+        - find:
+            model: Room
+            where: [{field: id, op: eq, value: '$room_id'}]
+            as: room
+        - assert:
+            expr: "not steps.room or steps.room.ward_id == steps.ward.id"
+            message: The room does not belong to the chosen ward.
+        - if:
+            expr: "not steps.room and bool((data.get('ward') or '').strip())"
+            then:
+              - find:
+                  model: Room
+                  where:
+                    - {field: ward_id, op: eq, value: '@ward.id'}
+                    - {field: number, op: eq, value: Main}
+                  as: room
+              - if:
+                  expr: "not steps.room"
+                  then:
+                    - create:
+                        model: Room
+                        fields: {ward_id: '@ward.id', number: Main, room_type: general, capacity: 1, is_active: true}
+                        as: room
+        - assert:
+            expr: "bool((data.get('bed_number') or '').strip())"
+            message: Bed number is required.
+        - find:
+            model: Bed
+            where: [{field: id, op: eq, value: '$bed_id'}]
+            as: bed
+        - find:
+            model: Bed
+            where:
+              - {field: ward_id, op: eq, value: '@ward.id'}
+              - {field: bed_number, op: like, value: {expr: "data.get('bed_number','').strip()"}}
+            as: duplicate
+        - assert:
+            expr: "not steps.duplicate or (steps.bed and steps.duplicate.id == steps.bed.id)"
+            message: A bed with that number already exists in this ward.
+        - if:
+            expr: "bool(steps.bed)"
+            then:
+              - update:
+                  model: Bed
+                  lookup: {id: '$bed_id'}
+                  fields:
+                    ward_id: '@ward.id'
+                    ward: '@ward.name'
+                    room_id: {expr: "steps.room.id if steps.room else None"}
+                    bed_number: {expr: "data.get('bed_number','').strip()"}
+                    bed_type: {expr: "data.get('bed_type') or 'standard'"}
+                    status: {expr: "data.get('status') or ('occupied' if steps.bed.status == 'occupied' else 'available')"}
+                    is_active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+                  as: bed
+            else:
+              - create:
+                  model: Bed
+                  fields:
+                    ward_id: '@ward.id'
+                    ward: '@ward.name'
+                    room_id: {expr: "steps.room.id if steps.room else None"}
+                    bed_number: {expr: "data.get('bed_number','').strip()"}
+                    bed_type: {expr: "data.get('bed_type') or 'standard'"}
+                    status: {expr: "data.get('status') or 'available'"}
+                    is_active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+                  as: bed
+        - primitive:
+            name: audit
+            table: beds
+            record_id: '@bed.id'
+            action: {expr: "'UPDATE' if data.get('bed_id') else 'CREATE'"}
+            values:
+              ward: '@bed.ward'
+              bed: '@bed.bed_number'
+              room_id: '@bed.room_id'
+              status: '@bed.status'
+        - return:
+            bed_id: '@bed.id'
+            message: {expr: "'Bed ' + steps.bed.bed_number + ' saved.'"}
+
+  bed.assign:
+    kind: command
+    provider: qf
+    permission: manage_beds
+    db_guard: false
+    description: Assign a bed and open or reuse the inpatient encounter.
+    spec:
+      steps:
+        - with_lock:
+            key: {expr: "'bed:' + str(data.get('bed_id'))"}
+            steps:
+              - find:
+                  model: Bed
+                  where: [{field: id, op: eq, value: '$bed_id'}]
+                  as: bed
+              - find:
+                  model: Patient
+                  where: [{field: id, op: eq, value: '$patient_id'}]
+                  as: patient
+              - assert:
+                  expr: "bool(steps.bed and steps.patient)"
+                  message: Bed or patient not found.
+              - assert:
+                  expr: "steps.bed.status != 'blocked'"
+                  message: This bed is blocked.
+              - assert:
+                  expr: "not steps.bed.patient_id or steps.bed.patient_id == steps.patient.id"
+                  message: This bed is already occupied by another patient.
+              - primitive:
+                  name: bend_law
+                  law: bed_free
+                  args:
+                    - {type: u32, value: {expr: "0 if steps.bed.status == 'available' else (1 if steps.bed.status == 'occupied' else (2 if steps.bed.status == 'blocked' else 3))"}}
+                    - {type: bool, value: {expr: "bool(steps.bed.patient_id and steps.bed.patient_id == steps.patient.id)"}}
+                  message: Bend refused the bed assignment; the bed is not free.
+              - find:
+                  model: Encounter
+                  where: [{field: id, op: eq, value: '$encounter_id'}]
+                  as: encounter
+              - assert:
+                  expr: "not steps.encounter or steps.encounter.patient_id == steps.patient.id"
+                  message: The encounter does not belong to this patient.
+              - if:
+                  expr: "not steps.encounter"
+                  then:
+                    - primitive:
+                        name: ensure_encounter
+                        patient_id: '$patient_id'
+                        encounter_type: inpatient
+                        as: encounter
+              - update:
+                  model: Bed
+                  where:
+                    - {field: patient_id, op: eq, value: '$patient_id'}
+                    - {field: id, op: ne, value: '$bed_id'}
+                  fields: {status: available, patient_id: null, encounter_id: null}
+                  optional: true
+              - update:
+                  model: Encounter
+                  lookup: {id: '@encounter.id'}
+                  fields:
+                    encounter_type: inpatient
+                    status: admitted
+                    admitted_at: {expr: "steps.encounter.admitted_at or now()"}
+                    ward: '@bed.ward'
+                    bed: '@bed.bed_number'
+                    department_id: {expr: "steps.bed.ward_ref.department_id if steps.bed.ward_ref else steps.encounter.department_id"}
+                  as: encounter
+              - update:
+                  model: Bed
+                  lookup: {id: '$bed_id'}
+                  fields: {status: occupied, patient_id: '$patient_id', encounter_id: '@encounter.id'}
+                  as: bed
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: bed_assigned
+            message: {expr: "'Assigned to ' + steps.bed.ward + ' / ' + steps.bed.bed_number + '.'"}
+        - primitive:
+            name: audit
+            table: beds
+            record_id: '@bed.id'
+            values: {patient_id: '@patient.id', encounter_id: '@encounter.id'}
+        - return:
+            bed_id: '@bed.id'
+            encounter_id: '@encounter.id'
+            patient_id: '@patient.id'
+            message: {expr: "steps.patient.first_name + ' ' + steps.patient.last_name + ' assigned to ' + steps.bed.ward + ' / ' + steps.bed.bed_number + '.'"}
+
+  bed.release:
+    kind: command
+    provider: qf
+    permission: manage_beds
+    db_guard: false
+    description: Release a bed and clear its encounter link.
+    spec:
+      steps:
+        - find:
+            model: Bed
+            where: [{field: id, op: eq, value: '$bed_id'}]
+            as: bed
+        - assert:
+            expr: "bool(steps.bed)"
+            message: Bed not found.
+        - update:
+            model: Bed
+            lookup: {id: '$bed_id'}
+            fields:
+              status: {expr: "data.get('status') or 'available'"}
+              patient_id: null
+              encounter_id: null
+            as: bed
+        - if:
+            expr: "bool(data.get('encounter_id'))"
+            then:
+              - update:
+                  model: Encounter
+                  lookup: {id: '$encounter_id'}
+                  fields: {bed: null}
+        - primitive:
+            name: audit
+            table: beds
+            record_id: '@bed.id'
+            values: {status: '@bed.status'}
+        - return:
+            bed_id: '@bed.id'
+            message: Bed released.

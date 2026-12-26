@@ -1,0 +1,33 @@
+{% set groups = view_data or [] %}
+{% if groups %}
+  {% for group in groups %}
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong>{{ group.get('display_name', group.get('name')) }}</strong>
+      <span class="badge text-bg-secondary">{{ group.get('count', group.get('rows', [])|length) }} records</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped align-middle mb-0">
+        <thead>
+          <tr>
+            {% for column in group.get('columns', []) %}
+            <th class="text-capitalize">{{ column|replace('_', ' ') }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in group.get('rows', []) %}
+          <tr>
+            {% for column in group.get('columns', []) %}
+            <td>{{ row.get(column, '') }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="alert alert-secondary mb-0">{{ view.get('empty', 'No related records.') }}</div>
+{% endif %}

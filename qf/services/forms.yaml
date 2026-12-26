@@ -1,0 +1,56 @@
+version: 1
+services:
+  forms.defaults.create:
+    kind: command
+    provider: qf
+    permission: manage_forms
+    db_guard: false
+    description: Generate default forms for every active system table.
+    spec:
+      steps:
+        - primitive: {name: form_defaults_create, as: result}
+      returns: result
+
+  forms.field.save:
+    kind: command
+    provider: qf
+    permission: manage_forms
+    db_guard: false
+    description: Create or update a form field.
+    spec:
+      steps:
+        - primitive: {name: form_field_save, as: result}
+      returns: result
+
+  forms.field_form:
+    kind: query
+    provider: qf
+    permission: manage_forms
+    db_guard: false
+    description: Form field editor defaults.
+    spec:
+      steps:
+        - primitive: {name: form_field_form, field_id: '$field_id', form_id: '$form_id', as: form}
+      returns: form
+
+  forms.render_fields:
+    kind: query
+    provider: qf
+    permission: view_submissions
+    db_guard: false
+    description: Fields rendered for a form submission.
+    spec:
+      steps:
+        - primitive: {name: form_render_fields, form_id: '$form_id', as: fields}
+      returns: fields
+
+  forms.submit:
+    kind: command
+    provider: qf
+    permission: submit_forms
+    db_guard: false
+    description: Validate and store a dynamic form submission.
+    spec:
+      steps:
+        - primitive: {name: form_submit, as: result}
+      returns: result

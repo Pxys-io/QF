@@ -1,0 +1,9 @@
+app:
+  name: Warehouse ERP
+  short_name: WMS
+  tagline: Inventory, purchasing and fulfilment
+  icon: fas fa-warehouse
+  login_title: Warehouse ERP
+  login_subtitle: Sign in to manage inventory and orders
+  show_patient_context: false
+  show_default_credentials: true

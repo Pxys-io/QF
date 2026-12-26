@@ -1,0 +1,20 @@
+navigation:
+  groups:
+    - label: Inventory
+      icon: fas fa-boxes-stacked
+      items:
+        - {label: Overview, icon: 'fas fa-gauge-high', page: home.dashboard, permission: view_dashboard}
+        - {label: Items, icon: 'fas fa-box', page: warehouse.items, permission: view_dashboard}
+        - {label: Warehouses, icon: 'fas fa-warehouse', page: warehouse.warehouses, permission: view_dashboard}
+        - {label: Stock, icon: 'fas fa-layer-group', page: warehouse.stock, permission: view_dashboard}
+    - label: Partners
+      icon: fas fa-handshake
+      items:
+        - {label: Suppliers, icon: 'fas fa-truck', page: warehouse.partners, tab: suppliers, permission: view_dashboard}
+        - {label: Customers, icon: 'fas fa-users', page: warehouse.partners, tab: customers, permission: view_dashboard}
+    - label: Operations
+      icon: fas fa-arrows-rotate
+      items:
+        - {label: Purchase orders, icon: 'fas fa-file-invoice', page: warehouse.purchase_orders, permission: view_dashboard}
+        - {label: Sales orders, icon: 'fas fa-file-export', page: warehouse.sales_orders, permission: view_dashboard}
+        - {label: Shipments, icon: 'fas fa-shipping-fast', page: warehouse.shipments, permission: view_dashboard}

@@ -1,0 +1,160 @@
+key: home.dashboard
+version: 1
+status: published
+name: Warehouse overview
+description: Warehouse ERP dashboard built with QF.
+page:
+  title: Warehouse ERP
+  actions:
+    - {type: link, label: Items, icon: 'fas fa-box', page: warehouse.items, variant: primary}
+    - {type: link, label: Warehouses, icon: 'fas fa-warehouse', page: warehouse.warehouses, variant: outline-primary}
+    - {type: link, label: Stock, icon: 'fas fa-layer-group', page: warehouse.stock, variant: outline-primary}
+    - {type: link, label: Suppliers, icon: 'fas fa-truck', page: warehouse.partners, tab: suppliers, variant: outline-secondary}
+    - {type: link, label: Customers, icon: 'fas fa-users', page: warehouse.partners, tab: customers, variant: outline-secondary}
+    - {type: link, label: Purchase orders, icon: 'fas fa-file-invoice', page: warehouse.purchase_orders, variant: outline-secondary}
+    - {type: link, label: Sales orders, icon: 'fas fa-file-export', page: warehouse.sales_orders, variant: outline-secondary}
+    - {type: link, label: Shipments, icon: 'fas fa-shipping-fast', page: warehouse.shipments, variant: outline-secondary}
+  tabs:
+    - key: overview
+      label: Overview
+      view: warehouse.overview
+      permission: view_dashboard
+      default: true
+
+# Dashboard query data (registered from this page as well as _global.yaml).
+queries:
+  warehouse.stock_by_item:
+    permission: view_dashboard
+    model: StockLevels
+    rows:
+      id: id
+      item_id: item_id
+      quantity: quantity
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {name: item_name}
+    order: [{field: quantity, dir: desc}]
+    limit: 8
+    paginate: false
+
+# Reusable display widgets. A view composes them with widgets: [name, ...]
+# or inline maps {widget: name, col: 6, params: {...}}.
+widgets:
+  kpi_items:
+    type: metric
+    title: Active items
+    subtitle: Items in the catalogue
+    icon: fas fa-box
+    col: 3
+    variant: primary
+    permission: view_dashboard
+    query: warehouse.dashboard
+    value: items
+    format: number
+    empty: No items yet
+    link: warehouse.items
+
+  kpi_stock_units:
+    type: metric
+    title: Stock on hand
+    subtitle: Total units across locations
+    icon: fas fa-layer-group
+    col: 3
+    variant: success
+    permission: view_dashboard
+    query: warehouse.dashboard
+    value: stock_units
+    format: number
+    empty: No stock recorded
+    link: warehouse.stock
+
+  kpi_purchase_orders:
+    type: metric
+    title: Purchase orders
+    subtitle: Orders raised with suppliers
+    icon: fas fa-file-invoice
+    col: 3
+    variant: info
+    permission: view_dashboard
+    query: warehouse.dashboard
+    value: purchase_orders
+    format: number
+    empty: No purchase orders
+    link: warehouse.purchase_orders
+
+  kpi_sales_orders:
+    type: metric
+    title: Sales orders
+    subtitle: Orders from customers
+    icon: fas fa-file-export
+    col: 3
+    variant: warning
+    permission: view_dashboard
+    query: warehouse.dashboard
+    value: sales_orders
+    format: number
+    empty: No sales orders
+    link: warehouse.sales_orders
+
+  quick_actions:
+    type: quick_actions
+    title: Quick actions
+    subtitle: Create records without leaving the dashboard
+    icon: fas fa-bolt
+    col: 12
+    permission: view_dashboard
+    actions:
+      - {label: New item, icon: 'fas fa-box', page: warehouse.items, tab: new, variant: primary, permission: manage_data}
+      - {label: New warehouse, icon: 'fas fa-warehouse', page: warehouse.warehouses, tab: new, variant: outline-primary, permission: manage_data}
+      - {label: New purchase order, icon: 'fas fa-file-invoice', page: warehouse.purchase_orders, tab: new, variant: outline-primary, permission: manage_data}
+      - {label: New sales order, icon: 'fas fa-file-export', page: warehouse.sales_orders, tab: new, variant: outline-primary, permission: manage_data}
+      - {label: Adjust stock, icon: 'fas fa-sliders', page: warehouse.stock, tab: adjust, variant: outline-secondary, permission: manage_data}
+      - {label: New shipment, icon: 'fas fa-shipping-fast', page: warehouse.shipments, tab: new, variant: outline-secondary, permission: manage_data}
+
+  recent_items:
+    type: list
+    title: Recent items
+    subtitle: Item catalogue
+    icon: fas fa-boxes-stacked
+    col: 6
+    permission: view_dashboard
+    query: warehouse.items
+    columns:
+      - {key: sku, label: SKU}
+      - {key: name, label: Item}
+      - {key: sale_price, label: Sale price, format: money}
+    limit: 5
+    row_page: warehouse.items
+    row_tab: edit
+    row_param: item_id
+    row_key: id
+    empty: No items yet.
+    link: warehouse.items
+
+  stock_chart:
+    type: chart
+    title: Stock by item
+    subtitle: Units on hand (top items)
+    icon: fas fa-chart-column
+    col: 12
+    permission: view_dashboard
+    query: warehouse.stock_by_item
+    x: item_name
+    y: quantity
+    empty: No stock levels yet.
+
+views:
+  warehouse.overview:
+    type: dashboard
+    query: warehouse.dashboard
+    widgets:
+      - kpi_items
+      - kpi_stock_units
+      - kpi_purchase_orders
+      - kpi_sales_orders
+      - quick_actions
+      - recent_items
+      - warehouse_recent_shipments
+      - stock_chart

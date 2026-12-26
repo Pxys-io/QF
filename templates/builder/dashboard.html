@@ -1,0 +1,72 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header fw-semibold">Projects</div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Project</th><th>Tables</th><th>Pages</th><th></th></tr></thead>
+          <tbody>
+          {% for p in projects %}
+            <tr>
+              <td><a href="{{ url_for('builder.project', slug=p.slug) }}" class="fw-semibold text-decoration-none"><i class="{{ p.icon }} me-2"></i>{{ p.name }}</a><div class="small text-muted"><code>{{ p.slug }}</code> · {{ p.tagline }}</div></td>
+              <td>{{ p.tables }}</td><td>{{ p.pages }}</td>
+              <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.project', slug=p.slug) }}">Open</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.export_project', slug=p.slug) }}">Export</a>
+                <form method="post" action="{{ url_for('builder.delete_project', slug=p.slug) }}" class="d-inline" onsubmit="return confirm('Delete this project?')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="text-muted p-4">No projects yet. Create one on the right.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-4">
+      <div class="card-header fw-semibold">New project</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.create_project') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2"><label class="form-label">Name</label><input class="form-control" name="name" required placeholder="Warehouse ERP"></div>
+          <div class="mb-3"><label class="form-label">Slug (optional)</label><input class="form-control" name="slug" placeholder="warehouse-erp"></div>
+          <button class="btn btn-primary"><i class="fas fa-plus me-1"></i>Create project</button>
+        </form>
+      </div>
+    </div>
+    <div class="card mb-4">
+      <div class="card-header fw-semibold">Import the current QF application</div>
+      <div class="card-body">
+        <p class="small text-muted">Copies <code>qf/app.yaml</code>, <code>qf/navigation.yaml</code>, <code>qf/db/</code> and every page definition into a builder project, then validates the whole language surface.</p>
+        <form method="post" action="{{ url_for('builder.import_current') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-6"><input class="form-control" name="name" value="HealthOS QF"></div>
+            <div class="col-6"><input class="form-control" name="slug" value="healthos"></div>
+          </div>
+          <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="overwrite" value="1" id="overwrite-current"><label class="form-check-label small" for="overwrite-current">Replace an existing project</label></div>
+          <button class="btn btn-primary mt-2"><i class="fas fa-file-import me-1"></i>Import current app</button>
+        </form>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header fw-semibold">Import project</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.import_project') }}" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input class="form-control mb-2" type="file" name="archive" accept=".zip" required>
+          <input class="form-control mb-2" name="name" placeholder="Optional new name">
+          <button class="btn btn-outline-secondary"><i class="fas fa-file-import me-1"></i>Import ZIP</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+version: 1
+services:
+  patient.set_context:
+    kind: command
+    provider: qf
+    permission: view_patients
+    db_guard: false
+    description: Set the active patient context without a Python connector.
+    spec:
+      operation: update
+      model: Patient
+      lookup: {param: patient_id, field: id}
+      fields: {}
+      session:
+        set: {patient_context_id: patient_id}
+      result:
+        patient_id: id
+        message: Patient context set.
+  patient.view:
+    kind: command
+    provider: qf
+    permission: view_patients
+    db_guard: false
+    description: Record a chart-view audit event declaratively.
+    spec:
+      operation: update
+      model: Patient
+      lookup: {param: patient_id, field: id}
+      fields: {}
+      audit:
+        table: patients
+        action: VIEW
+        values: {chart_viewed: true}
+      result:
+        patient_id: id
+  patient.clear_context:
+    kind: command
+    provider: qf
+    permission: view_patients
+    description: Clear the active patient context.
+    spec:
+      operation: session
+      session:
+        clear: [patient_context_id]
+  patient.search:
+    kind: query
+    provider: qf
+    permission: view_patients
+    db_guard: false
+    description: Active-patient search with pagination, age and display name.
+    spec:
+      model: Patient
+      filters:
+        - {field: is_active, op: eq, value: true}
+      search: [first_name, last_name, patient_number, medical_record_number]
+      search_param: q
+      order: [{field: created_at, dir: desc}]
+      rows:
+        id: id
+        patient_number: patient_number
+        name: {expr: "record.first_name + ' ' + record.last_name"}
+        gender: gender
+        age: {expr: "age(record.date_of_birth)"}
+        phone: phone
+        created_at: {field: created_at, format: datetime}
+    result:
+      rows: rows
+      total: total
+      page: page
+      pages: pages
+      search: "params.get('q') or params.get('search') or ''"

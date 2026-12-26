@@ -1,0 +1,15 @@
+version: 1
+name: warehouse-erp
+description: Warehouse ERP test project (QF-only vertical pack)
+paths:
+  tables: tables
+  relations: relations
+  migrations: migrations
+  permissions: permissions
+packs:
+  core:
+    tables: [core.yaml]
+    relations: []
+  warehouse:
+    tables: [warehouse.yaml]
+    relations: [warehouse.yaml]

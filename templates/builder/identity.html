@@ -1,0 +1,51 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header fw-semibold">App identity &amp; login</div>
+      <div class="card-body">
+        <form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-md-6"><label class="form-label">Name</label><input class="form-control" name="name" value="{{ app.get('name','') }}" required></div>
+            <div class="col-md-6"><label class="form-label">Short name</label><input class="form-control" name="short_name" value="{{ app.get('short_name','') }}"></div>
+            <div class="col-md-6"><label class="form-label">Icon (Font Awesome)</label><input class="form-control" name="icon" value="{{ app.get('icon','fas fa-cube') }}"></div>
+            <div class="col-md-6"><label class="form-label">Tagline</label><input class="form-control" name="tagline" value="{{ app.get('tagline','') }}"></div>
+            <div class="col-md-6"><label class="form-label">Login title</label><input class="form-control" name="login_title" value="{{ app.get('login_title','') }}"></div>
+            <div class="col-md-6"><label class="form-label">Login subtitle</label><input class="form-control" name="login_subtitle" value="{{ app.get('login_subtitle','') }}"></div>
+          </div>
+          <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="show_patient_context" id="spc" {{ 'checked' if app.get('show_patient_context') }}><label class="form-check-label" for="spc">Show patient context card (clinical apps)</label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="show_default_credentials" id="sdc" {{ 'checked' if app.get('show_default_credentials') }}><label class="form-check-label" for="sdc">Show default credentials on login</label></div>
+          <button class="btn btn-primary mt-3"><i class="fas fa-save me-1"></i>Save identity</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold">Navigation (QF)</span><a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.navigation', slug=project.slug) }}"><i class="fas fa-pen-ruler me-1"></i>Visual editor</a></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.save_navigation', slug=project.slug) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <p class="small text-muted">Groups and items rendered in the sidebar. Each item supports <code>label</code>, <code>icon</code>, <code>page</code>, optional <code>tab</code>, <code>params</code> and <code>permission</code>.</p>
+          <textarea class="form-control font-monospace" name="navigation" rows="18">{{ navigation_text }}</textarea>
+          <button class="btn btn-primary mt-2"><i class="fas fa-save me-1"></i>Save navigation</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-header fw-semibold">Full app.yaml (advanced)</div>
+  <div class="card-body">
+    <form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p class="small text-muted">Exact QF app identity document. Edit here for keys that the form above does not surface.</p>
+      <textarea class="form-control font-monospace" name="app_yaml" rows="12">{{ app_text }}</textarea>
+      <button class="btn btn-outline-primary mt-2"><i class="fas fa-save me-1"></i>Save app.yaml</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

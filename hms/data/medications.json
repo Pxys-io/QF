@@ -1,0 +1,520 @@
+[
+ {
+  "name": "Paracetamol",
+  "generic_name": "Acetaminophen",
+  "form": "Tablet",
+  "strength": "500 mg",
+  "atc_code": "N02BE01"
+ },
+ {
+  "name": "Ibuprofen",
+  "generic_name": "Ibuprofen",
+  "form": "Tablet",
+  "strength": "400 mg",
+  "atc_code": "M01AE01"
+ },
+ {
+  "name": "Aspirin",
+  "generic_name": "Acetylsalicylic acid",
+  "form": "Tablet",
+  "strength": "100 mg",
+  "atc_code": "B01AC06"
+ },
+ {
+  "name": "Amoxicillin",
+  "generic_name": "Amoxicillin",
+  "form": "Capsule",
+  "strength": "500 mg",
+  "atc_code": "J01CA04"
+ },
+ {
+  "name": "Amoxicillin/Clavulanate",
+  "generic_name": "Amoxicillin and clavulanic acid",
+  "form": "Tablet",
+  "strength": "625 mg",
+  "atc_code": "J01CR02"
+ },
+ {
+  "name": "Azithromycin (tablet)",
+  "generic_name": "Azithromycin",
+  "form": "Tablet",
+  "strength": "500 mg",
+  "atc_code": "J01FA10"
+ },
+ {
+  "name": "Ciprofloxacin",
+  "generic_name": "Ciprofloxacin",
+  "form": "Tablet",
+  "strength": "500 mg",
+  "atc_code": "J01MA02"
+ },
+ {
+  "name": "Ceftriaxone",
+  "generic_name": "Ceftriaxone",
+  "form": "Injection",
+  "strength": "1 g",
+  "atc_code": "J01DD04"
+ },
+ {
+  "name": "Doxycycline",
+  "generic_name": "Doxycycline",
+  "form": "Capsule",
+  "strength": "100 mg",
+  "atc_code": "J01AA02"
+ },
+ {
+  "name": "Metronidazole",
+  "generic_name": "Metronidazole",
+  "form": "Tablet",
+  "strength": "500 mg",
+  "atc_code": "J01XD01"
+ },
+ {
+  "name": "Fluconazole",
+  "generic_name": "Fluconazole",
+  "form": "Capsule",
+  "strength": "150 mg",
+  "atc_code": "J02AC01"
+ },
+ {
+  "name": "Acyclovir",
+  "generic_name": "Aciclovir",
+  "form": "Tablet",
+  "strength": "400 mg",
+  "atc_code": "J05AB01"
+ },
+ {
+  "name": "Metformin",
+  "generic_name": "Metformin",
+  "form": "Tablet",
+  "strength": "500 mg",
+  "atc_code": "A10BA02"
+ },
+ {
+  "name": "Gliclazide",
+  "generic_name": "Gliclazide",
+  "form": "Tablet",
+  "strength": "80 mg",
+  "atc_code": "A10BB09"
+ },
+ {
+  "name": "Insulin glargine",
+  "generic_name": "Insulin glargine",
+  "form": "Injection",
+  "strength": "100 IU/mL",
+  "atc_code": "A10AE04"
+ },
+ {
+  "name": "Insulin aspart",
+  "generic_name": "Insulin aspart",
+  "form": "Injection",
+  "strength": "100 IU/mL",
+  "atc_code": "A10AB05"
+ },
+ {
+  "name": "Amlodipine",
+  "generic_name": "Amlodipine",
+  "form": "Tablet",
+  "strength": "5 mg",
+  "atc_code": "C08CA01"
+ },
+ {
+  "name": "Losartan",
+  "generic_name": "Losartan",
+  "form": "Tablet",
+  "strength": "50 mg",
+  "atc_code": "C09CA01"
+ },
+ {
+  "name": "Valsartan",
+  "generic_name": "Valsartan",
+  "form": "Tablet",
+  "strength": "80 mg",
+  "atc_code": "C09CA03"
+ },
+ {
+  "name": "Lisinopril",
+  "generic_name": "Lisinopril",
+  "form": "Tablet",
+  "strength": "10 mg",
+  "atc_code": "C09AA03"
+ },
+ {
+  "name": "Bisoprolol",
+  "generic_name": "Bisoprolol",
+  "form": "Tablet",
+  "strength": "5 mg",
+  "atc_code": "C07AB07"
+ },
+ {
+  "name": "Atenolol",
+  "generic_name": "Atenolol",
+  "form": "Tablet",
+  "strength": "50 mg",
+  "atc_code": "C07AB03"
+ },
+ {
+  "name": "Hydrochlorothiazide",
+  "generic_name": "Hydrochlorothiazide",
+  "form": "Tablet",
+  "strength": "25 mg",
+  "atc_code": "C03AA03"
+ },
+ {
+  "name": "Furosemide (tablet)",
+  "generic_name": "Furosemide",
+  "form": "Tablet",
+  "strength": "40 mg",
+  "atc_code": "C03CA01"
+ },
+ {
+  "name": "Spironolactone",
+  "generic_name": "Spironolactone",
+  "form": "Tablet",
+  "strength": "25 mg",
+  "atc_code": "C03DA01"
+ },
+ {
+  "name": "Atorvastatin",
+  "generic_name": "Atorvastatin",
+  "form": "Tablet",
+  "strength": "20 mg",
+  "atc_code": "C10AA05"
+ },
+ {
+  "name": "Rosuvastatin",
+  "generic_name": "Rosuvastatin",
+  "form": "Tablet",
+  "strength": "10 mg",
+  "atc_code": "C10AA07"
+ },
+ {
+  "name": "Simvastatin",
+  "generic_name": "Simvastatin",
+  "form": "Tablet",
+  "strength": "20 mg",
+  "atc_code": "C10AA01"
+ },
+ {
+  "name": "Omeprazole",
+  "generic_name": "Omeprazole",
+  "form": "Capsule",
+  "strength": "20 mg",
+  "atc_code": "A02BC01"
+ },
+ {
+  "name": "Pantoprazole",
+  "generic_name": "Pantoprazole",
+  "form": "Tablet",
+  "strength": "40 mg",
+  "atc_code": "A02BC02"
+ },
+ {
+  "name": "Ranitidine",
+  "generic_name": "Ranitidine",
+  "form": "Tablet",
+  "strength": "150 mg",
+  "atc_code": "A02BA02"
+ },
+ {
+  "name": "Ondansetron (tablet)",
+  "generic_name": "Ondansetron",
+  "form": "Tablet",
+  "strength": "4 mg",
+  "atc_code": "A04AA01"
+ },
+ {
+  "name": "Metoclopramide",
+  "generic_name": "Metoclopramide",
+  "form": "Tablet",
+  "strength": "10 mg",
+  "atc_code": "A03FA01"
+ },
+ {
+  "name": "Salbutamol",
+  "generic_name": "Salbutamol",
+  "form": "Inhaler",
+  "strength": "100 mcg/dose",
+  "atc_code": "R03AC02"
+ },
+ {
+  "name": "Budesonide/Formoterol",
+  "generic_name": "Budesonide and formoterol",
+  "form": "Inhaler",
+  "strength": "160/4.5 mcg",
+  "atc_code": "R03AK07"
+ },
+ {
+  "name": "Montelukast",
+  "generic_name": "Montelukast",
+  "form": "Tablet",
+  "strength": "10 mg",
+  "atc_code": "R03DC03"
+ },
+ {
+  "name": "Cetirizine",
+  "generic_name": "Cetirizine",
+  "form": "Tablet",
+  "strength": "10 mg",
+  "atc_code": "R06AE07"
+ },
+ {
+  "name": "Loratadine",
+  "generic_name": "Loratadine",
+  "form": "Tablet",
+  "strength": "10 mg",
+  "atc_code": "R06AX13"
+ },
+ {
+  "name": "Chlorphenamine",
+  "generic_name": "Chlorphenamine",
+  "form": "Tablet",
+  "strength": "4 mg",
+  "atc_code": "R06AB04"
+ },
+ {
+  "name": "Prednisolone",
+  "generic_name": "Prednisolone",
+  "form": "Tablet",
+  "strength": "5 mg",
+  "atc_code": "H02AB06"
+ },
+ {
+  "name": "Dexamethasone",
+  "generic_name": "Dexamethasone",
+  "form": "Injection",
+  "strength": "4 mg/mL",
+  "atc_code": "H02AB02"
+ },
+ {
+  "name": "Levothyroxine",
+  "generic_name": "Levothyroxine",
+  "form": "Tablet",
+  "strength": "50 mcg",
+  "atc_code": "H03AA01"
+ },
+ {
+  "name": "Carbimazole",
+  "generic_name": "Carbimazole",
+  "form": "Tablet",
+  "strength": "5 mg",
+  "atc_code": "H03BB01"
+ },
+ {
+  "name": "Warfarin",
+  "generic_name": "Warfarin",
+  "form": "Tablet",
+  "strength": "5 mg",
+  "atc_code": "B01AA03"
+ },
+ {
+  "name": "Enoxaparin",
+  "generic_name": "Enoxaparin",
+  "form": "Injection",
+  "strength": "40 mg/0.4 mL",
+  "atc_code": "B01AB05"
+ },
+ {
+  "name": "Clopidogrel",
+  "generic_name": "Clopidogrel",
+  "form": "Tablet",
+  "strength": "75 mg",
+  "atc_code": "B01AC04"
+ },
+ {
+  "name": "Amitriptyline",
+  "generic_name": "Amitriptyline",
+  "form": "Tablet",
+  "strength": "25 mg",
+  "atc_code": "N06AA09"
+ },
+ {
+  "name": "Sertraline",
+  "generic_name": "Sertraline",
+  "form": "Tablet",
+  "strength": "50 mg",
+  "atc_code": "N06AB06"
+ },
+ {
+  "name": "Fluoxetine",
+  "generic_name": "Fluoxetine",
+  "form": "Capsule",
+  "strength": "20 mg",
+  "atc_code": "N06AB03"
+ },
+ {
+  "name": "Escitalopram",
+  "generic_name": "Escitalopram",
+  "form": "Tablet",
+  "strength": "10 mg",
+  "atc_code": "N06AB10"
+ },
+ {
+  "name": "Diazepam",
+  "generic_name": "Diazepam",
+  "form": "Tablet",
+  "strength": "5 mg",
+  "atc_code": "N05BA01"
+ },
+ {
+  "name": "Midazolam",
+  "generic_name": "Midazolam",
+  "form": "Injection",
+  "strength": "5 mg/mL",
+  "atc_code": "N05CD08"
+ },
+ {
+  "name": "Morphine",
+  "generic_name": "Morphine",
+  "form": "Injection",
+  "strength": "10 mg/mL",
+  "atc_code": "N02AA01"
+ },
+ {
+  "name": "Tramadol",
+  "generic_name": "Tramadol",
+  "form": "Capsule",
+  "strength": "50 mg",
+  "atc_code": "N02AX02"
+ },
+ {
+  "name": "Codeine",
+  "generic_name": "Codeine",
+  "form": "Tablet",
+  "strength": "30 mg",
+  "atc_code": "R05DA04"
+ },
+ {
+  "name": "Fentanyl",
+  "generic_name": "Fentanyl",
+  "form": "Injection",
+  "strength": "50 mcg/mL",
+  "atc_code": "N01AH01"
+ },
+ {
+  "name": "Sodium chloride 0.9%",
+  "generic_name": "Sodium chloride",
+  "form": "Infusion",
+  "strength": "0.9%",
+  "atc_code": "B05XA03"
+ },
+ {
+  "name": "Ringer's lactate",
+  "generic_name": "Compound electrolytes",
+  "form": "Infusion",
+  "strength": "500 mL",
+  "atc_code": "B05BB01"
+ },
+ {
+  "name": "Dextrose 5%",
+  "generic_name": "Glucose",
+  "form": "Infusion",
+  "strength": "5%",
+  "atc_code": "B05BA03"
+ },
+ {
+  "name": "Adrenaline",
+  "generic_name": "Adrenaline",
+  "form": "Injection",
+  "strength": "1 mg/mL",
+  "atc_code": "C01CA24"
+ },
+ {
+  "name": "Atropine",
+  "generic_name": "Atropine",
+  "form": "Injection",
+  "strength": "0.6 mg/mL",
+  "atc_code": "A03BA01"
+ },
+ {
+  "name": "Naloxone",
+  "generic_name": "Naloxone",
+  "form": "Injection",
+  "strength": "0.4 mg/mL",
+  "atc_code": "V03AB15"
+ },
+ {
+  "name": "Furosemide (injection)",
+  "generic_name": "Furosemide",
+  "form": "Injection",
+  "strength": "20 mg/2 mL",
+  "atc_code": "C03CA01"
+ },
+ {
+  "name": "Hydrocortisone",
+  "generic_name": "Hydrocortisone",
+  "form": "Injection",
+  "strength": "100 mg",
+  "atc_code": "H02AB09"
+ },
+ {
+  "name": "Magnesium sulfate",
+  "generic_name": "Magnesium sulfate",
+  "form": "Injection",
+  "strength": "50%",
+  "atc_code": "A12CC02"
+ },
+ {
+  "name": "Calcium gluconate",
+  "generic_name": "Calcium gluconate",
+  "form": "Injection",
+  "strength": "10%",
+  "atc_code": "A12AA03"
+ },
+ {
+  "name": "Potassium chloride",
+  "generic_name": "Potassium chloride",
+  "form": "Infusion",
+  "strength": "20 mEq",
+  "atc_code": "A12BA01"
+ },
+ {
+  "name": "Ondansetron (injection)",
+  "generic_name": "Ondansetron",
+  "form": "Injection",
+  "strength": "4 mg/2 mL",
+  "atc_code": "A04AA01"
+ },
+ {
+  "name": "Ceftazidime",
+  "generic_name": "Ceftazidime",
+  "form": "Injection",
+  "strength": "1 g",
+  "atc_code": "J01DD02"
+ },
+ {
+  "name": "Vancomycin",
+  "generic_name": "Vancomycin",
+  "form": "Injection",
+  "strength": "1 g",
+  "atc_code": "J01XA01"
+ },
+ {
+  "name": "Meropenem",
+  "generic_name": "Meropenem",
+  "form": "Injection",
+  "strength": "1 g",
+  "atc_code": "J01DH02"
+ },
+ {
+  "name": "Azithromycin (injection)",
+  "generic_name": "Azithromycin",
+  "form": "Injection",
+  "strength": "500 mg",
+  "atc_code": "J01FA10"
+ },
+ {
+  "name": "Heparin",
+  "generic_name": "Heparin",
+  "form": "Injection",
+  "strength": "5000 IU/mL",
+  "atc_code": "B01AB01"
+ },
+ {
+  "name": "Oxygen",
+  "generic_name": "Oxygen",
+  "form": "Inhalation",
+  "strength": "100%",
+  "atc_code": "V03AN01"
+ }
+]

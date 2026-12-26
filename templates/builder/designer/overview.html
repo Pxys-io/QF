@@ -1,0 +1,79 @@
+{% import 'builder/designer/_macros.html' as ui %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Page identity</span>
+    <span class="small text-muted">status, version, title and login-visible copy</span>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_meta', slug=project.slug, filename=filename) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-5">
+          <label class="form-label">Page key</label>
+          <input class="form-control font-monospace" name="key" value="{{ page.key }}" required>
+          <div class="form-text">Stable address, e.g. <code>warehouse.items</code>.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Name</label>
+          <input class="form-control" name="name" value="{{ page.name }}" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Status</label>
+          <select class="form-select" name="status">
+            {% for status in page_statuses %}<option value="{{ status }}" {{ 'selected' if page.status == status }}>{{ status }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Version</label>
+          <input class="form-control" type="number" min="1" name="version" value="{{ page.version or 1 }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Title</label>
+          <input class="form-control" name="title" value="{{ (page.page or {}).get('title', page.name) }}">
+        </div>
+        <div class="col-md-5">
+          <label class="form-label">Subtitle</label>
+          <input class="form-control" name="subtitle" value="{{ (page.page or {}).get('subtitle', '') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Icon</label>
+          <input class="form-control" name="icon" value="{{ page.icon or (page.page or {}).get('icon', '') }}" placeholder="fas fa-cube">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label">Description</label>
+          <input class="form-control" name="description" value="{{ page.description or '' }}">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-3"><i class="fas fa-save me-1"></i>Save metadata</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Tabs</div><div class="h4 mb-0">{{ tabs|length }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Views</div><div class="h4 mb-0">{{ views|length }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Queries / commands</div><div class="h4 mb-0">{{ queries|length }} / {{ commands|length }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Actions / exports</div><div class="h4 mb-0">{{ actions|length }} / {{ exports|length }}</div></div></div>
+</div>
+<div class="row g-3 mt-1">
+  <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Services</div><div class="h4 mb-0">{{ project.services }}</div></div></div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-header fw-semibold">Language features used</div>
+  <div class="card-body small">
+    <div class="d-flex flex-wrap gap-2">
+      <span class="badge text-bg-light border">tabs {{ tabs|length }}</span>
+      <span class="badge text-bg-light border">header actions {{ header_actions|length }}</span>
+      <span class="badge text-bg-light border">views {{ views|length }}</span>
+      {% for name, view in views.items() %}<span class="badge text-bg-primary-subtle text-primary-emphasis">{{ view.get('type', 'detail') }}</span>{% endfor %}
+      <span class="badge text-bg-light border">actions {{ actions|length }}</span>
+      <span class="badge text-bg-light border">queries {{ queries|length }}</span>
+      <span class="badge text-bg-light border">commands {{ commands|length }}</span>
+      <span class="badge text-bg-light border">exports {{ exports|length }}</span>
+      <span class="badge text-bg-light border">field sets {{ field_sets|length }}</span>
+      <span class="badge text-bg-light border">services {{ page.get('services', {})|length if page.get('services') is defined else project.services }}</span>
+    </div>
+    <div class="text-muted mt-2">Use the left navigation to edit every element. Each editor has a full-YAML mode for language keys that are not surfaced as a form field.</div>
+  </div>
+</div>

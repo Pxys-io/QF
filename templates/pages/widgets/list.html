@@ -1,0 +1,46 @@
+<div class="card h-100 border-0 shadow-sm">
+  {% if widget.title or widget.subtitle or widget._url %}
+  <div class="card-header bg-transparent d-flex justify-content-between align-items-start gap-2">
+    <div>
+      {% if widget.title %}
+      <strong>
+        {% if widget.icon %}<i class="{{ widget.icon }} me-1"></i>{% endif %}
+        {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ widget.title }}</a>{% else %}{{ widget.title }}{% endif %}
+      </strong>
+      {% elif widget._url %}
+      <strong><a href="{{ widget._url }}" class="text-decoration-none">View</a></strong>
+      {% endif %}
+      {% if widget.subtitle %}<div class="small text-muted">{{ widget.subtitle }}</div>{% endif %}
+    </div>
+    {% if widget.rows %}<span class="badge text-bg-secondary">{{ widget.rows|length }}</span>{% endif %}
+  </div>
+  {% endif %}
+  {% if widget.rows %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          {% for column in widget.columns %}<th>{{ column.label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in widget.rows %}
+        <tr>
+          {% for cell in row.cells %}
+          <td>
+            {% if loop.first and row._url %}
+            <a href="{{ row._url }}" class="text-decoration-none">{{ cell }}</a>
+            {% else %}
+            {{ cell }}
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-muted small">{{ widget.empty or 'No data.' }}</div>
+  {% endif %}
+</div>

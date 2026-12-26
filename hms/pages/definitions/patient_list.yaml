@@ -1,0 +1,452 @@
+key: patient.list
+version: 1
+status: published
+name: Patients
+description: Qrokflow patient directory, registration and edit forms.
+page:
+  title: Patients
+  actions:
+    - {type: link, label: Admit patient, icon: 'fas fa-bed-pulse', page: emergency.admissions, tab: new, variant: primary, permission: create_medical_record}
+    - {type: link, label: Worklists, icon: 'fas fa-list-check', page: care.worklists, variant: outline-secondary, permission: view_patients}
+  tabs:
+    - key: directory
+      label: Directory
+      icon: fas fa-users
+      view: patient.directory
+      permission: view_patients
+      default: true
+    - key: register
+      label: Register patient
+      icon: fas fa-user-plus
+      view: patient.register
+      permission: create_patient
+    - key: edit
+      label: Edit patient
+      icon: fas fa-user-pen
+      view: patient.edit
+      permission: edit_patient
+      hidden: true
+field_sets:
+  patient: &patient_fields
+    - {key: first_name, label: First name, type: text, required: true, col: 6, section: Basic information, icon: 'fas fa-user'}
+    - {key: last_name, label: Last name, type: text, required: true, col: 6, section: Basic information, icon: 'fas fa-user'}
+    - {key: date_of_birth, label: Date of birth, type: date, required: true, col: 4, section: Basic information, icon: 'fas fa-user'}
+    - {key: gender, label: Gender, type: select, col: 4, section: Basic information, icon: 'fas fa-user', options: {catalog: genders, use_code: true}}
+    - {key: phone, label: Phone, type: tel, col: 4, section: Basic information, icon: 'fas fa-user'}
+    - {key: email, label: Email, type: email, col: 12, section: Basic information, icon: 'fas fa-user'}
+    - {key: codeword, label: Contact codeword, type: autocomplete, col: 4, section: Identity verification, icon: 'fas fa-comment-dots', options: {catalog: codewords}, free_text: true, help: 'Ask for this word before discussing details by telephone.'}
+    - {key: address_street, label: Street address, type: text, col: 12, section: Address, icon: 'fas fa-location-dot'}
+    - {key: address_city, label: City, type: text, col: 4, section: Address, icon: 'fas fa-location-dot'}
+    - {key: address_state, label: State, type: text, col: 4, section: Address, icon: 'fas fa-location-dot'}
+    - {key: address_zip_code, label: ZIP code, type: text, col: 4, section: Address, icon: 'fas fa-location-dot'}
+    - {key: address_country, label: Country, type: text, col: 12, value: USA, section: Address, icon: 'fas fa-location-dot'}
+    - {key: emergency_name, label: Contact name, type: text, col: 6, section: Emergency contact, icon: 'fas fa-phone-volume'}
+    - {key: emergency_relationship, label: Relationship, type: text, col: 6, section: Emergency contact, icon: 'fas fa-phone-volume'}
+    - {key: emergency_phone, label: Phone, type: tel, col: 6, section: Emergency contact, icon: 'fas fa-phone-volume'}
+    - {key: emergency_email, label: Email, type: email, col: 6, section: Emergency contact, icon: 'fas fa-phone-volume'}
+    - {key: insurance_provider, label: Provider, type: text, col: 6, section: Insurance, icon: 'fas fa-shield-heart'}
+    - {key: insurance_policy_number, label: Policy number, type: text, col: 6, section: Insurance, icon: 'fas fa-shield-heart'}
+    - {key: insurance_group_number, label: Group number, type: text, col: 6, section: Insurance, icon: 'fas fa-shield-heart'}
+    - {key: insurance_member_id, label: Member ID, type: text, col: 6, section: Insurance, icon: 'fas fa-shield-heart'}
+views:
+  patient.directory:
+    type: list
+    query: patient.census
+    summary_query: patient.census_summary
+    layout: cards
+    group_by: group
+    summary_layout: col-6 col-md
+    search:
+      param: q
+      label: Find a patient
+      placeholder: Search by name, MRN, medical record number or phone
+    filters:
+      - {label: Care setting, param: care, type: select, col: 2, default: all, options: {catalog: care_settings, use_code: true, all_label: 'All patients'}}
+      - {label: Sex, param: gender, type: select, col: 1, default: all, options: {catalog: genders, use_code: true, all_label: 'All'}}
+      - {label: Visits, param: hide_finished, type: select, col: 2, default: '1', options: [{value: '1', label: Open visits only}, {value: '0', label: Include finished visits}]}
+    card:
+      title: name
+      subtitle: patient_number
+      demographics: demographics
+      status: status
+      meta:
+        - {field: location, icon: 'fas fa-location-dot'}
+        - {field: visit, icon: 'fas fa-clock'}
+      chips: chips
+    row_page: patient.workspace
+    row_param: patient_id
+    row_key: id
+    row_label: Open chart
+    empty: No patients match this filter.
+  # One screen: demographics + visit context in a single submit. The field
+  # list is explicit so the visit fields stay out of the edit form.
+  patient.register:
+    type: form
+    action: patient.create
+    submit: Register and open visit
+    fields:
+    - {key: first_name, label: First name, type: text, required: true, col: 6, section: Basic information, icon: 'fas fa-user'}
+    - {key: last_name, label: Last name, type: text, required: true, col: 6, section: Basic information, icon: 'fas fa-user'}
+    - {key: date_of_birth, label: Date of birth, type: date, required: true, col: 4, section: Basic information, icon: 'fas fa-user'}
+    - {key: gender, label: Gender, type: select, col: 4, section: Basic information, icon: 'fas fa-user', options: {catalog: genders, use_code: true}}
+    - {key: phone, label: Phone, type: tel, col: 4, section: Basic information, icon: 'fas fa-user'}
+    - {key: email, label: Email, type: email, col: 12, section: Basic information, icon: 'fas fa-user'}
+    - {key: codeword, label: Contact codeword, type: autocomplete, col: 4, section: Identity verification, icon: 'fas fa-comment-dots', options: {catalog: codewords}, free_text: true, help: 'Ask for this word before discussing details by telephone.'}
+    - {key: address_street, label: Street address, type: text, col: 12, section: Address, icon: 'fas fa-location-dot'}
+    - {key: address_city, label: City, type: text, col: 4, section: Address, icon: 'fas fa-location-dot'}
+    - {key: address_state, label: State, type: text, col: 4, section: Address, icon: 'fas fa-location-dot'}
+    - {key: address_zip_code, label: ZIP code, type: text, col: 4, section: Address, icon: 'fas fa-location-dot'}
+    - {key: address_country, label: Country, type: text, col: 12, value: USA, section: Address, icon: 'fas fa-location-dot'}
+    - {key: emergency_name, label: Contact name, type: text, col: 6, section: Emergency contact, icon: 'fas fa-phone-volume'}
+    - {key: emergency_relationship, label: Relationship, type: text, col: 6, section: Emergency contact, icon: 'fas fa-phone-volume'}
+    - {key: emergency_phone, label: Phone, type: tel, col: 6, section: Emergency contact, icon: 'fas fa-phone-volume'}
+    - {key: emergency_email, label: Email, type: email, col: 6, section: Emergency contact, icon: 'fas fa-phone-volume'}
+    - {key: insurance_provider, label: Provider, type: text, col: 6, section: Insurance, icon: 'fas fa-shield-heart'}
+    - {key: insurance_policy_number, label: Policy number, type: text, col: 6, section: Insurance, icon: 'fas fa-shield-heart'}
+    - {key: insurance_group_number, label: Group number, type: text, col: 6, section: Insurance, icon: 'fas fa-shield-heart'}
+    - {key: insurance_member_id, label: Member ID, type: text, col: 6, section: Insurance, icon: 'fas fa-shield-heart'}
+    - {key: department_id, label: Department, type: select, col: 4, section: Visit, icon: 'fas fa-hospital', options_query: clinical.clinics, options_value: id, options_label: name}
+    - {key: doctor_id, label: Clinician, type: select, col: 4, section: Visit, icon: 'fas fa-user-doctor', options_query: clinical.doctors, options_value: id, options_label: name}
+    - {key: chief_complaint, label: Reason for visit, type: textarea, rows: 2, col: 12, section: Visit, icon: 'fas fa-notes-medical'}
+  patient.edit:
+    type: form
+    query: patient.form
+    action: patient.update
+    submit: Save changes
+    cancel_page: patient.list
+    hidden: {patient_id: patient_id}
+    fields: *patient_fields
+actions:
+  patient.create:
+    command: patient.register
+    permission: create_patient
+    required: [first_name, last_name, date_of_birth]
+    message: Patient registered.
+    redirect:
+      page: patient.workspace
+      params: {patient_id: '$patient_id'}
+  patient.update:
+    command: patient.update
+    permission: edit_patient
+    required: [patient_id, first_name, last_name, date_of_birth]
+    message: Patient updated.
+    redirect:
+      page: patient.workspace
+      params: {patient_id: '$patient_id'}
+  patient.deactivate:
+    command: patient.deactivate
+    permission: deactivate_patient
+    required: [patient_id]
+    message: Patient deactivated.
+    redirect:
+      page: patient.list
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native option queries
+# ---------------------------------------------------------------------------
+queries:
+  clinical.patients:
+    permission: view_patients
+    model: Patient
+    rows:
+      id: id
+      name:
+        expr: >-
+          record.first_name + ' ' + record.last_name + ' (' +
+          record.patient_number + ')'
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [first_name, last_name, patient_number]
+    order: [{field: last_name, dir: asc}]
+    paginate: false
+    limit: 500
+
+  patient.census_summary:
+    permission: view_patients
+    summary:
+      inpatients:
+        model: Encounter
+        filters:
+          - {field: status, op: in, value: [active, triaged, in_consultation, admitted]}
+          - {field: encounter_type, op: eq, value: inpatient}
+      outpatients:
+        model: Encounter
+        filters:
+          - {field: status, op: in, value: [active, triaged, in_consultation, admitted]}
+          - {field: encounter_type, op: in, value: [outpatient, home_consultation]}
+      emergency:
+        model: Encounter
+        filters:
+          - {field: status, op: in, value: [active, triaged, in_consultation, admitted]}
+          - {field: encounter_type, op: eq, value: er}
+      waiting:
+        model: ServiceQueue
+        filters:
+          - {field: status, op: eq, value: waiting}
+      open_visits:
+        model: Encounter
+        filters:
+          - {field: status, op: in, value: [active, triaged, in_consultation, admitted]}
+
+  patient.census:
+    permission: view_patients
+    model: Patient
+    rows:
+      id: id
+      name: {expr: "record.first_name + ' ' + record.last_name"}
+      patient_number: patient_number
+      demographics:
+        expr: "((record.gender or '?') + ' / ' + str(age(record.date_of_birth)) + 'Y')"
+    filters:
+      - {field: is_active, op: eq, value: true}
+      - {param: gender, field: gender, op: eq, default: all, skip: [all]}
+    search: [first_name, last_name, patient_number, medical_record_number, phone]
+    order: [{field: last_name, dir: asc}, {field: first_name, dir: asc}]
+    lookups:
+      visit:
+        model: Encounter
+        match: {patient_id: id}
+        where:
+          - {field: status, op: in, value: [active, triaged, in_consultation, admitted]}
+        prefer: {field: encounter_type, order: [inpatient, er, outpatient, home_consultation]}
+        order: [{field: created_at, dir: desc}]
+        fields:
+          encounter_number: encounter_number
+          encounter_type: encounter_type
+          status: status
+          ward: ward
+          bed: bed
+          zone: zone
+          created_at: created_at
+          admitted_at: admitted_at
+          arrival_time: arrival_time
+          department: {expr: "record.department.display_name if record.department else ''"}
+      queue:
+        model: ServiceQueue
+        match: {patient_id: id}
+        where: [{field: status, op: in, value: [waiting, called]}]
+        order: [{field: arrival_time, dir: asc}]
+        fields:
+          queue_type: queue_type
+          status: status
+      bed:
+        model: Bed
+        match: {patient_id: id}
+        where: [{field: status, op: eq, value: occupied}]
+        fields:
+          ward: ward
+          bed_number: bed_number
+      last_encounter:
+        model: Encounter
+        match: {patient_id: id}
+        order: [{field: created_at, dir: desc}]
+        fields:
+          created_at: {field: created_at, format: date}
+    counts:
+      history_count: {relation: encounters}
+    relation_aggregates:
+      pending_labs:
+        relation: lab_tests
+        aggregate: count
+        where: [{field: status, op: in, value: [pending, preliminary]}]
+      pending_imaging:
+        relation: radiology_orders
+        aggregate: count
+        where: [{field: status, op: in, value: [ordered, scheduled, in_progress]}]
+      pending_rx:
+        relation: dispenses
+        aggregate: count
+        where: [{field: status, op: in, value: [pending, partial]}]
+      balance:
+        relation: bills
+        aggregate: sum
+        where: [{field: payment_status, op: in, value: [pending, partial, hold]}]
+        expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"
+    relations:
+      flags:
+        relation: profile_entries
+        where:
+          - {field: status, op: eq, value: active}
+          - {field: category, op: in, value: [allergy, infection, risk_flag]}
+        order: [{field: name, dir: asc}]
+        limit: 3
+        fields:
+          name: name
+          category: category
+    computed:
+      care_key: {expr: "visit.encounter_type if visit else 'registered'"}
+      status:
+        expr: >-
+          {'inpatient': 'Inpatient', 'er': 'Emergency', 'outpatient': 'Outpatient',
+          'home_consultation': 'Home visit'}.get(care_key) or 'Registered'
+      care: {expr: "status"}
+      status_variant:
+        expr: >-
+          {'inpatient': 'primary', 'er': 'danger', 'outpatient': 'info',
+          'home_consultation': 'secondary'}.get(care_key, 'secondary')
+      group:
+        expr: >-
+          (('Inpatients · ' + (visit.ward or visit.department or 'Ward'))
+          if care_key == 'inpatient'
+          else ('Emergency · ' + (visit.zone or 'waiting').replace('_', ' ').title())
+          if care_key == 'er'
+          else ('Home visits · ' + (visit.department or 'General'))
+          if care_key == 'home_consultation'
+          else ('Outpatients · ' + (visit.department or 'General')))
+          if visit else 'Registered · no open visit'
+      location_base:
+        expr: >-
+          (join_parts(visit.ward, visit.bed) if (visit.ward or visit.bed)
+          else (visit.department or 'Ward')) if care_key == 'inpatient'
+          else ('Emergency · ' + (visit.zone or 'waiting').replace('_', ' ').title())
+          if care_key == 'er'
+          else (visit.department or 'Outpatient department') if visit else '—'
+      location:
+        expr: >-
+          (bed.ward + ' / ' + bed.bed_number)
+          if bed and not location_base.startswith(bed.ward or '') else location_base
+      has_open: {expr: "bool(visit)"}
+      has_history: {expr: "history_count > 0"}
+      chips:
+        expr: >-
+          ([{'label': queue.queue_type.replace('_', ' ').title()
+          + (' called' if queue.status == 'called' else ' waiting'),
+          'variant': 'info' if queue.status == 'called' else 'warning'}]
+          if queue else [])
+          + ([{'label': 'Labs ' + str(pending_labs), 'variant': 'info'}]
+          if pending_labs else [])
+          + ([{'label': 'Imaging ' + str(pending_imaging), 'variant': 'info'}]
+          if pending_imaging else [])
+          + ([{'label': 'Rx ' + str(pending_rx), 'variant': 'primary'}]
+          if pending_rx else [])
+          + chips(flags, 'name',
+          {'allergy': 'danger', 'infection': 'secondary', 'risk_flag': 'info'},
+          'category')
+          + ([{'label': 'Balance ' + money(balance).replace('.00', ''),
+          'variant': 'danger'}] if balance and balance > 0 else [])
+      visit:
+        expr: >-
+          (('LOS ' + elapsed(visit.admitted_at or visit.created_at))
+          if care_key == 'inpatient'
+          else ('In emergency · ' + elapsed(visit.arrival_time or visit.created_at))
+          if care_key == 'er'
+          else ('Being seen · ' + elapsed(visit.created_at))) if visit
+          else ('Last visit ' + str(last_encounter.created_at))
+          if history_count else 'Not seen yet'
+    post_filters:
+      - {param: care, default: all, skip: [all],
+         expr: "care_key == params.care"}
+      - {param: hide_finished, default: '1', skip: ['0'],
+         expr: "has_open or not has_history"}
+    paginate: {size: 500}
+
+  patient.form:
+    permissions: [view_patients, edit_patient]
+    single:
+      model: Patient
+      lookup: {param: patient_id, field: id}
+      defaults: {}
+    rows:
+      patient_id: id
+      first_name: first_name
+      last_name: last_name
+      date_of_birth: {field: date_of_birth, format: date}
+      gender: gender
+      phone: phone
+      email: email
+      address_street:
+        expr: "(record.address or {}).get('street') if record else None"
+      address_city:
+        expr: "(record.address or {}).get('city') if record else None"
+      address_state:
+        expr: "(record.address or {}).get('state') if record else None"
+      address_zip_code:
+        expr: "(record.address or {}).get('zip_code') if record else None"
+      address_country:
+        expr: "((record.address or {}).get('country') if record else None) or 'USA'"
+      emergency_name:
+        expr: "(record.emergency_contact or {}).get('name') if record else None"
+      emergency_relationship:
+        expr: "(record.emergency_contact or {}).get('relationship') if record else None"
+      emergency_phone:
+        expr: "(record.emergency_contact or {}).get('phone') if record else None"
+      emergency_email:
+        expr: "(record.emergency_contact or {}).get('email') if record else None"
+      insurance_provider:
+        expr: "(record.insurance_info or {}).get('provider') if record else None"
+      insurance_policy_number:
+        expr: "(record.insurance_info or {}).get('policy_number') if record else None"
+      insurance_group_number:
+        expr: "(record.insurance_info or {}).get('group_number') if record else None"
+      insurance_member_id:
+        expr: "(record.insurance_info or {}).get('member_id') if record else None"
+      codeword: {field: codeword, default: ''}
+
+commands:
+  # QF contract in front of the registration connector: it owns MRN generation,
+  # the encounter/queue/draft-bill/chat bootstrap and is not declarable.
+  patient.register:
+    service: domain.clinical
+    service_name: patient.register
+    permission: create_patient
+    required: [first_name, last_name, date_of_birth]
+
+  patient.deactivate:
+    permission: deactivate_patient
+    model: Patient
+    operation: update
+    lookup: {param: patient_id, field: id}
+    set: {is_active: false}
+    audit: {table: patients, fields: [is_active]}
+    result: {patient_id: id, patient_number: "row.patient_number"}
+
+  # Native patient edit: alias-tolerant address/emergency/insurance blocks,
+  # YYYY-MM-DD validation and the same result payload as the old capability.
+  patient.update:
+    permission: edit_patient
+    model: Patient
+    operation: update
+    lookup: {param: patient_id, field: id}
+    required: [patient_id, first_name, last_name, date_of_birth]
+    validate:
+      - {expr: "(data.get('first_name') or '').strip() != '' and (data.get('last_name') or '').strip() != ''", message: First name and last name are required.}
+      - {expr: "date(data.get('date_of_birth')) is not None", message: Date of birth must use YYYY-MM-DD.}
+    fields:
+      first_name: {expr: "(data.get('first_name') or '').strip()"}
+      last_name: {expr: "(data.get('last_name') or '').strip()"}
+      date_of_birth: {field: date_of_birth, transform: date}
+      gender: {expr: "data.get('gender') or None"}
+      phone: {expr: "data.get('phone') or None"}
+      email: {expr: "data.get('email') or None"}
+      codeword: {expr: "(data.get('codeword') or '').strip() or None"}
+      address:
+        expr: >-
+          ({'street': data.get('address_street') or data.get('street_address') or None,
+          'city': data.get('address_city') or data.get('city') or None,
+          'state': data.get('address_state') or data.get('state') or None,
+          'zip_code': data.get('address_zip_code') or data.get('zip_code') or None,
+          'country': data.get('address_country') or data.get('country') or None}
+          if (data.get('address_street') or data.get('street_address')
+          or data.get('address_city') or data.get('city')
+          or data.get('address_state') or data.get('state')
+          or data.get('address_zip_code') or data.get('zip_code')
+          or data.get('address_country') or data.get('country')) else None)
+      emergency_contact:
+        expr: >-
+          ({'name': data.get('emergency_name') or None,
+          'relationship': data.get('emergency_relationship') or None,
+          'phone': data.get('emergency_phone') or None,
+          'email': data.get('emergency_email') or None}
+          if (data.get('emergency_name') or data.get('emergency_relationship')
+          or data.get('emergency_phone') or data.get('emergency_email')) else None)
+      insurance_info:
+        expr: >-
+          ({'provider': data.get('insurance_provider') or None,
+          'policy_number': data.get('insurance_policy_number') or data.get('insurance_policy') or None,
+          'group_number': data.get('insurance_group_number') or data.get('insurance_group') or None,
+          'member_id': data.get('insurance_member_id') or None}
+          if (data.get('insurance_provider') or data.get('insurance_policy_number')
+          or data.get('insurance_policy') or data.get('insurance_group_number')
+          or data.get('insurance_group') or data.get('insurance_member_id')) else None)
+    result: {patient_id: "row.id", patient_number: "row.patient_number"}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - HealthOS{% endblock %}
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+      <div class="card">
+        <div class="card-body text-center py-5">
+          <div class="display-4 fw-semibold text-muted mb-2">{{ code }}</div>
+          <h1 class="h3 mb-3">{{ title }}</h1>
+          <p class="text-muted mb-4">{{ message }}</p>
+          <div class="d-flex justify-content-center gap-2">
+            <button class="btn btn-outline-secondary" type="button"
+                    onclick="window.history.back()">
+              <i class="fas fa-arrow-left me-1"></i>Back
+            </button>
+            <a class="btn btn-primary" href="{{ url_for('pages.page', key='home.dashboard') }}">
+              <i class="fas fa-gauge-high me-1"></i>Go to dashboard
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

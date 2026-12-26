@@ -1,0 +1,25 @@
+services:
+  hms:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
+      - DATABASE_URL=sqlite:////app/instance/hms.db
+      - GUNICORN_RELOAD=0
+      - WEB_WORKERS=1
+      - WEB_THREADS=4
+    volumes:
+      - hms_data:/app/instance
+      - hms_uploads:/app/uploads
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  hms_data:
+  hms_uploads:

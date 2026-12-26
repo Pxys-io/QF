@@ -1,0 +1,18 @@
+{% if widget._url %}
+<a href="{{ widget._url }}" class="card h-100 border-0 shadow-sm text-decoration-none text-body d-block">
+{% else %}
+<div class="card h-100 border-0 shadow-sm">
+{% endif %}
+  <div class="card-body d-flex align-items-center gap-3">
+    {% if widget.icon %}
+    <div class="rounded-circle bg-{{ widget.variant }}-subtle text-{{ widget.variant }} d-flex align-items-center justify-content-center flex-shrink-0" style="width:48px;height:48px">
+      <i class="{{ widget.icon }}"></i>
+    </div>
+    {% endif %}
+    <div class="min-w-0">
+      {% if widget.title %}<div class="text-muted small text-uppercase">{{ widget.title }}</div>{% endif %}
+      <div class="fs-3 fw-semibold lh-sm">{{ widget.display }}</div>
+      {% if widget.subtitle %}<div class="small text-muted">{{ widget.subtitle }}</div>{% endif %}
+    </div>
+  </div>
+{% if widget._url %}</a>{% else %}</div>{% endif %}

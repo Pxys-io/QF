@@ -1,0 +1,18 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div><span class="h5"><code>{{ filename }}</code></span><div class="small text-muted">Shared QF fragment · definitions, global queries and commands</div></div>
+  <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.fragments', slug=project.slug) }}">All fragments</a><form method="post" action="{{ url_for('builder.fragment_delete', slug=project.slug, filename=filename) }}" onsubmit="return confirm('Delete fragment?')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button></form></div>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea class="form-control font-monospace" name="fragment" rows="30">{{ fragment_text }}</textarea>
+      <div class="form-text">Use <code>definitions:</code> for <code>use:</code> fields, <code>queries:</code> for shared queries and <code>commands:</code> for shared commands.</div>
+      <button class="btn btn-primary mt-2"><i class="fas fa-save me-1"></i>Save fragment</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

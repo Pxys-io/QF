@@ -1,0 +1,40 @@
+* **Issue Accessing Relationships**
+
+  * There is no button available in the interface to access relationships.
+  * Attempting to navigate to the relationships URL directly triggers the following error:
+
+    ```
+    File "/home/runner/.../jinja2/environment.py", line 1295, in render
+      self.environment.handle_exception()
+    File "/home/runner/.../jinja2/environment.py", line 942, in handle_exception
+      raise rewrite_traceback_stack(source=source)
+    File "/home/runner/.../templates/core/relationships.html", line 2, in top-level template code
+      {% extends "base.html" %}
+    File "/home/runner/.../templates/base.html", line 167, in top-level template code
+      {% block content %}{% endblock %}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/runner/.../templates/core/relationships.html", line 27, in block 'content'
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+    File "/home/runner/.../jinja2/utils.py", line 92, in from_obj
+      if hasattr(obj, "jinja_pass_arg"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    jinja2.exceptions.UndefinedError: 'csrf_token' is undefined
+    ```
+
+* **Relationship Definition Requirement**
+
+  * Relationships should be defined at the time of creating a field, not afterward.
+  * For example, if you assign a field in “Table A” to relate to the `patient_id` of “Table B,” then when using “Table A”’s form, you should be able to select a patient from a dropdown list.
+
+* **Desired Dropdown Behavior**
+
+  * In the form for “Table A,” the dropdown must list patients, but it should not display every column of the patient record.
+  * Instead, you need the ability to choose which patient field(s) appear in the dropdown (e.g., `name` and `gender`).
+
+* **Key Question**
+
+  * How can you configure the field-creation process so that:
+
+    1. You define the relationship to `patient_id` when creating the field.
+    2. You select one or more display fields (such as `name` and `gender`) for the dropdown in “Table A”’s form.
+    3. The form then shows only those selected patient fields in the dropdown, rather than the full patient record.

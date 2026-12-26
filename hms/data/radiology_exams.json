@@ -1,0 +1,47 @@
+[
+  {
+    "name": "Chest X-ray PA",
+    "modality": "X-ray",
+    "body_part": "Chest",
+    "quota_per_day": 40,
+    "report_template": "Findings:\n- Lungs: \n- Heart size: \n- Pleura: \n- Bones: \n\nImpression:\n",
+    "prep_instructions": "Remove metal objects from the chest. No fasting required.",
+    "is_active": true
+  },
+  {
+    "name": "Abdominal ultrasound",
+    "modality": "Ultrasound",
+    "body_part": "Abdomen",
+    "quota_per_day": 20,
+    "report_template": "Findings:\n- Liver: \n- Gallbladder: \n- Kidneys: \n- Spleen: \n- Free fluid: \n\nImpression:\n",
+    "prep_instructions": "Fast for 6 hours before the examination; drink water and avoid urinating for 1 hour before.",
+    "is_active": true
+  },
+  {
+    "name": "CT head non-contrast",
+    "modality": "CT",
+    "body_part": "Head",
+    "quota_per_day": 12,
+    "report_template": "Findings:\n- Brain parenchyma: \n- Ventricles: \n- Midline shift: \n- Haemorrhage: \n- Skull: \n\nImpression:\n",
+    "prep_instructions": "Remove metal objects. No fasting required unless sedation is planned.",
+    "is_active": true
+  },
+  {
+    "name": "Obstetric ultrasound",
+    "modality": "Ultrasound",
+    "body_part": "Obstetric",
+    "quota_per_day": 25,
+    "report_template": "Findings:\n- Gestational age: \n- Fetal heart: \n- Placenta: \n- Liquor: \n- Presentation: \n\nImpression:\n",
+    "prep_instructions": "Come with a moderately full bladder.",
+    "is_active": true
+  },
+  {
+    "name": "MRI brain",
+    "modality": "MRI",
+    "body_part": "Brain",
+    "quota_per_day": 6,
+    "report_template": "Findings:\n- Brain parenchyma: \n- White matter: \n- Ventricles: \n- Vessels: \n\nImpression:\n",
+    "prep_instructions": "Remove all metal. Screen for implants and claustrophobia.",
+    "is_active": true
+  }
+]

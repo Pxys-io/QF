@@ -1,0 +1,131 @@
+key: clinical.queue
+version: 1
+status: published
+name: Service queue
+description: WF-08 automatic service queues. Registration, check-in, laboratory, radiology, pharmacy and emergency events enqueue patients; staff call and complete them here.
+page:
+  title: Service queue
+  tabs:
+    - key: list
+      label: Queue
+      icon: fas fa-list-ol
+      view: queue.list
+      permission: view_patients
+      default: true
+views:
+  queue.list:
+    permission: view_patients
+    type: list
+    query: queue.list
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: queue_statuses, use_code: true, all_label: 'All'}}
+      - {label: Queue, param: queue_type, type: select, col: 2, default: all, options: {catalog: queue_types, use_code: true, all_label: 'All queues'}}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: service_area, label: Service area}
+      - {key: queue_type, label: Queue}
+      - {key: arrival, label: Arrived}
+      - {key: priority, label: Priority}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Service area, field: service_area}
+        - {label: Queue, field: queue_type, format: title}
+        - {label: Priority, field: priority, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Arrived, field: arrival, format: datetime}
+        - {label: Waiting, field: waiting}
+        - {label: Called, field: called_at, format: datetime}
+        - {label: Completed, field: completed_at, format: datetime}
+        - {label: Visit, field: encounter}
+      text:
+        - {label: Notes, field: notes}
+    row_actions:
+      - {label: Call, action: queue.call, params: {queue_id: id}, variant: outline-primary, permission: call_queue}
+      - {label: Complete, action: queue.complete, params: {queue_id: id}, variant: outline-success, permission: complete_queue}
+    empty: The queue is empty.
+actions:
+  queue.add:
+    command: queue.add
+    permission: add_queue
+    required: [patient_id]
+    redirect: {page: clinical.queue}
+  queue.call:
+    command: queue.call
+    permission: call_queue
+    required: [queue_id]
+    redirect: {page: clinical.queue}
+  queue.complete:
+    command: queue.complete
+    permission: complete_queue
+    required: [queue_id]
+    redirect: {page: clinical.queue}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  queue.list:
+    permission: view_patients
+    model: ServiceQueue
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      service_area:
+        expr: >-
+          record.service_area.display_name if record.service_area
+          else record.queue_type.replace('_', ' ').title()
+      encounter: encounter.encounter_number
+      queue_type: queue_type
+      arrival: {field: arrival_time, format: datetime}
+      waiting:
+        expr: "(str(minutes_since(record.arrival_time)) + ' min' + (' · overdue' if minutes_since(record.arrival_time) >= int(setting('waiting_alarm_minutes', 30)) else '')) if record.status == 'waiting' else '—'"
+      priority: priority
+      status: status
+      notes: notes
+      called_at: {field: called_at, format: datetime}
+      completed_at: {field: completed_at, format: datetime}
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+      - {param: queue_type, field: queue_type, op: eq, default: all, skip: [all]}
+      - {param: service_area_id, field: service_area_id, op: eq}
+    search: [patient.first_name, patient.last_name, patient.patient_number]
+    order: [{field: arrival_time, dir: asc}]
+    paginate: false
+    row_class:
+      expr: "record.status == 'waiting' and minutes_since(record.arrival_time) >= int(setting('waiting_alarm_minutes', 30))"
+      value: table-warning
+
+
+commands:
+  queue.call:
+    permission: call_queue
+    model: ServiceQueue
+    operation: update
+    lookup: {param: queue_id, field: id}
+    set:
+      status: called
+      called_by: {expr: "context.actor.id"}
+      called_at: {expr: "now()"}
+    result: {queue_id: id}
+
+  queue.complete:
+    permission: complete_queue
+    model: ServiceQueue
+    operation: update
+    lookup: {param: queue_id, field: id}
+    set:
+      status: completed
+      completed_at: {expr: "now()"}
+    result: {queue_id: id}
+
+  # Enqueueing reuses/opens the visit and de-duplicates the active queue entry.
+  queue.add:
+    service: domain.clinical
+    service_name: queue.add
+    permission: add_queue
+    required: [patient_id]

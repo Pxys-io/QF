@@ -1,0 +1,119 @@
+{% set data = view_data if view_data is mapping else {} %}
+{% set series = data.get('series', []) if data else [] %}
+{% set filters = view.get('filters', []) %}
+{% if filters %}
+<form method="get" class="row g-2 mb-3 align-items-end">
+  {% for key, value in request.args.items() if key not in (filters|map(attribute='param')|list) %}
+  <input type="hidden" name="{{ key }}" value="{{ value }}">
+  {% endfor %}
+  {% for filter in filters %}
+  <div class="col-md-{{ filter.get('col', 2) }}">
+    <label class="form-label small text-muted mb-1">{{ filter.label }}</label>
+    {% if filter.get('type') == 'select' %}
+    <select class="form-select" name="{{ filter.param }}">
+      {% for option in filter.get('options', []) %}
+        {% set opt_value = option.value if option is mapping else option %}
+        {% set opt_label = option.label if option is mapping else option %}
+        <option value="{{ opt_value }}" {{ 'selected' if request.args.get(filter.param, filter.get('default'))|string == opt_value|string else '' }}>{{ opt_label }}</option>
+      {% endfor %}
+    </select>
+    {% else %}
+    <input class="form-control" type="{{ filter.get('type', 'text') }}" name="{{ filter.param }}"
+           value="{{ request.args.get(filter.param, filter.get('default', '')) }}">
+    {% endif %}
+  </div>
+  {% endfor %}
+  <div class="col-auto"><button class="btn btn-primary" type="submit">Apply</button></div>
+</form>
+{% endif %}
+
+{% if series %}
+<div class="alert alert-secondary d-flex align-items-center gap-2 py-2">
+  <i class="fas fa-circle-info"></i>
+  <span class="small">Every vital sign is plotted on its own scale. Read each card's values
+  against its own axis; do not compare the heights of two different cards.</span>
+</div>
+<div class="row g-3 mb-4">
+  {% for item in series %}
+  <div class="col-md-6 col-xxl-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <div class="text-muted small text-uppercase">{{ item.label }}</div>
+            <div class="fs-3 fw-semibold">
+              {{ item.latest_value }}<span class="fs-6 text-muted ms-1">{{ item.unit }}</span>
+            </div>
+          </div>
+          <span class="badge text-bg-secondary">{{ item.points|length }} reading{{ '' if item.points|length == 1 else 's' }}</span>
+        </div>
+        <div class="small text-muted mb-2">
+          Latest <span class="js-short-datetime">{{ item.latest_at }}</span>
+        </div>
+        <div style="height:170px">
+          <canvas id="vital-chart-{{ loop.index }}" aria-label="{{ item.label }} trend"
+                  role="img"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<script>
+(function () {
+  var series = {{ series|tojson }};
+  var labels = [];
+  series.forEach(function (s) {
+    s.points.forEach(function (p) { labels.push(p.x); });
+  });
+  series.forEach(function (s, index) {
+    var canvas = document.getElementById('vital-chart-' + (index + 1));
+    if (!canvas || typeof Chart === 'undefined') { return; }
+    new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: s.points.map(function (p) {
+          var when = new Date(p.x);
+          return isNaN(when.getTime()) ? String(p.x) : when.toLocaleString(undefined, {
+            month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
+          });
+        }),
+        datasets: [{
+          label: s.label + ' (' + s.unit + ')',
+          data: s.points.map(function (p) { return p.y; }),
+          borderColor: s.color,
+          backgroundColor: s.color + '22',
+          borderWidth: 2,
+          pointRadius: 3,
+          tension: 0.25,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 4, autoSkip: true, maxRotation: 0 } },
+          y: { beginAtZero: false, title: { display: true, text: s.unit } }
+        }
+      }
+    });
+  });
+})();
+</script>
+{% else %}
+<div class="card">
+  <div class="card-body text-center py-5">
+    <i class="fas fa-heart-pulse fs-1 text-muted d-block mb-3"></i>
+    <p class="mb-3">{{ view.get('empty', 'No vital signs recorded for this patient.') }}</p>
+    {% if params.get('patient_id') %}
+    <a class="btn btn-primary"
+       href="{{ url_for('pages.tab', key='clinical.records', tab_key='vitals', patient_id=params.get('patient_id')) }}">
+      <i class="fas fa-plus me-1"></i>Collect vitals
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

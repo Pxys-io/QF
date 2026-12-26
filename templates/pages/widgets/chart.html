@@ -1,0 +1,78 @@
+<div class="card h-100 border-0 shadow-sm">
+  {% if widget.title or widget.subtitle %}
+  <div class="card-header bg-transparent">
+    {% if widget.title %}
+    <strong>
+      {% if widget.icon %}<i class="{{ widget.icon }} me-1"></i>{% endif %}
+      {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ widget.title }}</a>{% else %}{{ widget.title }}{% endif %}
+    </strong>
+    {% elif widget._url %}
+    <strong><a href="{{ widget._url }}" class="text-decoration-none">View</a></strong>
+    {% endif %}
+    {% if widget.subtitle %}<div class="small text-muted">{{ widget.subtitle }}</div>{% endif %}
+  </div>
+  {% endif %}
+  <div class="card-body">
+    {% if widget.series %}
+    <div style="height:200px">
+      <canvas id="qf-widget-chart-{{ widget.uid }}" role="img" aria-label="{{ widget.title or 'Chart' }}"></canvas>
+    </div>
+    {% else %}
+    <div class="text-muted small">{{ widget.empty or 'No chart data.' }}</div>
+    {% endif %}
+  </div>
+</div>
+{% if widget.series %}
+<script>
+(function () {
+  var canvas = document.getElementById('qf-widget-chart-{{ widget.uid }}');
+  if (!canvas || typeof Chart === 'undefined') { return; }
+  var series = {{ widget.series|tojson }};
+  var palette = ['#0d6efd', '#198754', '#fd7e14', '#dc3545', '#6f42c1', '#20c997'];
+  var labelKeys = [];
+  var labelMap = {};
+  var labelValues = [];
+  series.forEach(function (s) {
+    (s.points || []).forEach(function (p) {
+      var key = String(p.x);
+      if (!Object.prototype.hasOwnProperty.call(labelMap, key)) {
+        labelMap[key] = true;
+        labelKeys.push(key);
+        labelValues.push(p.x);
+      }
+    });
+  });
+  var datasets = series.map(function (s, index) {
+    var color = s.color || palette[index % palette.length];
+    var byLabel = {};
+    (s.points || []).forEach(function (p) { byLabel[String(p.x)] = p.y; });
+    return {
+      label: (s.label || 'Series') + (s.unit ? ' (' + s.unit + ')' : ''),
+      data: labelKeys.map(function (key) {
+        return Object.prototype.hasOwnProperty.call(byLabel, key) ? byLabel[key] : null;
+      }),
+      borderColor: color,
+      backgroundColor: color + '22',
+      borderWidth: 2,
+      pointRadius: 2,
+      tension: 0.25,
+      fill: false
+    };
+  });
+  new Chart(canvas, {
+    type: {{ (widget.chart_type or 'line')|tojson }},
+    data: { labels: labelValues, datasets: datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { display: series.length > 1 } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 6, autoSkip: true, maxRotation: 0 } },
+        y: { beginAtZero: false }
+      }
+    }
+  });
+})();
+</script>
+{% endif %}

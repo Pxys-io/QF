@@ -1,0 +1,90 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div><span class="h5">Navigation designer</span><div class="small text-muted">Groups and items rendered in the QF sidebar. Items are permission-filtered at runtime.</div></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.identity', slug=project.slug) }}">Identity &amp; raw YAML</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.project', slug=project.slug) }}">Overview</a>
+  </div>
+</div>
+
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold">Groups &amp; items</span><button type="button" class="btn btn-sm btn-outline-primary" id="add-nav-row"><i class="fas fa-plus me-1"></i>Item</button></div>
+    <div class="table-responsive" style="max-height:65vh">
+      <table class="table table-sm align-middle mb-0" id="nav-table">
+        <thead class="sticky-top bg-body"><tr><th>Group</th><th>Group icon</th><th>Item label</th><th>Item icon</th><th>Page</th><th>Tab</th><th>URL</th><th>Permission</th><th>All permissions</th><th>Params (YAML)</th><th></th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+        {% set item = row.item %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="item_group[]" value="{{ row.group }}"></td>
+          <td><input class="form-control form-control-sm" name="item_group_icon[]" value="{{ row.group_icon }}"></td>
+          <td><input class="form-control form-control-sm" name="item_label[]" value="{{ item.get('label', '') }}"></td>
+          <td><input class="form-control form-control-sm" name="item_icon[]" value="{{ item.get('icon', '') }}"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="item_page[]" value="{{ item.get('page', '') }}"></td>
+          <td><input class="form-control form-control-sm" name="item_tab[]" value="{{ item.get('tab', '') }}"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="item_url[]" value="{{ item.get('url', '') }}"></td>
+          <td><input class="form-control form-control-sm" name="item_permission[]" value="{{ item.get('permission', '') }}"></td>
+          <td><input class="form-control form-control-sm" name="item_all_permissions[]" value="{{ (item.get('all_permissions') or [])|join(', ') }}"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="item_params[]" value="{{ item.get('params')|tojson if item.get('params') else '' }}"></td>
+          <td><button type="button" class="btn btn-sm btn-link text-danger remove-nav-row"><i class="fas fa-trash"></i></button></td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td><input class="form-control form-control-sm" name="item_group[]" placeholder="Workspace"></td>
+          <td><input class="form-control form-control-sm" name="item_group_icon[]" placeholder="fas fa-house"></td>
+          <td><input class="form-control form-control-sm" name="item_label[]" placeholder="Dashboard"></td>
+          <td><input class="form-control form-control-sm" name="item_icon[]" placeholder="fas fa-gauge-high"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="item_page[]" placeholder="app.dashboard"></td>
+          <td><input class="form-control form-control-sm" name="item_tab[]"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="item_url[]"></td>
+          <td><input class="form-control form-control-sm" name="item_permission[]" placeholder="view_dashboard"></td>
+          <td><input class="form-control form-control-sm" name="item_all_permissions[]" placeholder="perm_a, perm_b"></td>
+          <td><input class="form-control form-control-sm font-monospace" name="item_params[]" placeholder="{id: 1}"></td>
+          <td><button type="button" class="btn btn-sm btn-link text-danger remove-nav-row"><i class="fas fa-trash"></i></button></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <button class="btn btn-primary"><i class="fas fa-save me-1"></i>Save navigation</button>
+</form>
+
+<template id="nav-row-template"><tr>
+  <td><input class="form-control form-control-sm" name="item_group[]"></td>
+  <td><input class="form-control form-control-sm" name="item_group_icon[]"></td>
+  <td><input class="form-control form-control-sm" name="item_label[]"></td>
+  <td><input class="form-control form-control-sm" name="item_icon[]"></td>
+  <td><input class="form-control form-control-sm font-monospace" name="item_page[]"></td>
+  <td><input class="form-control form-control-sm" name="item_tab[]"></td>
+  <td><input class="form-control form-control-sm font-monospace" name="item_url[]"></td>
+  <td><input class="form-control form-control-sm" name="item_permission[]"></td>
+  <td><input class="form-control form-control-sm" name="item_all_permissions[]"></td>
+  <td><input class="form-control form-control-sm font-monospace" name="item_params[]"></td>
+  <td><button type="button" class="btn btn-sm btn-link text-danger remove-nav-row"><i class="fas fa-trash"></i></button></td>
+</tr></template>
+
+<div class="card mt-3">
+  <div class="card-header fw-semibold">Server-rendered groups</div>
+  <div class="card-body">
+    {% for group in groups %}
+    <div class="mb-2"><div class="fw-semibold"><i class="{{ group.get('icon', 'fas fa-folder') }} me-1"></i>{{ group.get('label') }}</div>
+      <div class="small text-muted">{% for item in group.get('items') or [] %}<span class="badge text-bg-light border me-1">{{ item.get('label') }}{% if item.get('permission') %} · {{ item.permission }}{% endif %}</span>{% endfor %}</div>
+    </div>
+    {% else %}<div class="text-muted">No groups.</div>{% endfor %}
+  </div>
+</div>
+<script>
+(() => {
+  document.getElementById('add-nav-row').addEventListener('click', () => {
+    document.querySelector('#nav-table tbody').appendChild(document.getElementById('nav-row-template').content.cloneNode(true));
+  });
+  document.addEventListener('click', (event) => {
+    const target = event.target.closest('.remove-nav-row');
+    if (target) target.closest('tr').remove();
+  });
+})();
+</script>
+{% endblock %}

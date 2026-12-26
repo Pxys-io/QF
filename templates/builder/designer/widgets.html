@@ -1,0 +1,116 @@
+{% import 'builder/designer/_macros.html' as ui %}
+{% set studio = url_for('builder.page_designer', slug=project.slug, filename=filename, section='widgets') %}
+{% set c = current or {} %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="text-muted small">Display widgets live in the page's top-level <code>widgets:</code> map. Views compose them with <code>widgets: [name, ...]</code> or inline maps such as <code>{widget: name, col: 6, params: {...}}</code>; a view can also use a single <code>widget: name</code>. Compose them in <a href="{{ url_for('builder.page_edit', slug=project.slug, filename=filename) }}">Raw YAML</a>.</div>
+  <a class="btn btn-primary text-nowrap" href="{{ studio }}&new=1"><i class="fas fa-plus me-1"></i>New widget</a>
+</div>
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Key</th><th>Type</th><th>Title</th><th>Query / value</th><th>Col</th><th>Permission</th><th></th></tr></thead>
+      <tbody>
+      {% for key, widget in widgets.items() %}
+      <tr>
+        <td><code>{{ key }}</code></td>
+        <td><span class="badge text-bg-primary">{{ widget.get('type', '—') }}</span></td>
+        <td>{{ widget.get('title', '') }}{% if widget.get('subtitle') %}<div class="small text-muted">{{ widget.get('subtitle') }}</div>{% endif %}</td>
+        <td class="small">{% if widget.get('query') %}<code>{{ widget.get('query') }}</code>{% endif %}{% if widget.get('value') is not none and widget.get('value') != '' %} · <span class="text-muted">value</span> <code>{{ widget.get('value') }}</code>{% endif %}{% if widget.get('key') and widget.get('type') == 'custom' %} · <code>{{ widget.get('key') }}</code>{% endif %}{% if not widget.get('query') and (widget.get('value') is none or widget.get('value') == '') and not (widget.get('key') and widget.get('type') == 'custom') %}—{% endif %}</td>
+        <td><span class="badge text-bg-light border">{{ widget.get('col', 4) }}</span></td>
+        <td>{% if widget.get('permission') %}<span class="badge text-bg-warning-subtle text-warning-emphasis">{{ widget.permission }}</span>{% else %}—{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&edit={{ key|urlencode }}">Edit</a>
+          {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='widget'), {'key': key}) }}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="7" class="text-muted p-3">No widgets yet. Add a metric, list, chart, detail or quick-actions widget and reference it from a dashboard/widget view.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if edit_key or request.args.get('new') %}
+<div class="card">
+  <div class="card-header fw-semibold">{{ 'Edit widget' if edit_key else 'New widget' }}</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='widget') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="original" value="{{ edit_key }}">
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label">Key</label>
+          <input class="form-control font-monospace" name="key" value="{{ edit_key }}" required placeholder="kpi_items">
+          <div class="form-text">Name used by views: <code>widgets: [kpi_items]</code>.</div>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Type</label>
+          <select class="form-select" name="type">{% for item in widget_types %}<option value="{{ item }}" {{ 'selected' if (c.get('type') or 'metric') == item }}>{{ item }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Title</label>
+          <input class="form-control" name="title" value="{{ c.get('title', '') }}" placeholder="Active items">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Subtitle</label>
+          <input class="form-control" name="subtitle" value="{{ c.get('subtitle', '') }}" placeholder="Items in catalogue">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Query</label>
+          <input class="form-control font-monospace" name="query" list="widget-query-list" value="{{ c.get('query', '') }}" placeholder="warehouse.dashboard">
+          <datalist id="widget-query-list">{% for key in query_names %}<option value="{{ key }}"></option>{% endfor %}</datalist>
+          <div class="form-text">Pick a page or global query, or type a query name.</div>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Icon</label>
+          <input class="form-control" name="icon" value="{{ c.get('icon', '') }}" placeholder="fas fa-box">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Permission</label>
+          <input class="form-control" name="permission" value="{{ c.get('permission', '') }}" placeholder="view_dashboard">
+        </div>
+        <div class="col-md-1">
+          <label class="form-label">Col</label>
+          <input class="form-control" type="number" min="1" max="12" name="col" value="{{ c.get('col', 4) }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Description</label>
+          <input class="form-control" name="description" value="{{ c.get('description', '') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Link page</label>
+          <input class="form-control font-monospace" name="link" list="widget-page-list" value="{{ (c.get('link', {}).get('page', '') if c.get('link') is mapping else c.get('link', '')) if c else '' }}" placeholder="warehouse.items">
+          <datalist id="widget-page-list">{% for key in page_names or [] %}<option value="{{ key }}"></option>{% endfor %}</datalist>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Link URL</label>
+          <input class="form-control font-monospace" name="url" value="{{ c.get('url', '') }}" placeholder="/q/warehouse.items">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Custom widget key</label>
+          <input class="form-control font-monospace" name="custom_key" value="{{ c.get('key', '') if c.get('type') == 'custom' else '' }}" placeholder="published QrokflowWidget key (type = custom)">
+          <div class="form-text">Only used when type is <code>custom</code>.</div>
+        </div>
+      </div>
+
+      <h6 class="mt-4">Metric / display options</h6>
+      <div class="form-text mb-1">Used by <code>metric</code> (and optionally other types): summary value key, expression, format, colour variant or empty text. List columns, quick actions, detail fields and chart axes are edited in the YAML boxes below.</div>
+      <div class="row g-2">
+        <div class="col-md-2"><label class="form-label">Value key</label><input class="form-control font-monospace" name="value" value="{{ c.get('value', '') if c.get('value') is not none else '' }}" placeholder="items"></div>
+        <div class="col-md-3"><label class="form-label">Expr</label><input class="form-control font-monospace" name="expr" value="{{ c.get('expr', '') }}" placeholder="record.total"></div>
+        <div class="col-md-2"><label class="form-label">Format</label><input class="form-control" name="format" list="widget-format-list" value="{{ c.get('format', '') }}" placeholder="number"><datalist id="widget-format-list"><option value="number"></option><option value="money"></option><option value="date"></option><option value="datetime"></option><option value="title"></option><option value="bool"></option></datalist></div>
+        <div class="col-md-2"><label class="form-label">Variant</label><select class="form-select" name="variant"><option value="">default</option>{% for item in ['primary', 'success', 'info', 'warning', 'danger', 'secondary'] %}<option value="{{ item }}" {{ 'selected' if c.get('variant') == item }}>{{ item }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">Empty text</label><input class="form-control" name="empty" value="{{ c.get('empty', '') }}" placeholder="No data yet."></div>
+      </div>
+
+      <div class="alert alert-light border small mt-3 mb-1">
+        <span class="fw-semibold">View wiring:</span> in a view use <code>widgets: [kpi_items, recent_items]</code> or inline maps <code>widgets: [{widget: kpi_items, col: 3}, {widget: recent_items, col: 9, params: {warehouse_id: '$warehouse_id'}}]</code>; a widget view can also use a single <code>widget: kpi_items</code>. The view's <code>type</code> is usually <code>dashboard</code>. Edit views under
+        <a href="{{ url_for('builder.page_designer', slug=project.slug, filename=filename, section='views') }}">Views</a> or <a href="{{ url_for('builder.page_edit', slug=project.slug, filename=filename) }}">Raw YAML</a>.
+      </div>
+
+      {{ ui.yaml_mode(current_yaml, 16) }}
+      {{ ui.extra_yaml('Additional widget keys (columns, actions, fields, limit, x/y, params ...)') }}
+      {{ ui.save_cancel(studio) }}
+    </form>
+  </div>
+</div>
+{% endif %}

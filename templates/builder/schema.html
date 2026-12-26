@@ -1,0 +1,34 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div><span class="text-muted">{{ tables|length }} packs · {{ tables.values()|map('length')|sum }} tables</span></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url_for('builder.manifest', slug=project.slug) }}"><i class="fas fa-file-code me-1"></i>Manifest</a>
+    <a class="btn btn-primary" href="{{ url_for('builder.table_edit', slug=project.slug, pack='app') }}"><i class="fas fa-plus me-1"></i>New table</a>
+  </div>
+</div>
+{% for pack, items in tables.items() %}
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between"><span class="fw-semibold text-capitalize">{{ pack }} pack</span><span class="small text-muted">{{ items|length }} tables</span></div>
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>Table</th><th>Columns</th><th>PK</th><th>FK</th><th></th></tr></thead>
+    <tbody>
+    {% for name, spec in items.items() %}
+      <tr>
+        <td><a class="fw-semibold text-decoration-none" href="{{ url_for('builder.table_edit', slug=project.slug, pack=pack, table=name) }}">{{ name }}</a></td>
+        <td class="small">{{ (spec.get('columns') or {})|length }}</td>
+        <td class="small">{{ (spec.get('columns') or {}).items()|selectattr('1.primary_key')|map(attribute='0')|join(', ') }}</td>
+        <td class="small">{{ (spec.get('foreign_keys') or [])|length }}</td>
+        <td class="text-end">
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.data_table', slug=project.slug, table=name) }}">Data</a>
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.table_edit', slug=project.slug, pack=pack, table=name) }}">Edit</a>
+          <form method="post" action="{{ url_for('builder.table_delete', slug=project.slug, pack=pack, table=name) }}" class="d-inline" onsubmit="return confirm('Delete table {{ name }}?')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="5" class="text-muted p-3">No tables in this pack.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endfor %}
+{% endblock %}

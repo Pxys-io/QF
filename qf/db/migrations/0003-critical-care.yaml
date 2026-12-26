@@ -1,0 +1,7 @@
+# Critical care unit boards and observations.
+id: 0003-critical-care
+description: Critical care units, episodes and observations
+operations:
+  - {type: create_table, table: care_units}
+  - {type: create_table, table: care_episodes}
+  - {type: create_table, table: care_observations}

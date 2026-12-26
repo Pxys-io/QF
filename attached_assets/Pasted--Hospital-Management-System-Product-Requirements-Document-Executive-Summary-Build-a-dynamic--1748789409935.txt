@@ -1,0 +1,846 @@
+# Hospital Management System - Product Requirements Document
+
+## Executive Summary
+
+Build a dynamic, enterprise-grade Hospital Management System using Flask and PostgreSQL that mimics SAP's modular approach. The system must be highly configurable, allowing administrators to create custom tables, define relationships, and extend functionality without code changes.
+
+## Technical Stack Requirements
+
+### Backend Framework
+- **Flask 3.0+** with Blueprint architecture
+- **SQLAlchemy 2.0+** with Alembic for migrations
+- **PostgreSQL 15+** as primary database
+- **Redis** for caching and session management
+- **Celery** for background tasks
+
+### Additional Libraries
+```python
+# Core Flask Extensions
+flask-sqlalchemy>=3.0
+flask-migrate>=4.0
+flask-jwt-extended>=4.5
+flask-cors>=4.0
+flask-restful>=0.3.10
+
+# Database & ORM
+psycopg2-binary>=2.9
+sqlalchemy>=2.0
+alembic>=1.12
+
+# Authentication & Security
+bcrypt>=4.0
+pyjwt>=2.8
+flask-limiter>=3.5
+
+# API & Serialization
+marshmallow>=3.20
+marshmallow-sqlalchemy>=0.29
+apispec>=6.3
+
+# Background Tasks
+celery>=5.3
+redis>=5.0
+
+# File Handling
+pillow>=10.0
+python-magic>=0.4
+
+# Validation & Utils
+validators>=0.22
+python-decouple>=3.8
+```
+
+## Core Architecture Requirements
+
+### 1. Dynamic Table Management System
+
+#### Meta-Model Architecture
+Create a meta-model system that allows runtime table creation and modification:
+
+```python
+# Core Meta Tables Required
+- meta_tables: Store table definitions
+- meta_fields: Store field definitions with types and constraints  
+- meta_relationships: Store foreign key relationships
+- meta_validations: Store custom validation rules
+- meta_permissions: Store field-level permissions
+```
+
+#### Dynamic Model Generation
+- Runtime SQLAlchemy model creation from meta-table definitions
+- Support for all PostgreSQL data types
+- Dynamic relationship mapping (1:1, 1:N, N:N)
+- Custom validation rule engine
+
+### 2. Modular System Design
+
+#### Core Modules (Must Implement)
+1. **Patient Management Module**
+2. **Clinical Operations Module** 
+3. **Staff Management Module**
+4. **Financial Management Module**
+5. **Inventory Management Module**
+6. **Administration Module**
+7. **Reporting Module**
+8. **Custom Module Framework**
+
+#### Module Structure
+Each module must follow this structure:
+```
+modules/
+├── patient_management/
+│   ├── __init__.py
+│   ├── models.py          # SQLAlchemy models
+│   ├── schemas.py         # Marshmallow schemas
+│   ├── routes.py          # Flask routes
+│   ├── services.py        # Business logic
+│   ├── permissions.py     # Module permissions
+│   └── config.py          # Module configuration
+```
+
+## Data Model Specifications
+
+### 1. Meta-Model Tables
+
+#### meta_tables
+```sql
+CREATE TABLE meta_tables (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL,
+    display_name VARCHAR(200) NOT NULL,
+    module_name VARCHAR(100) NOT NULL,
+    description TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    is_system_table BOOLEAN DEFAULT FALSE,
+    audit_enabled BOOLEAN DEFAULT TRUE,
+    soft_delete_enabled BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by INTEGER REFERENCES users(id),
+    updated_by INTEGER REFERENCES users(id)
+);
+```
+
+#### meta_fields
+```sql
+CREATE TABLE meta_fields (
+    id SERIAL PRIMARY KEY,
+    table_id INTEGER REFERENCES meta_tables(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    display_name VARCHAR(200) NOT NULL,
+    field_type VARCHAR(50) NOT NULL, -- string, integer, float, boolean, date, datetime, text, json, file
+    max_length INTEGER,
+    is_nullable BOOLEAN DEFAULT TRUE,
+    is_unique BOOLEAN DEFAULT FALSE,
+    default_value TEXT,
+    validation_rules JSONB,
+    display_order INTEGER DEFAULT 0,
+    is_searchable BOOLEAN DEFAULT TRUE,
+    is_visible_in_list BOOLEAN DEFAULT TRUE,
+    is_visible_in_form BOOLEAN DEFAULT TRUE,
+    help_text TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(table_id, name)
+);
+```
+
+#### meta_relationships
+```sql
+CREATE TABLE meta_relationships (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    source_table_id INTEGER REFERENCES meta_tables(id),
+    target_table_id INTEGER REFERENCES meta_tables(id),
+    relationship_type VARCHAR(20) NOT NULL, -- one_to_one, one_to_many, many_to_many
+    source_field VARCHAR(100),
+    target_field VARCHAR(100),
+    cascade_delete BOOLEAN DEFAULT FALSE,
+    is_required BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 2. Core System Tables
+
+#### users
+```sql
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    employee_id VARCHAR(50) UNIQUE,
+    department_id INTEGER,
+    role_id INTEGER REFERENCES roles(id),
+    is_active BOOLEAN DEFAULT TRUE,
+    last_login TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### roles
+```sql
+CREATE TABLE roles (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) UNIQUE NOT NULL,
+    description TEXT,
+    permissions JSONB,
+    is_system_role BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 3. Patient Management Tables
+
+#### patients
+```sql
+CREATE TABLE patients (
+    id SERIAL PRIMARY KEY,
+    patient_number VARCHAR(50) UNIQUE NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    date_of_birth DATE NOT NULL,
+    gender VARCHAR(10),
+    phone VARCHAR(20),
+    email VARCHAR(100),
+    address JSONB,
+    emergency_contact JSONB,
+    insurance_info JSONB,
+    medical_record_number VARCHAR(50) UNIQUE,
+    registration_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by INTEGER REFERENCES users(id)
+);
+```
+
+#### appointments
+```sql
+CREATE TABLE appointments (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    doctor_id INTEGER REFERENCES users(id),
+    department_id INTEGER,
+    appointment_date TIMESTAMP NOT NULL,
+    duration_minutes INTEGER DEFAULT 30,
+    appointment_type VARCHAR(50),
+    status VARCHAR(20) DEFAULT 'scheduled',
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by INTEGER REFERENCES users(id)
+);
+```
+
+### 4. Clinical Operations Tables
+
+#### medical_records
+```sql
+CREATE TABLE medical_records (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    doctor_id INTEGER REFERENCES users(id),
+    visit_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    chief_complaint TEXT,
+    diagnosis JSONB,
+    treatment_plan TEXT,
+    medications JSONB,
+    vital_signs JSONB,
+    notes TEXT,
+    attachments JSONB,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### laboratory_tests
+```sql
+CREATE TABLE laboratory_tests (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    ordered_by INTEGER REFERENCES users(id),
+    test_type VARCHAR(100) NOT NULL,
+    test_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    results JSONB,
+    reference_ranges JSONB,
+    status VARCHAR(20) DEFAULT 'pending',
+    lab_technician_id INTEGER REFERENCES users(id),
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 5. Financial Management Tables
+
+#### billing
+```sql
+CREATE TABLE billing (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    invoice_number VARCHAR(50) UNIQUE NOT NULL,
+    invoice_date DATE DEFAULT CURRENT_DATE,
+    total_amount DECIMAL(12,2) NOT NULL,
+    paid_amount DECIMAL(12,2) DEFAULT 0,
+    payment_status VARCHAR(20) DEFAULT 'pending',
+    due_date DATE,
+    services JSONB,
+    insurance_claim_id INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_by INTEGER REFERENCES users(id)
+);
+```
+
+## Web Interface Requirements
+
+### 1. Dynamic Form Generation
+The system must automatically generate web forms for all tables (both system and custom):
+
+- Auto-generated CRUD forms based on meta-field definitions
+- Field validation based on meta-field rules
+- Conditional field display logic
+- File upload handling for attachment fields
+- Date/time pickers for temporal fields
+- Dropdown/select widgets for foreign key relationships
+
+### 2. Authentication & Authorization
+- Session-based authentication for web interface
+- Role-based access control (RBAC)
+- Field-level permissions enforcement
+- Multi-factor authentication support
+- Password complexity requirements
+
+### 3. User Interface Components
+- Responsive Bootstrap-based interface
+- Data tables with sorting, filtering, pagination
+- Modal dialogs for create/edit operations
+- Notification system for alerts and confirmations
+- Dashboard widgets for key metrics
+- Search functionality across all tables
+
+## Advanced Features Requirements
+
+### 1. Audit Trail System
+- Track all data changes (who, what, when)
+- Soft delete capability
+- Version history for records
+
+### 2. File Management
+- Secure file upload/download
+- Multiple file types support
+- File versioning
+- Integration with cloud storage (S3, etc.)
+
+### 3. Workflow Engine
+- Configurable approval workflows
+- Email notifications
+- Status tracking
+- Escalation rules
+
+### 4. Reporting System
+- Dynamic report builder
+- Export to PDF, Excel, CSV
+- Scheduled reports
+- Dashboard widgets
+
+### 5. Integration Framework
+- REST API webhooks
+- HL7 FHIR compliance
+- Third-party system integrations
+- Import/Export utilities
+
+## Configuration Requirements
+
+### 1. Environment Configuration
+```python
+# Required environment variables
+DATABASE_URL=postgresql://user:pass@localhost/hospital_db
+REDIS_URL=redis://localhost:6379/0
+SECRET_KEY=your-secret-key
+JWT_SECRET_KEY=your-jwt-secret
+UPLOAD_FOLDER=/path/to/uploads
+MAX_UPLOAD_SIZE=16777216  # 16MB
+```
+
+### 2. Module Configuration
+Each module must have a config.py file defining:
+- Default tables and fields
+- Required relationships
+- Permissions
+- Validation rules
+- Default workflows
+
+### 3. Customization Interface
+- Web-based table designer
+- Drag-and-drop form builder
+- Visual relationship mapper
+- Permission matrix editor
+
+## Database Performance Requirements
+
+### 1. Indexing Strategy
+- Automatic index creation for foreign keys
+- Search field indexing
+- Composite indexes for common queries
+- Partial indexes for filtered data
+
+### 2. Query Optimization
+- Query result caching
+- Database connection pooling
+- Lazy loading for relationships
+- Bulk operations support
+
+### 3. Backup & Recovery
+- Automated daily backups
+- Point-in-time recovery
+- Database replication support
+- Migration rollback capability
+
+## Security Requirements
+
+### 1. Data Protection
+- Encryption at rest and in transit
+- PII data masking
+- HIPAA compliance features
+- Data retention policies
+
+### 2. Access Control
+- Multi-factor authentication
+- Session management
+- IP whitelisting
+- Failed login attempt tracking
+
+### 3. Audit & Compliance
+- Comprehensive audit logs
+- Compliance reporting
+- Data export for audits
+- Regulatory compliance checks
+
+## Additional Core System Tables (Essential Healthcare Tables)
+
+### 6. Medical Orders Management
+
+#### medical_orders
+```sql
+CREATE TABLE medical_orders (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    doctor_id INTEGER REFERENCES users(id),
+    order_type VARCHAR(50) NOT NULL, -- medication, lab_test, imaging, procedure, diet, nursing
+    order_category VARCHAR(50),
+    order_description TEXT NOT NULL,
+    priority VARCHAR(20) DEFAULT 'routine', -- stat, urgent, routine, scheduled
+    status VARCHAR(20) DEFAULT 'active', -- active, completed, cancelled, discontinued, on_hold
+    start_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    end_date TIMESTAMP,
+    frequency VARCHAR(50), -- for medications: BID, TID, QID, PRN, etc.
+    dosage VARCHAR(100),
+    route VARCHAR(50), -- oral, IV, IM, topical, etc.
+    instructions TEXT,
+    special_instructions TEXT,
+    ordered_by INTEGER REFERENCES users(id),
+    verified_by INTEGER REFERENCES users(id),
+    executed_by INTEGER REFERENCES users(id),
+    execution_time TIMESTAMP,
+    discontinue_reason TEXT,
+    discontinued_by INTEGER REFERENCES users(id),
+    discontinued_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### order_executions
+```sql
+CREATE TABLE order_executions (
+    id SERIAL PRIMARY KEY,
+    medical_order_id INTEGER REFERENCES medical_orders(id),
+    executed_by INTEGER REFERENCES users(id),
+    execution_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(20) DEFAULT 'completed', -- completed, partial, missed, refused
+    notes TEXT,
+    vital_signs_before JSONB,
+    vital_signs_after JSONB,
+    patient_response TEXT,
+    side_effects TEXT,
+    next_due_time TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 7. Medication & Drug Management
+
+#### drugs
+```sql
+CREATE TABLE drugs (
+    id SERIAL PRIMARY KEY,
+    drug_code VARCHAR(50) UNIQUE NOT NULL, -- NDC or internal code
+    generic_name VARCHAR(200) NOT NULL,
+    brand_name VARCHAR(200),
+    drug_class VARCHAR(100),
+    therapeutic_class VARCHAR(100),
+    controlled_substance_schedule VARCHAR(10), -- I, II, III, IV, V
+    dosage_forms JSONB, -- tablet, capsule, injection, liquid, etc.
+    strengths JSONB, -- available strengths
+    routes JSONB, -- oral, IV, IM, topical, etc.
+    contraindications TEXT,
+    warnings TEXT,
+    side_effects TEXT,
+    drug_interactions JSONB,
+    storage_requirements TEXT,
+    manufacturer VARCHAR(200),
+    ndc_number VARCHAR(20),
+    is_active BOOLEAN DEFAULT TRUE,
+    requires_prescription BOOLEAN DEFAULT TRUE,
+    black_box_warning BOOLEAN DEFAULT FALSE,
+    pregnancy_category VARCHAR(5),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### medication_administrations
+```sql
+CREATE TABLE medication_administrations (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    medical_order_id INTEGER REFERENCES medical_orders(id),
+    drug_id INTEGER REFERENCES drugs(id),
+    administered_by INTEGER REFERENCES users(id),
+    administration_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dose_given VARCHAR(100),
+    route_used VARCHAR(50),
+    site_of_administration VARCHAR(100),
+    lot_number VARCHAR(50),
+    expiration_date DATE,
+    status VARCHAR(20) DEFAULT 'administered', -- administered, held, refused, omitted
+    reason_held TEXT,
+    patient_response TEXT,
+    adverse_reactions TEXT,
+    vital_signs_before JSONB,
+    vital_signs_after JSONB,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 8. Patient Medical Updates & Progress Notes
+
+#### patient_medical_updates
+```sql
+CREATE TABLE patient_medical_updates (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    update_type VARCHAR(50) NOT NULL, -- progress_note, discharge_summary, consultation, nursing_note, physician_note
+    author_id INTEGER REFERENCES users(id),
+    author_type VARCHAR(50), -- doctor, nurse, therapist, pharmacist, social_worker
+    update_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    shift VARCHAR(20), -- day, evening, night
+    assessment TEXT,
+    plan TEXT,
+    interventions TEXT,
+    patient_response TEXT,
+    goals TEXT,
+    modifications TEXT,
+    discharge_planning TEXT,
+    family_education TEXT,
+    priority_level VARCHAR(20) DEFAULT 'routine',
+    is_critical BOOLEAN DEFAULT FALSE,
+    requires_followup BOOLEAN DEFAULT FALSE,
+    followup_date DATE,
+    attachments JSONB,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### nursing_assessments
+```sql
+CREATE table nursing_assessments (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    nurse_id INTEGER REFERENCES users(id),
+    assessment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    shift VARCHAR(20),
+    vital_signs JSONB, -- temperature, bp, pulse, respiration, o2_sat, pain_level
+    neurological JSONB, -- consciousness, orientation, pupils, motor_function
+    cardiovascular JSONB, -- heart_rate, rhythm, peripheral_pulses, edema
+    respiratory JSONB, -- breath_sounds, oxygen_therapy, cough, sputum
+    gastrointestinal JSONB, -- bowel_sounds, nausea, vomiting, appetite, elimination
+    genitourinary JSONB, -- urination, catheter, output_measurement
+    musculoskeletal JSONB, -- mobility, strength, range_of_motion, fall_risk
+    integumentary JSONB, -- skin_condition, wounds, pressure_ulcers, rashes
+    psychosocial JSONB, -- mood, behavior, anxiety, family_support
+    pain_assessment JSONB, -- location, intensity, quality, alleviating_factors
+    fall_risk_score INTEGER,
+    pressure_ulcer_risk_score INTEGER,
+    patient_education_provided TEXT,
+    discharge_planning_notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 9. Vital Signs & Monitoring
+
+#### vital_signs
+```sql
+CREATE TABLE vital_signs (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    recorded_by INTEGER REFERENCES users(id),
+    recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    temperature DECIMAL(4,2), -- Celsius
+    temperature_method VARCHAR(20), -- oral, rectal, axillary, tympanic, temporal
+    systolic_bp INTEGER,
+    diastolic_bp INTEGER,
+    bp_method VARCHAR(20), -- manual, automatic
+    bp_position VARCHAR(20), -- sitting, lying, standing
+    heart_rate INTEGER,
+    heart_rhythm VARCHAR(20), -- regular, irregular
+    respiratory_rate INTEGER,
+    oxygen_saturation INTEGER,
+    oxygen_therapy VARCHAR(50), -- room_air, nasal_cannula, mask, ventilator
+    oxygen_flow_rate DECIMAL(4,2),
+    pain_level INTEGER, -- 1-10 scale
+    pain_location VARCHAR(100),
+    weight DECIMAL(6,2), -- kg
+    height DECIMAL(5,2), -- cm
+    bmi DECIMAL(4,2),
+    blood_glucose INTEGER,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 10. Diagnostic Imaging & Results
+
+#### imaging_orders
+```sql
+CREATE TABLE imaging_orders (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    ordered_by INTEGER REFERENCES users(id),
+    order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    imaging_type VARCHAR(50) NOT NULL, -- xray, ct, mri, ultrasound, mammogram, nuclear
+    body_part VARCHAR(100),
+    with_contrast BOOLEAN DEFAULT FALSE,
+    clinical_indication TEXT,
+    priority VARCHAR(20) DEFAULT 'routine',
+    status VARCHAR(20) DEFAULT 'ordered', -- ordered, scheduled, in_progress, completed, cancelled
+    scheduled_date TIMESTAMP,
+    technologist_id INTEGER REFERENCES users(id),
+    radiologist_id INTEGER REFERENCES users(id),
+    report TEXT,
+    findings TEXT,
+    impression TEXT,
+    recommendations TEXT,
+    images_path TEXT,
+    report_date TIMESTAMP,
+    critical_result BOOLEAN DEFAULT FALSE,
+    critical_notified_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 11. Surgical Procedures & Operations
+
+#### surgical_procedures
+```sql
+CREATE TABLE surgical_procedures (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    procedure_code VARCHAR(20), -- CPT or ICD-10-PCS code
+    procedure_name VARCHAR(200) NOT NULL,
+    scheduled_date TIMESTAMP,
+    actual_start_time TIMESTAMP,
+    actual_end_time TIMESTAMP,
+    operating_room VARCHAR(20),
+    primary_surgeon_id INTEGER REFERENCES users(id),
+    assistant_surgeon_id INTEGER REFERENCES users(id),
+    anesthesiologist_id INTEGER REFERENCES users(id),
+    scrub_nurse_id INTEGER REFERENCES users(id),
+    circulating_nurse_id INTEGER REFERENCES users(id),
+    anesthesia_type VARCHAR(50),
+    procedure_status VARCHAR(20) DEFAULT 'scheduled', -- scheduled, in_progress, completed, cancelled
+    pre_op_diagnosis TEXT,
+    post_op_diagnosis TEXT,
+    procedure_description TEXT,
+    complications TEXT,
+    estimated_blood_loss INTEGER, -- ml
+    specimens_sent TEXT,
+    implants_used JSONB,
+    post_op_instructions TEXT,
+    recovery_notes TEXT,
+    discharge_from_recovery TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 12. Emergency & Triage
+
+#### emergency_visits
+```sql
+CREATE TABLE emergency_visits (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    arrival_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    arrival_method VARCHAR(50), -- walk_in, ambulance, helicopter, police, other
+    chief_complaint TEXT NOT NULL,
+    triage_level INTEGER, -- 1-5 (1=critical, 5=non-urgent)
+    triage_nurse_id INTEGER REFERENCES users(id),
+    triage_time TIMESTAMP,
+    assigned_doctor_id INTEGER REFERENCES users(id),
+    bed_assignment VARCHAR(20),
+    initial_vital_signs JSONB,
+    allergies TEXT,
+    current_medications TEXT,
+    medical_history_summary TEXT,
+    presenting_symptoms TEXT,
+    pain_assessment JSONB,
+    disposition VARCHAR(50), -- discharge, admit, transfer, ama, expired
+    discharge_time TIMESTAMP,
+    discharge_instructions TEXT,
+    follow_up_required BOOLEAN DEFAULT FALSE,
+    follow_up_instructions TEXT,
+    total_ed_time_minutes INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 13. Bed Management & Patient Location
+
+#### beds
+```sql
+CREATE TABLE beds (
+    id SERIAL PRIMARY KEY,
+    bed_number VARCHAR(20) UNIQUE NOT NULL,
+    room_number VARCHAR(20) NOT NULL,
+    ward_id INTEGER REFERENCES wards(id),
+    bed_type VARCHAR(50), -- standard, icu, isolation, maternity, pediatric
+    bed_status VARCHAR(20) DEFAULT 'available', -- occupied, available, maintenance, cleaning, blocked
+    patient_id INTEGER REFERENCES patients(id),
+    admission_date TIMESTAMP,
+    expected_discharge_date DATE,
+    isolation_type VARCHAR(50), -- contact, droplet, airborne, protective
+    equipment_attached JSONB,
+    last_cleaned TIMESTAMP,
+    maintenance_notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### wards
+```sql
+CREATE TABLE wards (
+    id SERIAL PRIMARY KEY,
+    ward_name VARCHAR(100) NOT NULL,
+    ward_code VARCHAR(20) UNIQUE NOT NULL,
+    department_id INTEGER,
+    floor_number INTEGER,
+    wing VARCHAR(50),
+    ward_type VARCHAR(50), -- medical, surgical, icu, emergency, maternity, pediatric
+    total_beds INTEGER,
+    available_beds INTEGER DEFAULT 0,
+    head_nurse_id INTEGER REFERENCES users(id),
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 14. Allergies & Medical Alerts
+
+#### patient_allergies
+```sql
+CREATE TABLE patient_allergies (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    allergen VARCHAR(200) NOT NULL,
+    allergen_type VARCHAR(50), -- drug, food, environmental, latex
+    reaction VARCHAR(200),
+    severity VARCHAR(20), -- mild, moderate, severe, life_threatening
+    onset_date DATE,
+    verified_by INTEGER REFERENCES users(id),
+    verification_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    notes TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### medical_alerts
+```sql
+CREATE TABLE medical_alerts (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    alert_type VARCHAR(50) NOT NULL, -- allergy, infection_control, fall_risk, suicide_risk, dnr, isolation
+    alert_description TEXT NOT NULL,
+    severity_level VARCHAR(20), -- low, medium, high, critical
+    start_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    end_date TIMESTAMP,
+    created_by INTEGER REFERENCES users(id),
+    acknowledged_by JSONB, -- array of user IDs who acknowledged
+    requires_acknowledgment BOOLEAN DEFAULT FALSE,
+    auto_expire BOOLEAN DEFAULT FALSE,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+## Deployment Requirements
+
+### 1. Containerization
+- Docker containerization
+- Docker Compose for development
+- Kubernetes deployment configs
+- Health check endpoints
+
+### 2. Environment Setup
+- Development environment setup
+- Staging environment config
+- Production deployment guide
+- Environment variable management
+
+## Documentation Requirements
+
+### 1. Technical Documentation
+- API documentation (OpenAPI/Swagger)
+- Database schema documentation
+- Architecture diagrams
+- Deployment guides
+
+### 2. User Documentation
+- Administrator guide
+- End-user manual
+- Customization tutorial
+- Best practices guide
+
+## Success Criteria
+
+1. **Flexibility**: System allows creation of 50+ custom tables with complex relationships
+2. **Performance**: Handles 10,000+ concurrent users with <2s response time
+3. **Scalability**: Horizontally scalable architecture
+4. **Maintainability**: Modular design allows independent module updates
+5. **Usability**: Non-technical users can create custom tables and forms
+6. **Compliance**: Meets healthcare industry standards (HIPAA, HL7)
+
+## Delivery Timeline
+
+1. **Phase 1 (4 weeks)**: Core framework and meta-model system
+2. **Phase 2 (3 weeks)**: Patient and Clinical modules
+3. **Phase 3 (3 weeks)**: Financial and Staff modules
+4. **Phase 4 (2 weeks)**: Reporting and customization interface
+5. **Phase 5 (2 weeks)**: Testing, documentation, deployment
+
+## Additional Notes for AI Agent
+
+- Use proper error handling and logging throughout
+- Implement comprehensive input validation
+- Follow Flask best practices and security guidelines
+- Create seed data for testing all modules
+- Include example customizations to demonstrate flexibility
+- Optimize for both development speed and runtime performance
+- Ensure all database operations are transactional where appropriate

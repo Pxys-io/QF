@@ -1,0 +1,87 @@
+{% set data = view_data if view_data is mapping else {} %}
+{% if data.get('room_id') %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-start gap-2 flex-wrap">
+    <div>
+      <strong>{{ data.name }}</strong>
+      <div class="small text-muted">
+        {% if data.get('patient_id') %}
+        <a href="{{ url_for('pages.page', key='patient.workspace', patient_id=data.patient_id) }}"
+           class="text-decoration-none">{{ data.patient }}</a>
+        · {% endif %}
+        {% if data.get('encounter') and data.encounter != '—' %}Visit {{ data.encounter }} · {% endif %}
+        {{ data.members|length }} member{{ '' if data.members|length == 1 else 's' }}
+      </div>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary"
+       href="{{ url_for('pages.page', key=page.key, room_id=data.room_id) }}">
+      <i class="fas fa-rotate me-1"></i>Refresh
+    </a>
+  </div>
+  <div class="card-body chat-thread" id="chat-thread">
+    {% for message in data.messages %}
+      {% if message.type == 'system' %}
+      <div class="text-center small text-muted my-3">
+        <span class="badge text-bg-secondary fw-normal">{{ message.body }}</span>
+      </div>
+      {% else %}
+      <div class="d-flex {{ 'justify-content-end' if message.own else 'justify-content-start' }} mb-2">
+        <div class="chat-bubble {{ 'chat-bubble-own' if message.own else 'chat-bubble-other' }}">
+          {% if not message.own %}
+          <div class="small fw-semibold mb-1">{{ message.author }}</div>
+          {% endif %}
+          <div class="text-break">{{ message.body }}</div>
+          <div class="small text-muted text-end mt-1">
+            {{ message.when|short_datetime }}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    {% else %}
+    <p class="text-muted text-center my-4">No messages yet. Write the first one below.</p>
+    {% endfor %}
+  </div>
+  {% if data.get('can_post') and view.get('action') %}
+  <div class="card-footer">
+    <form method="post"
+          action="{{ url_for('pages.action', key=page.key, action_key=view.get('action')) }}"
+          class="d-flex align-items-end gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="room_id" value="{{ data.room_id }}">
+      <textarea class="form-control" name="body" rows="1" required
+                maxlength="2000" placeholder="Type your message…"
+                aria-label="Message"></textarea>
+      <button class="btn btn-primary" type="submit">
+        <i class="fas fa-paper-plane me-1"></i>Send
+      </button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+<script>
+(function () {
+  var thread = document.getElementById('chat-thread');
+  if (thread) { thread.scrollTop = thread.scrollHeight; }
+})();
+</script>
+{% else %}
+<div class="card">
+  <div class="card-body text-center py-5">
+    <i class="fas fa-comments fs-1 text-muted d-block mb-3"></i>
+    <p class="mb-3">{{ view.get('empty', 'No conversation exists for this patient yet.') }}</p>
+    {% if view.get('start_action') and params.get('patient_id') %}
+    <form method="post"
+          action="{{ url_for('pages.action', key=page.key, action_key=view.get('start_action')) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="patient_id" value="{{ params.get('patient_id') }}">
+      {% if params.get('encounter_id') %}
+      <input type="hidden" name="encounter_id" value="{{ params.get('encounter_id') }}">
+      {% endif %}
+      <button class="btn btn-primary" type="submit">
+        <i class="fas fa-comment-medical me-1"></i>Start chat
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
