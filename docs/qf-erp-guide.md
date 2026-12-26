@@ -358,3 +358,35 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Installable packs (modules)
+
+A pack is a versioned, installable QF module described by `pack.yaml` (or
+`qf/pack.yaml`):
+
+```yaml
+name: warehouse_erp
+version: 1.0.0
+description: Warehouse ERP reference project
+qf_version: ">=1.0.0"
+dependencies:
+  - name: core_platform
+    version: ">=1.0.0"
+connectors: [core_platform]
+```
+
+CLI:
+
+```bash
+python manage.py pack-validate packs/warehouse_erp
+python manage.py pack-install packs/warehouse_erp --target /path/to/project
+python manage.py pack-list --root /path/to/project
+python manage.py pack-lock --root /path/to/project
+python manage.py pack-export packs/warehouse_erp --output warehouse_erp.zip
+python manage.py pack-import warehouse_erp.zip
+python manage.py pack-uninstall warehouse_erp --target /path/to/project
+```
+
+Lockfile: `qf/packs.lock.yaml` records exact versions and checksums for
+reproducible installs. Dependency conflicts and incompatible QF versions fail
+without partial mutation.

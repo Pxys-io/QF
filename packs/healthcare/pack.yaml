@@ -1,0 +1,33 @@
+name: healthcare
+version: 1.0.0
+description: Healthcare vertical pack (patients, clinical, pharmacy, billing, RCM).
+qf_version: ">=1.0.0"
+dependencies:
+  - name: core_platform
+    version: ">=1.0.0"
+author: QF
+license: MIT
+services:
+  - billing
+  - chat
+  - codes
+  - dictionaries
+  - encounters
+  - merge
+  - pharmacy
+  - queue
+  - rcm
+  - scheduling
+permissions:
+  - healthcare
+connectors:
+  - healthcare
+tables: []
+relations: []
+pages: []
+queries: []
+commands: []
+seeds:
+  - rcm
+migrations: []
+assets: []

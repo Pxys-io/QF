@@ -16,6 +16,7 @@ Usage:
 import argparse
 import os
 import sys
+from pathlib import Path
 
 from hms import create_app
 from hms.extensions import db
@@ -458,16 +459,96 @@ def schema_migration_status():
         return 1
 
 
+def cmd_pack_list(args):
+    from hms.services.qf_packs import list_installed, discover_packs
+    root = getattr(args, 'root', None) or '.'
+    installed = list_installed(root)
+    if not installed:
+        # discover available
+        installed = list(discover_packs(Path(root) / 'packs').values()) if (Path(root)/'packs').is_dir() else []
+    for m in sorted(installed, key=lambda x: x.name):
+        print(f"{m.name}@{m.version}")
+    return 0
+
+
+def cmd_pack_install(args):
+    from hms.services.qf_packs import install_pack
+    source = args.source
+    target = getattr(args, 'target', None)
+    result = install_pack(source, target=target, qf_version=getattr(args, 'qf_version', None))
+    print(f"installed {result.name}@{result.version}")
+    return 0
+
+
+def cmd_pack_uninstall(args):
+    from hms.services.qf_packs import uninstall_pack
+    uninstall_pack(args.name, target=getattr(args, 'target', None), force=getattr(args, 'force', False))
+    print(f"uninstalled {args.name}")
+    return 0
+
+
+def cmd_pack_validate(args):
+    from hms.services.qf_packs import validate_pack
+    errors = validate_pack(args.source, qf_version=getattr(args, 'qf_version', None))
+    if errors:
+        for e in errors:
+            print(f"ERROR: {e}")
+        return 1
+    print("OK")
+    return 0
+
+
+def cmd_pack_lock(args):
+    from hms.services.qf_packs import list_installed, write_lockfile, lockfile_path_for
+    root = getattr(args, 'root', None) or '.'
+    packs = list_installed(root)
+    lf = lockfile_path_for(root)
+    write_lockfile(lf, packs)
+    print(f"locked {len(packs)} packs -> {lf}")
+    return 0
+
+
+def cmd_pack_export(args):
+    from hms.services.qf_packs import export_pack
+    data = export_pack(args.source, output=args.output)
+    if args.output:
+        print(f"exported {args.source} -> {args.output}")
+    else:
+        import sys as _sys
+        _sys.stdout.buffer.write(data)
+    return 0
+
+
+def cmd_pack_import(args):
+    from hms.services.qf_packs import import_pack
+    from pathlib import Path
+    data = Path(args.archive).read_bytes()
+    target = import_pack(data, target=getattr(args, 'target', None), name=getattr(args, 'name', None))
+    print(f"imported -> {target}")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'create-admin', 'shell',
+        'pack-list', 'pack-install', 'pack-uninstall', 'pack-validate',
+        'pack-lock', 'pack-export', 'pack-import', 'pack',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
+    parser.add_argument('--source', help='pack source path/url')
+    parser.add_argument('--name', help='pack name')
+    parser.add_argument('--target', help='install target root')
+    parser.add_argument('--root', help='root directory')
+    parser.add_argument('--output', help='output file')
+    parser.add_argument('--archive', help='archive file')
+    parser.add_argument('--force', action='store_true', help='force')
+    parser.add_argument('--qf-version', dest='qf_version', help='QF version')
+    parser.add_argument('extra', nargs='*', help='extra args')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -497,6 +578,52 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command == 'pack-list':
+        return cmd_pack_list(args)
+    elif args.command == 'pack-install':
+        args.source = args.source or (args.extra[0] if args.extra else None)
+        return cmd_pack_install(args)
+    elif args.command == 'pack-uninstall':
+        args.name = args.name or (args.extra[0] if args.extra else None)
+        return cmd_pack_uninstall(args)
+    elif args.command == 'pack-validate':
+        args.source = args.source or (args.extra[0] if args.extra else None)
+        return cmd_pack_validate(args)
+    elif args.command == 'pack-lock':
+        return cmd_pack_lock(args)
+    elif args.command == 'pack-export':
+        args.source = args.source or (args.extra[0] if len(args.extra)>0 else None)
+        args.output = args.output or (args.extra[1] if len(args.extra)>1 else None)
+        return cmd_pack_export(args)
+    elif args.command == 'pack-import':
+        args.archive = args.archive or (args.extra[0] if args.extra else None)
+        return cmd_pack_import(args)
+    elif args.command == 'pack':
+        # subcommand style: manage.py pack install <source>
+        sub = args.extra[0] if args.extra else None
+        rest = args.extra[1:]
+        if sub == 'install':
+            args.source = rest[0] if rest else args.source
+            return cmd_pack_install(args)
+        if sub == 'uninstall':
+            args.name = rest[0] if rest else args.name
+            return cmd_pack_uninstall(args)
+        if sub == 'validate':
+            args.source = rest[0] if rest else args.source
+            return cmd_pack_validate(args)
+        if sub == 'list':
+            return cmd_pack_list(args)
+        if sub == 'lock':
+            return cmd_pack_lock(args)
+        if sub == 'export':
+            args.source = rest[0] if len(rest)>0 else args.source
+            args.output = rest[1] if len(rest)>1 else args.output
+            return cmd_pack_export(args)
+        if sub == 'import':
+            args.archive = rest[0] if rest else args.archive
+            return cmd_pack_import(args)
+        print('unknown pack subcommand')
+        return 1
     return 0
 
 

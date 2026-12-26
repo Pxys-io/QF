@@ -1,0 +1,24 @@
+name: core_platform
+version: 1.0.0
+description: Generic ERP/admin platform pack (models, catalogs, settings, widgets).
+qf_version: ">=1.0.0"
+dependencies: []
+author: QF
+license: MIT
+services:
+  - catalogs
+  - dynamic
+  - operations
+  - workflow
+permissions:
+  - core_platform
+connectors:
+  - core_platform
+tables: []
+relations: []
+pages: []
+queries: []
+commands: []
+seeds: []
+migrations: []
+assets: []
