@@ -12,6 +12,7 @@ tables:
   dialysis_machines:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", index: true}
       name: {type: "string(60)", nullable: false, unique: true}
       location: {type: "string(100)"}
       status: {type: "string(30)", default: "available"}
@@ -29,6 +30,7 @@ tables:
   dialysis_sessions:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", index: true}
       patient_id: {type: "integer", nullable: false}
       machine_id: {type: "integer"}
       encounter_id: {type: "integer"}

@@ -52,4 +52,12 @@ def run_command(name: str, context: dict, payload: dict) -> dict:
     func = COMMANDS.get(name)
     if func is None:
         raise CapabilityError(f'Qrokflow capability {name!r} is not registered.')
+    context = dict(context or {})
+    if 'tenant_id' not in context or context.get('tenant') is None:
+        try:
+            from hms.services.qf_tenancy import tenant_context_dict
+            context.update({k: v for k, v in tenant_context_dict().items()
+                            if context.get(k) is None})
+        except Exception:
+            pass
     return func(context, payload) or {}

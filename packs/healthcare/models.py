@@ -440,7 +440,7 @@ class Patient(db.Model):
     __tablename__ = 'patients'
     
     id = Column(Integer, primary_key=True)
-    patient_number = Column(String(50), unique=True, nullable=False)
+    patient_number = Column(String(50), nullable=False)
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
     date_of_birth = Column(Date, nullable=False)

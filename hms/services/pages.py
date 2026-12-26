@@ -55,6 +55,42 @@ class PageError(Exception):
     """A Qrokflow page definition or lookup is invalid."""
 
 
+def qf_runtime_context(actor=None, extra=None):
+    """Build the standard QF runtime context.
+
+    Always includes actor, session, and resolved tenant/org/facility.
+    """
+    from flask import has_request_context, session as flask_session
+    from hms.services.qf_tenancy import tenant_context_dict
+    ctx = {}
+    if has_request_context():
+        try:
+            ctx = tenant_context_dict()
+        except Exception:
+            ctx = {}
+        session_value = flask_session
+    else:
+        # Non-request contexts (tests/scripts) still need tenant isolation.
+        try:
+            ctx = tenant_context_dict()
+        except Exception:
+            ctx = {}
+        session_value = {}
+    result = {
+        'actor': actor,
+        'session': session_value,
+        'tenant': ctx.get('tenant'),
+        'org': ctx.get('org'),
+        'facility': ctx.get('facility'),
+        'tenant_id': ctx.get('tenant_id'),
+        'org_id': ctx.get('org_id'),
+        'facility_id': ctx.get('facility_id'),
+    }
+    if extra:
+        result.update(extra)
+    return result
+
+
 def _register_document_runtime(data: dict) -> None:
     """Register QF-native queries and commands declared by a page."""
     for name, spec in (data.get('queries') or {}).items():
@@ -731,7 +767,7 @@ def resolve_widgets(page_def: dict, widget_refs, actor, context: dict,
         except Exception:
             session_value = {}
     query_context = dict(context)
-    query_context.update({'actor': actor, 'session': session_value})
+    query_context.update(qf_runtime_context(actor))
 
     resolved = []
     index = 0
@@ -1179,7 +1215,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         view_data = {'rows': rows, 'total': len(rows)}
     elif view.get('query'):
         try:
-            view_data = run_query(view['query'], {'actor': actor, 'session': session}, params)
+            view_data = run_query(view['query'], qf_runtime_context(actor), params)
         except (QueryError, QFLanguageError):
             view_data = None
 
@@ -1191,13 +1227,13 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                 if isinstance(row, dict) and '_details' not in row:
                     row['_details'] = build_details(
                         view['details'], row,
-                        {'actor': actor, 'session': session}, params)
+                        qf_runtime_context(actor), params)
 
     view_chips = None
     if view.get('chips_query'):
         try:
             view_chips = run_query(view['chips_query'],
-                                   {'actor': actor, 'session': session}, params)
+                                   qf_runtime_context(actor), params)
         except (QueryError, QFLanguageError):
             view_chips = None
 
@@ -1205,7 +1241,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     if view.get('summary_query'):
         try:
             view_summary = run_query(view['summary_query'],
-                                     {'actor': actor, 'session': session}, params)
+                                     qf_runtime_context(actor), params)
         except (QueryError, QFLanguageError):
             view_summary = None
 
@@ -1213,7 +1249,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     if page_def.get('context_query'):
         try:
             selection_context = run_query(page_def['context_query'],
-                                          {'actor': actor, 'session': session},
+                                          qf_runtime_context(actor),
                                           params)
         except (QueryError, QFLanguageError):
             selection_context = None
@@ -1221,7 +1257,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     if view.get('columns_query'):
         try:
             columns = run_query(view['columns_query'],
-                                {'actor': actor, 'session': session}, params)
+                                qf_runtime_context(actor), params)
             if isinstance(columns, list):
                 view['columns'] = columns
         except (QueryError, QFLanguageError):
@@ -1250,7 +1286,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                 try:
                     view['fields'] = run_query(
                         'workflow.task_fields',
-                        {'actor': actor, 'session': session},
+                        qf_runtime_context(actor),
                         {'task_id': task.id})
                 except (QueryError, QFLanguageError):
                     view['fields'] = []
@@ -1268,7 +1304,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
 
     if view.get('fields_query'):
         try:
-            extra = run_query(view['fields_query'], {'actor': actor, 'session': session}, params)
+            extra = run_query(view['fields_query'], qf_runtime_context(actor), params)
             if isinstance(extra, dict) and view.get('fields_path'):
                 extra = extra.get(view['fields_path'])
             if isinstance(extra, list):
@@ -1291,7 +1327,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                 banner_params[name] = value
         try:
             view['banner'] = run_query(view['banner_query'],
-                                       {'actor': actor, 'session': session},
+                                       qf_runtime_context(actor),
                                        banner_params)
         except (QueryError, QFLanguageError):
             view['banner'] = None
@@ -1308,7 +1344,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
             else:
                 filter_params[name] = value
         try:
-            options = run_query(query_name, {'actor': actor, 'session': session},
+            options = run_query(query_name, qf_runtime_context(actor),
                                 filter_params)
         except (QueryError, QFLanguageError):
             continue
@@ -1345,7 +1381,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                 else:
                     field_params[name] = value
             try:
-                options = run_query(query_name, {'actor': actor, 'session': session},
+                options = run_query(query_name, qf_runtime_context(actor),
                                     field_params)
             except (QueryError, QFLanguageError):
                 options = None
@@ -1535,7 +1571,7 @@ def run_page_export(key: str, export_key: str, actor, params: dict):
         raise PageError('You do not have permission to export this data.')
     try:
         data = run_query(export['query'],
-                         {'actor': actor, 'session': session}, params)
+                         qf_runtime_context(actor), params)
     except (QueryError, QFLanguageError) as exc:
         raise PageError('You do not have permission to export this data.') from exc
     rows = data

@@ -49,6 +49,7 @@ def create_app(config_name=None, auto_migrate=True):
     _register_filters(app)
     _register_blueprints(app)
     _register_system_routes(app)
+    _register_tenancy(app)
 
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs
@@ -71,6 +72,25 @@ def create_app(config_name=None, auto_migrate=True):
     return app
 
 
+def _register_tenancy(app):
+    from hms.services.qf_tenancy import apply_request_context
+
+    @app.before_request
+    def _qf_tenant_context():
+        apply_request_context()
+
+    @app.context_processor
+    def _qf_tenant_template_context():
+        from hms.services.qf_tenancy import tenant_context_dict
+        try:
+            ctx = tenant_context_dict()
+        except Exception:
+            ctx = {'tenant': None, 'org': None, 'facility': None,
+                   'tenant_id': None, 'org_id': None, 'facility_id': None}
+        return {'qf_tenant': ctx.get('tenant'), 'qf_org': ctx.get('org'),
+                'qf_facility': ctx.get('facility'), 'qf_tenant_context': ctx}
+
+
 def _auto_migrate(app):
     """Run the QF schema engine unless ``QF_AUTO_MIGRATE=0``."""
     if os.environ.get('QF_AUTO_MIGRATE', '1') == '0':
@@ -86,6 +106,24 @@ def _auto_migrate(app):
     if result['applied']:
         app.logger.info('QF schema auto-migration applied %s change(s): %s',
                         result['applied'], result['changes'])
+    _ensure_default_tenant(app)
+
+
+def _ensure_default_tenant(app):
+    """Backfill/migrate legacy single-tenant data to a default tenant."""
+    if os.environ.get('QF_ENSURE_DEFAULT_TENANT', '1') == '0':
+        return
+    try:
+        from hms.services.qf_tenancy import ensure_default_tenant, backfill_tenant_id
+        tenant = ensure_default_tenant()
+        db.session.commit()
+        updated = backfill_tenant_id(tenant.id)
+        if updated:
+            app.logger.info('QF tenancy backfill assigned default tenant %s: %s',
+                            tenant.id, updated)
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('QF default tenant/bootstrap backfill failed')
 
 
 def _register_filters(app):

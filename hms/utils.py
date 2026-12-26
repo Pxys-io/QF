@@ -44,6 +44,12 @@ def log_audit_event(table_name, record_id, action, old_values=None, new_values=N
     AuditLog = get_model('AuditLog')
     """Log an audit event"""
     try:
+        tenant_id = None
+        try:
+            from hms.services.qf_tenancy import current_tenant_context
+            tenant_id = current_tenant_context().tenant_id
+        except Exception:
+            tenant_id = None
         audit_log = AuditLog(
             table_name=table_name,
             record_id=record_id,
@@ -55,6 +61,8 @@ def log_audit_event(table_name, record_id, action, old_values=None, new_values=N
             user_agent=(request.headers.get('User-Agent')
                         if has_request_context() else None)
         )
+        if tenant_id and hasattr(audit_log, 'tenant_id'):
+            audit_log.tenant_id = tenant_id
         db.session.add(audit_log)
         db.session.commit()
     except Exception as e:

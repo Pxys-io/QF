@@ -33,6 +33,44 @@ def _class_name(table_name: str) -> str:
     return ''.join(part.capitalize() for part in table_name.split('_'))
 
 
+def ensure_tenant_columns(schema=None) -> list[str]:
+    """Ensure tenant_id is mapped on ORM models for tenant-owned tables.
+
+    The YAML schema is the source of truth. Explicit Python pack models may not
+    declare tenant_id yet; we add the mapped column dynamically so runtime
+    scoping works consistently.
+    """
+    from hms.extensions import db
+    from hms.services.qf_schema import load_schema
+    import hms.models as core_models
+
+    schema = schema or load_schema()
+    changed = []
+    by_table = {}
+    for cls in list(MODELS.values()) + list(core_models.__dict__.values()):
+        table = getattr(cls, '__tablename__', None)
+        if table and isinstance(cls, type) and hasattr(cls, '__mapper__'):
+            by_table.setdefault(table, cls)
+    for table_name, spec in schema.items():
+        if table_name == 'tenants':
+            continue
+        columns = spec.columns if hasattr(spec, 'columns') else (spec.get('columns') or {})
+        if 'tenant_id' not in columns:
+            continue
+        cls = by_table.get(table_name)
+        if cls is None or hasattr(cls, 'tenant_id'):
+            continue
+        try:
+            col = db.Column('tenant_id', db.Integer, index=True, nullable=True)
+            cls.__table__.append_column(col)
+            cls.__mapper__.add_property('tenant_id', cls.__table__.c.tenant_id)
+            changed.append(table_name)
+        except Exception:
+            # Best effort; schema/DB still has the column.
+            continue
+    return changed
+
+
 def load_schema_models(manifest=None) -> list[str]:
     """Generate declarative models for schema tables without an explicit class.
 
@@ -88,8 +126,20 @@ def load_schema_models(manifest=None) -> list[str]:
         cls = type(_class_name(table_name), (db.Model,), attrs)
         MODELS[cls.__name__] = cls
         setattr(core_models, cls.__name__, cls)
+        # Also register common singular alias (tenants -> Tenant).
+        singular = cls.__name__
+        if singular.endswith('ies'):
+            singular = singular[:-3] + 'y'
+        elif singular.endswith('ses'):
+            singular = singular[:-2]
+        elif singular.endswith('s') and not singular.endswith('ss'):
+            singular = singular[:-1]
+        if singular != cls.__name__ and singular not in MODELS:
+            MODELS[singular] = cls
+            setattr(core_models, singular, cls)
         generated.append(cls.__name__)
     _apply_generated_relations()
+    ensure_tenant_columns(schema)
     return generated
 
 
