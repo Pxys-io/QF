@@ -135,7 +135,7 @@ class AuditLog(db.Model):
     
     id = Column(Integer, primary_key=True)
     table_name = Column(String(100), nullable=False)
-    record_id = Column(Integer, nullable=False)
+    record_id = Column(Integer, nullable=True)
     action = Column(String(20), nullable=False)  # CREATE, UPDATE, DELETE
     old_values = Column(JSON)
     new_values = Column(JSON)

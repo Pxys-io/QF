@@ -14,7 +14,7 @@ tables:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
       table_name: {type: "string(100)", nullable: false}
-      record_id: {type: "integer", nullable: false}
+      record_id: {type: "integer", nullable: true}
       action: {type: "string(20)", nullable: false}
       old_values: {type: "json"}
       new_values: {type: "json"}
@@ -191,6 +191,7 @@ tables:
       module_permissions: {type: "json"}
       is_system_role: {type: "boolean", default: false}
       is_db_admin: {type: "boolean", default: false}
+      requires_2fa: {type: "boolean", default: false}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
   system_settings:
@@ -223,6 +224,91 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
     foreign_keys:
       - {columns: ["role_id"], target: "roles.id"}
+
+  auth_providers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      slug: {type: "string(80)", nullable: false, unique: true}
+      type: {type: "string(40)", nullable: false}
+      is_active: {type: "boolean", default: true}
+      config: {type: "json"}
+      secret_blob: {type: "text"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}
+
+  user_auth_identities:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      provider_id: {type: "integer", nullable: false}
+      provider_subject: {type: "string(255)", nullable: false}
+      email: {type: "string(100)"}
+      email_verified: {type: "boolean", default: false}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      last_used_at: {type: "timestamp"}
+    unique_constraints:
+      - {name: "uq_user_auth_identity", columns: ["provider_id", "provider_subject"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id", ondelete: "CASCADE"}
+      - {columns: ["provider_id"], target: "auth_providers.id", ondelete: "CASCADE"}
+
+  user_two_factor:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false, unique: true}
+      secret_blob: {type: "text", nullable: false}
+      enabled: {type: "boolean", default: false}
+      enrolled_at: {type: "timestamp"}
+      last_used_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id", ondelete: "CASCADE"}
+
+  recovery_codes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      code_hash: {type: "string(128)", nullable: false}
+      used_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id", ondelete: "CASCADE"}
+
+  api_tokens:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      token_hash: {type: "string(128)", nullable: false, unique: true}
+      scopes: {type: "json"}
+      user_id: {type: "integer"}
+      service_account_id: {type: "integer"}
+      expires_at: {type: "timestamp"}
+      last_used_at: {type: "timestamp"}
+      revoked_at: {type: "timestamp"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id", ondelete: "CASCADE"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  service_accounts:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false, unique: true}
+      description: {type: "text"}
+      role_id: {type: "integer"}
+      active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["role_id"], target: "roles.id"}
+      - {columns: ["created_by"], target: "users.id"}
 
   drawing_annotations:
     columns:

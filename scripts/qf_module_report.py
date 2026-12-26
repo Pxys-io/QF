@@ -23,6 +23,9 @@ ROOT = Path(__file__).resolve().parent.parent
 ALLOWED_CORE = {
     # auth
     'hms/views/auth.py': ('auth', 'login/logout/register/profile'),
+    'hms/services/auth.py': ('auth', 'enterprise auth helpers re-export'),
+    'hms/services/auth_enterprise.py': ('auth', 'enterprise auth: tokens, 2FA, SSO, providers'),
+    'hms/services/crypto.py': ('auth', 'secret encryption helper'),
     'hms/models.py': ('auth', 'User/Role auth ORM + core_platform re-export'),
     'hms/webforms.py': ('auth', 'LoginForm/UserForm only'),
     # I/O
