@@ -34,6 +34,11 @@ def create_app(config_name=None, auto_migrate=True):
             app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'connect_args': {'timeout': 30}}
 
     app.secret_key = app.config.get('SECRET_KEY') or 'dev-only-secret'
+    app.config.setdefault('SESSION_COOKIE_HTTPONLY', True)
+    app.config.setdefault('SESSION_COOKIE_SAMESITE', 'Lax')
+    app.config.setdefault('SESSION_COOKIE_SECURE', os.environ.get('SESSION_COOKIE_SECURE', '0') == '1')
+    app.config.setdefault('PERMANENT_SESSION_LIFETIME', __import__('datetime').timedelta(minutes=480))
+    app.config.setdefault('REMEMBER_COOKIE_HTTPONLY', True)
 
     logging.basicConfig(level=logging.INFO)
     app.logger.setLevel(logging.INFO)
@@ -45,6 +50,13 @@ def create_app(config_name=None, auto_migrate=True):
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Please log in to access this page.'
     login_manager.login_message_category = 'info'
+
+    @login_manager.unauthorized_handler
+    def _unauthorized():
+        from flask import request, jsonify, redirect, url_for
+        if request.path.startswith(('/q/api/', '/api/')) or request.headers.get('Authorization'):
+            return jsonify(error='unauthorized'), 401
+        return redirect(url_for('auth.login'))
 
     _register_filters(app)
     _register_blueprints(app)
@@ -67,6 +79,10 @@ def create_app(config_name=None, auto_migrate=True):
         # Qrokflow 1.1: make YAML-native queries/commands available even on a
         # fresh database that has not been seeded yet.
         register_page_runtime()
+    try:
+        app.before_request(_enterprise_auth_guards)
+    except Exception:
+        pass
 
     return app
 
@@ -264,4 +280,83 @@ def ensure_upload_directories(app):
 @login_manager.user_loader
 def load_user(user_id):
     from hms.models import User
-    return db.session.get(User, int(user_id))
+    try:
+        return db.session.get(User, int(user_id))
+    except (TypeError, ValueError):
+        return None
+
+
+@login_manager.request_loader
+def load_user_from_request(request):
+    auth = request.headers.get('Authorization', '')
+    if not auth.startswith('Bearer '):
+        return None
+    raw = auth.split(' ', 1)[1].strip()
+    try:
+        from hms.services.auth_enterprise import verify_api_token
+        principal = verify_api_token(raw)
+    except Exception:
+        return None
+    if principal is None:
+        return None
+    principal._auth_method = 'token'
+    return principal
+
+
+def _enterprise_auth_guards():
+    from flask import session, request, redirect, url_for, flash, jsonify, current_app
+    from flask_login import current_user
+    from datetime import datetime, timedelta
+
+    # Idle timeout for sessions
+    if current_user.is_authenticated and getattr(current_user, '_auth_method', None) != 'token':
+        now = datetime.utcnow()
+        last = session.get('last_activity')
+        if last:
+            try:
+                last_dt = datetime.fromisoformat(last)
+            except Exception:
+                last_dt = now
+            idle = current_app.config.get('IDLE_TIMEOUT_MINUTES', 30)
+            if (now - last_dt).total_seconds() > idle * 60:
+                from flask_login import logout_user
+                logout_user()
+                session.clear()
+                if request.path.startswith(('/q/api/', '/api/')):
+                    return jsonify(error='session expired'), 401
+                flash('Session expired due to inactivity', 'info')
+                return redirect(url_for('auth.login'))
+        session['last_activity'] = now.isoformat()
+        session.permanent = True
+
+    # 2FA enforcement for session users
+    if current_user.is_authenticated and getattr(current_user, '_auth_method', None) != 'token':
+        try:
+            from hms.models import UserTwoFactor
+            role_requires = bool(current_user.role and getattr(current_user.role, 'requires_2fa', False))
+            tf = UserTwoFactor.query.filter_by(user_id=current_user.id).first()
+            enrolled = bool(tf and tf.enabled)
+            if role_requires and not enrolled:
+                if not request.path.startswith(('/auth/2fa/', '/auth/logout', '/auth/login')):
+                    return redirect(url_for('auth.two_factor_enroll'))
+        except Exception:
+            pass
+
+    # Token scope enforcement
+    if getattr(current_user, '_auth_method', None) == 'token':
+        scopes = getattr(current_user, '_token_scopes', []) or []
+        path = request.path
+        required = None
+        if path.startswith('/q/api/query/'):
+            name = path.split('/q/api/query/', 1)[1].split('/')[0].split('?')[0]
+            required = f'query:{name}'
+        elif '/action/' in path:
+            action = path.split('/action/', 1)[1].split('/')[0].split('?')[0]
+            required = f'action:{action}'
+        if required is not None:
+            from hms.services.auth_enterprise import token_has_scope
+            if not token_has_scope(scopes, required):
+                if path.startswith(('/q/api/', '/api/')):
+                    return jsonify(error='insufficient scope'), 403
+                from flask import abort
+                abort(403)
