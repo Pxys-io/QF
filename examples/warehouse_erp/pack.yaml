@@ -1,0 +1,20 @@
+name: warehouse_erp
+version: 1.0.0
+description: Warehouse ERP reference project (QF-only).
+qf_version: ">=1.0.0"
+dependencies:
+  - name: core_platform
+    version: ">=1.0.0"
+author: QF
+license: MIT
+connectors:
+  - core_platform
+tables: []
+relations: []
+pages: []
+queries: []
+commands: []
+seeds: []
+migrations: []
+permissions: []
+assets: []
