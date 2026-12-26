@@ -1,0 +1,50 @@
+navigation:
+  groups:
+    - label: Workspace
+      icon: fas fa-house
+      items:
+        - {label: Dashboard, icon: 'fas fa-gauge-high', page: home.dashboard, permission: view_dashboard}
+        - {label: Worklists, icon: 'fas fa-list-check', page: care.worklists, permission: view_patients}
+        - {label: Chat, icon: 'fas fa-comments', page: care.chat, permission: view_patients}
+        - {label: Patients, icon: 'fas fa-users', page: patient.list, permission: view_patients}
+        - {label: Appointments, icon: 'fas fa-calendar-check', page: clinical.appointments, permission: view_appointments}
+    - label: Clinical
+      icon: fas fa-stethoscope
+      items:
+        - {label: Medical records, icon: 'fas fa-file-medical', page: clinical.records, permission: view_medical_records}
+        - {label: Lab tests, icon: 'fas fa-vials', page: clinical.labs, permission: view_lab_tests}
+        - {label: Lab pipeline, icon: 'fas fa-barcode', page: clinical.lab_pipeline, permission: view_lab_tests}
+        - {label: Vital signs, icon: 'fas fa-heart-pulse', page: clinical.vitals, permission: view_vitals}
+        - {label: Pharmacy, icon: 'fas fa-pills', page: clinical.pharmacy, permission: view_pharmacy}
+        - {label: Referrals, icon: 'fas fa-share-from-square', page: clinical.referrals, permission: view_referrals}
+        - {label: Service queue, icon: 'fas fa-list-ol', page: clinical.queue, permission: view_patients}
+        - {label: Radiology, icon: 'fas fa-x-ray', page: clinical.radiology, permission: view_radiology}
+        - {label: Radiology reports, icon: 'fas fa-file-signature', page: clinical.radiology_reports, permission: view_radiology}
+        - {label: Blood bank, icon: 'fas fa-droplet', page: clinical.bloodbank, permission: view_bloodbank}
+        - {label: Blood inventory, icon: 'fas fa-vial-circle-check', page: clinical.bloodbank_inventory, permission: view_bloodbank}
+        - {label: Results, icon: 'fas fa-flask-vial', page: clinical.results, permission: view_results}
+        - {label: Beds, icon: 'fas fa-bed', page: clinical.beds, permission: view_patients}
+        - {label: Surgery, icon: 'fas fa-procedures', page: clinical.surgery, permission: view_surgery}
+        - {label: Dialysis, icon: 'fas fa-droplet', page: clinical.dialysis, permission: view_dialysis}
+        - {label: Critical care, icon: 'fas fa-bed-pulse', page: clinical.criticalcare, permission: view_criticalcare}
+    - label: Revenue
+      icon: fas fa-file-invoice-dollar
+      items:
+        - {label: Billing, icon: 'fas fa-file-invoice-dollar', page: financial.billing, permission: view_billing}
+        - {label: Revenue cycle, icon: 'fas fa-arrows-rotate', page: rcm.overview, permission: view_billing}
+    - label: Emergency
+      icon: fas fa-truck-medical
+      items:
+        - {label: ER board, icon: 'fas fa-truck-medical', page: emergency.board, permission: view_emergency}
+        - {label: Outpatient & Home, icon: 'fas fa-hospital-user', page: emergency.encounters, permission: view_patients}
+        - {label: Admissions, icon: 'fas fa-bed-pulse', page: emergency.admissions, permission: view_patients}
+    - label: Operations
+      icon: fas fa-screwdriver-wrench
+      items:
+        - {label: Equipment, icon: 'fas fa-microscope', page: operations.equipment, permission: view_equipment}
+        - {label: Housekeeping, icon: 'fas fa-broom', page: operations.housekeeping, permission: view_housekeeping}
+    - label: Administration
+      icon: fas fa-user-gear
+      items:
+        - {label: Clinics, icon: 'fas fa-hospital', page: clinical.clinics, permission: manage_system}
+        - {label: Doctor leave, icon: 'fas fa-user-clock', page: clinical.leave, permission: view_appointments}

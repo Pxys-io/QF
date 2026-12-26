@@ -1,0 +1,15 @@
+navigation:
+  groups:
+    - label: Administration
+      icon: fas fa-user-gear
+      items:
+        - {label: Staff, icon: 'fas fa-user-md', page: staff.directory, permission: view_staff}
+    - label: Settings
+      icon: fas fa-sliders
+      items:
+        - {label: Clinical catalogs, icon: 'fas fa-book-medical', page: settings.catalogs, permission: manage_system}
+        - {label: Operations settings, icon: 'fas fa-sliders', page: settings.operations, permission: manage_system}
+        - {label: Organisation settings, icon: 'fas fa-building', page: settings.organisation, permission: manage_system}
+        - {label: Table builder, icon: 'fas fa-table-columns', page: core.tables, permission: manage_data}
+        - {label: QF pages, icon: 'fas fa-table-list', page: admin.qf_pages, permission: manage_system}
+        - {label: QF Builder, icon: 'fas fa-wand-magic-sparkles', url: /builder, permission: manage_system}

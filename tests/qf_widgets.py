@@ -26,11 +26,28 @@ for suffix in ('', '-wal', '-shm'):
 shutil.rmtree(PAGES, ignore_errors=True)
 shutil.rmtree(BAD_DIR, ignore_errors=True)
 
-# Start from the real page definitions (so legacy system.admin widget preview
-# and existing queries stay available) and add/override test pages.
-shutil.copytree(ROOT / 'hms' / 'pages' / 'definitions', PAGES)
+# Start from the real pack-owned page definitions (so legacy system.admin
+# widget preview and existing queries stay available) and add/override test pages.
 PAGES.mkdir(parents=True, exist_ok=True)
 BAD_DIR.mkdir(parents=True, exist_ok=True)
+for pack in ('core_platform', 'healthcare'):
+    src = ROOT / 'packs' / pack / 'pages'
+    if not src.is_dir():
+        continue
+    for path in src.glob('*.yaml'):
+        dst = PAGES / path.name
+        if path.name.startswith('_') and dst.exists():
+            existing = yaml.safe_load(dst.read_text(encoding='utf-8')) or {}
+            incoming = yaml.safe_load(path.read_text(encoding='utf-8')) or {}
+            merged = dict(existing)
+            for key, value in incoming.items():
+                if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                    merged[key] = {**merged[key], **value}
+                else:
+                    merged[key] = value
+            dst.write_text(yaml.safe_dump(merged, sort_keys=False), encoding='utf-8')
+        else:
+            shutil.copy2(path, dst)
 
 ENV = {
     **os.environ,

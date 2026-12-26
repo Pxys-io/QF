@@ -60,13 +60,73 @@ def load_app_config() -> dict:
     return config
 
 
+def _merge_navigation(groups: list, extra: list) -> None:
+    by_label: dict[str, dict] = {g.get('label'): g for g in groups
+                                 if isinstance(g, dict)}
+    for group in extra or []:
+        if not isinstance(group, dict):
+            continue
+        label = group.get('label')
+        existing = by_label.get(label)
+        if existing is None:
+            merged = {'label': label, 'icon': group.get('icon', ''),
+                      'items': list(group.get('items') or [])}
+            groups.append(merged)
+            by_label[label] = merged
+            continue
+        existing_items = existing.setdefault('items', [])
+        for item in group.get('items') or []:
+            if isinstance(item, dict):
+                existing_items.append(item)
+
+
 def load_navigation() -> dict:
-    path = Path(os.environ.get('QF_NAVIGATION') or qf_dir() / 'navigation.yaml')
-    data = _read(path)
+    """Load navigation.
+
+    Precedence:
+    1. Explicit ``QF_NAVIGATION`` file.
+    2. Standalone project app dir (``QF_APP_DIR`` / ``QF_DB_DIR`` set): use the
+       project's own ``qf/navigation.yaml`` when present.
+    3. Pack-owned navigation fragments (``packs/<name>/navigation.yaml`` or
+       the pack manifest ``navigation`` key) merged in ``QF_PACKS`` order.
+       Groups with the same label are merged by appending items.
+    4. Legacy ``qf/navigation.yaml`` fallback.
+    """
+    explicit = os.environ.get('QF_NAVIGATION')
+    if explicit:
+        data = _read(Path(explicit))
+        nav = data.get('navigation') or data
+        groups = nav.get('groups') if isinstance(nav, dict) else []
+        return {'groups': groups if isinstance(groups, list) else []}
+
+    # Standalone projects own their navigation alongside their app config.
+    if (os.environ.get('QF_APP_DIR') or os.environ.get('QF_DB_DIR')
+            or os.environ.get('QF_PAGES_DIR')):
+        project_nav = qf_dir() / 'navigation.yaml'
+        if project_nav.is_file():
+            data = _read(project_nav)
+            nav = data.get('navigation') or data
+            groups = nav.get('groups') if isinstance(nav, dict) else []
+            return {'groups': groups if isinstance(groups, list) else []}
+
+    try:
+        from hms.services.qf_connectors import pack_navigation_files
+        files = pack_navigation_files()
+    except Exception:
+        files = []
+    if files:
+        groups: list[dict] = []
+        for path in files:
+            data = _read(path)
+            nav = data.get('navigation') or data
+            extra = nav.get('groups') if isinstance(nav, dict) else []
+            if isinstance(extra, list):
+                _merge_navigation(groups, extra)
+        return {'groups': groups}
+
+    data = _read(qf_dir() / 'navigation.yaml')
     nav = data.get('navigation') or data
-    if not isinstance(nav, dict):
-        return {'groups': []}
-    groups = nav.get('groups') or []
+    groups = nav.get('groups') if isinstance(nav, dict) else []
     return {'groups': groups if isinstance(groups, list) else []}
 
 

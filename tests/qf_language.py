@@ -76,7 +76,7 @@ else:
 print('OK QF expressions are safe and useful')
 
 # --- Reusable definitions ---------------------------------------------------
-definition = load_page_file('hms/pages/definitions/clinical_appointments.yaml')
+definition = load_page_file('packs/healthcare/pages/clinical_appointments.yaml')
 fields = definition['views']['appointment.new']['fields']
 keys = [field.get('key') for field in fields]
 assert {'patient_id', 'clinic_id', 'doctor_id', 'appointment_type',
