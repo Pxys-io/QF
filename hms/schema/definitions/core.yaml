@@ -261,3 +261,78 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
     foreign_keys:
       - {columns: ["role_id"], target: "roles.id"}
+
+  report_jobs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      page_key: {type: "string(200)", nullable: false}
+      export_key: {type: "string(200)", nullable: false}
+      format: {type: "string(20)", default: "csv"}
+      status: {type: "string(20)", default: "queued"}
+      progress: {type: "integer", default: 0}
+      params: {type: "json"}
+      filename: {type: "string(255)"}
+      mime_type: {type: "string(100)"}
+      file_path: {type: "string(500)"}
+      row_count: {type: "integer", default: 0}
+      error: {type: "text"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      started_at: {type: "timestamp"}
+      completed_at: {type: "timestamp"}
+      expires_at: {type: "timestamp"}
+
+  scheduled_reports:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)"}
+      page_key: {type: "string(200)", nullable: false}
+      export_key: {type: "string(200)", nullable: false}
+      cron: {type: "string(100)"}
+      format: {type: "string(20)", default: "csv"}
+      filters: {type: "json"}
+      recipients: {type: "json"}
+      active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      last_run_at: {type: "timestamp"}
+
+  report_runs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      scheduled_report_id: {type: "integer"}
+      job_id: {type: "integer"}
+      page_key: {type: "string(200)", nullable: false}
+      export_key: {type: "string(200)", nullable: false}
+      format: {type: "string(20)", default: "csv"}
+      status: {type: "string(20)", default: "queued"}
+      params: {type: "json"}
+      row_count: {type: "integer", default: 0}
+      file_path: {type: "string(500)"}
+      error: {type: "text"}
+      triggered_by: {type: "integer"}
+      started_at: {type: "timestamp", default: "current_timestamp"}
+      completed_at: {type: "timestamp"}
+
+  report_deliveries:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      run_id: {type: "integer"}
+      recipient: {type: "string(255)"}
+      channel: {type: "string(50)", default: "email"}
+      status: {type: "string(20)", default: "queued"}
+      adapter: {type: "string(50)", default: "test"}
+      payload: {type: "json"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      sent_at: {type: "timestamp"}
+
+  report_cache:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      cache_key: {type: "string(500)", nullable: false, unique: true}
+      page_key: {type: "string(200)"}
+      query_name: {type: "string(200)"}
+      params: {type: "json"}
+      result: {type: "json"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      expires_at: {type: "timestamp"}

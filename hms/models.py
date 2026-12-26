@@ -65,6 +65,91 @@ class Role(db.Model):
 
 
 
+class ReportJob(db.Model):
+    __tablename__ = 'report_jobs'
+
+    id = Column(Integer, primary_key=True)
+    page_key = Column(String(200), nullable=False)
+    export_key = Column(String(200), nullable=False)
+    format = Column(String(20), default='csv')
+    status = Column(String(20), default='queued')
+    progress = Column(Integer, default=0)
+    params = Column(JSON)
+    filename = Column(String(255))
+    mime_type = Column(String(100))
+    file_path = Column(String(500))
+    row_count = Column(Integer, default=0)
+    error = Column(Text)
+    created_by = Column(Integer)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    started_at = Column(TIMESTAMP)
+    completed_at = Column(TIMESTAMP)
+    expires_at = Column(TIMESTAMP)
+
+
+class ScheduledReport(db.Model):
+    __tablename__ = 'scheduled_reports'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200))
+    page_key = Column(String(200), nullable=False)
+    export_key = Column(String(200), nullable=False)
+    cron = Column(String(100))
+    format = Column(String(20), default='csv')
+    filters = Column(JSON)
+    recipients = Column(JSON)
+    active = Column(Boolean, default=True)
+    created_by = Column(Integer)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    last_run_at = Column(TIMESTAMP)
+
+
+class ReportRun(db.Model):
+    __tablename__ = 'report_runs'
+
+    id = Column(Integer, primary_key=True)
+    scheduled_report_id = Column(Integer)
+    job_id = Column(Integer)
+    page_key = Column(String(200), nullable=False)
+    export_key = Column(String(200), nullable=False)
+    format = Column(String(20), default='csv')
+    status = Column(String(20), default='queued')
+    params = Column(JSON)
+    row_count = Column(Integer, default=0)
+    file_path = Column(String(500))
+    error = Column(Text)
+    triggered_by = Column(Integer)
+    started_at = Column(TIMESTAMP, default=func.current_timestamp())
+    completed_at = Column(TIMESTAMP)
+
+
+class ReportDelivery(db.Model):
+    __tablename__ = 'report_deliveries'
+
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer)
+    recipient = Column(String(255))
+    channel = Column(String(50), default='email')
+    status = Column(String(20), default='queued')
+    adapter = Column(String(50), default='test')
+    payload = Column(JSON)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    sent_at = Column(TIMESTAMP)
+
+
+class ReportCache(db.Model):
+    __tablename__ = 'report_cache'
+
+    id = Column(Integer, primary_key=True)
+    cache_key = Column(String(500), unique=True, nullable=False)
+    page_key = Column(String(200))
+    query_name = Column(String(200))
+    params = Column(JSON)
+    result = Column(JSON)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    expires_at = Column(TIMESTAMP)
+
+
 def __getattr__(name):
     if not _MODELS_READY:
         raise AttributeError(name)
