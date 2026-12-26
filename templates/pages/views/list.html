@@ -54,6 +54,30 @@
 </form>
 {% endif %}
 
+{% set view_facets = view_data.get('facets') if view_data is mapping else none %}
+{% if view_facets %}
+<div class="row g-2 mb-3">
+  {% for facet in view_facets %}
+  <div class="col-md-3 col-sm-6">
+    <div class="border rounded p-2 h-100">
+      <div class="small text-uppercase text-muted mb-2">{{ facet.label }}</div>
+      {% for opt in facet.get('rows', []) %}
+        {% set active = request.args.get(facet.param, '')|string == opt.value|string %}
+        <a class="d-flex justify-content-between align-items-center text-decoration-none py-1 {{ 'fw-semibold text-primary' if active else 'text-body' }}"
+           href="{{ request.path }}?{{ facet.param }}={{ opt.value|urlencode }}{% for k,v in request.args.items() if k not in [facet.param, 'page'] %}&{{ k }}={{ v|urlencode }}{% endfor %}">
+          <span>{{ opt.label }}</span>
+          <span class="badge text-bg-{{ 'primary' if active else 'secondary' }}">{{ opt.count }}</span>
+        </a>
+      {% endfor %}
+      {% if request.args.get(facet.param) %}
+        <a class="small text-muted d-inline-block mt-1" href="{{ request.path }}?{% for k,v in request.args.items() if k not in [facet.param, 'page'] %}{{ k }}={{ v|urlencode }}{% if not loop.last %}&{% endif %}{% endfor %}">Clear</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if view_chips %}
 <div class="row g-2 mb-3">
   {% for group in view_chips %}
@@ -165,7 +189,7 @@
         <tr>
           {% if expandable %}<th style="width:2.25rem;"></th>{% endif %}
           {% for column in columns %}<th>{{ column.label }}</th>{% endfor %}
-          {% if view.get('row_page') or view.get('row_endpoint') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">Actions</th>{% endif %}
+          {% if view.get('row_page') or view.get('row_endpoint') or view.get('row_actions') or view.get('row_links') or view.get('row_url') %}<th class="text-end">Actions</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -206,7 +230,7 @@
             {% endif %}
           </td>
           {% endfor %}
-          {% if view.get('row_page') or view.get('row_endpoint') or view.get('row_actions') or view.get('row_links') %}
+          {% if view.get('row_page') or view.get('row_endpoint') or view.get('row_actions') or view.get('row_links') or view.get('row_url') %}
           <td class="text-end">
             {% if row.get('_url') %}
             <a class="btn btn-sm btn-outline-primary" href="{{ row._url }}{{ '&' if '?' in row._url else '?' }}next={{ request.full_path|urlencode }}">

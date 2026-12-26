@@ -48,6 +48,15 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <div class="me-auto"></div>
 
+                <form class="d-flex me-3 qf-global-search" role="search" action="{{ url_for('pages.page', key='search.results') }}" method="get" data-search-api="{{ url_for('pages.search_api') }}">
+                    <div class="position-relative">
+                        <input class="form-control form-control-sm" type="search" name="q" id="qf-global-search-input"
+                               placeholder="Search…" aria-label="Search" autocomplete="off"
+                               value="{{ request.args.get('q','') if request.endpoint and request.endpoint.startswith('pages.') else '' }}">
+                        <div id="qf-global-search-results" class="dropdown-menu w-100 shadow" style="max-height: 24rem; overflow:auto;"></div>
+                    </div>
+                </form>
+
                 <ul class="navbar-nav">
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">

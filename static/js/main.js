@@ -648,3 +648,78 @@ document.addEventListener('click', function (event) {
         icon.classList.toggle('fa-chevron-down');
     }
 });
+
+// Global search autocomplete (metadata-driven QF search API).
+(function () {
+    var input = document.getElementById('qf-global-search-input');
+    var box = document.getElementById('qf-global-search-results');
+    if (!input || !box) { return; }
+    var form = input.closest('form');
+    var api = (form && form.getAttribute('data-search-api')) || '/q/api/search';
+    var timer = null;
+    var last = '';
+
+    function hide() { box.classList.remove('show'); box.innerHTML = ''; }
+    function show() { box.classList.add('show'); }
+
+    function escapeHtml(value) {
+        return String(value || '').replace(/[&<>"']/g, function (c) {
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+        });
+    }
+
+    function render(data) {
+        var groups = (data && data.groups) || [];
+        if (!groups.length) {
+            box.innerHTML = '<span class="dropdown-item-text text-muted small">No results</span>';
+            show();
+            return;
+        }
+        var html = '';
+        groups.forEach(function (group) {
+            html += '<h6 class="dropdown-header">' + escapeHtml(group.label || group.entity || 'Results') + '</h6>';
+            (group.items || []).forEach(function (item) {
+                var title = item.title || '(untitled)';
+                var sub = item.subtitle || '';
+                var snippet = item.snippet || '';
+                var safeSnippet = escapeHtml(snippet).replace(/&lt;mark&gt;/g,'<mark>').replace(/&lt;\/mark&gt;/g,'</mark>');
+                html += '<a class="dropdown-item py-2" href="' + escapeHtml(item.url || '#') + '">'
+                    + '<div class="fw-semibold">' + escapeHtml(title) + '</div>'
+                    + (sub ? '<div class="small text-muted">' + escapeHtml(sub) + '</div>' : '')
+                    + (snippet && snippet !== sub ? '<div class="small text-muted">' + safeSnippet + '</div>' : '')
+                    + '</a>';
+            });
+        });
+        var q = encodeURIComponent(input.value || '');
+        html += '<div class="dropdown-divider"></div>';
+        html += '<a class="dropdown-item small text-primary" href="' + escapeHtml((form && form.action) || '/q/search.results') + '?q=' + q + '">See all results</a>';
+        box.innerHTML = html;
+        show();
+    }
+
+    input.addEventListener('input', function () {
+        var q = (input.value || '').trim();
+        if (q === last) { return; }
+        last = q;
+        window.clearTimeout(timer);
+        if (q.length < 2) { hide(); return; }
+        timer = window.setTimeout(function () {
+            fetch(api + '?q=' + encodeURIComponent(q) + '&limit=8', {headers: {'Accept': 'application/json'}})
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (data) { if (data) { render(data); } })
+                .catch(function () { /* ignore */ });
+        }, 180);
+    });
+
+    input.addEventListener('focus', function () {
+        if ((input.value || '').trim().length >= 2 && box.innerHTML) { show(); }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!box.contains(e.target) && e.target !== input) { hide(); }
+    });
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { hide(); input.blur(); }
+    });
+})();

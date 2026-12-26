@@ -106,6 +106,33 @@ def query_api(name):
     return jsonify(data)
 
 
+@pages_bp.route('/api/search')
+@login_required
+def search_api():
+    """Generic global search endpoint (metadata-driven, permission-filtered)."""
+    from hms.services.qf_search import search as qf_search, suggest as qf_suggest
+    q = (request.args.get('q') or '').strip()
+    limit = request.args.get('limit', 20)
+    offset = request.args.get('offset', 0)
+    entity = request.args.get('entity') or None
+    mode = request.args.get('mode') or 'search'
+    try:
+        limit = max(1, min(int(limit), 50))
+    except (TypeError, ValueError):
+        limit = 20
+    try:
+        offset = max(0, int(offset))
+    except (TypeError, ValueError):
+        offset = 0
+    if mode == 'suggest':
+        return jsonify({'query': q, 'suggestions': qf_suggest(q, current_user, limit=min(limit, 10))})
+    try:
+        data = qf_search(q, current_user, limit=limit, offset=offset, entity=entity)
+    except Exception as exc:
+        return jsonify({'query': q, 'groups': [], 'results': [], 'total': 0, 'error': str(exc)})
+    return jsonify(data)
+
+
 @pages_bp.route('/attachments/<int:attachment_id>')
 @login_required
 def download_attachment(attachment_id):

@@ -358,3 +358,65 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Global search, facets and autocomplete
+
+QF provides metadata-driven search primitives (no per-page Python).
+
+### Search index definition
+
+Declare a `search:` block on a page (or `searches:` map) to make a model
+discoverable by global search:
+
+```yaml
+search:
+  model: Patient
+  fields: [first_name, last_name, patient_number, phone, email]
+  title: "{{record.first_name}} {{record.last_name}}"
+  subtitle: "{{record.patient_number}} {{record.phone}}"
+  permission: view_patients
+  tenant_scope: facility_id            # optional, compared to actor tenant
+  url:
+    page: patient.workspace
+    params: {patient_id: "row.id"}
+```
+
+- `fields` are indexed for matching/snippets (SQLite FTS5).
+- `permission` is enforced at query time (fail-closed).
+- `tenant_scope` filters results to the actor's tenant when both are set.
+- Deletes/soft-deletes remove stale entries; updates resync automatically.
+
+### APIs / UI
+
+- `GET /q/api/search?q=...&limit=...&entity=...` returns grouped JSON results
+  (`groups`, `results`, snippets, deep links). `mode=suggest` returns
+  autocomplete suggestions.
+- Header search box uses the API for autocomplete and links to the search page.
+- `search.results` page (`/q/search.results`) renders global results via the
+  generic `qf.search.rows` query.
+
+### Facets
+
+Query specs may declare `facets:`; list views render facet counts and links:
+
+```yaml
+queries:
+  stock.low:
+    model: StockBalance
+    filters: [{field: item_id, param: item_id, op: eq}]
+    facets:
+      - {field: item_id, label: Item, param: item_id}
+```
+
+Facet counts respect other active filters (the facet's own param is excluded).
+
+### CLI
+
+```bash
+python manage.py search-reindex [--index-key patient.list]
+python manage.py search-status
+python manage.py search-health
+```
+
+`search-reindex` rebuilds the index from current records; status/health report
+indexed counts and backend (`sqlite-fts5` or `sql-like`).

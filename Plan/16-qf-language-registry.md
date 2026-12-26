@@ -63,7 +63,7 @@ If a migration needs a new QF primitive:
 | Native catalogs | Delivered | `options: {catalog, use_code, all_label, all_value}` |
 | Safe expressions | Delivered | restricted AST; arithmetic, conditions, relations, string/list/dict/date methods |
 | Declarative details | Delivered | summary, tables, dict tables, text, query-backed tables |
-| Native queries | Delivered | model, rows, relations, counts, aggregates, json_rows, computed, filters, search, order, pagination, limit, single, summary, constant, chips |
+| Native queries | Delivered | model, rows, relations, counts, aggregates, json_rows, computed, filters, search, facets, order, pagination, limit, single, summary, constant, chips |
 | Relation filters/search | Delivered | one-level `relation.field` with `has()` |
 | Period filters | Delivered | `today`, `week`, `upcoming` |
 | Static/mapped filters | Delivered | `value`, `map`, `skip`, `include_all`, `all_if_patient_context` |
@@ -123,6 +123,7 @@ If a migration needs a new QF primitive:
 | Permission matrix | Delivered | `enabled_keys`, `flatten_dict` plus `expand` with `{value, label}` entries build role permission forms/options |
 | Expand ordering/labels | Delivered | `expand` supports `order` and labelled `each` entries (`perm_label`) |
 | Dynamic MetaTable queries | Delivered | `model: {dynamic: true}` resolves a MetaTable from `table`/`table_id`; `fields_from`, `search_from`, `record_fields` project meta fields; `prepend_rows` adds leading rows |
+| Global search index | Delivered | page `search:`/`searches:` definitions index model fields to SQLite FTS5 (`qf_search_index`/`qf_search_fts`), auto-sync on declarative command create/update/delete, rebuild/status/health CLI, `/q/api/search` JSON endpoint + suggest mode, `search.results` page, header autocomplete; permission/tenant filtered deep links. |
 | QF service bridge | Delivered | `service: <python name>` on a query/command spec runs the QF permission/defaults/required/validate contract first, then calls the original `@query`/`@command` implementation from `PYTHON_QUERIES`/`PYTHON_COMMANDS`. The spec is the feature function; Python is the connector. |
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
