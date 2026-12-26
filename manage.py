@@ -14,6 +14,7 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -463,8 +464,10 @@ def main():
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
+        'search-reindex', 'search-status', 'search-health',
         'create-admin', 'shell',
     ])
+    parser.add_argument('--index-key', help='Limit search operation to one index key')
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
@@ -490,6 +493,35 @@ def main():
         return schema_migrate(destructive=args.destructive)
     elif args.command == 'schema-migration-status':
         return schema_migration_status()
+    elif args.command == 'search-reindex':
+        with create_app(auto_migrate=False).app_context():
+            from hms.services.pages import register_page_runtime
+            from hms.services.qf_search import ensure_search_tables, rebuild
+            register_page_runtime()
+            ensure_search_tables()
+            result = rebuild(index_key=getattr(args, 'index_key', None))
+            print(f"Indexed {result['indexed']} records across {result['specs']} spec(s).")
+            if result['errors']:
+                print(f"Errors: {len(result['errors'])}")
+                for err in result['errors'][:20]:
+                    print(f"  - {err}")
+    elif args.command == 'search-status':
+        with create_app(auto_migrate=False).app_context():
+            from hms.services.pages import register_page_runtime
+            from hms.services.qf_search import ensure_search_tables, status
+            register_page_runtime()
+            ensure_search_tables()
+            print(json.dumps(status(), indent=2))
+    elif args.command == 'search-health':
+        with create_app(auto_migrate=False).app_context():
+            from hms.services.pages import register_page_runtime
+            from hms.services.qf_search import ensure_search_tables, health
+            register_page_runtime()
+            ensure_search_tables()
+            info = health()
+            print(json.dumps(info, indent=2))
+            if not info.get('ok'):
+                return 1
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
             seed_admin()

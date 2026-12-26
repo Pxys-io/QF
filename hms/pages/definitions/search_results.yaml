@@ -1,0 +1,30 @@
+key: search.results
+version: 1
+status: published
+name: Search
+description: Global search across indexed records.
+page:
+  title: Search
+  icon: fas fa-search
+  tabs:
+    - key: results
+      label: Results
+      icon: fas fa-search
+      view: search.results
+      permission: view_dashboard
+      default: true
+views:
+  search.results:
+    type: list
+    query: qf.search.rows
+    search:
+      param: q
+      label: Search
+      placeholder: Search patients, records, pages...
+    columns:
+      - {key: entity, label: Type}
+      - {key: title, label: Result}
+      - {key: subtitle, label: Details}
+    row_url: true
+    row_label: Open
+    empty: Type a search term to find records.

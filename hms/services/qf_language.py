@@ -30,6 +30,34 @@ class QFLanguageError(WorkflowError):
     """A Qrokflow 1.1 definition is invalid or cannot be executed."""
 
 
+def _qf_search_sync(model_name: str, record, operation: str, context: dict | None = None) -> None:
+    """Best-effort search index sync; never breaks primary writes."""
+    try:
+        from hms.services.qf_search import (
+            SEARCH_SPECS, sync_model_record, delete_index_entry, ensure_search_tables,
+        )
+        if not SEARCH_SPECS:
+            return
+        # Only sync models that are actually indexed.
+        if not any(s.get('model') == model_name for s in SEARCH_SPECS.values()):
+            return
+        try:
+            ensure_search_tables()
+        except Exception:
+            return
+        if operation == 'delete':
+            rid = getattr(record, 'id', None)
+            if rid is not None:
+                for spec in SEARCH_SPECS.values():
+                    if spec.get('model') == model_name:
+                        delete_index_entry(spec['key'], rid)
+        else:
+            sync_model_record(model_name, record, 'upsert', context or {})
+    except Exception:
+        # Search indexing must not break writes; reindex can repair.
+        return
+
+
 # Declarative page-widget types supported by the language/runtime.
 WIDGET_TYPES = ('metric', 'list', 'chart', 'detail', 'quick_actions', 'custom')
 
@@ -2257,9 +2285,23 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                 {'params': params, 'context': context}):
             return run_query_spec(spec['fallback'], context, params)
     if spec.get('paginate') is False or spec.get('rows_only'):
+        if spec.get('facets'):
+            try:
+                from hms.services.qf_search import compute_facets
+                return {'rows': rows, 'total': len(rows), 'page': 1, 'pages': 1,
+                        'facets': compute_facets(spec, context, params)}
+            except Exception:
+                pass
         return rows
-    return {'rows': rows, 'total': total, 'page': page,
-            'pages': max((total + size - 1) // size, 1)}
+    result_payload = {'rows': rows, 'total': total, 'page': page,
+                      'pages': max((total + size - 1) // size, 1)}
+    if spec.get('facets'):
+        try:
+            from hms.services.qf_search import compute_facets
+            result_payload['facets'] = compute_facets(spec, context, params)
+        except Exception:
+            result_payload['facets'] = []
+    return result_payload
 
 
 # ---------------------------------------------------------------------------
@@ -2634,19 +2676,24 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if record is None:
             return {}
         _db_rule_guard(spec, context, 'delete', resource=record, data=data)
+        record_id = record.id
+        model_name = spec.get('model') or model.__name__
         if operation == 'soft_delete':
             setattr(record, spec.get('active_field', 'is_active'), False)
+            db.session.flush()
+            _qf_search_sync(model_name, record, 'upsert', context)
         else:
+            _qf_search_sync(model_name, record, 'delete', context)
             db.session.delete(record)
         if spec.get('audit'):
             from hms.utils import log_audit_event
             audit = spec['audit']
             log_audit_event(
-                audit.get('table') or model.__tablename__, record.id,
+                audit.get('table') or model.__tablename__, record_id,
                 audit.get('action') or 'DELETE',
                 new_values={spec.get('active_field', 'is_active'): False},
                 user_id=getattr(context.get('actor'), 'id', None))
-        return {'deleted': True, 'id': record.id}
+        return {'deleted': True, 'id': record_id}
 
     key_spec = spec.get('key')
     generated_key = None
@@ -2757,6 +2804,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                     flask_session[key] = value
             for key in state.get('clear') or []:
                 flask_session.pop(key, None)
+    _qf_search_sync(spec.get('model') or model.__name__, record,
+                     'upsert', context)
     result = {'id': record.id, 'created': created}
     for key, source in (spec.get('result') or {}).items():
         if isinstance(source, str) and source.startswith('row.'):

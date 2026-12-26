@@ -15,6 +15,7 @@ The legacy implementation is preserved on the `legacy-stable` branch.
 ## Feature parity
 
 - **Auth** — login/logout, profile, password change, admin user registration.
+- **Global search** — metadata-driven FTS index (`search:` in page YAML), header autocomplete, `/q/api/search` API, search results page, facets, and `manage.py search-reindex/status/health`.
 - **Patients** — search, create, view, edit, deactivate, per-patient appointments,
   medical records, and related dynamic records.
 - **Clinical** — appointments (create/edit, slot API), medical records, lab orders

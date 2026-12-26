@@ -65,6 +65,14 @@ def _register_document_runtime(data: dict) -> None:
         def _command(context, payload, _spec=spec):
             return run_command_spec(_spec, context, payload)
         COMMANDS[name] = _command
+    # Search index definitions (global search / FTS).
+    try:
+        from hms.services.qf_search import collect_search_specs, register_search_spec
+        for key, spec in collect_search_specs([data]).items():
+            register_search_spec(key, spec)
+    except Exception:
+        # Search is optional; never break page loading.
+        pass
 
 
 def load_page_file(path: str) -> dict:
@@ -109,6 +117,12 @@ def register_page_runtime() -> list[dict]:
     synced page rows yet, but its definitions must still be executable.
     """
     library = _merged_library()
+    try:
+        from hms.services.qf_search import clear_search_specs, collect_search_specs, register_search_spec
+        clear_search_specs()
+    except Exception:
+        collect_search_specs = None
+        register_search_spec = None
     # Global queries/commands live in shared ``_*.yaml`` files. Register them
     # first so a page can reuse a global spec without declaring it twice.
     for path in global_runtime_files():
@@ -123,6 +137,11 @@ def register_page_runtime() -> list[dict]:
         documents.append(resolve_document(raw, library))
     for document in documents:
         _register_document_runtime(document)
+    try:
+        from hms.services.qf_search import register_queries
+        register_queries()
+    except Exception:
+        pass
     for document in documents:
         validate_page(document)
     return documents
