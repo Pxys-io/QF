@@ -1,0 +1,5 @@
+recursive-include hms/scaffold *
+recursive-include templates *
+recursive-include static *
+recursive-include migrations *
+include requirements.txt

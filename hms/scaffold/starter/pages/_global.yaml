@@ -1,0 +1,66 @@
+version: 1
+description: Starter global queries and commands (pure QF)
+
+queries:
+  starter.dashboard:
+    permission: view_dashboard
+    summary:
+      items: {model: StarterItems}
+      active_items: {model: StarterItems, where: {status: active}}
+      total_quantity: {model: StarterItems, sum: quantity}
+
+  starter.items:
+    permission: view_dashboard
+    model: StarterItems
+    rows:
+      id: id
+      name: name
+      sku: sku
+      status: status
+      quantity: quantity
+      unit_price: {field: unit_price, format: money}
+      updated_at: {field: updated_at, format: datetime}
+    search: [name, sku, status]
+    filters:
+      - {param: q, field: name, op: ilike}
+      - {param: status, field: status, op: eq, skip: ['', all]}
+    order: [{field: updated_at, dir: desc}]
+    paginate: false
+
+  starter.item:
+    permission: view_dashboard
+    single:
+      model: StarterItems
+      lookup: {param: item_id, field: id}
+
+commands:
+  starter.item.create:
+    permission: manage_data
+    kind: create
+    model: StarterItems
+    input:
+      name: {type: string, required: true}
+      sku: {type: string}
+      description: {type: text}
+      status: {type: string, default: active}
+      unit_price: {type: decimal, default: 0}
+      quantity: {type: integer, default: 0}
+    audit:
+      action: starter.item.create
+      entity: StarterItem
+
+  starter.item.update:
+    permission: manage_data
+    kind: update
+    model: StarterItems
+    lookup: {param: item_id, field: id}
+    input:
+      name: {type: string, required: true}
+      sku: {type: string}
+      description: {type: text}
+      status: {type: string}
+      unit_price: {type: decimal}
+      quantity: {type: integer}
+    audit:
+      action: starter.item.update
+      entity: StarterItem

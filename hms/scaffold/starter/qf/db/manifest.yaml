@@ -1,0 +1,17 @@
+version: 1
+name: starter
+description: QF starter project
+paths:
+  tables: tables
+  relations: relations
+  migrations: migrations
+  permissions: permissions
+packs:
+  core:
+    tables: [core.yaml]
+    relations: []
+  starter:
+    tables: [starter.yaml]
+    relations: [starter.yaml]
+    permissions:
+      crud: [crud.yaml]

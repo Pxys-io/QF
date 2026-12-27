@@ -1,0 +1,20 @@
+version: 1
+description: Shared starter widgets
+
+widgets:
+  starter_recent_items:
+    type: list
+    title: Recent items
+    col: 6
+    query: starter.items
+    columns:
+      - {key: name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: status, label: Status}
+      - {key: unit_price, label: Price}
+    limit: 5
+    row_page: starter.items
+    row_tab: edit
+    row_param: item_id
+    row_key: id
+    empty: No items yet.

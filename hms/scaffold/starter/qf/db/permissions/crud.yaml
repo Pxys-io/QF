@@ -1,0 +1,13 @@
+tables:
+  starter_items:
+    create:
+      - Admin
+      - User
+    read:
+      - Admin
+      - User
+    update:
+      - Admin
+      - User
+    delete:
+      - Admin
