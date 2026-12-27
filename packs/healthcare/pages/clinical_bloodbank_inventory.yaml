@@ -1,0 +1,369 @@
+key: clinical.bloodbank_inventory
+version: 1
+status: published
+name: Blood inventory
+description: >-
+  Blood unit inventory with expiry, crossmatch against a request, issue and
+  return. Expired and expiring units are flagged on the same board.
+page:
+  title: Blood inventory
+  actions:
+    - {type: link, label: New unit, icon: 'fas fa-plus', page: clinical.bloodbank_inventory, tab: new, variant: primary, permission: manage_blood_availability}
+  tabs:
+    - key: inventory
+      label: Inventory
+      icon: fas fa-droplet
+      view: blood.inventory
+      permission: view_bloodbank
+      default: true
+    - key: requests
+      label: Requests
+      icon: fas fa-clipboard-list
+      view: blood.requests
+      permission: view_bloodbank
+    - key: crossmatches
+      label: Crossmatches
+      icon: fas fa-vial-circle-check
+      view: blood.crossmatches
+      permission: view_bloodbank
+    - key: new
+      label: New unit
+      icon: fas fa-plus
+      view: blood.unit_new
+      permission: manage_blood_availability
+      hidden: true
+    - key: crossmatch
+      label: Crossmatch
+      icon: fas fa-vial-circle-check
+      view: blood.crossmatch_form
+      permission: issue_blood
+      hidden: true
+
+views:
+  blood.inventory:
+    type: list
+    query: blood.inventory
+    search:
+      param: q
+      placeholder: Donation number or location
+    filters:
+      - {label: Group, param: blood_type, type: select, col: 2, default: all, options: [{value: all, label: All groups}, {value: A+, label: A+}, {value: A-, label: A-}, {value: B+, label: B+}, {value: B-, label: B-}, {value: AB+, label: AB+}, {value: AB-, label: AB-}, {value: O+, label: O+}, {value: O-, label: O-}]}
+      - {label: Component, param: component, type: select, col: 2, default: all, options: [{value: all, label: All}, {value: packed_cells, label: Packed cells}, {value: plasma, label: Plasma}, {value: platelets, label: Platelets}, {value: cryo, label: Cryoprecipitate}]}
+      - {label: Status, param: status, type: select, col: 2, default: available, options: [{value: available, label: Available}, {value: reserved, label: Reserved}, {value: issued, label: Issued}, {value: discarded, label: Discarded}, {value: all, label: All}]}
+    columns:
+      - {key: donation, label: Donation}
+      - {key: group, label: Group}
+      - {key: component, label: Component}
+      - {key: volume, label: Volume}
+      - {key: expires, label: Expires}
+      - {key: expiry, label: Expiry, type: badge}
+      - {key: status, label: Status, type: badge}
+      - {key: location, label: Location}
+    details:
+      summary:
+        - {label: Donation, field: donation}
+        - {label: Group, field: group}
+        - {label: Component, field: component}
+        - {label: Volume, field: volume}
+        - {label: Collected, field: collected}
+        - {label: Expires, field: expires}
+        - {label: Status, field: status, format: title}
+        - {label: Location, field: location}
+        - {label: Donor reference, field: donor}
+      text:
+        - {label: Notes, field: notes}
+    row_actions:
+      - {label: Discard, action: blood.unit.discard, params: {unit_id: id}, variant: outline-danger, permission: manage_blood_availability}
+    empty: No units match these filters.
+
+  blood.requests:
+    type: list
+    query: blood.requests
+    columns:
+      - {key: patient, label: Patient}
+      - {key: group, label: Group}
+      - {key: product, label: Product}
+      - {key: units, label: Units}
+      - {key: urgency, label: Urgency, type: badge}
+      - {key: availability, label: Availability}
+      - {key: status, label: Status, type: badge}
+      - {key: requested, label: Requested}
+    row_links:
+      - {label: Crossmatch, field: id, param: request_id, page: clinical.bloodbank_inventory, tab: crossmatch, variant: primary, permission: issue_blood}
+    empty: No blood requests waiting.
+
+  blood.crossmatches:
+    type: list
+    query: blood.crossmatches
+    columns:
+      - {key: patient, label: Patient}
+      - {key: unit, label: Unit}
+      - {key: compatibility, label: Compatibility, type: badge}
+      - {key: status, label: Status, type: badge}
+      - {key: by, label: Crossmatched by}
+      - {key: at, label: Crossmatched at}
+      - {key: issued, label: Issued}
+    row_actions:
+      - {label: Issue, action: blood.crossmatch.issue, params: {crossmatch_id: id}, variant: outline-success, permission: issue_blood}
+      - {label: Return, action: blood.crossmatch.return, params: {crossmatch_id: id}, variant: outline-secondary, permission: issue_blood}
+    empty: No crossmatches recorded.
+
+  blood.unit_new:
+    type: form
+    action: blood.unit.save
+    submit: Add unit
+    fields:
+      - {key: donation_number, label: Donation number, type: text, required: true, col: 4, section: Unit, icon: 'fas fa-barcode'}
+      - {key: blood_type, label: Blood group, type: select, required: true, col: 4, section: Unit, icon: 'fas fa-droplet', options: [{value: A+, label: A+}, {value: A-, label: A-}, {value: B+, label: B+}, {value: B-, label: B-}, {value: AB+, label: AB+}, {value: AB-, label: AB-}, {value: O+, label: O+}, {value: O-, label: O-}]}
+      - {key: component, label: Component, type: select, value: packed_cells, col: 4, section: Unit, icon: 'fas fa-flask', options: [{value: packed_cells, label: Packed cells}, {value: plasma, label: Plasma}, {value: platelets, label: Platelets}, {value: cryo, label: Cryoprecipitate}]}
+      - {key: volume_ml, label: Volume (ml), type: number, value: 450, col: 4, section: Unit, icon: 'fas fa-flask'}
+      - {key: collected_on, label: Collected, type: date, col: 4, section: Unit, icon: 'fas fa-calendar'}
+      - {key: expires_on, label: Expires, type: date, col: 4, section: Unit, icon: 'fas fa-calendar-xmark'}
+      - {key: location, label: Location, type: text, col: 4, section: Unit, icon: 'fas fa-location-dot'}
+      - {key: donor_reference, label: Donor reference, type: text, col: 4, section: Unit, icon: 'fas fa-user'}
+      - {use: notes_field, with: {section: Unit}}
+
+  blood.crossmatch_form:
+    type: form
+    query: blood.crossmatch_form
+    action: blood.crossmatch.record
+    submit: Record crossmatch
+    cancel_page: clinical.bloodbank_inventory
+    hidden: {request_id: request_id}
+    fields:
+      - {key: summary, label: Request, type: text, readonly: true, col: 12, section: Crossmatch, icon: 'fas fa-clipboard-list'}
+      - {key: blood_unit_id, label: Unit, type: select, required: true, col: 8, section: Crossmatch, icon: 'fas fa-droplet', options_query: blood.unit_options, options_value: id, options_label: name}
+      - {key: compatibility, label: Compatibility, type: select, value: compatible, col: 4, section: Crossmatch, icon: 'fas fa-vial-circle-check', options: [{value: compatible, label: Compatible}, {value: incompatible, label: Incompatible}]}
+      - {use: notes_field, with: {section: Crossmatch}}
+
+actions:
+  blood.unit.save:
+    command: blood.unit.save
+    permission: manage_blood_availability
+    required: [donation_number, blood_type]
+    message: Blood unit added.
+    redirect: {page: clinical.bloodbank_inventory, tab: inventory}
+  blood.crossmatch.record:
+    command: blood.crossmatch.record
+    permission: issue_blood
+    required: [request_id, blood_unit_id]
+    message: Crossmatch recorded.
+    redirect: {page: clinical.bloodbank_inventory, tab: crossmatches}
+  blood.crossmatch.issue:
+    command: blood.crossmatch.issue
+    permission: issue_blood
+    required: [crossmatch_id]
+    message: Unit issued.
+    redirect: {page: clinical.bloodbank_inventory, tab: crossmatches}
+  blood.crossmatch.return:
+    command: blood.crossmatch.return
+    permission: issue_blood
+    required: [crossmatch_id]
+    message: Unit returned to inventory.
+    redirect: {page: clinical.bloodbank_inventory, tab: crossmatches}
+  blood.unit.discard:
+    command: blood.unit.discard
+    permission: manage_blood_availability
+    required: [unit_id]
+    message: Unit discarded.
+    redirect: {page: clinical.bloodbank_inventory, tab: inventory}
+
+queries:
+  blood.inventory:
+    permission: view_bloodbank
+    model: BloodUnits
+    rows:
+      id: id
+      donation: donation_number
+      group: blood_type
+      component: {expr: "title((record.component or 'packed_cells').replace('_', ' '))"}
+      volume: {expr: "(str(record.volume_ml) + ' ml') if record.volume_ml else '—'"}
+      collected: {expr: "record.collected_on.isoformat() if record.collected_on else '—'"}
+      expires: {expr: "record.expires_on.isoformat() if record.expires_on else '—'"}
+      expiry:
+        expr: >-
+          'Expired' if record.expires_on and record.expires_on < today()
+          else ('Expiring' if record.expires_on and (record.expires_on - today()).days <= 7 else 'OK')
+      status: status
+      location: {expr: "record.location or '—'"}
+      donor: {expr: "record.donor_reference or '—'"}
+      notes: notes
+    filters:
+      - {param: blood_type, field: blood_type, op: eq, default: all, skip: [all]}
+      - {param: component, field: component, op: eq, default: all, skip: [all]}
+      - {param: status, field: status, op: eq, default: available, skip: [all]}
+    search: [donation_number, location, donor_reference]
+    order: [{field: expires_on, dir: asc}]
+    paginate: {page_param: page, size: 25}
+
+  blood.requests:
+    permission: view_bloodbank
+    model: BloodRequest
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      group: blood_type
+      product: product
+      units: units
+      urgency: urgency
+      availability: availability
+      status: status
+      requested: {field: created_at, format: datetime}
+    filters:
+      - {field: status, op: in, value: ["requested", "approved", "reserved"]}
+    order: [{field: created_at, dir: asc}]
+    paginate: false
+
+  blood.crossmatches:
+    permission: view_bloodbank
+    model: BloodCrossmatches
+    rows:
+      id: id
+      patient: {expr: "(record.request.patient.first_name + ' ' + record.request.patient.last_name) if record.request and record.request.patient else '—'"}
+      unit: {expr: "record.unit.donation_number if record.unit else '—'"}
+      compatibility: compatibility
+      status: status
+      by: {expr: "user_name(record.crossmatched_by)"}
+      at: {field: crossmatched_at, format: datetime}
+      issued: {field: issued_at, format: datetime}
+      notes: notes
+    order: [{field: crossmatched_at, dir: desc}]
+    paginate: {page_param: page, size: 25}
+
+  blood.unit_options:
+    permission: view_bloodbank
+    model: BloodUnits
+    rows:
+      id: id
+      name: {expr: "record.donation_number + ' · ' + record.blood_type + ' · ' + title((record.component or 'packed_cells').replace('_', ' '))"}
+    filters:
+      - {field: status, op: eq, value: available}
+    order: [{field: expires_on, dir: asc}]
+    paginate: false
+
+  blood.crossmatch_form:
+    permission: issue_blood
+    single:
+      model: BloodRequest
+      lookup: {param: request_id, field: id}
+      defaults:
+        request_id: ''
+        summary: ''
+    rows:
+      request_id: id
+      summary:
+        expr: >-
+          (record.patient.first_name + ' ' + record.patient.last_name + ' · '
+           + record.blood_type + ' · ' + record.product + ' · '
+           + str(record.units) + ' unit(s)') if record else ''
+
+commands:
+  blood.unit.save:
+    model: BloodUnits
+    operation: create
+    upsert: true
+    upsert_key: [donation_number]
+    permission: manage_blood_availability
+    required: [donation_number, blood_type]
+    law: blood_unit_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('volume_ml') or 450)"}}
+      - {type: u32, value: {expr: "0 if data.get('blood_type') == 'A+' else (1 if data.get('blood_type') == 'A-' else (2 if data.get('blood_type') == 'B+' else (3 if data.get('blood_type') == 'B-' else (4 if data.get('blood_type') == 'AB+' else (5 if data.get('blood_type') == 'AB-' else (6 if data.get('blood_type') == 'O+' else 7))))))"}}
+    law_message: A blood unit needs 100–1000 ml and a valid group.
+    fields:
+      donation_number: {expr: "(data.get('donation_number') or '').strip().upper()"}
+      blood_type: {field: blood_type}
+      component: {expr: "data.get('component') or 'packed_cells'"}
+      volume_ml: {expr: "int(data.get('volume_ml') or 450)"}
+      collected_on: {expr: "date(data.get('collected_on')) if data.get('collected_on') else None"}
+      expires_on: {expr: "date(data.get('expires_on')) if data.get('expires_on') else None"}
+      status: {value: available}
+      location: {field: location}
+      donor_reference: {field: donor_reference}
+      notes: {field: notes}
+    result: {unit_id: id}
+
+  blood.crossmatch.record:
+    model: BloodCrossmatches
+    operation: create
+    permission: issue_blood
+    required: [request_id, blood_unit_id]
+    law: crossmatch_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('request_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('blood_unit_id') or 0)"}}
+    law_message: A crossmatch needs a request and a blood unit.
+    fields:
+      blood_request_id: {expr: "int(data.get('request_id') or 0)"}
+      blood_unit_id: {expr: "int(data.get('blood_unit_id') or 0)"}
+      compatibility: {expr: "data.get('compatibility') or 'compatible'"}
+      status: {value: crossmatched}
+      crossmatched_by: {expr: "context.actor.id if context.actor else None"}
+      crossmatched_at: {expr: "now()"}
+      notes: {field: notes}
+    result: {crossmatch_id: id}
+
+  blood.crossmatch.issue:
+    permission: issue_blood
+    steps:
+      - find:
+          model: BloodCrossmatches
+          lookup: {id: {data: crossmatch_id}}
+          as: match
+      - assert:
+          expr: "steps.match.compatibility == 'compatible'"
+          message: An incompatible unit cannot be issued.
+      - assert:
+          expr: "steps.match.status == 'crossmatched'"
+          message: This crossmatch is already closed.
+      - update:
+          model: BloodCrossmatches
+          lookup: {id: {expr: "steps.match.id"}}
+          set:
+            status: {value: issued}
+            issued_by: {expr: "context.actor.id if context.actor else None"}
+            issued_at: {expr: "now()"}
+      - update:
+          model: BloodUnits
+          lookup: {id: {expr: "steps.match.blood_unit_id"}}
+          set:
+            status: {value: issued}
+      - update:
+          model: BloodRequest
+          lookup: {id: {expr: "steps.match.blood_request_id"}}
+          set:
+            status: {value: issued}
+      - return: {crossmatch_id: {data: crossmatch_id}}
+
+  blood.crossmatch.return:
+    permission: issue_blood
+    steps:
+      - find:
+          model: BloodCrossmatches
+          lookup: {id: {data: crossmatch_id}}
+          as: match
+      - update:
+          model: BloodCrossmatches
+          lookup: {id: {expr: "steps.match.id"}}
+          set:
+            status: {value: returned}
+            returned_at: {expr: "now()"}
+      - update:
+          model: BloodUnits
+          lookup: {id: {expr: "steps.match.blood_unit_id"}}
+          set:
+            status: {value: available}
+      - return: {crossmatch_id: {data: crossmatch_id}}
+
+  blood.unit.discard:
+    model: BloodUnits
+    operation: update
+    permission: manage_blood_availability
+    lookup: {param: unit_id, field: id}
+    required: [unit_id]
+    set:
+      status: discarded
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') != 'issued'", message: An issued unit cannot be discarded.}
+    result: {unit_id: id}

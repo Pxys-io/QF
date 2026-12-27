@@ -1,0 +1,126 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card p-3 h-100">
+    <div class="text-muted small">Installed packs</div>
+    <div class="h3 mb-0">{{ packs|length }}</div>
+    <div class="small text-muted mt-1">Lockfile: <code>{{ lockfile }}</code></div>
+  </div></div>
+  <div class="col-md-8"><div class="card p-3 h-100">
+    <div class="text-muted small">Installation state</div>
+    <div class="h5 mb-1 {{ 'text-success' if validation.ok and not error else 'text-danger' }}">
+      {% if error %}{{ error }}{% elif validation.ok %}All installed packs are valid{% else %}{{ validation.errors|length }} validation error(s){% endif %}
+    </div>
+    {% if validation.errors %}
+    <ul class="small text-danger mb-0">{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Install pack</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.pack_install', slug=project.slug) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-md-5">
+        <label class="form-label small">Local path or URL</label>
+        <input class="form-control form-control-sm" name="source" placeholder="/path/to/pack or https://.../pack.zip">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small">or upload archive (.zip/.tar.gz)</label>
+        <input class="form-control form-control-sm" type="file" name="archive" accept=".zip,.gz,.tgz,.tar">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small">Registry (optional)</label>
+        <input class="form-control form-control-sm" name="registry" placeholder="dir / URL / github:owner/repo">
+      </div>
+      <div class="col-md-1 d-grid">
+        <button class="btn btn-primary btn-sm"><i class="fas fa-download me-1"></i>Install</button>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small">Version (optional)</label>
+        <input class="form-control form-control-sm" name="version" placeholder="1.0.0">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Checksum (optional sha256)</label>
+        <input class="form-control form-control-sm" name="checksum" placeholder="sha256:...">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Signing key (optional)</label>
+        <input class="form-control form-control-sm" type="password" name="signing_key" placeholder="HMAC key for signed archives">
+      </div>
+      <div class="col-md-2">
+        <div class="form-check mt-4"><input class="form-check-input" type="checkbox" name="force" value="1" id="install-force"><label class="form-check-label small" for="install-force">force reinstall</label></div>
+      </div>
+      <div class="col-12 small text-muted">Dependencies are resolved and installed atomically. Version, checksum and entry state are pinned in the lockfile.</div>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Installed packs</div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Pack</th><th>Version</th><th>State</th><th>Checksum</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for pack in packs %}
+    <tr>
+      <td><span class="fw-semibold">{{ pack.name }}</span><div class="small text-muted">{{ pack.description }}</div></td>
+      <td><code>{{ pack.version }}</code>{% if pack.locked and pack.lock_version != pack.version %}<div class="small text-danger">locked {{ pack.lock_version }}</div>{% endif %}</td>
+      <td>
+        {% if not pack.enabled %}<span class="badge bg-secondary">Disabled</span>
+        {% elif not pack.valid %}<span class="badge bg-danger">Invalid</span>
+        {% elif pack.locked and pack.lock_checksum != pack.checksum %}<span class="badge bg-warning text-dark">Checksum drift</span>
+        {% elif not pack.locked %}<span class="badge bg-warning text-dark">Unlocked</span>
+        {% else %}<span class="badge bg-success">Installed</span>{% endif %}
+      </td>
+      <td><code class="small">{{ pack.checksum[:23] }}…</code></td>
+      <td>
+        <div class="d-flex flex-wrap gap-1">
+          <form method="post" action="{{ url_for('builder.pack_validate', slug=project.slug, name=pack.name) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-secondary">Validate</button>
+          </form>
+          {% if pack.enabled %}
+          <form method="post" action="{{ url_for('builder.pack_disable', slug=project.slug, name=pack.name) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-warning">Disable</button>
+          </form>
+          {% else %}
+          <form method="post" action="{{ url_for('builder.pack_enable', slug=project.slug, name=pack.name) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-success">Enable</button>
+          </form>
+          {% endif %}
+        </div>
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('builder.pack_upgrade', slug=project.slug, name=pack.name) }}" class="mt-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="d-flex flex-wrap gap-1 align-items-center">
+            <input class="form-control form-control-sm" style="max-width:220px" name="source" placeholder="new source/archive/URL (optional with registry/upload)">
+            <input class="form-control form-control-sm" style="max-width:150px" type="file" name="archive" accept=".zip,.gz,.tgz,.tar">
+            <input class="form-control form-control-sm" style="max-width:140px" name="registry" placeholder="registry (optional)">
+            <input class="form-control form-control-sm" style="max-width:110px" name="version" placeholder="version">
+            <label class="form-check-label small"><input class="form-check-input" type="checkbox" name="force" value="1"> force</label>
+            <button class="btn btn-sm btn-outline-primary">Upgrade</button>
+          </div>
+          <input type="hidden" name="checksum" value="">
+          <input class="form-control form-control-sm mt-1" style="max-width:220px" type="password" name="signing_key" placeholder="signing key (optional)">
+        </form>
+        <form method="post" action="{{ url_for('builder.pack_uninstall', slug=project.slug, name=pack.name) }}" class="mt-1" onsubmit="return confirm('Remove pack {{ pack.name }}?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <label class="form-check-label small"><input class="form-check-input" type="checkbox" name="keep_data" value="1"> keep data</label>
+            <label class="form-check-label small"><input class="form-check-input" type="checkbox" name="drop_data" value="1"> drop data</label>
+            <label class="form-check-label small"><input class="form-check-input" type="checkbox" name="force" value="1"> force</label>
+            <button class="btn btn-sm btn-outline-danger">Uninstall</button>
+          </div>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="text-muted p-3">No packs installed in this project yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<p class="small text-muted">Pack manifests live at <code>qf/pack.yaml</code>; installed packs are stored under <code>packs/&lt;name&gt;</code>. Safe uninstall refuses while dependents, pages or data still reference the pack unless <code>keep data</code> is selected.</p>
+{% endblock %}

@@ -1,0 +1,271 @@
+key: clinical.radiology_reports
+version: 1
+status: published
+name: Radiology reports
+description: >-
+  Report sign-off queue: write and sign a report from the worklist, amend a
+  signed report with a reason, and keep every version with its author.
+page:
+  title: Radiology reports
+  actions:
+    - {type: link, label: Sign report, icon: 'fas fa-pen-nib', page: clinical.radiology_reports, tab: sign, params: {radiology_id: $radiology_id}, when: [radiology_id], variant: primary, permission: report_radiology}
+  tabs:
+    - key: awaiting
+      label: Awaiting report
+      icon: fas fa-clock
+      view: radiology.pending
+      permission: view_radiology
+      default: true
+    - key: signed
+      label: Signed reports
+      icon: fas fa-file-signature
+      view: radiology.signed
+      permission: view_radiology
+    - key: sign
+      label: Sign report
+      icon: fas fa-pen-nib
+      view: radiology.sign_form
+      permission: report_radiology
+      hidden: true
+    - key: amend
+      label: Amend report
+      icon: fas fa-file-pen
+      view: radiology.amend_form
+      permission: report_radiology
+      hidden: true
+
+views:
+  radiology.pending:
+    type: list
+    query: radiology.pending
+    search:
+      param: q
+      placeholder: Patient, exam or modality
+    columns:
+      - {key: patient, label: Patient}
+      - {key: exam, label: Exam}
+      - {key: modality, label: Modality}
+      - {key: body_part, label: Body part}
+      - {key: status, label: Status, type: badge}
+      - {key: versions, label: Versions}
+      - {key: ordered, label: Ordered}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Exam, field: exam}
+        - {label: Modality, field: modality}
+        - {label: Body part, field: body_part}
+        - {label: Status, field: status, format: title}
+        - {label: Report template, field: template}
+      text:
+        - {label: Notes, field: notes}
+    row_links:
+      - {label: Sign, field: id, param: radiology_id, page: clinical.radiology_reports, tab: sign, variant: primary, permission: report_radiology}
+    empty: Nothing is awaiting a report.
+
+  radiology.signed:
+    type: list
+    query: radiology.signed
+    columns:
+      - {key: patient, label: Patient}
+      - {key: exam, label: Exam}
+      - {key: version, label: Version}
+      - {key: status, label: Status, type: badge}
+      - {key: author, label: Signed by}
+      - {key: signed, label: Signed at}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Exam, field: exam}
+        - {label: Version, field: version}
+        - {label: Status, field: status, format: title}
+        - {label: Author, field: author}
+        - {label: Signed, field: signed, format: datetime}
+        - {label: Amendment reason, field: reason}
+      text:
+        - {label: Report, field: report}
+    row_links:
+      - {label: Amend, field: order_id, param: radiology_id, page: clinical.radiology_reports, tab: amend, variant: outline-primary, permission: report_radiology}
+    empty: No signed reports yet.
+
+  radiology.sign_form:
+    type: form
+    query: radiology.sign_form
+    action: radiology.report.sign
+    submit: Sign report
+    cancel_page: clinical.radiology_reports
+    hidden: {radiology_id: radiology_id}
+    fields:
+      - {key: summary, label: Order, type: text, col: 12, section: Report, icon: 'fas fa-x-ray', readonly: true}
+      - {key: report, label: Report, type: textarea, rows: 12, required: true, col: 12, section: Report, icon: 'fas fa-file-medical'}
+
+  radiology.amend_form:
+    type: form
+    query: radiology.amend_form
+    action: radiology.report.amend
+    submit: Sign amendment
+    cancel_page: clinical.radiology_reports
+    hidden: {radiology_id: radiology_id}
+    fields:
+      - {key: summary, label: Order, type: text, col: 12, section: Amendment, icon: 'fas fa-x-ray', readonly: true}
+      - {key: report, label: Amended report, type: textarea, rows: 12, required: true, col: 12, section: Amendment, icon: 'fas fa-file-pen'}
+      - {key: amendment_reason, label: Reason for amendment, type: text, required: true, col: 12, section: Amendment, icon: 'fas fa-circle-info'}
+
+actions:
+  radiology.report.sign:
+    command: radiology.report.sign
+    permission: report_radiology
+    required: [radiology_id, report]
+    message: Report signed.
+    redirect: {page: clinical.radiology_reports, tab: signed}
+  radiology.report.amend:
+    command: radiology.report.amend
+    permission: report_radiology
+    required: [radiology_id, report, amendment_reason]
+    message: Amended report signed.
+    redirect: {page: clinical.radiology_reports, tab: signed}
+
+queries:
+  radiology.pending:
+    permission: view_radiology
+    model: RadiologyOrder
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      exam: {expr: "record.exam.name if record.exam else record.modality"}
+      modality: modality
+      body_part: body_part
+      status: status
+      versions: {expr: "len(record.reports)"}
+      ordered: {field: created_at, format: datetime}
+      template: {expr: "record.exam.report_template if record.exam else ''"}
+      notes: notes
+    filters:
+      - {field: status, op: in, value: ["ordered", "performed", "in_progress"]}
+    search: [patient.first_name, patient.last_name, body_part, modality]
+    order: [{field: created_at, dir: asc}]
+    paginate: false
+
+  radiology.signed:
+    permission: view_radiology
+    model: RadiologyReports
+    rows:
+      id: id
+      order_id: radiology_order_id
+      patient: {expr: "(record.order.patient.first_name + ' ' + record.order.patient.last_name) if record.order and record.order.patient else '—'"}
+      exam: {expr: "(record.order.exam.name if record.order and record.order.exam else (record.order.modality if record.order else '—'))"}
+      version: {expr: "'v' + str(record.version)"}
+      status: status
+      author: {expr: "user_name(record.author_id)"}
+      signed: {field: signed_at, format: datetime}
+      reason: {expr: "record.amendment_reason or '—'"}
+      report: report
+    order: [{field: signed_at, dir: desc}]
+    paginate: {page_param: page, size: 25}
+
+  radiology.sign_form:
+    permission: report_radiology
+    single:
+      model: RadiologyOrder
+      lookup: {param: radiology_id, field: id}
+      defaults:
+        radiology_id: ''
+        summary: ''
+        report: ''
+    rows:
+      radiology_id: id
+      summary:
+        expr: >-
+          (record.patient.first_name + ' ' + record.patient.last_name + ' · '
+           + (record.exam.name if record.exam else record.modality) + ' · '
+           + record.body_part) if record else ''
+      report: {expr: "record.report or (record.exam.report_template if record and record.exam else '')"}
+
+  radiology.amend_form:
+    permission: report_radiology
+    single:
+      model: RadiologyOrder
+      lookup: {param: radiology_id, field: id}
+      defaults:
+        radiology_id: ''
+        summary: ''
+        report: ''
+        amendment_reason: ''
+    rows:
+      radiology_id: id
+      summary:
+        expr: >-
+          (record.patient.first_name + ' ' + record.patient.last_name + ' · '
+           + (record.exam.name if record.exam else record.modality) + ' · '
+           + record.body_part) if record else ''
+      report: {expr: "record.report or ''"}
+
+commands:
+  radiology.report.sign:
+    permission: report_radiology
+    law: report_ok
+    law_args:
+      - {type: u32, value: {expr: "len(data.get('report') or '')"}}
+    law_message: A report must be between 1 and 20,000 characters.
+    steps:
+      - assert:
+          expr: "len(data.get('report') or '') > 0"
+          message: Write the report before signing.
+      - count:
+          model: RadiologyReports
+          where:
+            - {field: radiology_order_id, op: eq, value: {expr: "int(data.get('radiology_id') or 0)"}}
+          as: existing
+      - create:
+          model: RadiologyReports
+          fields:
+            radiology_order_id: {expr: "int(data.get('radiology_id') or 0)"}
+            version: {expr: "int(steps.existing) + 1"}
+            report: {data: report}
+            author_id: {expr: "context.actor.id if context.actor else None"}
+            status: {value: signed}
+            signed_at: {expr: "now()"}
+      - update:
+          model: RadiologyOrder
+          lookup: {id: {data: radiology_id}}
+          set:
+            report: {data: report}
+            reported_by: {expr: "context.actor.id if context.actor else None"}
+            reported_at: {expr: "now()"}
+            status: {value: reported}
+      - return: {radiology_id: {data: radiology_id}}
+
+  radiology.report.amend:
+    permission: report_radiology
+    law: report_ok
+    law_args:
+      - {type: u32, value: {expr: "len(data.get('report') or '')"}}
+    law_message: A report must be between 1 and 20,000 characters.
+    steps:
+      - assert:
+          expr: "len(data.get('report') or '') > 0 and len(data.get('amendment_reason') or '') > 0"
+          message: Write the amended report and the reason.
+      - count:
+          model: RadiologyReports
+          where:
+            - {field: radiology_order_id, op: eq, value: {expr: "int(data.get('radiology_id') or 0)"}}
+          as: existing
+      - create:
+          model: RadiologyReports
+          fields:
+            radiology_order_id: {expr: "int(data.get('radiology_id') or 0)"}
+            version: {expr: "int(steps.existing) + 1"}
+            report: {data: report}
+            author_id: {expr: "context.actor.id if context.actor else None"}
+            status: {value: amended}
+            amendment_reason: {data: amendment_reason}
+            signed_at: {expr: "now()"}
+      - update:
+          model: RadiologyOrder
+          lookup: {id: {data: radiology_id}}
+          set:
+            report: {data: report}
+            reported_by: {expr: "context.actor.id if context.actor else None"}
+            reported_at: {expr: "now()"}
+            status: {value: reported}
+      - return: {radiology_id: {data: radiology_id}}

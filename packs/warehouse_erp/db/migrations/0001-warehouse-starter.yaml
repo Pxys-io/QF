@@ -1,0 +1,6 @@
+id: 0001-warehouse-starter
+description: Add a reorder note column to warehouse items.
+operations:
+  - type: add_column
+    table: items
+    column: {name: reorder_note, type: "string(200)"}

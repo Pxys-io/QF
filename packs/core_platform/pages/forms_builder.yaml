@@ -1,0 +1,559 @@
+key: forms.builder
+version: 1
+status: published
+name: Forms
+description: Qrokflow dynamic form templates, fields, sections, submissions and rendering.
+page:
+  title: Forms
+  actions:
+    - {type: link, label: New form, icon: 'fas fa-file-circle-plus', page: forms.builder, tab: new, variant: primary, permission: manage_forms}
+    - {type: link, label: Fields, icon: 'fas fa-list', page: forms.builder, tab: fields, params: {form_id: '$form_id'}, variant: outline-primary, when: [form_id], permission: manage_forms}
+    - {type: link, label: Add field, icon: 'fas fa-plus', page: forms.builder, tab: field-new, params: {form_id: '$form_id'}, variant: outline-secondary, when: [form_id], permission: manage_forms}
+    - {type: link, label: Sections, icon: 'fas fa-layer-group', page: forms.builder, tab: sections, params: {form_id: '$form_id'}, variant: outline-secondary, when: [form_id], permission: manage_forms}
+    - {type: link, label: Submissions, icon: 'fas fa-inbox', page: forms.builder, tab: submissions, params: {form_id: '$form_id'}, variant: outline-secondary, when: [form_id], permission: view_submissions}
+    - {type: link, label: Fill form, icon: 'fas fa-pen-to-square', page: forms.builder, tab: render, params: {form_id: '$form_id'}, variant: success, when: [form_id]}
+  tabs:
+    - key: list
+      label: Templates
+      icon: fas fa-file-lines
+      view: forms.templates
+      permission: manage_forms
+      default: true
+    - key: new
+      label: New form
+      icon: fas fa-file-circle-plus
+      view: forms.template_new
+      permission: manage_forms
+    - key: edit
+      label: Edit form
+      icon: fas fa-file-pen
+      view: forms.template_edit
+      permission: manage_forms
+      hidden: true
+    - key: fields
+      label: Fields
+      icon: fas fa-list
+      view: forms.fields
+      permission: manage_forms
+    - key: field-new
+      label: Add field
+      icon: fas fa-plus
+      view: forms.field_new
+      permission: manage_forms
+      hidden: true
+    - key: field-edit
+      label: Edit field
+      icon: fas fa-pen
+      view: forms.field_edit
+      permission: manage_forms
+      hidden: true
+    - key: sections
+      label: Sections
+      icon: fas fa-layer-group
+      view: forms.sections
+      permission: manage_forms
+      hidden: true
+    - key: section-new
+      label: Add section
+      icon: fas fa-plus
+      view: forms.section_new
+      permission: manage_forms
+      hidden: true
+    - key: submissions
+      label: Submissions
+      icon: fas fa-inbox
+      view: forms.submissions
+      permission: view_submissions
+    - key: submission
+      label: Submission
+      icon: fas fa-inbox
+      view: forms.submission
+      permission: view_submissions
+      hidden: true
+    - key: render
+      label: Fill form
+      icon: fas fa-pen-to-square
+      view: forms.render
+views:
+  forms.templates:
+    type: list
+    query: forms.templates
+    columns:
+      - {key: name, label: Form}
+      - {key: display_name, label: Display name}
+      - {key: table, label: Table}
+      - {key: fields, label: Fields}
+      - {key: submissions, label: Submissions}
+      - {key: active, label: Active, type: badge}
+      - {key: default, label: Default, type: badge}
+    row_page: forms.builder
+    row_tab: edit
+    row_param: form_id
+    row_label: Edit
+    row_links:
+      - {label: Fields, field: id, param: form_id, page: forms.builder, tab: fields, variant: outline-primary, permission: manage_forms}
+      - {label: Fill, field: id, param: form_id, page: forms.builder, tab: render, variant: outline-success}
+      - {label: Submissions, field: id, param: form_id, page: forms.builder, tab: submissions, variant: outline-secondary, permission: view_submissions}
+    empty: No forms yet.
+  forms.template_new:
+    type: form
+    action: forms.template.save
+    submit: Create form
+    fields:
+      - {key: name, label: Form name, type: text, required: true, col: 4, section: Form, icon: 'fas fa-file-lines'}
+      - {key: display_name, label: Display name, type: text, required: true, col: 4, section: Form, icon: 'fas fa-file-lines'}
+      - {key: table_id, label: Target table, type: select, col: 4, section: Form, icon: 'fas fa-table', options_query: core.table_options, options_value: id, options_label: name}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Form, icon: 'fas fa-file-lines'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Form is available', edit_permission: manage_forms}
+      - {key: is_default, label: Default form, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Default form for the table'}
+  forms.template_edit:
+    type: form
+    query: forms.template_form
+    action: forms.template.save
+    submit: Save form
+    cancel_page: forms.builder
+    hidden: {form_id: form_id}
+    fields:
+      - {key: name, label: Form name, type: text, required: true, col: 4, section: Form, icon: 'fas fa-file-pen'}
+      - {key: display_name, label: Display name, type: text, required: true, col: 4, section: Form, icon: 'fas fa-file-pen'}
+      - {key: table_id, label: Target table, type: select, col: 4, section: Form, icon: 'fas fa-table', options_query: core.table_options, options_value: id, options_label: name}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Form, icon: 'fas fa-file-pen'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Form is available', edit_permission: manage_forms}
+      - {key: is_default, label: Default form, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Default form for the table'}
+  forms.fields:
+    type: list
+    query: forms.fields
+    columns:
+      - {key: name, label: Field}
+      - {key: label, label: Label}
+      - {key: field_type, label: Type}
+      - {key: required, label: Required, type: badge}
+      - {key: visible, label: Visible, type: badge}
+      - {key: order, label: Order}
+      - {key: section, label: Section}
+      - {key: mapping, label: Maps to}
+    row_page: forms.builder
+    row_tab: field-edit
+    row_param: field_id
+    row_label: Edit
+    row_actions:
+      - {label: Delete, action: forms.field.delete, params: {field_id: id}, variant: outline-danger}
+    empty: No fields yet.
+  forms.field_new:
+    type: form
+    action: forms.field.save
+    submit: Add field
+    cancel_page: forms.builder
+    hidden: {form_id: form_id}
+    fields:
+      - {key: name, label: Field name, type: text, required: true, col: 4, section: Field, icon: 'fas fa-list'}
+      - {key: label, label: Label, type: text, required: true, col: 4, section: Field, icon: 'fas fa-list'}
+      - {key: field_type, label: Type, type: select, col: 4, section: Field, icon: 'fas fa-list', options: [{value: text, label: Text}, {value: email, label: Email}, {value: number, label: Number}, {value: date, label: Date}, {value: datetime, label: Date & time}, {value: textarea, label: Text area}, {value: dropdown, label: Dropdown}, {value: checkbox, label: Checkbox}, {value: radio, label: Radio}, {value: file, label: File}, {value: image, label: Image}, {value: video, label: Video}, {value: drawing_annotation, label: Drawing annotation}, {value: json_subform, label: JSON sub-form}, {value: list_values, label: List of values}]}
+      - {key: placeholder, label: Placeholder, type: text, col: 6, section: Field, icon: 'fas fa-list'}
+      - {key: help_text, label: Help text, type: textarea, rows: 2, col: 6, section: Field, icon: 'fas fa-list'}
+      - {key: display_order, label: Order, type: number, col: 2, value: 0, section: Field, icon: 'fas fa-list'}
+      - {key: section_id, label: Section, type: select, col: 4, section: Field, icon: 'fas fa-layer-group'}
+      - {key: section_name, label: Or new section, type: text, col: 4, section: Field, icon: 'fas fa-layer-group'}
+      - {key: table_field_mapping, label: Maps to table field, type: select, col: 4, section: Mapping, icon: 'fas fa-table', options_query: forms.table_fields, options_params: {table_id: '$table_id'}, options_value: id, options_label: name}
+      - {key: default_value, label: Default value, type: text, col: 4, section: Validation, icon: 'fas fa-check-double'}
+      - {key: min_length, label: Min length, type: number, col: 2, section: Validation, icon: 'fas fa-check-double'}
+      - {key: max_length, label: Max length, type: number, col: 2, section: Validation, icon: 'fas fa-check-double'}
+      - {key: min_value, label: Min value, type: number, col: 2, section: Validation, icon: 'fas fa-check-double'}
+      - {key: max_value, label: Max value, type: number, col: 2, section: Validation, icon: 'fas fa-check-double'}
+      - {key: regex_pattern, label: Regex pattern, type: text, col: 6, section: Validation, icon: 'fas fa-check-double'}
+      - {key: dropdown_source_table, label: Dynamic options table, type: select, col: 4, section: Options, icon: 'fas fa-list', options_query: core.table_options, options_value: id, options_label: name}
+      - {key: dropdown_display_field, label: Display field, type: text, col: 4, section: Options, icon: 'fas fa-list'}
+      - {key: dropdown_value_field, label: Value field, type: text, col: 4, value: id, section: Options, icon: 'fas fa-list'}
+      - {key: dropdown_options, label: Manual options (one per line), type: textarea, rows: 4, col: 12, section: Options, icon: 'fas fa-list'}
+      - {key: file_types, label: Allowed file types, type: text, col: 4, section: Upload options, icon: 'fas fa-upload'}
+      - {key: max_file_size, label: Max MB, type: number, col: 2, value: 10, section: Upload options, icon: 'fas fa-upload'}
+      - {key: allow_multiple, label: Allow multiple, type: checkbox, section: Upload options, icon: 'fas fa-upload', help: 'Allow multiple files'}
+      - {key: base_image_url, label: Base image URL, type: text, col: 6, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: canvas_width, label: Canvas width, type: number, col: 2, value: 800, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: canvas_height, label: Canvas height, type: number, col: 2, value: 600, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: drawing_tools, label: Drawing tools, type: text, col: 6, value: 'pen,highlighter,text,line,square,circle,eraser', section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: stroke_colors, label: Stroke colours, type: text, col: 6, value: '#000000', section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: json_fields, label: JSON sub-fields, type: textarea, rows: 5, col: 12, section: JSON options, icon: 'fas fa-code'}
+      - {key: is_required, label: Required, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Field is required'}
+      - {key: is_visible, label: Visible, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Field is visible'}
+  forms.field_edit:
+    type: form
+    query: forms.field_form
+    action: forms.field.save
+    submit: Save field
+    cancel_page: forms.builder
+    hidden: {form_id: form_id, field_id: field_id}
+    fields:
+      - {key: name, label: Field name, type: text, required: true, col: 4, section: Field, icon: 'fas fa-pen'}
+      - {key: label, label: Label, type: text, required: true, col: 4, section: Field, icon: 'fas fa-pen'}
+      - {key: field_type, label: Type, type: select, col: 4, section: Field, icon: 'fas fa-pen', options: [{value: text, label: Text}, {value: email, label: Email}, {value: number, label: Number}, {value: date, label: Date}, {value: datetime, label: Date & time}, {value: textarea, label: Text area}, {value: dropdown, label: Dropdown}, {value: checkbox, label: Checkbox}, {value: radio, label: Radio}, {value: file, label: File}, {value: image, label: Image}, {value: video, label: Video}, {value: drawing_annotation, label: Drawing annotation}, {value: json_subform, label: JSON sub-form}, {value: list_values, label: List of values}]}
+      - {key: placeholder, label: Placeholder, type: text, col: 6, section: Field, icon: 'fas fa-pen'}
+      - {key: help_text, label: Help text, type: textarea, rows: 2, col: 6, section: Field, icon: 'fas fa-pen'}
+      - {key: display_order, label: Order, type: number, col: 2, section: Field, icon: 'fas fa-pen'}
+      - {key: section_id, label: Section, type: select, col: 4, section: Field, icon: 'fas fa-layer-group', options_query: forms.section_options, options_params: {form_id: '$form_id'}, options_value: id, options_label: name}
+      - {key: section_name, label: Or new section, type: text, col: 4, section: Field, icon: 'fas fa-layer-group'}
+      - {key: table_field_mapping, label: Maps to table field, type: select, col: 4, section: Mapping, icon: 'fas fa-table', options_query: forms.table_fields, options_params: {table_id: '$table_id'}, options_value: id, options_label: name}
+      - {key: default_value, label: Default value, type: text, col: 4, section: Validation, icon: 'fas fa-check-double'}
+      - {key: min_length, label: Min length, type: number, col: 2, section: Validation, icon: 'fas fa-check-double'}
+      - {key: max_length, label: Max length, type: number, col: 2, section: Validation, icon: 'fas fa-check-double'}
+      - {key: min_value, label: Min value, type: number, col: 2, section: Validation, icon: 'fas fa-check-double'}
+      - {key: max_value, label: Max value, type: number, col: 2, section: Validation, icon: 'fas fa-check-double'}
+      - {key: regex_pattern, label: Regex pattern, type: text, col: 6, section: Validation, icon: 'fas fa-check-double'}
+      - {key: dropdown_source_table, label: Dynamic options table, type: select, col: 4, section: Options, icon: 'fas fa-list', options_query: core.table_options, options_value: id, options_label: name}
+      - {key: dropdown_display_field, label: Display field, type: text, col: 4, section: Options, icon: 'fas fa-list'}
+      - {key: dropdown_value_field, label: Value field, type: text, col: 4, section: Options, icon: 'fas fa-list'}
+      - {key: dropdown_options, label: Manual options (one per line), type: textarea, rows: 4, col: 12, section: Options, icon: 'fas fa-list'}
+      - {key: file_types, label: Allowed file types, type: text, col: 4, section: Upload options, icon: 'fas fa-upload'}
+      - {key: max_file_size, label: Max MB, type: number, col: 2, section: Upload options, icon: 'fas fa-upload'}
+      - {key: allow_multiple, label: Allow multiple, type: checkbox, section: Upload options, icon: 'fas fa-upload', help: 'Allow multiple files'}
+      - {key: base_image_url, label: Base image URL, type: text, col: 6, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: canvas_width, label: Canvas width, type: number, col: 2, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: canvas_height, label: Canvas height, type: number, col: 2, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: drawing_tools, label: Drawing tools, type: text, col: 6, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: stroke_colors, label: Stroke colours, type: text, col: 6, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: json_fields, label: JSON sub-fields, type: textarea, rows: 5, col: 12, section: JSON options, icon: 'fas fa-code'}
+      - {key: is_required, label: Required, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Field is required'}
+      - {key: is_visible, label: Visible, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Field is visible'}
+  forms.sections:
+    type: list
+    query: forms.sections
+    columns:
+      - {key: name, label: Section}
+      - {key: description, label: Description}
+      - {key: order, label: Order}
+      - {key: fields, label: Fields}
+    row_actions:
+      - {label: Delete, action: forms.section.delete, params: {section_id: id}, variant: outline-danger}
+    empty: No sections. Fields fall back to the form title.
+  forms.section_new:
+    type: form
+    action: forms.section.create
+    submit: Add section
+    cancel_page: forms.builder
+    hidden: {form_id: form_id}
+    fields:
+      - {key: name, label: Section name, type: text, required: true, col: 4, section: Section, icon: 'fas fa-layer-group'}
+      - {key: display_order, label: Order, type: number, col: 2, section: Section, icon: 'fas fa-layer-group'}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 6, section: Section, icon: 'fas fa-layer-group'}
+      - {key: is_collapsible, label: Collapsible, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Section can collapse'}
+      - {key: is_collapsed_by_default, label: Collapsed by default, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Start collapsed'}
+  forms.submissions:
+    type: list
+    query: forms.submissions
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All statuses}, {value: submitted, label: Submitted}, {value: processed, label: Processed}, {value: archived, label: Archived}]}
+    columns:
+      - {key: form, label: Form}
+      - {key: submitted_by, label: Submitted by}
+      - {key: submitted_at, label: Submitted}
+      - {key: status, label: Status, type: badge}
+      - {key: record, label: Record}
+    row_page: forms.builder
+    row_tab: submission
+    row_param: submission_id
+    row_label: View
+    empty: No submissions.
+  forms.submission:
+    type: detail
+    query: forms.submission
+  forms.render:
+    type: form
+    fields_query: forms.render_fields
+    action: forms.submit
+    submit: Submit form
+    cancel_page: forms.builder
+    hidden: {form_id: form_id}
+actions:
+  forms.defaults.create:
+    command: forms.defaults.create
+    permission: manage_forms
+    redirect: {page: forms.builder}
+  forms.template.save:
+    command: forms.template.save
+    permission: manage_forms
+    required: [name]
+    redirect: {page: forms.builder, tab: fields, params: {form_id: '$form_id'}}
+  forms.field.save:
+    command: forms.field.save
+    permission: manage_forms
+    required: [form_id, name, label, field_type]
+    redirect: {page: forms.builder, tab: fields, params: {form_id: '$form_id'}}
+  forms.field.delete:
+    command: forms.field.delete
+    permission: manage_forms
+    required: [field_id]
+    message: Field deleted.
+    redirect: {page: forms.builder}
+  forms.section.create:
+    command: forms.section.create
+    permission: manage_forms
+    required: [form_id, name]
+    redirect: {page: forms.builder, tab: sections, params: {form_id: '$form_id'}}
+  forms.section.delete:
+    command: forms.section.delete
+    permission: manage_forms
+    required: [section_id]
+    message: Section deleted.
+    redirect: {page: forms.builder}
+  forms.submit:
+    command: forms.submit
+    permission: submit_forms
+    required: [form_id]
+    redirect: {page: forms.builder, tab: submission, params: {submission_id: '$submission_id'}}
+  forms.submission.status:
+    command: forms.submission.status
+    permission: approve_submissions
+    required: [submission_id, status]
+    redirect: {page: forms.builder, tab: submission, params: {submission_id: '$submission_id'}}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  forms.templates:
+    permission: manage_forms
+    model: FormTemplate
+    rows:
+      id: id
+      name: name
+      display_name: display_name
+      table: {field: table.display_name, default: '—'}
+      active: is_active
+      default: is_default
+    counts:
+      fields: {relation: fields}
+      submissions: {relation: submissions}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  forms.template:
+    permission: manage_forms
+    single:
+      model: FormTemplate
+      lookup: {param: form_id, field: id}
+      defaults: {}
+    rows:
+      name: name
+      display_name: display_name
+      description: description
+      table: {field: table.display_name, default: '—'}
+      active: is_active
+      default: is_default
+      fields: {expr: "len(record.fields) if record else 0"}
+      sections: {expr: "len(record.sections) if record else 0"}
+      submissions: {expr: "len(record.submissions) if record else 0"}
+      created_at: {field: created_at, format: datetime}
+
+  forms.template_form:
+    permission: manage_forms
+    single:
+      model: FormTemplate
+      lookup: {param: form_id, field: id}
+      defaults: {is_active: 'y'}
+    rows:
+      form_id: id
+      name: name
+      display_name: display_name
+      description: description
+      table_id: table_id
+      is_active: {expr: "'y' if record.is_active else ''"}
+      is_default: {expr: "'y' if record.is_default else ''"}
+
+  forms.fields:
+    permission: manage_forms
+    model: FormField
+    rows:
+      id: id
+      name: name
+      label: label
+      field_type: field_type
+      required: is_required
+      visible: is_visible
+      order: display_order
+      section: {field: section.name, default: '—'}
+      mapping: table_field_mapping
+    filters:
+      - {param: form_id, field: template_id, op: eq}
+    order: [{field: display_order, dir: asc}]
+    paginate: false
+
+  forms.sections:
+    permission: manage_forms
+    model: FormSection
+    rows:
+      id: id
+      name: name
+      description: description
+      order: display_order
+    counts:
+      fields: {relation: fields}
+    filters:
+      - {param: form_id, field: template_id, op: eq}
+    order: [{field: display_order, dir: asc}]
+    paginate: false
+
+  forms.section_options:
+    permission: manage_forms
+    model: FormSection
+    rows:
+      id: id
+      name: name
+    filters:
+      - {param: form_id, field: template_id, op: eq}
+    order: [{field: display_order, dir: asc}]
+    paginate: false
+
+  forms.table_fields:
+    permission: manage_forms
+    model: MetaField
+    rows:
+      id: {expr: "record.name"}
+      name: {expr: "record.display_name + ' (' + record.name + ')'"}
+    filters:
+      - {param: table_id, field: table_id, op: eq}
+      - {field: is_deleted, op: eq, value: false}
+    order: [{field: display_order, dir: asc}]
+    paginate: false
+
+  forms.submissions:
+    permission: view_submissions
+    model: FormSubmission
+    rows:
+      id: id
+      form: {field: template.display_name, default: '—'}
+      submitted_by:
+        expr: >-
+          (record.submitter.first_name + ' ' + record.submitter.last_name)
+          if record.submitter else 'Public'
+      submitted_at: {field: submitted_at, format: datetime}
+      status: status
+      record: related_record_id
+    filters:
+      - {param: form_id, field: template_id, op: eq}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    order: [{field: submitted_at, dir: desc}]
+    paginate: {page_param: page, size: 25}
+
+  forms.submission:
+    permission: view_submissions
+    single:
+      model: FormSubmission
+      lookup: {param: submission_id, field: id}
+      defaults: {}
+    rows:
+      form: {field: template.display_name, default: '—'}
+      submitted_by:
+        expr: >-
+          (record.submitter.first_name + ' ' + record.submitter.last_name)
+          if record.submitter else 'Public'
+      submitted_at: {field: submitted_at, format: datetime}
+      status: status
+      related_record: related_record_id
+      data: submission_data
+    relations:
+      values:
+        relation: field_values
+        fields:
+          field: {field: field.label, default: '—'}
+          value: value
+          file: file_data
+
+commands:
+  forms.field.delete:
+    model: FormField
+    operation: delete
+    lookup: {param: field_id, field: id}
+    permission: manage_forms
+    result: {form_id: {expr: "record.template_id"}}
+
+  forms.section.create:
+    model: FormSection
+    operation: create
+    permission: manage_forms
+    fields:
+      template_id: {field: form_id, transform: int}
+      name: {field: name, transform: strip}
+      description: {field: description}
+      display_order: {expr: "int(data.get('display_order') or 0)"}
+      is_collapsible: {field: is_collapsible, transform: bool}
+      is_collapsed_by_default: {field: is_collapsed_by_default, transform: bool}
+    required: [form_id, name]
+    unique: {template_id: {field: form_id, transform: int}, name: {field: name, transform: strip}}
+    unique_error: A section with this name already exists.
+    result:
+      form_id: {expr: "record.template_id"}
+      section_id: id
+      message: Section created.
+
+  forms.section.delete:
+    model: FormSection
+    operation: delete
+    lookup: {param: section_id, field: id}
+    permission: manage_forms
+    result: {form_id: {expr: "record.template_id"}}
+
+  forms.submission.status:
+    model: FormSubmission
+    operation: update
+    lookup: {param: submission_id, field: id}
+    permission: approve_submissions
+    fields:
+      status: {field: status}
+    required: [status]
+    validate:
+      - expr: "data.get('status') in ['submitted', 'processed', 'archived']"
+        message: Unsupported submission status.
+    result:
+      submission_id: id
+      message: {expr: "'Submission marked ' + str(data.get('status')) + '.'"}
+
+  # Native template save: create-only form_config, display-name fallback,
+  # optional target table and the same duplicate-name guard as the connector.
+  forms.template.save:
+    model: FormTemplate
+    operation: create
+    upsert: true
+    lookup: {param: form_id, field: id}
+    permission: manage_forms
+    defaults: {is_active: 'y'}
+    fields:
+      name: {field: name, transform: strip}
+      display_name: {expr: "data.get('display_name') or (data.get('name') or '').strip()"}
+      description: {field: description}
+      table_id: {field: table_id, transform: int_or_none}
+      is_active: {field: is_active, transform: bool}
+      is_default: {field: is_default, transform: bool}
+      form_config: {expr: "{}", create_only: true}
+      created_by: {expr: "context.actor.id if context.get('actor') else None", create_only: true}
+      updated_by: {expr: "context.actor.id if context.get('actor') else None"}
+    required: [name]
+    unique: {name: {field: name, transform: strip}}
+    unique_error: A form with this name already exists.
+    result:
+      form_id: id
+      message: Form saved.
+
+  # Dynamic form builder: field_config assembly (JSON schema, dropdown option
+  # lines, drawing tools) and the inline-section create stay in the connector.
+  forms.field.save:
+    service: domain.system
+    service_name: forms.field.save
+    permission: manage_forms
+    required: [form_id, name, label, field_type]
+
+  # Auto-generated default forms walk every active system MetaTable and its
+  # fields, so the connector owns the two-level seed.
+  forms.defaults.create:
+    service: domain.system
+    service_name: forms.defaults.create
+    permission: manage_forms
+
+  # Form submission: dynamic per-field validation, uploads, JSON/drawing
+  # snapshots, FormFieldValue rows and the mapped MetaTable record stay in
+  # the connector.
+  forms.submit:
+    service: domain.system
+    service_name: forms.submit
+    permission: submit_forms
+    required: [form_id]

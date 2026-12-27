@@ -1,0 +1,6 @@
+table: system_settings
+unique:
+- key
+rows:
+- key: qf_pack_core_platform_version
+  value: 1.0.0

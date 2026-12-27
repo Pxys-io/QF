@@ -1,0 +1,332 @@
+key: clinical.radiology
+version: 1
+status: published
+name: Radiology
+description: WF-17 radiology ordering, appointment and reporting.
+page:
+  title: Radiology
+  actions:
+    - {type: link, label: Order imaging, icon: 'fas fa-x-ray', page: clinical.radiology, tab: order, variant: primary, permission: order_radiology}
+    - {type: link, label: Examination catalogue, icon: 'fas fa-list-check', page: clinical.radiology, tab: catalog, variant: outline-secondary, permission: view_radiology}
+  tabs:
+    - key: list
+      label: Worklist
+      icon: fas fa-x-ray
+      view: radiology.list
+      permission: view_radiology
+      default: true
+    - key: order
+      label: Order imaging
+      icon: fas fa-x-ray
+      view: radiology.order
+      permission: order_radiology
+    - key: report
+      label: Report
+      icon: fas fa-file-medical
+      view: radiology.report
+      permission: report_radiology
+      hidden: true
+    - key: view
+      label: Order
+      icon: fas fa-file-lines
+      view: radiology.view
+      permission: view_radiology
+      hidden: true
+    - key: catalog
+      label: Examination catalogue
+      icon: fas fa-list-check
+      view: radiology.catalog
+      permission: view_radiology
+    - key: exam-new
+      label: New examination
+      icon: fas fa-plus
+      view: radiology.exam_new
+      permission: manage_system
+      hidden: true
+    - key: exam-edit
+      label: Edit examination
+      icon: fas fa-pen
+      view: radiology.exam_edit
+      permission: manage_system
+      hidden: true
+views:
+  radiology.list:
+    permission: view_radiology
+    type: list
+    query: radiology.list
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: radiology_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: exam, label: Examination}
+      - {key: modality, label: Modality}
+      - {key: body_part, label: Body part}
+      - {key: urgency, label: Urgency}
+      - {key: appointment_date, label: Appointment}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Exam, field: exam}
+        - {label: Modality, field: modality}
+        - {label: Body part, field: body_part}
+        - {label: Urgency, field: urgency, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Appointment, field: appointment_date, format: date}
+        - {label: Reported, field: reported_at, format: datetime}
+        - {label: Visit, field: encounter}
+        - {label: Preparation, field: prep_instructions}
+      text:
+        - {label: Report, field: report}
+        - {label: Notes, field: notes}
+    row_page: clinical.radiology
+    row_tab: view
+    row_param: radiology_id
+    row_label: Open
+    row_links:
+      - {label: Report, field: id, param: radiology_id, page: clinical.radiology, tab: report, variant: outline-primary, permission: report_radiology}
+    row_actions:
+      - {label: Mark performed, action: radiology.perform, params: {radiology_id: id, status: performed}, variant: outline-secondary, permission: view_radiology}
+    empty: No radiology orders.
+  radiology.order:
+    type: form
+    action: radiology.order
+    submit: Order imaging
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Order, icon: 'fas fa-x-ray', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: exam_id, label: Examination, type: autocomplete, required: true, col: 6, section: Order, icon: 'fas fa-x-ray', options_query: radiology.exams, options_value: id, options_label: name, live: true, placeholder: 'Search X-ray, CT, ultrasound…'}
+      - {key: urgency, label: Urgency, type: select, col: 3, value: routine, section: Order, icon: 'fas fa-x-ray', options: {catalog: priorities, use_code: true}}
+      - {key: appointment_date, label: Appointment date, type: date, col: 3, section: Order, icon: 'fas fa-x-ray', help: 'Daily quotas are checked against this date.'}
+      - {key: notes, label: Clinical notes, type: textarea, rows: 2, col: 12, section: Order, icon: 'fas fa-x-ray'}
+  radiology.report:
+    type: form
+    query: radiology.get
+    action: radiology.report
+    submit: Save report
+    cancel_page: clinical.radiology
+    hidden: {radiology_id: radiology_id}
+    fields:
+      - {key: status, label: Status, type: select, col: 3, value: reported, section: Report, icon: 'fas fa-file-medical', edit_permission: report_radiology, options: {catalog: radiology_statuses, use_code: true}}
+      - {key: image_path, label: Image path / DICOM reference, type: text, col: 6, section: Report, icon: 'fas fa-file-medical', edit_permission: view_radiology}
+      - {key: report, label: Report, type: textarea, rows: 8, col: 12, section: Report, icon: 'fas fa-file-medical', required_permission: report_radiology, edit_permission: report_radiology}
+  radiology.catalog:
+    type: list
+    query: radiology.exams
+    search:
+      param: q
+      placeholder: Filter by examination, modality or body part
+    columns:
+      - {key: name, label: Examination}
+      - {key: modality, label: Modality}
+      - {key: body_part, label: Body part}
+      - {key: quota_per_day, label: Daily quota}
+    row_page: clinical.radiology
+    row_tab: exam-edit
+    row_param: exam_id
+    row_label: Edit
+    empty: No examinations configured.
+  radiology.exam_new:
+    type: form
+    action: radiology.exam.save
+    submit: Create examination
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 6, section: Examination, icon: 'fas fa-list-check'}
+      - {key: modality, label: Modality, type: text, required: true, col: 3, section: Examination, icon: 'fas fa-x-ray'}
+      - {key: body_part, label: Body part, type: text, required: true, col: 3, section: Examination, icon: 'fas fa-x-ray'}
+      - {key: quota_per_day, label: Daily quota, type: number, col: 3, value: 0, section: Capacity, icon: 'fas fa-gauge-high', help: '0 means unlimited.'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Capacity, icon: 'fas fa-toggle-on', edit_permission: manage_system}
+      - {key: prep_instructions, label: Preparation instructions, type: textarea, rows: 3, col: 12, section: Reporting, icon: 'fas fa-circle-info'}
+      - {key: report_template, label: Report template, type: textarea, rows: 8, col: 12, section: Reporting, icon: 'fas fa-file-medical'}
+  radiology.exam_edit:
+    type: form
+    query: radiology.exam_form
+    action: radiology.exam.save
+    submit: Save examination
+    cancel_page: clinical.radiology
+    hidden: {exam_id: exam_id}
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 6, section: Examination, icon: 'fas fa-list-check'}
+      - {key: modality, label: Modality, type: text, required: true, col: 3, section: Examination, icon: 'fas fa-x-ray'}
+      - {key: body_part, label: Body part, type: text, required: true, col: 3, section: Examination, icon: 'fas fa-x-ray'}
+      - {key: quota_per_day, label: Daily quota, type: number, col: 3, section: Capacity, icon: 'fas fa-gauge-high', help: '0 means unlimited.'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Capacity, icon: 'fas fa-toggle-on', edit_permission: manage_system}
+      - {key: prep_instructions, label: Preparation instructions, type: textarea, rows: 3, col: 12, section: Reporting, icon: 'fas fa-circle-info'}
+      - {key: report_template, label: Report template, type: textarea, rows: 8, col: 12, section: Reporting, icon: 'fas fa-file-medical'}
+  radiology.view:
+    type: detail
+    query: radiology.get
+actions:
+  radiology.order:
+    command: radiology.order
+    permission: order_radiology
+    required: [patient_id]
+    redirect: {page: clinical.radiology}
+  radiology.report:
+    command: radiology.report
+    permission: report_radiology
+    required: [radiology_id]
+    redirect: {page: clinical.radiology}
+  radiology.perform:
+    command: radiology.perform
+    permission: view_radiology
+    required: [radiology_id]
+    message: Examination marked performed.
+    redirect: {page: clinical.radiology}
+  radiology.exam.save:
+    command: radiology.exam.save
+    permission: manage_system
+    required: [name, modality, body_part]
+    redirect: {page: clinical.radiology, tab: catalog}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  radiology.list:
+    permission: view_radiology
+    model: RadiologyOrder
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      modality: modality
+      exam: exam.name
+      encounter: encounter.encounter_number
+      body_part: body_part
+      urgency: urgency
+      appointment_date: {field: appointment_date, format: date}
+      status: status
+      reported_at: {field: reported_at, format: datetime}
+      prep_instructions: exam.prep_instructions
+      report: report
+      notes: notes
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+      - {param: patient_id, field: patient_id, op: eq}
+    search: [body_part, patient.first_name, patient.last_name]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 200
+
+
+  radiology.exams:
+    permission: view_radiology
+    model: RadiologyExam
+    ensure: radiology_exams
+    rows:
+      id: id
+      name: name
+      modality: modality
+      body_part: body_part
+      quota_per_day: quota_per_day
+      report_template: {field: report_template, default: ''}
+      prep_instructions: {field: prep_instructions, default: ''}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [name, body_part, modality]
+    order: [{field: modality, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+
+  radiology.exam_form:
+    permission: manage_system
+    single:
+      model: RadiologyExam
+      lookup: {param: exam_id, field: id}
+      defaults: {quota_per_day: 0, is_active: 'y'}
+    rows:
+      exam_id: id
+      name: name
+      modality: modality
+      body_part: body_part
+      quota_per_day: quota_per_day
+      report_template: report_template
+      prep_instructions: prep_instructions
+      is_active: {expr: "'y' if record.is_active else ''"}
+
+  radiology.get:
+    permissions: [view_radiology, report_radiology]
+    single:
+      model: RadiologyOrder
+      lookup: {param: radiology_id, field: id}
+      defaults: {}
+    rows:
+      patient: {field: patient, format: patient}
+      modality: modality
+      exam: exam.name
+      encounter: encounter.encounter_number
+      body_part: body_part
+      urgency: urgency
+      status: status
+      appointment_date: {field: appointment_date, format: date}
+      report: {expr: "record.report or (record.exam.report_template if record.exam else '')"}
+      report_template: exam.report_template
+      prep_instructions: exam.prep_instructions
+      image_path: image_path
+      notes: notes
+      ordered_at: {field: created_at, format: datetime}
+      reported_at: {field: reported_at, format: datetime}
+
+commands:
+  radiology.perform:
+    model: RadiologyOrder
+    operation: update
+    permission: view_radiology
+    lookup: {param: radiology_id, field: id}
+    set:
+      status: {expr: "data.get('status') or 'performed'"}
+    required: [radiology_id]
+    validate_fields: [status]
+    validate:
+      - expr: "row.get('status') not in ['reported', 'cancelled']"
+        message: This examination is already closed.
+      - expr: "data.get('status') in [None, '', 'performed', 'in_progress', 'cancelled']"
+        message: Choose performed, in progress or cancelled.
+    result: {radiology_id: id, message: {expr: "'Examination marked ' + (data.get('status') or 'performed') + '.'"}}
+
+  radiology.exam.save:
+    permission: manage_system
+    model: RadiologyExam
+    operation: create
+    upsert: true
+    lookup: {param: exam_id, field: id}
+    fields:
+      name: {field: name, transform: strip}
+      modality: {field: modality, transform: strip}
+      body_part: {field: body_part, transform: strip}
+      quota_per_day: {field: quota_per_day, transform: int}
+      report_template: {field: report_template}
+      prep_instructions: {field: prep_instructions}
+      is_active: {field: is_active, transform: bool}
+    required: [name, modality, body_part]
+    unique: {name: {field: name, transform: strip}}
+    unique_error: An examination with that name already exists.
+    audit: {table: radiology_exams, fields: [name, modality, body_part, is_active]}
+    result: {exam_id: id}
+
+  # Native report save: report, image reference, default reported status and
+  # the reporting clinician/timestamp.
+  radiology.report:
+    model: RadiologyOrder
+    operation: update
+    lookup: {param: radiology_id, field: id}
+    permission: report_radiology
+    required: [radiology_id]
+    fields:
+      report: {field: report}
+      image_path: {field: image_path}
+      status: {expr: "data.get('status') or 'reported'"}
+      reported_by: {expr: "context.actor.id if context.get('actor') else None"}
+      reported_at: {expr: "now()"}
+    result:
+      radiology_id: id
+      message: Radiology report saved.
+
+  # Ordering: encounter reuse, daily-quota check, modality/body-part fallback,
+  # radiology queue entry and the charge stay in the connector.
+  radiology.order:
+    service: domain.clinical
+    service_name: radiology.order
+    permission: order_radiology
+    required: [patient_id]

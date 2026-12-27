@@ -340,7 +340,55 @@ as an admin, and create or import a project. Then:
 Unknown YAML keys are preserved when editing through structured forms or
 full-YAML mode, so newer language features round-trip safely.
 
-## 8. Run the warehouse ERP example
+## 8. Installable module packs (5.2)
+
+A pack is a versioned module with a manifest at `qf/pack.yaml` (or
+`pack.yaml`): name, version, `compat.qf`, `dependencies`, and declarative
+tables, relations, pages, queries, commands, services, seeds, migrations,
+permissions, connectors and assets. `packs/warehouse_erp` is the bundled
+self-contained pure-QF starter (pages + tables + permissions + migration + seed)
+that installs with its `core_platform` dependency, and `packs/core_platform` /
+`packs/healthcare` are bundled compatibility packs.
+
+Install a pack from a local directory, archive or URL; the installer resolves
+transitive semver dependencies before touching the target and applies declared
+migrations/seeds to the project database:
+
+```bash
+.venv/bin/python manage.py pack-install packs/warehouse_erp \
+  --root /tmp/fresh-project --database-url sqlite:////tmp/fresh-project/app.db
+.venv/bin/python manage.py pack-list --root /tmp/fresh-project
+.venv/bin/python manage.py pack-validate --root /tmp/fresh-project
+.venv/bin/python manage.py pack-lock --root /tmp/fresh-project
+.venv/bin/python manage.py pack-export warehouse_erp --root /tmp/fresh-project \
+  --output /tmp/warehouse.zip
+.venv/bin/python manage.py pack-import /tmp/warehouse.zip --root /tmp/other
+.venv/bin/python manage.py pack-sync --root /tmp/other --registry /tmp/registry
+.venv/bin/python manage.py pack-upgrade warehouse_erp /path/to/new \
+  --root /tmp/fresh-project
+.venv/bin/python manage.py pack-disable warehouse_erp --root /tmp/fresh-project
+.venv/bin/python manage.py pack-enable warehouse_erp --root /tmp/fresh-project
+.venv/bin/python manage.py pack-uninstall warehouse_erp --root /tmp/fresh-project \
+  --keep-data
+```
+
+`qf/packs.lock.yaml` deterministically pins each pack's exact version,
+sha256 checksum, dependencies and enabled flag (sorted, no timestamps).
+`pack-sync` reproduces the exact locked pack set from local sources or a
+registry (`LocalRegistry` directory, HTTP index, or
+`GitHubReleaseRegistry` via `github:owner/repo`) and rejects checksum/version
+drift. Export/import round-trips embed and verify the checksum; optional
+HMAC signatures use `--signing-key`. Tar/zip extraction rejects path traversal,
+symlinks, hardlinks, devices, duplicates and oversized archives.
+
+Set `QF_ROOT` to the project root (builder `run.sh` exports it automatically)
+so enabled installed packs contribute pages and schema tables at runtime. The
+builder **Packs** tab provides install (path/URL/upload), validate, upgrade,
+enable/disable and safe uninstall with keep-data confirmation. Compatibility:
+QF `>=1.1.0 <2.0.0` for the shipped packs; `core_platform` is required by
+`healthcare` and `warehouse_erp`.
+
+## 9. Run the warehouse ERP example
 
 ```bash
 # create/seed the isolated warehouse database

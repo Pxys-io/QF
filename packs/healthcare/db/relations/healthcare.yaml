@@ -1,0 +1,719 @@
+# Healthcare relation registry.
+#
+# Built from the ORM db.relationship() declarations and foreign keys.
+# belongs_to keeps the FK on `from`; has_many keeps it on `to`.
+
+version: 1
+
+relations:
+  appointments_created_by:
+    type: belongs_to
+    from: appointments
+    to: users
+    foreign_key: created_by
+  appointments_doctor:
+    type: belongs_to
+    from: appointments
+    to: users
+    foreign_key: doctor_id
+    backref: doctor_appointments
+  appointments_encounter:
+    type: belongs_to
+    from: appointments
+    to: encounters
+    foreign_key: encounter_id
+    backref: appointments
+  appointments_patient:
+    type: belongs_to
+    from: appointments
+    to: patients
+    foreign_key: patient_id
+    backref: appointments
+  appointments_updated_by:
+    type: belongs_to
+    from: appointments
+    to: users
+    foreign_key: updated_by
+  beds_encounter:
+    type: belongs_to
+    from: beds
+    to: encounters
+    foreign_key: encounter_id
+  beds_patient:
+    type: belongs_to
+    from: beds
+    to: patients
+    foreign_key: patient_id
+  beds_room_ref:
+    type: belongs_to
+    from: beds
+    to: rooms
+    foreign_key: room_id
+    backref: beds
+  beds_ward_ref:
+    type: belongs_to
+    from: beds
+    to: wards
+    foreign_key: ward_id
+    backref: beds
+  billing_created_by:
+    type: belongs_to
+    from: billing
+    to: users
+    foreign_key: created_by
+  billing_encounter:
+    type: belongs_to
+    from: billing
+    to: encounters
+    foreign_key: encounter_id
+    backref: bills
+  billing_patient:
+    type: belongs_to
+    from: billing
+    to: patients
+    foreign_key: patient_id
+    backref: bills
+  billing_payments:
+    type: has_many
+    from: billing
+    to: payments
+    foreign_key: bill_id
+    backref: bill
+  blood_requests_encounter:
+    type: belongs_to
+    from: blood_requests
+    to: encounters
+    foreign_key: encounter_id
+  blood_requests_patient:
+    type: belongs_to
+    from: blood_requests
+    to: patients
+    foreign_key: patient_id
+  blood_requests_requested_by:
+    type: belongs_to
+    from: blood_requests
+    to: users
+    foreign_key: requested_by
+  chat_messages_author:
+    type: belongs_to
+    from: chat_messages
+    to: users
+    foreign_key: user_id
+  chat_messages_room:
+    type: belongs_to
+    from: chat_messages
+    to: chat_rooms
+    foreign_key: room_id
+    backref: messages
+  chat_participants_room:
+    type: belongs_to
+    from: chat_participants
+    to: chat_rooms
+    foreign_key: room_id
+    backref: participants
+  chat_participants_user_id:
+    type: belongs_to
+    from: chat_participants
+    to: users
+    foreign_key: user_id
+  chat_rooms_created_by:
+    type: belongs_to
+    from: chat_rooms
+    to: users
+    foreign_key: created_by
+  chat_rooms_encounter:
+    type: belongs_to
+    from: chat_rooms
+    to: encounters
+    foreign_key: encounter_id
+  chat_rooms_messages:
+    type: has_many
+    from: chat_rooms
+    to: chat_messages
+    foreign_key: room_id
+    order: {created_at: asc}
+    backref: room
+  chat_rooms_participants:
+    type: has_many
+    from: chat_rooms
+    to: chat_participants
+    foreign_key: room_id
+    backref: room
+  chat_rooms_patient:
+    type: belongs_to
+    from: chat_rooms
+    to: patients
+    foreign_key: patient_id
+  claim_events_claim:
+    type: belongs_to
+    from: claim_events
+    to: claims
+    foreign_key: claim_id
+    backref: events
+  claim_events_user_id:
+    type: belongs_to
+    from: claim_events
+    to: users
+    foreign_key: user_id
+  claim_lines_claim:
+    type: belongs_to
+    from: claim_lines
+    to: claims
+    foreign_key: claim_id
+    backref: lines
+  claims_billing:
+    type: belongs_to
+    from: claims
+    to: billing
+    foreign_key: billing_id
+  claims_created_by:
+    type: belongs_to
+    from: claims
+    to: users
+    foreign_key: created_by
+  claims_events:
+    type: has_many
+    from: claims
+    to: claim_events
+    foreign_key: claim_id
+    order: {created_at: asc}
+    backref: claim
+  claims_lines:
+    type: has_many
+    from: claims
+    to: claim_lines
+    foreign_key: claim_id
+    backref: claim
+  claims_patient:
+    type: belongs_to
+    from: claims
+    to: patients
+    foreign_key: patient_id
+    backref: claims
+  claims_payer:
+    type: belongs_to
+    from: claims
+    to: payers
+    foreign_key: payer_id
+  clinic_holidays_clinic:
+    type: belongs_to
+    from: clinic_holidays
+    to: clinics
+    foreign_key: clinic_id
+    backref: holidays
+  clinical_certificates_created_by:
+    type: belongs_to
+    from: clinical_certificates
+    to: users
+    foreign_key: created_by
+  clinical_certificates_patient:
+    type: belongs_to
+    from: clinical_certificates
+    to: patients
+    foreign_key: patient_id
+  clinics_holidays:
+    type: has_many
+    from: clinics
+    to: clinic_holidays
+    foreign_key: clinic_id
+    backref: clinic
+  encounter_events_encounter:
+    type: belongs_to
+    from: encounter_events
+    to: encounters
+    foreign_key: encounter_id
+    backref: events
+  encounter_events_user_id:
+    type: belongs_to
+    from: encounter_events
+    to: users
+    foreign_key: user_id
+  encounters_appointments:
+    type: has_many
+    from: encounters
+    to: appointments
+    foreign_key: encounter_id
+    backref: encounter
+  encounters_bills:
+    type: has_many
+    from: encounters
+    to: billing
+    foreign_key: encounter_id
+    backref: encounter
+  encounters_created_by:
+    type: belongs_to
+    from: encounters
+    to: users
+    foreign_key: created_by
+  encounters_department:
+    type: belongs_to
+    from: encounters
+    to: clinics
+    foreign_key: department_id
+  encounters_doctor:
+    type: belongs_to
+    from: encounters
+    to: users
+    foreign_key: doctor_id
+  encounters_events:
+    type: has_many
+    from: encounters
+    to: encounter_events
+    foreign_key: encounter_id
+    order: {created_at: asc}
+    backref: encounter
+  encounters_lab_tests:
+    type: has_many
+    from: encounters
+    to: laboratory_tests
+    foreign_key: encounter_id
+    backref: encounter
+  encounters_medical_records:
+    type: has_many
+    from: encounters
+    to: medical_records
+    foreign_key: encounter_id
+    backref: encounter
+  encounters_parent:
+    type: belongs_to
+    from: encounters
+    to: encounters
+    foreign_key: parent_encounter_id
+  encounters_patient:
+    type: belongs_to
+    from: encounters
+    to: patients
+    foreign_key: patient_id
+    backref: encounters
+  laboratory_tests_encounter:
+    type: belongs_to
+    from: laboratory_tests
+    to: encounters
+    foreign_key: encounter_id
+    backref: lab_tests
+  laboratory_tests_ordering_doctor:
+    type: belongs_to
+    from: laboratory_tests
+    to: users
+    foreign_key: ordered_by
+  laboratory_tests_patient:
+    type: belongs_to
+    from: laboratory_tests
+    to: patients
+    foreign_key: patient_id
+    backref: lab_tests
+  laboratory_tests_technician:
+    type: belongs_to
+    from: laboratory_tests
+    to: users
+    foreign_key: lab_technician_id
+  medical_records_doctor:
+    type: belongs_to
+    from: medical_records
+    to: users
+    foreign_key: doctor_id
+    backref: medical_records
+  medical_records_encounter:
+    type: belongs_to
+    from: medical_records
+    to: encounters
+    foreign_key: encounter_id
+    backref: medical_records
+  medical_records_patient:
+    type: belongs_to
+    from: medical_records
+    to: patients
+    foreign_key: patient_id
+    backref: medical_records
+  medication_administrations_dispense:
+    type: belongs_to
+    from: medication_administrations
+    to: pharmacy_dispenses
+    foreign_key: dispense_id
+    backref: administrations
+  medication_administrations_encounter:
+    type: belongs_to
+    from: medication_administrations
+    to: encounters
+    foreign_key: encounter_id
+  medication_administrations_patient:
+    type: belongs_to
+    from: medication_administrations
+    to: patients
+    foreign_key: patient_id
+  medication_administrations_user:
+    type: belongs_to
+    from: medication_administrations
+    to: users
+    foreign_key: administered_by
+  nursing_order_logs_order:
+    type: belongs_to
+    from: nursing_order_logs
+    to: nursing_orders
+    foreign_key: order_id
+    backref: logs
+  nursing_order_logs_user:
+    type: belongs_to
+    from: nursing_order_logs
+    to: users
+    foreign_key: logged_by
+  nursing_orders_encounter:
+    type: belongs_to
+    from: nursing_orders
+    to: encounters
+    foreign_key: encounter_id
+  nursing_orders_logs:
+    type: has_many
+    from: nursing_orders
+    to: nursing_order_logs
+    foreign_key: order_id
+    order: {logged_at: asc}
+    backref: order
+  nursing_orders_ordered_by:
+    type: belongs_to
+    from: nursing_orders
+    to: users
+    foreign_key: ordered_by
+  nursing_orders_patient:
+    type: belongs_to
+    from: nursing_orders
+    to: patients
+    foreign_key: patient_id
+  patient_profile_entries_patient:
+    type: belongs_to
+    from: patient_profile_entries
+    to: patients
+    foreign_key: patient_id
+    backref: profile_entries
+  patient_profile_entries_recorder:
+    type: belongs_to
+    from: patient_profile_entries
+    to: users
+    foreign_key: recorded_by
+  patients_appointments:
+    type: has_many
+    from: patients
+    to: appointments
+    foreign_key: patient_id
+    backref: patient
+  patients_bills:
+    type: has_many
+    from: patients
+    to: billing
+    foreign_key: patient_id
+    backref: patient
+  patients_claims:
+    type: has_many
+    from: patients
+    to: claims
+    foreign_key: patient_id
+    backref: patient
+  patients_created_by:
+    type: belongs_to
+    from: patients
+    to: users
+    foreign_key: created_by
+  patients_deleted_by:
+    type: belongs_to
+    from: patients
+    to: users
+    foreign_key: deleted_by
+  patients_dispenses:
+    type: has_many
+    from: patients
+    to: pharmacy_dispenses
+    foreign_key: patient_id
+    backref: patient
+  patients_encounters:
+    type: has_many
+    from: patients
+    to: encounters
+    foreign_key: patient_id
+    backref: patient
+  patients_lab_tests:
+    type: has_many
+    from: patients
+    to: laboratory_tests
+    foreign_key: patient_id
+    backref: patient
+  patients_medical_records:
+    type: has_many
+    from: patients
+    to: medical_records
+    foreign_key: patient_id
+    backref: patient
+  patients_prior_authorizations:
+    type: has_many
+    from: patients
+    to: prior_authorizations
+    foreign_key: patient_id
+    backref: patient
+  patients_profile_entries:
+    type: has_many
+    from: patients
+    to: patient_profile_entries
+    foreign_key: patient_id
+    backref: patient
+  patients_radiology_orders:
+    type: has_many
+    from: patients
+    to: radiology_orders
+    foreign_key: patient_id
+    backref: patient
+  patients_updated_by:
+    type: belongs_to
+    from: patients
+    to: users
+    foreign_key: updated_by
+  payments_bill:
+    type: belongs_to
+    from: payments
+    to: billing
+    foreign_key: bill_id
+    backref: payments
+  payments_creator:
+    type: belongs_to
+    from: payments
+    to: users
+    foreign_key: created_by
+  payments_encounter:
+    type: belongs_to
+    from: payments
+    to: encounters
+    foreign_key: encounter_id
+  payments_patient:
+    type: belongs_to
+    from: payments
+    to: patients
+    foreign_key: patient_id
+  pharmacy_dispenses_administrations:
+    type: has_many
+    from: pharmacy_dispenses
+    to: medication_administrations
+    foreign_key: dispense_id
+    order: {administered_at: asc}
+    backref: dispense
+  pharmacy_dispenses_dispenser:
+    type: belongs_to
+    from: pharmacy_dispenses
+    to: users
+    foreign_key: dispensed_by
+  pharmacy_dispenses_encounter:
+    type: belongs_to
+    from: pharmacy_dispenses
+    to: encounters
+    foreign_key: encounter_id
+  pharmacy_dispenses_medical_record:
+    type: belongs_to
+    from: pharmacy_dispenses
+    to: medical_records
+    foreign_key: medical_record_id
+  pharmacy_dispenses_medication:
+    type: belongs_to
+    from: pharmacy_dispenses
+    to: medications
+    foreign_key: medication_id
+  pharmacy_dispenses_patient:
+    type: belongs_to
+    from: pharmacy_dispenses
+    to: patients
+    foreign_key: patient_id
+    backref: dispenses
+  pharmacy_dispenses_prepared_by:
+    type: belongs_to
+    from: pharmacy_dispenses
+    to: users
+    foreign_key: prepared_by
+  pharmacy_stock_medication:
+    type: belongs_to
+    from: pharmacy_stock
+    to: medications
+    foreign_key: medication_id
+  pharmacy_stock_movements_medication:
+    type: belongs_to
+    from: pharmacy_stock_movements
+    to: medications
+    foreign_key: medication_id
+  pharmacy_stock_movements_stock:
+    type: belongs_to
+    from: pharmacy_stock_movements
+    to: pharmacy_stock
+    foreign_key: stock_id
+  pharmacy_stock_movements_user_id:
+    type: belongs_to
+    from: pharmacy_stock_movements
+    to: users
+    foreign_key: user_id
+  prior_authorizations_created_by:
+    type: belongs_to
+    from: prior_authorizations
+    to: users
+    foreign_key: created_by
+  prior_authorizations_patient:
+    type: belongs_to
+    from: prior_authorizations
+    to: patients
+    foreign_key: patient_id
+    backref: prior_authorizations
+  prior_authorizations_payer:
+    type: belongs_to
+    from: prior_authorizations
+    to: payers
+    foreign_key: payer_id
+  radiology_orders_encounter:
+    type: belongs_to
+    from: radiology_orders
+    to: encounters
+    foreign_key: encounter_id
+  radiology_orders_exam:
+    type: belongs_to
+    from: radiology_orders
+    to: radiology_exams
+    foreign_key: exam_id
+  radiology_orders_ordered_by:
+    type: belongs_to
+    from: radiology_orders
+    to: users
+    foreign_key: ordered_by
+  radiology_orders_patient:
+    type: belongs_to
+    from: radiology_orders
+    to: patients
+    foreign_key: patient_id
+    backref: radiology_orders
+  radiology_orders_reported_by:
+    type: belongs_to
+    from: radiology_orders
+    to: users
+    foreign_key: reported_by
+  referrals_created_by:
+    type: belongs_to
+    from: referrals
+    to: users
+    foreign_key: created_by
+  referrals_encounter:
+    type: belongs_to
+    from: referrals
+    to: encounters
+    foreign_key: encounter_id
+  referrals_parent_referral_id:
+    type: belongs_to
+    from: referrals
+    to: referrals
+    foreign_key: parent_referral_id
+  referrals_patient:
+    type: belongs_to
+    from: referrals
+    to: patients
+    foreign_key: patient_id
+  result_views_encounter:
+    type: belongs_to
+    from: result_views
+    to: encounters
+    foreign_key: encounter_id
+  result_views_patient:
+    type: belongs_to
+    from: result_views
+    to: patients
+    foreign_key: patient_id
+  result_views_viewed_by:
+    type: belongs_to
+    from: result_views
+    to: users
+    foreign_key: viewed_by
+  rooms_beds:
+    type: has_many
+    from: rooms
+    to: beds
+    foreign_key: room_id
+    backref: room_ref
+  rooms_ward:
+    type: belongs_to
+    from: rooms
+    to: wards
+    foreign_key: ward_id
+    backref: rooms
+  service_queues_called_by:
+    type: belongs_to
+    from: service_queues
+    to: users
+    foreign_key: called_by
+  service_queues_encounter:
+    type: belongs_to
+    from: service_queues
+    to: encounters
+    foreign_key: encounter_id
+  service_queues_patient:
+    type: belongs_to
+    from: service_queues
+    to: patients
+    foreign_key: patient_id
+  service_queues_service_area:
+    type: belongs_to
+    from: service_queues
+    to: clinics
+    foreign_key: service_area_id
+  users_clinic:
+    type: belongs_to
+    from: users
+    to: clinics
+    foreign_key: department_id
+  users_doctor_appointments:
+    type: has_many
+    from: users
+    to: appointments
+    foreign_key: doctor_id
+    backref: doctor
+  users_medical_records:
+    type: has_many
+    from: users
+    to: medical_records
+    foreign_key: doctor_id
+    backref: doctor
+  vital_observations_encounter:
+    type: belongs_to
+    from: vital_observations
+    to: encounters
+    foreign_key: encounter_id
+  vital_observations_patient:
+    type: belongs_to
+    from: vital_observations
+    to: patients
+    foreign_key: patient_id
+  vital_observations_user:
+    type: belongs_to
+    from: vital_observations
+    to: users
+    foreign_key: recorded_by
+  wards_beds:
+    type: has_many
+    from: wards
+    to: beds
+    foreign_key: ward_id
+    backref: ward_ref
+  wards_department:
+    type: belongs_to
+    from: wards
+    to: clinics
+    foreign_key: department_id
+  wards_rooms:
+    type: has_many
+    from: wards
+    to: rooms
+    foreign_key: ward_id
+    order: {number: asc}
+    backref: ward
+  workflow_instances_encounter:
+    type: belongs_to
+    from: workflow_instances
+    to: encounters
+    foreign_key: encounter_id
+    name: workflow_instance_encounter
+    optional: true
+  workflow_instances_patient:
+    type: belongs_to
+    from: workflow_instances
+    to: patients
+    foreign_key: patient_id
+    name: workflow_instance_patient
+    optional: true

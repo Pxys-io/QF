@@ -1,0 +1,19 @@
+# Housekeeping relations.
+
+version: 1
+
+relations:
+  housekeeping_tasks_bed:
+    type: belongs_to
+    from: housekeeping_tasks
+    to: beds
+    foreign_key: bed_id
+    name: bed
+    backref: housekeeping_tasks
+  housekeeping_tasks_assignee:
+    type: belongs_to
+    from: housekeeping_tasks
+    to: users
+    foreign_key: assigned_to
+    name: assignee
+    backref: housekeeping_tasks

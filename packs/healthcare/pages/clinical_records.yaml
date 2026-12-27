@@ -1,0 +1,377 @@
+key: clinical.records
+version: 1
+status: published
+name: Medical records
+description: Qrokflow medical record list, charting, editing and printing.
+page:
+  title: Medical records
+  actions:
+    - {type: link, label: New record, icon: 'fas fa-file-medical', page: clinical.records, tab: new, variant: primary, permission: create_medical_record}
+  tabs:
+    - key: list
+      label: Records
+      icon: fas fa-file-medical
+      view: record.list
+      permission: view_medical_records
+      default: true
+    - key: new
+      label: New record
+      icon: fas fa-file-circle-plus
+      view: record.new
+      permission: create_medical_record
+    - key: edit
+      label: Edit record
+      icon: fas fa-file-pen
+      view: record.edit
+      permission: edit_medical_record
+      hidden: true
+    - key: vitals
+      label: Vital signs
+      icon: fas fa-heart-pulse
+      view: record.vitals
+      permission: record_vitals
+    - key: print
+      label: Print record
+      icon: fas fa-print
+      view: record.print
+      permission: view_medical_records
+      hidden: true
+views:
+  record.list:
+    type: list
+    query: medical_record.search
+    search:
+      param: q
+      placeholder: Filter by patient or complaint
+    columns:
+      - {key: date, label: Visit}
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: complaint, label: Complaint}
+      - {key: diagnosis, label: Diagnosis}
+      - {key: medications, label: Medications, permission: prescribe_medication}
+      - {key: doctor, label: Clinician}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Visit, field: date, format: datetime}
+        - {label: Clinician, field: doctor}
+        - {label: Visit number, field: encounter}
+        - {label: Diagnoses, field: diagnosis_count}
+        - {label: Prescriptions, field: prescription_count}
+      tables:
+        - title: Diagnoses
+          rows: diagnoses
+          columns:
+            - {key: type, label: Type}
+            - {key: code, label: Code}
+            - {key: description, label: Diagnosis}
+        - title: Procedures
+          rows: procedures
+          columns:
+            - {key: code, label: Code}
+            - {key: description, label: Procedure}
+            - {key: notes, label: Notes}
+        - title: Prescriptions
+          rows: prescriptions
+          columns:
+            - {key: medication, label: Medication}
+            - {key: dose, label: Dose}
+            - {key: route, label: Route}
+            - {key: frequency, label: Frequency}
+            - {key: duration, label: Duration}
+            - {key: quantity, label: Qty}
+            - {key: instructions, label: Instructions}
+        - title: Treatment codes
+          rows: treatments
+          columns:
+            - {key: code, label: Code}
+            - {key: description, label: Treatment}
+            - {key: notes, label: Notes}
+        - title: Vital signs
+          dict: vital_signs
+          columns:
+            - {key: field, label: Measure}
+            - {key: value, label: Value}
+      text:
+        - {label: Chief complaint, field: complaint}
+        - {label: Treatment plan, field: treatment_plan}
+        - {label: Notes, field: notes}
+    row_page: clinical.records
+    row_tab: edit
+    row_param: record_id
+    row_label: Edit
+    row_links:
+      - {label: Print, field: id, param: record_id, page: clinical.records, tab: print, variant: outline-secondary}
+    empty: No medical records match this filter.
+  record.new:
+    type: form
+    action: medical_record.create
+    banner_query: patient.allergies
+    submit: Save record
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Encounter, icon: 'fas fa-file-medical', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: chief_complaint, label: Chief complaint, type: textarea, rows: 2, required: true, col: 12, section: Encounter, icon: 'fas fa-file-medical'}
+      - {key: blood_pressure, label: Blood pressure, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse', placeholder: '120/80'}
+      - {key: heart_rate, label: Heart rate, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: temperature, label: Temperature, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: weight, label: Weight, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: height, label: Height, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: primary_diagnosis, label: Primary diagnosis, type: autocomplete, col: 6, section: Diagnosis, icon: 'fas fa-stethoscope', options_query: clinical.codes, options_params: {system: icd10cm, online: '0'}, options_value: description, options_label: label, fill: {primary_diagnosis_code: code}, free_text: true, live: true, placeholder: 'Search ICD-10 diagnosis'}
+      - {key: primary_diagnosis_code, label: Primary ICD-10 code, type: text, col: 6, section: Diagnosis, icon: 'fas fa-stethoscope'}
+      - {key: secondary_diagnosis, label: Secondary diagnosis, type: autocomplete, col: 6, section: Diagnosis, icon: 'fas fa-stethoscope', options_query: clinical.codes, options_params: {system: icd10cm, online: '0'}, options_value: description, options_label: label, fill: {secondary_diagnosis_code: code}, free_text: true, live: true, placeholder: 'Search ICD-10 diagnosis'}
+      - {key: secondary_diagnosis_code, label: Secondary ICD-10 code, type: text, col: 6, section: Diagnosis, icon: 'fas fa-stethoscope'}
+      - {key: procedures, label: Procedures, type: repeater, section: Procedures, icon: 'fas fa-syringe', fields: [{key: description, name: 'procedure_description[]', label: Description, col: 4, type: autocomplete, options_query: clinical.codes, options_params: {system: ichi}, value_field: description, label_field: label, fill: {code: code}, free_text: true, live: true}, {key: code, name: 'procedure_code[]', label: Code, col: 2}, {key: system, name: 'procedure_system[]', label: System, col: 2}, {key: notes, name: 'procedure_notes[]', label: Notes, col: 3}]}
+      - {key: treatment_plan, label: Treatment plan, type: textarea, rows: 3, col: 12, section: Plan, icon: 'fas fa-clipboard-list'}
+      - {key: treatment_codes, label: Treatment codes, type: repeater, section: Plan, icon: 'fas fa-clipboard-list', fields: [{key: description, name: 'treatment_code_description[]', label: Description, col: 5, type: autocomplete, options_query: clinical.codes, options_params: {system: ichi}, value_field: description, label_field: label, fill: {code: code}, free_text: true, live: true}, {key: code, name: 'treatment_code[]', label: Code, col: 2}, {key: notes, name: 'treatment_code_notes[]', label: Notes, col: 4}]}
+      - {key: medications, label: Medications, type: repeater, section: Prescriptions, icon: 'fas fa-pills', permission: prescribe_medication, edit_permission: prescribe_medication, fields: [{key: name, name: 'medication_name[]', label: Medication, col: 3, type: autocomplete, options_query: clinical.medications, value_field: name, label_field: label, fill: {dosage: strength}, free_text: true, live: true}, {key: dosage, name: 'medication_dosage[]', label: Dose, col: 2}, {key: route, name: 'medication_route[]', label: Route, col: 2, type: select, options: {catalog: medication_routes, use_code: true}}, {key: frequency, name: 'medication_frequency[]', label: Frequency, col: 2}, {key: duration, name: 'medication_duration[]', label: Duration, col: 1}, {key: quantity, name: 'medication_quantity[]', label: Qty, col: 1, type: number, value: 1}, {key: instructions, name: 'medication_instructions[]', label: Instructions, col: 12}]}
+      - {key: notes, label: Notes, type: textarea, rows: 3, col: 12, section: Notes, icon: 'fas fa-note-sticky'}
+  record.edit:
+    type: form
+    query: medical_record.form
+    action: medical_record.update
+    banner_query: patient.allergies
+    submit: Save record
+    cancel_page: clinical.records
+    hidden: {record_id: record_id}
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Encounter, icon: 'fas fa-file-pen', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: chief_complaint, label: Chief complaint, type: textarea, rows: 2, required: true, col: 12, section: Encounter, icon: 'fas fa-file-pen'}
+      - {key: blood_pressure, label: Blood pressure, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse', placeholder: '120/80'}
+      - {key: heart_rate, label: Heart rate, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: temperature, label: Temperature, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: weight, label: Weight, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: height, label: Height, type: text, col: 4, permission: record_vitals, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: primary_diagnosis, label: Primary diagnosis, type: autocomplete, col: 6, section: Diagnosis, icon: 'fas fa-stethoscope', options_query: clinical.codes, options_params: {system: icd10cm, online: '0'}, options_value: description, options_label: label, fill: {primary_diagnosis_code: code}, free_text: true, live: true, placeholder: 'Search ICD-10 diagnosis'}
+      - {key: primary_diagnosis_code, label: Primary ICD-10 code, type: text, col: 6, section: Diagnosis, icon: 'fas fa-stethoscope'}
+      - {key: secondary_diagnosis, label: Secondary diagnosis, type: autocomplete, col: 6, section: Diagnosis, icon: 'fas fa-stethoscope', options_query: clinical.codes, options_params: {system: icd10cm, online: '0'}, options_value: description, options_label: label, fill: {secondary_diagnosis_code: code}, free_text: true, live: true, placeholder: 'Search ICD-10 diagnosis'}
+      - {key: secondary_diagnosis_code, label: Secondary ICD-10 code, type: text, col: 6, section: Diagnosis, icon: 'fas fa-stethoscope'}
+      - {key: procedures, label: Procedures, type: repeater, section: Procedures, icon: 'fas fa-syringe', fields: [{key: description, name: 'procedure_description[]', label: Description, col: 4, type: autocomplete, options_query: clinical.codes, options_params: {system: ichi}, value_field: description, label_field: label, fill: {code: code}, free_text: true, live: true}, {key: code, name: 'procedure_code[]', label: Code, col: 2}, {key: system, name: 'procedure_system[]', label: System, col: 2}, {key: notes, name: 'procedure_notes[]', label: Notes, col: 3}]}
+      - {key: treatment_plan, label: Treatment plan, type: textarea, rows: 3, col: 12, section: Plan, icon: 'fas fa-clipboard-list'}
+      - {key: treatment_codes, label: Treatment codes, type: repeater, section: Plan, icon: 'fas fa-clipboard-list', fields: [{key: description, name: 'treatment_code_description[]', label: Description, col: 5, type: autocomplete, options_query: clinical.codes, options_params: {system: ichi}, value_field: description, label_field: label, fill: {code: code}, free_text: true, live: true}, {key: code, name: 'treatment_code[]', label: Code, col: 2}, {key: notes, name: 'treatment_code_notes[]', label: Notes, col: 4}]}
+      - {key: medications, label: Medications, type: repeater, section: Prescriptions, icon: 'fas fa-pills', permission: prescribe_medication, edit_permission: prescribe_medication, fields: [{key: name, name: 'medication_name[]', label: Medication, col: 3, type: autocomplete, options_query: clinical.medications, value_field: name, label_field: label, fill: {dosage: strength}, free_text: true, live: true}, {key: dosage, name: 'medication_dosage[]', label: Dose, col: 2}, {key: route, name: 'medication_route[]', label: Route, col: 2, type: select, options: {catalog: medication_routes, use_code: true}}, {key: frequency, name: 'medication_frequency[]', label: Frequency, col: 2}, {key: duration, name: 'medication_duration[]', label: Duration, col: 1}, {key: quantity, name: 'medication_quantity[]', label: Qty, col: 1, type: number, value: 1}, {key: instructions, name: 'medication_instructions[]', label: Instructions, col: 12}]}
+      - {key: notes, label: Notes, type: textarea, rows: 3, col: 12, section: Notes, icon: 'fas fa-note-sticky'}
+  record.vitals:
+    type: form
+    action: vitals.record
+    submit: Record vital signs
+    cancel_page: clinical.records
+    description: Record one set of observations. Values outside a plausible range are rejected so a typo cannot enter the chart.
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, permission: record_vitals, section: Patient, icon: 'fas fa-user-injured', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: measured_at, label: Measured at, type: datetime-local, col: 6, permission: record_vitals, section: Patient, icon: 'fas fa-clock'}
+      - {key: systolic, label: Systolic BP (mmHg), type: number, required: true, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-heart-pulse', placeholder: '120'}
+      - {key: diastolic, label: Diastolic BP (mmHg), type: number, required: true, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-heart-pulse', placeholder: '80'}
+      - {key: pulse, label: Pulse (bpm), type: number, required: true, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-heart-pulse', placeholder: '72'}
+      - {key: respiratory_rate, label: Respiratory rate (/min), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-lungs', placeholder: '18'}
+      - {key: temperature, label: Temperature (°C), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-temperature-half', placeholder: '36.8'}
+      - {key: spo2, label: SpO2 (%), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-droplet', placeholder: '98'}
+      - {key: pain_score, label: Pain score (0–10), type: select, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-face-frown', options: [{value: 0, label: '0 — none'}, {value: 1, label: '1'}, {value: 2, label: '2'}, {value: 3, label: '3'}, {value: 4, label: '4'}, {value: 5, label: '5 — moderate'}, {value: 6, label: '6'}, {value: 7, label: '7'}, {value: 8, label: '8'}, {value: 9, label: '9'}, {value: 10, label: '10 — worst'}]}
+      - {key: gcs, label: GCS, type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-brain', placeholder: '15'}
+      - {key: weight, label: Weight (kg), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-weight-scale', placeholder: '65'}
+      - {key: height, label: Height (cm), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-ruler-vertical', placeholder: '170'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, permission: record_vitals, section: Notes, icon: 'fas fa-note-sticky'}
+  record.print:
+    type: print
+    query: medical_record.get
+    title: Medical record
+    back_page: clinical.records
+
+actions:
+  medical_record.create:
+    command: medical_record.create
+    permission: create_medical_record
+    required: [patient_id, chief_complaint]
+    message: Medical record created successfully.
+    redirect: {page: clinical.records}
+  vitals.record:
+    command: vitals.record
+    permission: record_vitals
+    required: [patient_id, systolic, diastolic, pulse]
+    redirect: {page: clinical.vitals, tab: due}
+  medical_record.update:
+    command: medical_record.update
+    permission: edit_medical_record
+    required: [record_id]
+    message: Medical record updated.
+    redirect: {page: clinical.records}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+commands:
+  # QF owns the action contract; the Python connector owns encounter reuse,
+  # nested clinical payloads, dispense-line sync, events, audit and charges.
+  medical_record.create:
+    service: domain.clinical
+    service_name: medical_record.create
+    permission: create_medical_record
+    required: [patient_id, chief_complaint]
+
+  medical_record.update:
+    service: domain.clinical
+    service_name: medical_record.update
+    permission: edit_medical_record
+    required: [record_id]
+
+  nursing.order.stop:
+    model: NursingOrder
+    operation: update
+    permission: order_nursing
+    lookup: {param: order_id, field: id}
+    not_found: Nursing order not found.
+    set:
+      status: stopped
+    children:
+      - model: NursingOrderLog
+        when: {expr: "data.get('notes')"}
+        fields:
+          order_id: {expr: "record.id"}
+          action: {value: stopped}
+          notes: {field: notes}
+          logged_by: {expr: "context.actor.id if context.actor else None"}
+    audit: {table: nursing_orders, action: UPDATE, fields: [status]}
+    result: {order_id: 'row.id', patient_id: {expr: "record.patient_id"}}
+
+queries:
+  nursing.order_form:
+    permission: order_nursing
+    constant:
+      patient_id: {expr: "params.get('patient_id') or (context.get('session') or {}).get('patient_context_id') or ''"}
+      start_date: {expr: "today().isoformat()"}
+
+  clinical.doctors:
+    permission: view_appointments
+    model: User
+    rows:
+      id: id
+      name: {expr: "'Dr ' + record.first_name + ' ' + record.last_name"}
+      level: doctor_level
+      clinic_id: department_id
+    filters:
+      - {field: active, op: eq, value: true}
+      - {param: clinic_id, field: department_id, op: eq, skip: ['']}
+      - {param: level, field: doctor_level, op: eq, skip: ['']}
+      - {field: role.name, op: like, value: doctor}
+    order: [{field: last_name, dir: asc}, {field: first_name, dir: asc}]
+    paginate: false
+    fallback_when: {expr: "not params.get('clinic_id') and not params.get('level')"}
+    fallback:
+      model: User
+      rows:
+        id: id
+        name: {expr: "'Dr ' + record.first_name + ' ' + record.last_name"}
+        level: doctor_level
+        clinic_id: department_id
+      filters:
+        - {field: active, op: eq, value: true}
+      order: [{field: last_name, dir: asc}]
+      paginate: false
+
+  medical_record.search:
+    permission: view_medical_records
+    model: MedicalRecord
+    rows:
+      id: id
+      date: {field: visit_date, format: datetime}
+      patient: {field: patient, format: patient}
+      complaint: chief_complaint
+      encounter: encounter.encounter_number
+      diagnosis: {expr: "summary(record.diagnosis)"}
+      medications: {expr: "medication_summary(record.medications)"}
+      doctor:
+        expr: >-
+          ('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name)
+          if record.doctor else '—'
+      diagnosis_count: {expr: "len(record.diagnosis or [])"}
+      prescription_count: {expr: "len(record.medications or [])"}
+      treatment_plan: treatment_plan
+      notes: notes
+      vital_signs: vital_signs
+    json_rows:
+      diagnoses:
+        field: diagnosis
+        fields: {type: type, code: code, description: description}
+      procedures:
+        field: procedures
+        fields: {code: code, description: description, notes: notes}
+      prescriptions:
+        field: medications
+        fields: {medication: name, dose: dosage, route: route,
+                 frequency: frequency, duration: duration,
+                 quantity: quantity, instructions: instructions}
+      treatments:
+        field: treatment_codes
+        fields: {code: code, description: description, notes: notes}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    search: [chief_complaint, patient.first_name, patient.last_name]
+    order: [{field: visit_date, dir: desc}]
+    paginate: {page_param: page, size: 20}
+
+  medical_record.form:
+    permissions: [view_medical_records, edit_medical_record]
+    single:
+      model: MedicalRecord
+      lookup: {param: record_id, field: id}
+      defaults:
+        record_id: ''
+        patient_id: {param: patient_id, default: ''}
+        chief_complaint: ''
+        blood_pressure: ''
+        heart_rate: ''
+        temperature: ''
+        weight: ''
+        height: ''
+        primary_diagnosis: ''
+        primary_diagnosis_code: ''
+        secondary_diagnosis: ''
+        secondary_diagnosis_code: ''
+        treatment_plan: ''
+        notes: ''
+        procedures: []
+        treatment_codes: []
+        medications: []
+    rows:
+      record_id: id
+      patient_id: patient_id
+      chief_complaint: chief_complaint
+      blood_pressure: {expr: "record.vital_signs.get('blood_pressure') if record and record.vital_signs else ''"}
+      heart_rate: {expr: "record.vital_signs.get('heart_rate') if record and record.vital_signs else ''"}
+      temperature: {expr: "record.vital_signs.get('temperature') if record and record.vital_signs else ''"}
+      weight: {expr: "record.vital_signs.get('weight') if record and record.vital_signs else ''"}
+      height: {expr: "record.vital_signs.get('height') if record and record.vital_signs else ''"}
+      primary_diagnosis: {expr: "first_where(record.diagnosis, 'type', 'primary').get('description') if record else ''"}
+      primary_diagnosis_code: {expr: "first_where(record.diagnosis, 'type', 'primary').get('code') if record else ''"}
+      secondary_diagnosis: {expr: "first_where(record.diagnosis, 'type', 'secondary').get('description') if record else ''"}
+      secondary_diagnosis_code: {expr: "first_where(record.diagnosis, 'type', 'secondary').get('code') if record else ''"}
+      treatment_plan: treatment_plan
+      notes: notes
+      procedures: procedures
+      treatment_codes: treatment_codes
+      medications: medications
+
+  medical_record.get:
+    permission: view_medical_records
+    single:
+      model: MedicalRecord
+      lookup: {param: record_id, field: id}
+      defaults: {}
+    rows:
+      record: id
+      patient: {field: patient, format: patient}
+      patient_number: {expr: "record.patient.patient_number if record.patient else '—'"}
+      doctor:
+        expr: >-
+          ('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name)
+          if record.doctor else '—'
+      visit_date: {field: visit_date, format: datetime}
+      chief_complaint: chief_complaint
+      vital_signs: vital_signs
+      diagnosis: diagnosis
+      procedures: procedures
+      treatment_plan: treatment_plan
+      treatment_codes: treatment_codes
+      medications: medications
+      notes: notes

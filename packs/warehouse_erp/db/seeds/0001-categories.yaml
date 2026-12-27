@@ -1,0 +1,6 @@
+table: item_categories
+unique: [code]
+rows:
+  - {code: GENERAL, name: General}
+  - {code: STOCK, name: Stock items}
+  - {code: TOOLS, name: Warehouse tools}

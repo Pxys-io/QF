@@ -1,0 +1,54 @@
+key: warehouse.purchase_orders
+version: 1
+status: published
+name: Purchase orders
+description: Purchase orders and supplier receiving.
+page:
+  title: Purchase orders
+  actions:
+    - {type: link, label: New purchase order, icon: 'fas fa-plus', page: warehouse.purchase_orders, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Purchase orders
+      view: po.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New purchase order
+      view: po.new
+      permission: manage_data
+      hidden: true
+views:
+  po.list:
+    type: list
+    query: warehouse.purchase_orders
+    columns:
+      - {key: po_number, label: PO}
+      - {key: supplier_name, label: Supplier}
+      - {key: item_name, label: Item}
+      - {key: quantity, label: Qty}
+      - {key: unit_cost, label: Cost}
+      - {key: total_amount, label: Total}
+      - {key: status, label: Status, type: badge}
+      - {key: order_date, label: Ordered}
+    empty: No purchase orders yet.
+  po.new:
+    type: form
+    action: warehouse.purchase_order.create
+    submit: Create purchase order
+    cancel_page: warehouse.purchase_orders
+    fields:
+      - {key: po_number, label: PO number, type: text, required: true, col: 3, section: Order, icon: 'fas fa-hashtag'}
+      - {key: order_date, label: Order date, type: date, col: 3, section: Order, icon: 'fas fa-calendar'}
+      - {key: expected_date, label: Expected date, type: date, col: 3, section: Order, icon: 'fas fa-calendar-check'}
+      - {key: supplier_id, label: Supplier, type: select, required: true, col: 3, section: Order, icon: 'fas fa-truck', options_query: warehouse.supplier_options, options_value: id, options_label: name}
+      - {key: warehouse_id, label: Warehouse, type: select, required: true, col: 4, section: Order, icon: 'fas fa-warehouse', options_query: warehouse.warehouse_options, options_value: id, options_label: name}
+      - {key: item_id, label: Item, type: select, required: true, col: 4, section: Line, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 2, section: Line, icon: 'fas fa-layer-group'}
+      - {key: unit_cost, label: Unit cost, type: number, col: 2, section: Line, icon: 'fas fa-tag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Order, icon: 'fas fa-note-sticky'}
+actions:
+  warehouse.purchase_order.create:
+    command: warehouse.purchase_order.create
+    permission: manage_data
+    redirect: {page: warehouse.purchase_orders}

@@ -35,10 +35,24 @@ PAGE_DIRS = [
 PAGE_DIR = PAGE_DIRS[0]
 
 
+def _page_dirs() -> list[str]:
+    """Configured page directories plus enabled installed-pack page dirs."""
+    dirs = [str(part) for part in PAGE_DIRS]
+    try:
+        from hms.services.qf_packs import enabled_pack_page_dirs, runtime_root
+        for path in enabled_pack_page_dirs(runtime_root()):
+            value = str(path)
+            if value not in dirs:
+                dirs.append(value)
+    except Exception:
+        pass
+    return dirs or [_DEFAULT_PAGE_DIR]
+
+
 def _merged_library() -> LibraryDefinitions:
     definitions = {}
     widgets = {}
-    for directory in PAGE_DIRS:
+    for directory in _page_dirs():
         library = load_library_definitions(directory)
         definitions.update(library)
         widgets.update(getattr(library, 'widgets', None) or {})
@@ -79,7 +93,7 @@ def load_page_file(path: str) -> dict:
 
 def page_files() -> list[str]:
     files = []
-    for directory in PAGE_DIRS:
+    for directory in _page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -92,7 +106,7 @@ def page_files() -> list[str]:
 def global_runtime_files() -> list[str]:
     """Shared ``_*.yaml`` files that may declare global queries/commands."""
     files = []
-    for directory in PAGE_DIRS:
+    for directory in _page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -140,7 +154,7 @@ def _declared_page_queries() -> set:
     widget) uses a query declared in another page or global file.
     """
     names = set()
-    for directory in PAGE_DIRS:
+    for directory in _page_dirs():
         if not os.path.isdir(directory):
             continue
         try:
@@ -926,6 +940,12 @@ def sync_pages(actor_id: int | None = None):
 
 def published_page(key: str):
     from hms.services.qf_models import get_model
+    try:
+        from hms.services.qf_packs import disabled_pack_page_keys
+        if key in disabled_pack_page_keys():
+            return None
+    except Exception:
+        pass
     QrokflowPage = get_model('QrokflowPage')
     if QrokflowPage is None:
         return None

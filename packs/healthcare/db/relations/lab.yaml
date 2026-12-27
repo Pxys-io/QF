@@ -1,0 +1,33 @@
+# Laboratory specimen relations.
+
+version: 1
+
+relations:
+  lab_specimens_patient:
+    type: belongs_to
+    from: lab_specimens
+    to: patients
+    foreign_key: patient_id
+    name: patient
+    backref: lab_specimens
+  lab_specimens_encounter:
+    type: belongs_to
+    from: lab_specimens
+    to: encounters
+    foreign_key: encounter_id
+    name: encounter
+    backref: lab_specimens
+  lab_specimens_test:
+    type: belongs_to
+    from: lab_specimens
+    to: laboratory_tests
+    foreign_key: laboratory_test_id
+    name: test
+    backref: specimens
+  lab_specimens_collector:
+    type: belongs_to
+    from: lab_specimens
+    to: users
+    foreign_key: collected_by
+    name: collector
+    backref: lab_specimens

@@ -1,0 +1,117 @@
+name: core_platform
+version: 1.0.0
+description: 'Generic QF platform pack: admin models, catalogs, settings, workflows and widgets.'
+compat:
+  qf: '>=1.1.0 <2.0.0'
+dependencies: {}
+tables:
+- db/tables/core.yaml
+relations:
+- db/relations/core.yaml
+pages:
+- pages/admin_qf_pages.yaml
+- pages/core_data.yaml
+- pages/core_tables.yaml
+- pages/forms_builder.yaml
+- pages/staff_directory.yaml
+- pages/system_admin.yaml
+- pages/_global.yaml
+- pages/_shared.yaml
+queries:
+- core.fields
+- core.form_fields
+- core.list_columns
+- core.record
+- core.records
+- core.table
+- core.table_form
+- core.table_options
+- core.tables
+- forms.fields
+- forms.section_options
+- forms.sections
+- forms.submission
+- forms.submissions
+- forms.table_fields
+- forms.template
+- forms.template_form
+- forms.templates
+- staff.role_form
+- staff.roles
+- staff.user
+- staff.user_form
+- staff.users
+- system.menu_form
+- system.menu_list
+- system.menu_parents
+- system.module_form
+- system.module_permission_options
+- system.modules
+- system.modules_api
+- system.quick_action_form
+- system.quick_actions
+- system.role_permissions_form
+- system.roles_permissions
+- system.table_permission_options
+- workflow.widget_preview
+commands:
+- core.field.delete
+- core.field.save
+- core.record.create
+- core.record.delete
+- core.record.update
+- core.relationship.create
+- core.relationship.delete
+- core.table.delete
+- core.table.save
+- core.table.sync
+- forms.defaults.create
+- forms.field.delete
+- forms.field.save
+- forms.section.create
+- forms.section.delete
+- forms.submission.status
+- forms.submit
+- forms.template.save
+- staff.role.create
+- staff.role.update
+- staff.user.create
+- staff.user.reset_password
+- staff.user.toggle_status
+- staff.user.update
+- system.menu.delete
+- system.menu.save
+- system.module.delete
+- system.module.save
+- system.quick.delete
+- system.quick.save
+- system.role.permissions
+- workflow.cancel
+- workflow.start
+- workflow.task.complete
+- workflow.widget.save
+services:
+- services/catalogs.py
+- services/dynamic.py
+- services/operations.py
+- services/workflow.py
+seeds:
+- db/seeds/0001-core_platform.yaml
+migrations:
+- db/migrations/0001-pack-baseline.yaml
+permissions:
+- db/permissions/crud.yaml
+- db/permissions/rules.yaml
+connectors:
+- connectors
+models:
+- models.py
+- permissions.py
+- widgets
+assets:
+- models.py
+- permissions.py
+- connectors
+- services
+- pages
+- db

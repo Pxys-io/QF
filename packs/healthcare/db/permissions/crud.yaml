@@ -1,0 +1,734 @@
+# Coarse table-level CRUD contract for the QF DB registry.
+#
+# This is the first permission gate: it answers only "may this role touch this
+# table at all?". The row/field-level equation layer is `rules.yaml`; a coarse
+# allow here never bypasses a rule, and a coarse deny here is final.
+# `hms/services/qf_crud.py` loads this file and exposes `allowed` / `require`.
+#
+# Roles: Admin, Doctor, Nurse, Receptionist, Lab Technician,
+#        Blood Bank Doctor, Pharmacist, User.
+# Operations: read, create, update, delete.
+# Every table declares all four operations. An empty list is an explicit deny
+# (for example a log with no user write path). Tables are sorted
+# alphabetically. Admin is a hard override in the engine.
+#
+# Keep this file human-readable and sorted.
+version: 1
+tables:
+  appointments:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse, Receptionist]
+    update: [Admin, Doctor, Nurse, Receptionist]
+    delete: []
+
+  audit_logs:
+    read: [Admin, Doctor]
+    create: []
+    update: []
+    delete: []
+
+  beds:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin, Doctor, Nurse]
+    delete: [Admin]
+
+  billing:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
+  blood_crossmatches:
+    read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
+    create: [Admin, Blood Bank Doctor]
+    update: [Admin, Blood Bank Doctor]
+    delete: [Admin]
+
+  blood_requests:
+    read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
+    create: [Admin, Doctor, Nurse, Blood Bank Doctor]
+    update: [Admin, Lab Technician, Blood Bank Doctor]
+    delete: []
+
+  blood_units:
+    read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
+    create: [Admin, Blood Bank Doctor]
+    update: [Admin, Blood Bank Doctor]
+    delete: [Admin]
+
+  care_episodes:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor, Nurse]
+    delete: [Admin]
+
+  care_observations:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor, Nurse]
+    delete: []
+
+  care_units:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  catalog_items:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  catalogs:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  charge_rules:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  chat_messages:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin, Doctor, Nurse]
+    update: []
+    delete: []
+
+  chat_participants:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin, Doctor, Nurse]
+    update: []
+    delete: []
+
+  chat_rooms:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin, Doctor, Nurse]
+    update: []
+    delete: []
+
+  claim_events:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: []
+    delete: []
+
+  claim_lines:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
+  claims:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin]
+    delete: []
+
+  clinic_holidays:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  clinical_certificates:
+    read: [Admin, Doctor]
+    create: [Admin, Doctor]
+    update: []
+    delete: []
+
+  clinical_codes:
+    read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  clinics:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  dialysis_machines:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor, Nurse]
+    delete: [Admin]
+
+  dialysis_sessions:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor, Nurse]
+    delete: [Admin]
+
+  drawing_annotations:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    update: [Admin]
+    delete: [Admin]
+
+  encounter_events:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin, Doctor, Nurse]
+    update: []
+    delete: []
+
+  encounters:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor, Nurse]
+    delete: []
+
+  equipment_assets:
+    read: [Admin, Doctor, Nurse, Lab Technician, Pharmacist]
+    create: [Admin]
+    update: [Admin, Doctor]
+    delete: [Admin]
+
+  equipment_maintenance:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor]
+    update: [Admin, Doctor]
+    delete: [Admin]
+
+  file_uploads:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    update: [Admin]
+    delete: [Admin]
+
+  form_field_values:
+    read: [Admin, Doctor]
+    create:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    update: [Admin, Doctor]
+    delete: [Admin]
+
+  form_fields:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  form_sections:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  form_submissions:
+    read: [Admin, Doctor]
+    create:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    update: [Admin, Doctor]
+    delete: [Admin]
+
+  form_templates:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  housekeeping_tasks:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse, Receptionist]
+    update: [Admin, Doctor, Nurse, Receptionist]
+    delete: [Admin]
+
+  lab_specimens:
+    read: [Admin, Doctor, Nurse, Lab Technician]
+    create: [Admin, Doctor, Nurse, Lab Technician]
+    update: [Admin, Lab Technician]
+    delete: [Admin]
+
+  lab_test_types:
+    read: [Admin, Doctor, Nurse, Lab Technician]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  laboratory_tests:
+    read: [Admin, Doctor, Nurse, Lab Technician]
+    create: [Admin, Doctor]
+    update: [Admin, Doctor, Nurse, Lab Technician]
+    delete: []
+
+  medical_records:
+    read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor]
+    delete: []
+
+  medication_administrations:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor, Nurse]
+    update: []
+    delete: []
+
+  medications:
+    read: [Admin, Doctor, Pharmacist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  menu_items:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  meta_fields:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  meta_relationships:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  meta_tables:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  modules:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  nursing_order_logs:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Nurse]
+    update: []
+    delete: []
+
+  nursing_orders:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Nurse]
+    update: [Admin, Nurse]
+    delete: []
+
+  patient_profile_entries:
+    read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor]
+    delete: [Admin]
+
+  patients:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin, Doctor, Nurse, Receptionist]
+    update: [Admin, Doctor, Nurse, Receptionist]
+    delete: []
+
+  payers:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  payments:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
+  pharmacy_dispenses:
+    read: [Admin, Doctor, Nurse, Pharmacist]
+    create: [Admin, Doctor, Nurse, Pharmacist]
+    update: [Admin, Doctor, Nurse, Pharmacist]
+    delete: []
+
+  pharmacy_stock:
+    read: [Admin, Doctor, Nurse, Pharmacist]
+    create: [Admin, Pharmacist]
+    update: [Admin, Pharmacist]
+    delete: [Admin]
+
+  pharmacy_stock_movements:
+    read: [Admin, Doctor, Nurse, Pharmacist]
+    create: [Admin, Pharmacist]
+    update: []
+    delete: []
+
+  prior_authorizations:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin]
+    delete: []
+
+  qrokflow_pages:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  qrokflow_widgets:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  quick_actions:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  radiology_exams:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  radiology_orders:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor]
+    update: [Admin, Doctor, Nurse]
+    delete: []
+
+  radiology_reports:
+    read: [Admin, Doctor, Nurse, Lab Technician]
+    create: [Admin, Doctor]
+    update: [Admin, Doctor]
+    delete: [Admin]
+
+  referrals:
+    read: [Admin, Doctor, Nurse, Receptionist, Blood Bank Doctor]
+    create: [Admin, Doctor]
+    update: [Admin, Doctor]
+    delete: []
+
+  result_views:
+    read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
+    create: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
+    update: []
+    delete: []
+
+  roles:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  rooms:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  service_catalog:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  service_queues:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin, Doctor, Receptionist]
+    update: [Admin, Doctor, Nurse, Receptionist]
+    delete: []
+
+  surgery_cases:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor, Nurse]
+    delete: [Admin]
+
+  surgery_checklist:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor, Nurse]
+    delete: []
+
+  surgery_notes:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor]
+    delete: [Admin]
+
+  surgery_team:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor, Nurse]
+    update: [Admin, Doctor, Nurse]
+    delete: [Admin]
+
+  system_settings:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  users:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
+  vital_observations:
+    read: [Admin, Doctor, Nurse]
+    create: [Admin, Doctor, Nurse]
+    update: []
+    delete: []
+
+  wards:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  workflow_attachments:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse, Receptionist]
+    update: [Admin]
+    delete: [Admin]
+
+  workflow_definitions:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  workflow_events:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse, Receptionist]
+    update: []
+    delete: []
+
+  workflow_instances:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse, Receptionist]
+    update: [Admin, Doctor, Nurse, Receptionist]
+    delete: [Admin]
+
+  workflow_tasks:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse, Receptionist]
+    update: [Admin, Doctor, Nurse, Receptionist]
+    delete: [Admin]

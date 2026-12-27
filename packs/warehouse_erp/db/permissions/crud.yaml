@@ -1,0 +1,371 @@
+tables:
+  audit_logs:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  catalog_items:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  catalogs:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  customers:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  drawing_annotations:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  file_uploads:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  form_field_values:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  form_fields:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  form_sections:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  form_submissions:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  form_templates:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  item_categories:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  items:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  locations:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  menu_items:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  meta_fields:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  meta_relationships:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  meta_tables:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  modules:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  purchase_orders:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  qrokflow_pages:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  qrokflow_widgets:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  quick_actions:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  roles:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  sales_orders:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  shipments:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_levels:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_movements:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  suppliers:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  system_settings:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  users:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  warehouses:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  workflow_attachments:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  workflow_definitions:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  workflow_events:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  workflow_instances:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  workflow_tasks:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+version: 1

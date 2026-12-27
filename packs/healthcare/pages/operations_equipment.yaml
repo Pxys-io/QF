@@ -1,0 +1,332 @@
+key: operations.equipment
+version: 1
+status: published
+name: Equipment
+description: >-
+  Biomedical asset register with location, status and maintenance history.
+  Logging maintenance schedules the next service in the same submit.
+page:
+  title: Equipment
+  actions:
+    - {type: link, label: New asset, icon: 'fas fa-plus', page: operations.equipment, tab: new, variant: primary, permission: manage_equipment}
+    - {type: link, label: Log maintenance, icon: 'fas fa-screwdriver-wrench', page: operations.equipment, tab: maintenance, params: {asset_id: $asset_id}, when: [asset_id], variant: outline-primary, permission: manage_equipment}
+  tabs:
+    - key: assets
+      label: Asset register
+      icon: fas fa-microscope
+      view: equipment.assets
+      permission: view_equipment
+      default: true
+    - key: due
+      label: Service due
+      icon: fas fa-calendar-check
+      view: equipment.due
+      permission: view_equipment
+    - key: new
+      label: New asset
+      icon: fas fa-plus
+      view: equipment.new
+      permission: manage_equipment
+      hidden: true
+    - key: asset
+      label: Asset
+      icon: fas fa-microscope
+      view: equipment.asset
+      permission: view_equipment
+      hidden: true
+    - key: maintenance
+      label: Log maintenance
+      icon: fas fa-screwdriver-wrench
+      view: equipment.maintenance
+      permission: manage_equipment
+      hidden: true
+
+views:
+  equipment.assets:
+    type: list
+    query: equipment.assets
+    search:
+      param: q
+      placeholder: Tag, name, serial or location
+    filters:
+      - {label: Category, param: category, type: select, col: 2, default: all, options: [{value: all, label: All categories}, {value: monitor, label: Monitor}, {value: ventilator, label: Ventilator}, {value: infusion_pump, label: Infusion pump}, {value: imaging, label: Imaging}, {value: laboratory, label: Laboratory}, {value: other, label: Other}]}
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All statuses}, {value: in_service, label: In service}, {value: maintenance, label: Maintenance}, {value: out_of_service, label: Out of service}, {value: retired, label: Retired}]}
+    columns:
+      - {key: tag, label: Tag}
+      - {key: name, label: Asset}
+      - {key: category, label: Category}
+      - {key: location, label: Location}
+      - {key: status, label: Status, type: badge}
+      - {key: next_service, label: Next service}
+      - {key: due, label: Due, type: badge}
+    details:
+      summary:
+        - {label: Asset, field: name}
+        - {label: Tag, field: tag}
+        - {label: Category, field: category, format: title}
+        - {label: Manufacturer, field: manufacturer}
+        - {label: Model, field: model}
+        - {label: Serial, field: serial}
+        - {label: Location, field: location}
+        - {label: Department, field: department}
+        - {label: Status, field: status, format: title}
+        - {label: Next service, field: next_service}
+      tables:
+        - title: Maintenance history
+          query: equipment.history
+          params: {asset_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: type, label: Type}
+            - {key: by, label: By}
+            - {key: findings, label: Findings}
+            - {key: cost, label: Cost, format: money}
+            - {key: next_due, label: Next due}
+      text:
+        - {label: Notes, field: notes}
+    row_page: operations.equipment
+    row_tab: asset
+    row_param: asset_id
+    row_label: Open
+    empty: No equipment matches these filters.
+
+  equipment.due:
+    type: list
+    query: equipment.due
+    columns:
+      - {key: tag, label: Tag}
+      - {key: name, label: Asset}
+      - {key: location, label: Location}
+      - {key: next_service, label: Next service}
+      - {key: due, label: Due, type: badge}
+    row_page: operations.equipment
+    row_tab: asset
+    row_param: asset_id
+    row_label: Open
+    empty: No scheduled maintenance.
+
+  equipment.new:
+    type: form
+    action: equipment.asset.save
+    submit: Add asset
+    fields:
+      - {key: asset_tag, label: Asset tag, type: text, required: true, col: 4, section: Asset, icon: 'fas fa-barcode'}
+      - {key: name, label: Asset name, type: text, required: true, col: 8, section: Asset, icon: 'fas fa-microscope'}
+      - {key: category, label: Category, type: select, value: other, col: 4, section: Asset, icon: 'fas fa-tags', options: [{value: monitor, label: Monitor}, {value: ventilator, label: Ventilator}, {value: infusion_pump, label: Infusion pump}, {value: imaging, label: Imaging}, {value: laboratory, label: Laboratory}, {value: other, label: Other}]}
+      - {key: manufacturer, label: Manufacturer, type: text, col: 4, section: Asset, icon: 'fas fa-industry'}
+      - {key: model, label: Model, type: text, col: 4, section: Asset, icon: 'fas fa-cube'}
+      - {key: serial_number, label: Serial number, type: text, col: 4, section: Asset, icon: 'fas fa-hashtag'}
+      - {key: location, label: Location, type: text, col: 4, section: Asset, icon: 'fas fa-location-dot'}
+      - {key: department_id, label: Department, type: select, col: 4, section: Asset, icon: 'fas fa-hospital', options_query: equipment.departments, options_value: id, options_label: name}
+      - {key: status, label: Status, type: select, value: in_service, col: 4, section: Asset, icon: 'fas fa-circle-dot', options: [{value: in_service, label: In service}, {value: maintenance, label: Maintenance}, {value: out_of_service, label: Out of service}, {value: retired, label: Retired}]}
+      - {key: acquired_date, label: Acquired, type: date, col: 4, section: Lifecycle, icon: 'fas fa-calendar'}
+      - {key: warranty_until, label: Warranty until, type: date, col: 4, section: Lifecycle, icon: 'fas fa-shield-halved'}
+      - {key: next_maintenance_date, label: Next maintenance, type: date, col: 4, section: Lifecycle, icon: 'fas fa-screwdriver-wrench'}
+      - {use: notes_field, with: {section: Lifecycle}}
+
+  equipment.asset:
+    type: list
+    query: equipment.asset
+    paginate: false
+    columns:
+      - {key: tag, label: Tag}
+      - {key: name, label: Asset}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Asset, field: name}
+        - {label: Tag, field: tag}
+        - {label: Category, field: category, format: title}
+        - {label: Manufacturer, field: manufacturer}
+        - {label: Model, field: model}
+        - {label: Serial, field: serial}
+        - {label: Location, field: location}
+        - {label: Department, field: department}
+        - {label: Status, field: status, format: title}
+        - {label: Warranty until, field: warranty}
+        - {label: Next service, field: next_service}
+      tables:
+        - title: Maintenance history
+          query: equipment.history
+          params: {asset_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: type, label: Type}
+            - {key: by, label: By}
+            - {key: findings, label: Findings}
+            - {key: cost, label: Cost, format: money}
+            - {key: next_due, label: Next due}
+      text:
+        - {label: Notes, field: notes}
+    empty: Select an asset from the register.
+
+  equipment.maintenance:
+    type: form
+    action: equipment.maintenance.log
+    submit: Log maintenance
+    hidden: {asset_id: asset_id}
+    fields:
+      - {key: maintenance_type, label: Type, type: select, value: preventive, col: 4, section: Maintenance, icon: 'fas fa-screwdriver-wrench', options: [{value: preventive, label: Preventive}, {value: corrective, label: Corrective}, {value: calibration, label: Calibration}, {value: safety, label: Safety check}]}
+      - {key: performed_at, label: Performed at, type: datetime, col: 4, section: Maintenance, icon: 'fas fa-clock'}
+      - {key: cost, label: Cost, type: number, col: 4, section: Maintenance, icon: 'fas fa-coins'}
+      - {key: next_due_date, label: Next due, type: date, col: 4, section: Maintenance, icon: 'fas fa-calendar-check'}
+      - {key: findings, label: Findings, type: textarea, rows: 3, col: 12, section: Maintenance, icon: 'fas fa-clipboard-list'}
+
+actions:
+  equipment.asset.save:
+    command: equipment.asset.save
+    permission: manage_equipment
+    required: [asset_tag, name]
+    message: Asset saved.
+    redirect: {page: operations.equipment, tab: assets}
+  equipment.maintenance.log:
+    command: equipment.maintenance.log
+    permission: manage_equipment
+    required: [asset_id]
+    message: Maintenance logged.
+    redirect: {page: operations.equipment, tab: asset, params: {asset_id: '$asset_id'}}
+
+queries:
+  equipment.assets:
+    permission: view_equipment
+    model: EquipmentAssets
+    rows:
+      id: id
+      tag: asset_tag
+      name: name
+      category: {expr: "title((record.category or 'other').replace('_', ' '))"}
+      location: location
+      department: {expr: "record.department.display_name if record.department else '—'"}
+      status: status
+      next_service: {expr: "record.next_maintenance_date.isoformat() if record.next_maintenance_date else '—'"}
+      due:
+        expr: >-
+          'Overdue' if record.next_maintenance_date and record.next_maintenance_date < today()
+          else ('Due soon' if record.next_maintenance_date and (record.next_maintenance_date - today()).days <= 30 else 'OK')
+      notes: notes
+      manufacturer: manufacturer
+      model_name: model
+      serial: serial_number
+      warranty: {expr: "record.warranty_until.isoformat() if record.warranty_until else '—'"}
+    filters:
+      - {param: category, field: category, op: eq, default: all, skip: [all]}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [asset_tag, name, serial_number, location]
+    order: [{field: name, dir: asc}]
+    paginate: {page_param: page, size: 25}
+
+  equipment.due:
+    permission: view_equipment
+    model: EquipmentAssets
+    rows:
+      id: id
+      tag: asset_tag
+      name: name
+      location: location
+      next_service: {expr: "record.next_maintenance_date.isoformat() if record.next_maintenance_date else '—'"}
+      due:
+        expr: >-
+          'Overdue' if record.next_maintenance_date and record.next_maintenance_date < today()
+          else ('Due soon' if record.next_maintenance_date and (record.next_maintenance_date - today()).days <= 30 else 'OK')
+    filters:
+      - {field: is_active, op: eq, value: true}
+      - {param: due_before, field: next_maintenance_date, op: lte, default_expr: "today() + timedelta(days=3650)"}
+    order: [{field: next_maintenance_date, dir: asc}]
+    paginate: false
+
+  equipment.asset:
+    permission: view_equipment
+    model: EquipmentAssets
+    rows:
+      id: id
+      tag: asset_tag
+      name: name
+      category: {expr: "title((record.category or 'other').replace('_', ' '))"}
+      location: location
+      department: {expr: "record.department.display_name if record.department else '—'"}
+      status: status
+      manufacturer: manufacturer
+      model: model
+      serial: serial_number
+      warranty: {expr: "record.warranty_until.isoformat() if record.warranty_until else '—'"}
+      next_service: {expr: "record.next_maintenance_date.isoformat() if record.next_maintenance_date else '—'"}
+      notes: notes
+    filters:
+      - {context: asset_id, field: id, op: eq}
+    paginate: false
+
+  equipment.history:
+    permission: view_equipment
+    model: EquipmentMaintenance
+    rows:
+      id: id
+      when: {field: performed_at, format: datetime}
+      type: {expr: "title((record.maintenance_type or 'preventive').replace('_', ' '))"}
+      by: {expr: "user_name(record.performed_by)"}
+      findings: findings
+      cost: cost
+      next_due: {expr: "record.next_due_date.isoformat() if record.next_due_date else '—'"}
+    filters:
+      - {context: asset_id, field: asset_id, op: eq}
+    order: [{field: performed_at, dir: desc}]
+    paginate: false
+
+  equipment.departments:
+    permission: view_equipment
+    model: Clinic
+    filters:
+      - {field: is_active, op: eq, value: true}
+    rows:
+      id: id
+      name: display_name
+    order: [{field: display_name, dir: asc}]
+    paginate: false
+
+commands:
+  equipment.asset.save:
+    model: EquipmentAssets
+    operation: create
+    upsert: true
+    upsert_key: [asset_tag]
+    permission: manage_equipment
+    required: [asset_tag, name]
+    fields:
+      asset_tag: {field: asset_tag}
+      name: {field: name}
+      category: {expr: "data.get('category') or 'other'"}
+      manufacturer: {field: manufacturer}
+      model: {field: model}
+      serial_number: {field: serial_number}
+      location: {field: location}
+      department_id: {expr: "int(data.get('department_id')) if data.get('department_id') else None"}
+      status: {expr: "data.get('status') or 'in_service'"}
+      acquired_date: {expr: "date(data.get('acquired_date')) if data.get('acquired_date') else None"}
+      warranty_until: {expr: "date(data.get('warranty_until')) if data.get('warranty_until') else None"}
+      next_maintenance_date: {expr: "date(data.get('next_maintenance_date')) if data.get('next_maintenance_date') else None"}
+      notes: {field: notes}
+    result: {asset_id: id}
+
+  equipment.maintenance.log:
+    permission: manage_equipment
+    law: equipment_ok
+    law_args:
+      - {type: u32, value: {expr: "int(float(data.get('cost') or 0))"}}
+    law_message: Maintenance cost is outside the accepted range.
+    steps:
+      - create:
+          model: EquipmentMaintenance
+          fields:
+            asset_id: {expr: "int(data.get('asset_id') or 0)"}
+            maintenance_type: {expr: "data.get('maintenance_type') or 'preventive'"}
+            performed_at: {expr: "to_datetime(data.get('performed_at')) if data.get('performed_at') else now()"}
+            performed_by: {expr: "context.actor.id if context.actor else None"}
+            findings: {data: findings}
+            cost: {expr: "float(data.get('cost') or 0)"}
+            next_due_date: {expr: "date(data.get('next_due_date')) if data.get('next_due_date') else None"}
+            status: {value: completed}
+      - update:
+          model: EquipmentAssets
+          lookup: {id: {expr: "int(data.get('asset_id') or 0)"}}
+          set:
+            next_maintenance_date: {expr: "date(data.get('next_due_date')) if data.get('next_due_date') else None"}
+      - return: {asset_id: {data: asset_id}}

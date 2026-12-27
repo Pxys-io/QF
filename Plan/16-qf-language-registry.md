@@ -126,6 +126,7 @@ If a migration needs a new QF primitive:
 | QF service bridge | Delivered | `service: <python name>` on a query/command spec runs the QF permission/defaults/required/validate contract first, then calls the original `@query`/`@command` implementation from `PYTHON_QUERIES`/`PYTHON_COMMANDS`. The spec is the feature function; Python is the connector. |
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
+| Installable packs (5.2) | Delivered | `qf/pack.yaml` manifests, semver dependency resolver, deterministic `qf/packs.lock.yaml`, atomic install/upgrade/rollback, export/import with checksum/signature, registry adapters, safe disable/uninstall (`keep_data`), runtime `QF_ROOT` pages/schema/connectors, CLI + builder Packs UI. |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
 
 ## 6. Primitive requests

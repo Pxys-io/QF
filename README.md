@@ -91,6 +91,64 @@ can be `provider: qf` (executed entirely by the QF language) or
 declarative services, 2 external connectors and **0 internal services running
 Python**.
 
+## Installable module packs
+
+QF vertical modules are installable, versioned packs. Each pack has a
+`qf/pack.yaml` manifest (name, semver version, QF compatibility, dependency
+constraints, tables/relations/pages/queries/commands/services/seeds,
+migrations, permissions, connectors and assets):
+
+```text
+packs/warehouse_erp/
+  qf/pack.yaml
+  pages/*.yaml
+  db/tables/*.yaml       migrations/*.yaml       seeds/*.yaml
+  db/permissions/*.yaml  db/relations/*.yaml
+```
+
+The shipped packs are `core_platform`, `healthcare` (bundled with the HealthOS
+application) and `warehouse_erp` (a self-contained pure-QF starter that installs
+with its `core_platform` dependency). `examples/warehouse_erp` is also
+pack-installable.
+
+The manager (`hms/services/qf_packs.py`) validates manifests, resolves
+transitive semver constraints before mutating anything, stages installs and
+upgrades atomically with rollback, applies declared migrations and seeds, and
+writes a deterministic checksum-pinned lockfile at `qf/packs.lock.yaml`.
+
+```bash
+# install a pack (local directory, archive, URL or registry name)
+python manage.py pack-install packs/warehouse_erp --root /path/to/project
+python manage.py pack-list --root /path/to/project
+python manage.py pack-validate --root /path/to/project
+python manage.py pack-lock --root /path/to/project
+python manage.py pack-export warehouse_erp --root /path/to/project --output warehouse.zip
+python manage.py pack-import warehouse.zip --root /path/to/project
+python manage.py pack-sync --root /path/to/project --registry /path/to/registry
+python manage.py pack-upgrade warehouse_erp new-source --root /path/to/project
+python manage.py pack-disable healthcare --root /path/to/project
+python manage.py pack-enable healthcare --root /path/to/project
+python manage.py pack-uninstall warehouse_erp --root /path/to/project --keep-data
+```
+
+`pack-install` resolves dependencies (local siblings, installed packs, or a
+local directory / HTTP / GitHub release registry), applies the pack's
+migrations and seeds, and fails with a clear error and no partial mutation on
+dependency conflicts. Archives are exported with an embedded sha256 checksum
+(optionally HMAC-signed with `--signing-key`), exclude `__pycache__`/`*.pyc`,
+and are extracted with explicit traversal/symlink/device rejection.
+
+Set `QF_ROOT=<project>` (the builder `run.sh` does this automatically) so the
+runtime serves enabled pack pages, merges enabled pack tables into the QF
+schema and honours disable flags in the lockfile. Safe uninstall/disable
+refuses while dependents, project pages or pack-owned data still reference the
+pack; `--keep-data` preserves tables/data and records retirement in the
+lockfile, while `--drop-data` drops them explicitly.
+
+The standalone builder exposes the same surface under a project's **Packs**
+tab: install from local path/URL/upload, validate, enable/disable, upgrade and
+uninstall (with confirmation and keep-data policy).
+
 ## Architecture
 
 ```

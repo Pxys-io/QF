@@ -1,0 +1,47 @@
+version: 1
+relations:
+  warehouse_locations:
+    type: has_many
+    from: warehouses
+    to: locations
+    foreign_key: warehouse_id
+  item_category:
+    type: belongs_to
+    from: items
+    to: item_categories
+    foreign_key: category_id
+  stock_item:
+    type: belongs_to
+    from: stock_levels
+    to: items
+    foreign_key: item_id
+  stock_location:
+    type: belongs_to
+    from: stock_levels
+    to: locations
+    foreign_key: location_id
+  po_supplier:
+    type: belongs_to
+    from: purchase_orders
+    to: suppliers
+    foreign_key: supplier_id
+  po_item:
+    type: belongs_to
+    from: purchase_orders
+    to: items
+    foreign_key: item_id
+  so_customer:
+    type: belongs_to
+    from: sales_orders
+    to: customers
+    foreign_key: customer_id
+  so_item:
+    type: belongs_to
+    from: sales_orders
+    to: items
+    foreign_key: item_id
+  shipment_order:
+    type: belongs_to
+    from: shipments
+    to: sales_orders
+    foreign_key: sales_order_id

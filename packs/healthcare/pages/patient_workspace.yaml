@@ -1,0 +1,1556 @@
+key: patient.workspace
+version: 1
+status: published
+name: Patient workspace
+description: Longitudinal Qrokflow patient workspace with clinical, appointment, billing and related records.
+page:
+  title: Patient workspace
+  actions:
+    - {type: link, label: Edit, icon: 'fas fa-user-pen', page: patient.list, tab: edit, params: {patient_id: '$patient_id'}, variant: primary}
+    - {type: command, label: Set active patient, icon: 'fas fa-crosshairs', action: patient.set_context, params: {patient_id: '$patient_id'}, variant: outline-success}
+    - {type: command, label: Clear context, icon: 'fas fa-xmark', action: patient.clear_context, variant: outline-secondary}
+    - {type: command, label: Deactivate, icon: 'fas fa-user-slash', action: patient.deactivate, params: {patient_id: '$patient_id'}, variant: outline-danger}
+    - {type: link, label: New appointment, icon: 'fas fa-calendar-plus', page: clinical.appointments, tab: new, params: {patient_id: '$patient_id'}, variant: success}
+    - {type: link, label: New record, icon: 'fas fa-file-medical', page: clinical.records, tab: new, params: {patient_id: '$patient_id'}, variant: info}
+    - {type: link, label: New medication, icon: 'fas fa-pills', page: clinical.medications, params: {patient_id: '$patient_id'}, variant: outline-success, when: [patient_id]}
+    - {type: link, label: Order labs, icon: 'fas fa-vials', page: clinical.labs, tab: order, params: {patient_id: '$patient_id'}, variant: outline-info, when: [patient_id]}
+    - {type: link, label: Order imaging, icon: 'fas fa-x-ray', page: clinical.radiology, tab: order, params: {patient_id: '$patient_id'}, variant: outline-info, when: [patient_id]}
+    - {type: link, label: Admit, icon: 'fas fa-bed-pulse', page: emergency.admissions, tab: new, params: {patient_id: '$patient_id'}, variant: outline-warning, when: [patient_id]}
+    - {type: link, label: Collect vitals, icon: 'fas fa-heart-pulse', page: clinical.records, tab: vitals, params: {patient_id: '$patient_id'}, variant: outline-primary}
+    - {type: link, label: Add clinical entry, icon: 'fas fa-notes-medical', page: patient.workspace, tab: profile-edit, params: {patient_id: '$patient_id'}, variant: outline-secondary, when: [patient_id]}
+    - {type: link, label: Add allergy, icon: 'fas fa-triangle-exclamation', page: patient.workspace, tab: profile-edit, params: {patient_id: '$patient_id', category: allergy}, variant: outline-danger, when: [patient_id]}
+    - {type: link, label: New nursing order, icon: 'fas fa-clipboard-check', page: patient.workspace, tab: nursing-new, params: {patient_id: '$patient_id'}, variant: outline-success, when: [patient_id]}
+    - {type: link, label: Print full record, icon: 'fas fa-file-medical', page: patient.workspace, tab: full-record, params: {patient_id: '$patient_id'}, variant: outline-secondary, when: [patient_id]}
+    - {type: link, label: Merge duplicate, icon: 'fas fa-code-merge', page: patient.workspace, tab: merge, params: {patient_id: '$patient_id'}, variant: outline-danger, when: [patient_id]}
+    - {type: command, label: Merge records, icon: 'fas fa-code-merge', action: patient.merge, params: {patient_id: '$patient_id', duplicate_id: '$duplicate_id', confirm: 'merge'}, variant: danger, when: [patient_id, duplicate_id]}
+    - {type: command, label: Log view, action: patient.view, params: {patient_id: '$patient_id'}, required: [patient_id], auto: true, render: false}
+    - {type: link, label: Billing, icon: 'fas fa-file-invoice-dollar', page: financial.billing, params: {patient_id: '$patient_id'}, variant: outline-warning}
+  tabs:
+    - key: overview
+      label: Overview
+      icon: fas fa-user
+      view: patient.overview
+      permission: view_patients
+      default: true
+    - key: clinical
+      label: Clinical
+      icon: fas fa-stethoscope
+      view: patient.encounters
+      permission: view_medical_records
+      subtabs:
+        - key: encounters
+          label: Encounters
+          view: patient.encounters
+        - key: records
+          label: Medical records
+          view: patient.records
+        - key: labs
+          label: Laboratory
+          view: patient.labs
+          permission: view_lab_tests
+    - key: nursing
+      label: Nursing orders
+      icon: fas fa-clipboard-check
+      view: patient.nursing
+      permission: view_nursing
+    - key: nursing-new
+      label: New nursing order
+      icon: fas fa-plus
+      view: patient.nursing_new
+      permission: order_nursing
+      hidden: true
+    - key: nursing-log
+      label: Log nursing task
+      icon: fas fa-check
+      view: patient.nursing_log
+      permission: log_nursing
+      hidden: true
+    - key: nursing-stop
+      label: Stop nursing order
+      icon: fas fa-ban
+      view: patient.nursing_stop
+      permission: order_nursing
+      hidden: true
+    - key: medications
+      label: Medications
+      icon: fas fa-pills
+      view: patient.medications
+      permission: view_medication
+    - key: medication-admin
+      label: Administer medication
+      icon: fas fa-syringe
+      view: patient.medication_admin
+      permission: administer_medication
+      hidden: true
+    - key: medication-view
+      label: Medication
+      icon: fas fa-pills
+      view: patient.medication_view
+      permission: view_medication
+      hidden: true
+    - key: profile
+      label: Clinical profile
+      icon: fas fa-notes-medical
+      view: patient.profile
+      permission: view_medical_records
+    - key: profile-edit
+      label: Clinical entry
+      icon: fas fa-pen
+      view: patient.profile_edit
+      permission: create_medical_record
+      hidden: true
+    - key: full-record
+      label: Full record
+      icon: fas fa-file-medical
+      view: patient.full_record
+      permission: view_medical_records
+      hidden: true
+    - key: merge
+      label: Merge duplicate
+      icon: fas fa-code-merge
+      view: patient.merge
+      permission: edit_patient
+      hidden: true
+    - key: merge-preview
+      label: Merge preview
+      icon: fas fa-code-compare
+      view: patient.merge_preview
+      permission: edit_patient
+      hidden: true
+    - key: appointments
+      label: Appointments
+      icon: fas fa-calendar-check
+      view: patient.appointments
+      permission: view_appointments
+    - key: vitals
+      label: Vitals
+      icon: fas fa-chart-line
+      view: patient.vitals_chart
+      permission: view_vitals
+    - key: billing
+      label: Billing
+      icon: fas fa-file-invoice-dollar
+      view: patient.bills
+      permission: view_billing
+    - key: timeline
+      label: Timeline
+      icon: fas fa-timeline
+      view: patient.timeline
+      permission: view_patients
+    - key: logs
+      label: Logs
+      icon: fas fa-clipboard-list
+      view: patient.logs
+      permission: view_patients
+    - key: chat
+      label: Chat
+      icon: fas fa-comments
+      view: patient.chat
+      permission: view_patients
+    - key: related
+      label: Related records
+      icon: fas fa-diagram-project
+      view: patient.related
+      permission: view_patients
+views:
+  patient.overview:
+    type: detail
+    query: patient.get
+    sections:
+      - {title: Identity, icon: 'fas fa-user', col: 6, keys: [name, patient_number, medical_record_number, sex, age, date_of_birth, phone, email, codeword]}
+      - {title: Current visit, icon: 'fas fa-stethoscope', col: 6, keys: [active_visit, visit_status, location, queue, last_visit]}
+      - {title: Clinical snapshot, icon: 'fas fa-heart-pulse', col: 6, keys: [primary_diagnosis, latest_vitals]}
+      - {title: Account and contacts, icon: 'fas fa-address-card', col: 6, keys: [insurance, emergency_contact, address, outstanding_balance, active, registered]}
+  patient.encounters:
+    type: list
+    query: patient.encounters
+    details:
+      summary:
+        - {label: Encounter, field: encounter_number}
+        - {label: Type, field: type, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Date, field: date, format: datetime}
+        - {label: Clinician, field: doctor}
+    columns:
+      - {key: encounter_number, label: Encounter}
+      - {key: type, label: Type}
+      - {key: status, label: Status, type: badge}
+      - {key: date, label: Date}
+      - {key: doctor, label: Clinician}
+    empty: No encounters.
+  patient.records:
+    type: list
+    query: patient.records
+    details:
+      summary:
+        - {label: Date, field: date, format: datetime}
+        - {label: Complaint, field: complaint}
+        - {label: Diagnosis, field: diagnosis}
+        - {label: Clinician, field: doctor}
+      text:
+        - {label: Notes, field: notes}
+    columns:
+      - {key: date, label: Date}
+      - {key: complaint, label: Complaint}
+      - {key: diagnosis, label: Diagnosis}
+      - {key: doctor, label: Clinician}
+    empty: No medical records.
+  patient.labs:
+    type: list
+    query: patient.labs
+    details:
+      summary:
+        - {label: Date, field: date, format: datetime}
+        - {label: Test, field: test}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Results
+          dict: results
+          references: reference_ranges
+          columns:
+            - {key: field, label: Field}
+            - {key: value, label: Value}
+            - {key: reference, label: Reference}
+      text:
+        - {label: Notes, field: notes}
+    columns:
+      - {key: date, label: Date}
+      - {key: test, label: Test}
+      - {key: status, label: Status, type: badge}
+      - {key: result, label: Result}
+    empty: No laboratory orders.
+  patient.medications:
+    type: list
+    query: patient.medications
+    expandable: true
+    summary_query: patient.medications_summary
+    search:
+      param: q
+      placeholder: Filter by medication
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: medication_dispense_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: medication, label: Medication}
+      - {key: dose, label: Dose}
+      - {key: route, label: Route}
+      - {key: frequency, label: Frequency}
+      - {key: duration, label: Duration}
+      - {key: instructions, label: Instructions, truncate: 22}
+      - {key: ordered, label: Qty}
+      - {key: dispensed, label: Dispensed}
+      - {key: status, label: Status, type: badge}
+      - {key: last_status, label: Last dose}
+      - {key: prescribed, label: Prescribed}
+    details:
+      summary:
+        - {label: Medication, field: medication}
+        - {label: Dose, field: dose}
+        - {label: Route, field: route, format: title}
+        - {label: Frequency, field: frequency}
+        - {label: Duration, field: duration}
+        - {label: Ordered, field: ordered}
+        - {label: Dispensed, field: dispensed}
+        - {label: Remaining, field: remaining}
+        - {label: Status, field: status, format: title}
+        - {label: Prescriber, field: prescriber}
+        - {label: Last dose, field: last_administered, format: datetime}
+      tables:
+        - title: Dose history
+          query: medication.administrations_for
+          params: {dispense_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: status, label: Status}
+            - {key: dose, label: Dose}
+            - {key: by, label: By}
+            - {key: reason, label: Reason}
+            - {key: notes, label: Notes}
+      text:
+        - {label: Instructions, field: instructions}
+    row_page: patient.workspace
+    row_tab: medication-admin
+    row_param: dispense_id
+    row_key: id
+    row_extra: {patient_id: patient_id}
+    row_label: Administer
+    row_links:
+      - {label: Details, field: id, param: dispense_id, page: patient.workspace, tab: medication-view, extra: {patient_id: patient_id}, variant: outline-secondary}
+    empty: No medications prescribed for this patient.
+  patient.medication_admin:
+    type: form
+    query: medication.administration_form
+    action: medication.administer
+    submit: Record dose
+    cancel_page: patient.workspace
+    hidden: {dispense_id: dispense_id}
+    fields:
+      - {key: patient, label: Patient, type: static, col: 5, section: Dose, icon: 'fas fa-user-injured'}
+      - {key: medication, label: Medication, type: static, col: 4, section: Dose, icon: 'fas fa-pills'}
+      - {key: dose, label: Dose, type: static, col: 3, section: Dose, icon: 'fas fa-prescription-bottle-medical'}
+      - {key: route, label: Route, type: static, col: 3, section: Dose, icon: 'fas fa-route'}
+      - {key: frequency, label: Frequency, type: static, col: 3, section: Dose, icon: 'fas fa-repeat'}
+      - {key: current_status, label: Current status, type: static, col: 3, section: Dose, icon: 'fas fa-circle-info'}
+      - {key: instructions, label: Instructions, type: static, col: 12, section: Dose, icon: 'fas fa-note-sticky'}
+      - {key: recent, label: Recent doses, type: static, col: 12, section: Dose, icon: 'fas fa-clock-rotate-left'}
+      - {key: status, label: Outcome, type: select, required: true, col: 4, section: Record, icon: 'fas fa-syringe', options: {catalog: administration_outcomes, use_code: true}, edit_permission: administer_medication}
+      - {key: reason, label: Reason (if not given), type: textarea, rows: 2, col: 8, section: Record, icon: 'fas fa-note-sticky'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Record, icon: 'fas fa-note-sticky'}
+  patient.medication_view:
+    type: detail
+    query: medication.get
+  patient.nursing:
+    type: list
+    query: patient.nursing_orders
+    expandable: true
+    search:
+      param: q
+      placeholder: Filter by order
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: active, options: {catalog: nursing_order_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: title, label: Order}
+      - {key: frequency, label: Frequency}
+      - {key: start_date, label: Start}
+      - {key: last_performed, label: Last performed}
+      - {key: last_not_performed, label: Last not performed}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Visit, field: visit}
+        - {label: Location, field: location}
+        - {label: Order, field: title}
+        - {label: Frequency, field: frequency}
+        - {label: Status, field: status, format: title}
+        - {label: Last performed, field: last_performed, format: datetime}
+        - {label: Last not performed, field: last_not_performed, format: datetime}
+      tables:
+        - title: Order history
+          query: nursing.logs_for
+          params: {order_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: action, label: Action}
+            - {key: by, label: By}
+            - {key: notes, label: Notes}
+      text:
+        - {label: Instructions, field: instructions}
+    row_links:
+      - {label: Log, field: id, param: order_id, page: patient.workspace, tab: nursing-log, variant: outline-primary}
+      - {label: Stop, field: id, param: order_id, page: patient.workspace, tab: nursing-stop, variant: outline-danger}
+    row_actions:
+      - {label: Performed, action: nursing.order.log, params: {order_id: id, outcome: performed}, variant: outline-success}
+      - {label: Not done, action: nursing.order.log, params: {order_id: id, outcome: not_performed}, variant: outline-secondary}
+    empty: No nursing orders.
+  patient.nursing_new:
+    type: form
+    query: nursing.order_form
+    action: nursing.order.create
+    submit: Create nursing order
+    cancel_page: patient.workspace
+    hidden: {patient_id: patient_id}
+    fields:
+      - {key: title, label: Order, type: text, required: true, col: 6, section: Order, icon: 'fas fa-clipboard-check'}
+      - {key: frequency, label: Frequency, type: text, col: 3, section: Order, icon: 'fas fa-repeat', placeholder: '4x daily'}
+      - {key: start_date, label: Start, type: date, col: 3, section: Order, icon: 'fas fa-calendar-day'}
+      - {key: end_date, label: Finish, type: date, col: 3, section: Order, icon: 'fas fa-calendar-check'}
+      - {key: instructions, label: Instructions, type: textarea, rows: 3, col: 12, section: Order, icon: 'fas fa-note-sticky'}
+  patient.nursing_log:
+    type: form
+    query: nursing.order_context
+    action: nursing.order.log
+    submit: Log task
+    cancel_page: patient.workspace
+    hidden: {order_id: order_id}
+    fields:
+      - {key: title, label: Order, type: static, col: 6, section: Log, icon: 'fas fa-clipboard-check'}
+      - {key: frequency, label: Frequency, type: static, col: 3, section: Log, icon: 'fas fa-repeat'}
+      - {key: instructions, label: Instructions, type: static, col: 12, section: Log, icon: 'fas fa-note-sticky'}
+      - {key: recent, label: Recent history, type: static, col: 12, section: Log, icon: 'fas fa-clock-rotate-left'}
+      - {key: outcome, label: Outcome, type: select, required: true, col: 4, section: Log, icon: 'fas fa-circle-check', options: {catalog: nursing_outcomes, use_code: true}}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 8, section: Log, icon: 'fas fa-note-sticky'}
+  patient.nursing_stop:
+    type: form
+    query: nursing.order_context
+    action: nursing.order.stop
+    submit: Stop order
+    cancel_page: patient.workspace
+    hidden: {order_id: order_id}
+    fields:
+      - {key: title, label: Order, type: text, readonly: true, col: 6, section: Stop, icon: 'fas fa-clipboard-check'}
+      - {key: frequency, label: Frequency, type: text, readonly: true, col: 3, section: Stop, icon: 'fas fa-repeat'}
+      - {key: notes, label: Reason, type: textarea, rows: 2, col: 12, section: Stop, icon: 'fas fa-note-sticky'}
+  patient.profile:
+    type: list
+    query: patient.profile_entries
+    chips_query: patient.profile_chips
+    search:
+      param: q
+      placeholder: Filter by name, code or notes
+    filters:
+      - {label: Category, param: category, type: select, col: 2, default: all, options: {catalog: profile_categories, use_code: true, all_label: 'All categories'}}
+      - {label: Status, param: status, type: select, col: 2, default: active, options: {catalog: profile_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: category, label: Category}
+      - {key: name, label: Entry}
+      - {key: code, label: Code}
+      - {key: severity, label: Severity}
+      - {key: status, label: Status, type: badge}
+      - {key: onset, label: Onset}
+      - {key: recorded, label: Updated}
+    details:
+      summary:
+        - {label: Category, field: category}
+        - {label: Name, field: name}
+        - {label: Code, field: code}
+        - {label: Severity, field: severity, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Onset, field: onset, format: date}
+        - {label: Updated, field: recorded, format: datetime}
+      text:
+        - {label: Notes, field: notes}
+    row_page: patient.workspace
+    row_tab: profile-edit
+    row_param: entry_id
+    row_key: id
+    row_extra: {patient_id: patient_id}
+    row_label: Edit
+    row_actions:
+      - {label: Resolve, action: patient.profile.resolve, params: {entry_id: id}, variant: outline-secondary}
+    empty: No clinical profile entries yet.
+  patient.profile_edit:
+    type: form
+    query: patient.profile_form
+    action: patient.profile.save
+    submit: Save entry
+    cancel_page: patient.workspace
+    hidden: {patient_id: patient_id, entry_id: entry_id}
+    fields:
+      - {key: category, label: Category, type: select, required: true, col: 3, section: Entry, icon: 'fas fa-tags', options: {catalog: profile_categories, use_code: true}}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Entry, icon: 'fas fa-notes-medical'}
+      - {key: code, label: Code, type: text, col: 2, section: Entry, icon: 'fas fa-barcode'}
+      - {key: severity, label: Severity, type: select, col: 2, section: Entry, icon: 'fas fa-triangle-exclamation', options: {catalog: profile_severities, use_code: true}}
+      - {key: status, label: Status, type: select, col: 2, section: Entry, icon: 'fas fa-circle-check', default: active, options: {catalog: profile_statuses, use_code: true}, edit_permission: edit_medical_record}
+      - {key: onset_date, label: Onset date, type: date, col: 3, section: Entry, icon: 'fas fa-calendar-day'}
+      - {key: notes, label: Notes, type: textarea, rows: 3, col: 12, section: Entry, icon: 'fas fa-note-sticky'}
+  patient.full_record:
+    type: print
+    query: patient.everything
+    title: Full patient record
+    back_page: patient.workspace
+    empty: No record data.
+  patient.merge:
+    type: form
+    action: patient.merge.preview
+    submit: Preview merge
+    cancel_page: patient.workspace
+    description: Visits, records, orders, invoices and chat move to the surviving patient. The duplicate is deactivated, never deleted.
+    hidden: {patient_id: patient_id}
+    fields:
+      - {key: duplicate_id, label: Duplicate patient, type: autocomplete, required: true, col: 6, section: Merge, icon: 'fas fa-user-slash', options_query: clinical.patients, options_value: id, options_label: name, placeholder: Search the record to merge into this patient}
+  patient.merge_preview:
+    type: detail
+    query: patient.merge_preview
+  patient.appointments:
+    type: list
+    query: patient.appointments
+    details:
+      summary:
+        - {label: Date, field: date, format: datetime}
+        - {label: Type, field: type, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Clinician, field: doctor}
+    columns:
+      - {key: date, label: Date}
+      - {key: type, label: Type}
+      - {key: status, label: Status, type: badge}
+      - {key: doctor, label: Clinician}
+    empty: No appointments.
+  patient.bills:
+    type: list
+    query: patient.bills
+    details:
+      summary:
+        - {label: Invoice, field: invoice}
+        - {label: Date, field: date, format: date}
+        - {label: Total, field: total, format: money}
+        - {label: Paid, field: paid, format: money}
+        - {label: Outstanding, field: outstanding, format: money}
+        - {label: Status, field: status, format: title}
+    columns:
+      - {key: invoice, label: Invoice}
+      - {key: date, label: Date}
+      - {key: total, label: Total}
+      - {key: paid, label: Paid}
+      - {key: status, label: Status, type: badge}
+    empty: No bills.
+  patient.timeline:
+    type: timeline
+    query: patient.timeline
+    empty: No activity recorded for this patient.
+  patient.vitals_chart:
+    type: chart
+    query: patient.vitals
+    filters:
+      - {label: Time frame, param: period, type: select, col: 2, default: 7d, options: {catalog: chart_time_frames, use_code: true}}
+    empty: No vital signs have been recorded for this patient yet.
+  patient.logs:
+    type: list
+    query: patient.audit
+    title: Audit trail
+    filters:
+      - {label: Period, param: period, type: select, col: 2, default: 7d, options: {catalog: chart_time_frames, use_code: true, all_label: 'All time'}}
+      - {label: Event type, param: type, type: select, col: 2, default: all, options: {catalog: event_types, use_code: true, all_label: 'All event types'}}
+    columns:
+      - {key: when, label: When}
+      - {key: kind, label: Type}
+      - {key: event, label: Event}
+      - {key: actor, label: Performed by}
+      - {key: url, label: Source, type: link, text: Open}
+    empty: No audit activity for this patient in the selected period.
+  patient.related:
+    type: related
+    query: patient.related
+    empty: No related dynamic records.
+  patient.chat:
+    type: thread
+    query: chat.thread
+    action: chat.message.send
+    start_action: patient.chat.start
+    empty: The patient chat was not created automatically. Start it below.
+actions:
+  medication.administer:
+    command: medication.administer
+    permission: administer_medication
+    required: [dispense_id, status]
+    message: Dose recorded.
+    redirect: {page: patient.workspace, tab: medications, params: {patient_id: '$patient_id'}}
+  nursing.order.create:
+    command: nursing.order.create
+    permission: order_nursing
+    required: [patient_id, title]
+    message: Nursing order created.
+    redirect: {page: patient.workspace, tab: nursing, params: {patient_id: '$patient_id'}}
+  nursing.order.log:
+    command: nursing.order.log
+    permission: log_nursing
+    required: [order_id]
+    message: Nursing task logged.
+    redirect: {page: patient.workspace, tab: nursing, params: {patient_id: '$patient_id'}}
+  nursing.order.stop:
+    command: nursing.order.stop
+    permission: order_nursing
+    required: [order_id]
+    message: Nursing order stopped.
+    redirect: {page: patient.workspace, tab: nursing, params: {patient_id: '$patient_id'}}
+  patient.merge.preview:
+    command: patient.merge.preview
+    permission: edit_patient
+    required: [patient_id, duplicate_id]
+    message: Review the merge preview.
+    redirect: {page: patient.workspace, tab: merge-preview, params: {patient_id: '$patient_id', duplicate_id: '$duplicate_id'}}
+  patient.merge:
+    command: patient.merge
+    permission: edit_patient
+    required: [patient_id, duplicate_id]
+    message: Patients merged.
+    redirect: {page: patient.workspace, params: {patient_id: '$patient_id'}}
+  patient.profile.save:
+    command: patient.profile.save
+    permission: create_medical_record
+    required: [patient_id, category, name]
+    message: Clinical entry saved.
+    redirect: {page: patient.workspace, tab: profile, params: {patient_id: '$patient_id'}}
+  patient.profile.resolve:
+    command: patient.profile.resolve
+    permission: create_medical_record
+    required: [entry_id]
+    message: Clinical entry resolved.
+    redirect: {page: patient.workspace, tab: profile, params: {patient_id: '$patient_id'}}
+  patient.view:
+    command: patient.view
+    permission: view_patients
+    required: [patient_id]
+    auto: true
+    render: false
+  patient.chat.start:
+    command: chat.patient.start
+    permission: create_medical_record
+    required: [patient_id]
+    message: Chat started.
+    redirect: {page: patient.workspace, tab: chat, params: {patient_id: '$patient_id'}}
+  chat.message.send:
+    command: chat.message.send
+    permission: create_medical_record
+    required: [room_id, body]
+    message: Message sent.
+    redirect: {page: patient.workspace, tab: chat, params: {patient_id: '$patient_id'}}
+  patient.set_context:
+    command: patient.set_context
+    permission: view_patients
+    required: [patient_id]
+    auto: true
+    message: Patient context set.
+    redirect:
+      page: patient.workspace
+      params: {patient_id: '$patient_id'}
+  patient.clear_context:
+    command: patient.clear_context
+    permission: view_patients
+    message: Patient context cleared.
+    redirect:
+      page: patient.workspace
+  patient.deactivate:
+    command: patient.deactivate
+    permission: deactivate_patient
+    required: [patient_id]
+    message: Patient deactivated.
+    redirect:
+      page: patient.list
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native patient-chart queries
+# ---------------------------------------------------------------------------
+queries:
+  patient.encounters:
+    permission: view_medical_records
+    model: Encounter
+    rows:
+      id: id
+      encounter_number: encounter_number
+      type: encounter_type
+      status: status
+      date: {field: created_at, format: datetime}
+      doctor:
+        expr: "(record.doctor.first_name + ' ' + record.doctor.last_name) if record.doctor else ''"
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 100
+
+  patient.records:
+    permission: view_medical_records
+    model: MedicalRecord
+    rows:
+      id: id
+      date: {field: visit_date, format: datetime}
+      complaint: chief_complaint
+      diagnosis: {expr: "summary(record.diagnosis)"}
+      doctor:
+        expr: "(record.doctor.first_name + ' ' + record.doctor.last_name) if record.doctor else ''"
+      notes: notes
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: visit_date, dir: desc}]
+    paginate: false
+    limit: 100
+
+  patient.labs:
+    permission: view_lab_tests
+    model: LaboratoryTest
+    rows:
+      id: id
+      date: {field: test_date, format: datetime}
+      test: test_type
+      status: status
+      result: {expr: "summary(record.results)"}
+      results: results
+      reference_ranges: reference_ranges
+      notes: notes
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: test_date, dir: desc}]
+    paginate: false
+    limit: 100
+
+  patient.bills:
+    permission: view_billing
+    model: Billing
+    rows:
+      id: id
+      invoice: invoice_number
+      date: {field: invoice_date, format: date}
+      total: total_amount
+      paid: paid_amount
+      outstanding:
+        expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"
+      status: payment_status
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: invoice_date, dir: desc}]
+    paginate: false
+    limit: 100
+
+  patient.appointments:
+    permission: view_appointments
+    model: Appointment
+    rows:
+      id: id
+      date: {field: appointment_date, format: datetime}
+      status: status
+      type: appointment_type
+      doctor:
+        expr: "(record.doctor.first_name + ' ' + record.doctor.last_name) if record.doctor else ''"
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: appointment_date, dir: desc}]
+    paginate: false
+    limit: 100
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native clinical profile queries
+# ---------------------------------------------------------------------------
+  patient.profile_entries:
+    permission: view_medical_records
+    model: PatientProfileEntry
+    rows:
+      id: id
+      patient_id: patient_id
+      category:
+        field: category
+        format: choices
+        choices:
+          allergy: Allergy
+          symptom: Symptom
+          infection: Infection
+          lifestyle: Lifestyle
+          risk_flag: Risk flag
+          diagnosis: Diagnosis
+          note: Clinical note
+      category_key: category
+      name: name
+      code: {field: code, default: ''}
+      severity: {field: severity, default: ''}
+      status: status
+      onset: {field: onset_date, format: date}
+      notes: {field: notes, default: ''}
+      recorded: {expr: "record.updated_at or record.created_at", format: datetime}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+      - {param: category, field: category, op: eq, default: all, skip: [all]}
+      - {param: status, field: status, op: eq, default: active, skip: [all]}
+    search: [name, code, notes]
+    order: [{field: category, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+    limit: 300
+
+  patient.profile_chips:
+    permission: view_medical_records
+    model: PatientProfileEntry
+    chips:
+      group_by: category
+      name_field: name
+      name_suffix: {field: severity, prefix: ' · '}
+      details:
+        - {label: Code, field: code}
+        - {label: Severity, field: severity}
+        - {label: Onset, field: onset_date, format: date}
+        - {label: Status, field: status}
+        - {label: Notes, field: notes}
+        - {label: Recorded by, expr: "(record.recorder.first_name + ' ' + record.recorder.last_name) if record.recorder else ''"}
+        - {label: Updated, field: updated_at, format: datetime}
+      groups:
+        allergy: {label: Allergies, variant: danger}
+        symptom: {label: Symptoms, variant: warning}
+        infection: {label: Infections, variant: secondary}
+        lifestyle: {label: Lifestyle, variant: light}
+        risk_flag: {label: Risk flags, variant: info}
+        diagnosis: {label: Diagnoses, variant: primary}
+        note: {label: Clinical notes, variant: secondary}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+      - {param: category, field: category, op: eq, default: all, skip: [all]}
+      - {field: status, op: eq, value: active}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  patient.profile_summary:
+    permission: view_medical_records
+    summary:
+      allergies: {model: PatientProfileEntry, filters: [{context: patient_id, field: patient_id, op: eq}, {field: status, op: eq, value: active}, {field: category, op: eq, value: allergy}]}
+      symptoms: {model: PatientProfileEntry, filters: [{context: patient_id, field: patient_id, op: eq}, {field: status, op: eq, value: active}, {field: category, op: eq, value: symptom}]}
+      infections: {model: PatientProfileEntry, filters: [{context: patient_id, field: patient_id, op: eq}, {field: status, op: eq, value: active}, {field: category, op: eq, value: infection}]}
+      lifestyle: {model: PatientProfileEntry, filters: [{context: patient_id, field: patient_id, op: eq}, {field: status, op: eq, value: active}, {field: category, op: eq, value: lifestyle}]}
+      risk_flags: {model: PatientProfileEntry, filters: [{context: patient_id, field: patient_id, op: eq}, {field: status, op: eq, value: active}, {field: category, op: eq, value: risk_flag}]}
+      diagnoses: {model: PatientProfileEntry, filters: [{context: patient_id, field: patient_id, op: eq}, {field: status, op: eq, value: active}, {field: category, op: eq, value: diagnosis}]}
+      notes: {model: PatientProfileEntry, filters: [{context: patient_id, field: patient_id, op: eq}, {field: status, op: eq, value: active}, {field: category, op: eq, value: note}]}
+
+  patient.profile_form:
+    permissions: [view_medical_records, create_medical_record]
+    single:
+      model: PatientProfileEntry
+      lookup: {param: entry_id, field: id}
+      defaults:
+        entry_id: ''
+        patient_id: {param: patient_id, default: ''}
+        category: {param: category, default: allergy}
+        name: ''
+        code: ''
+        severity: ''
+        status: active
+        onset_date: ''
+        notes: ''
+    rows:
+      entry_id: id
+      patient_id: patient_id
+      category: category
+      name: name
+      code: code
+      severity: severity
+      status: status
+      onset_date: {field: onset_date, format: date}
+      notes: notes
+
+  patient.allergies:
+    permission: view_patients
+    model: PatientProfileEntry
+    rows:
+      name: name
+      severity: {field: severity, default: unknown}
+      notes: {field: notes, default: ''}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+      - {field: category, op: eq, value: allergy}
+      - {field: status, op: eq, value: active}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+
+  patient.nursing_orders:
+    permission: view_nursing
+    model: NursingOrder
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      visit: encounter.encounter_number
+      location:
+        expr: "join_parts(record.encounter.ward if record.encounter else None, record.encounter.bed if record.encounter else None)"
+      title: title
+      instructions: {field: instructions, default: ''}
+      frequency: {field: frequency, default: ''}
+      start_date: {field: start_date, format: date}
+      end_date: {field: end_date, format: date}
+      status: status
+      last_performed: {expr: "record._latest_performed", format: datetime}
+      last_not_performed: {expr: "record._latest_not_performed", format: datetime}
+      last_action: {expr: "record._latest_action"}
+      last_at: {expr: "record._latest_at", format: datetime}
+    aggregates:
+      _latest_performed:
+        relation: logs
+        where: {action: performed}
+        field: logged_at
+        format: datetime
+      _latest_not_performed:
+        relation: logs
+        where: {action: not_performed}
+        field: logged_at
+        format: datetime
+      _latest_action:
+        relation: logs
+        field: action
+      _latest_at:
+        relation: logs
+        field: logged_at
+        format: datetime
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+      - {param: status, field: status, op: eq, default: active, skip: [all]}
+    order: [{field: status, dir: asc}, {field: created_at, dir: desc}]
+    paginate: false
+    limit: 200
+
+  patient.medications:
+    permission: view_medication
+    model: PharmacyDispense
+    rows:
+      id: id
+      patient_id: patient_id
+      medication: medication_name
+      dose: {field: dosage, default: ''}
+      route: {field: route, default: ''}
+      frequency: {field: frequency, default: ''}
+      duration: {field: duration, default: ''}
+      instructions: {field: instructions, default: ''}
+      ordered: quantity_ordered
+      dispensed: quantity_dispensed
+      remaining:
+        expr: "max((record.quantity_ordered or 0) - (record.quantity_dispensed or 0), 0)"
+      status: status
+      prescribed: {field: created_at, format: datetime}
+      prescriber:
+        expr: "('Dr ' + record.medical_record.doctor.first_name + ' ' + record.medical_record.doctor.last_name) if record.medical_record and record.medical_record.doctor else '—'"
+      last_administered: {expr: "record._last_at", format: datetime}
+      last_status: {expr: "record._last_status.replace('_', ' ') if record._last_status else ''"}
+    aggregates:
+      _last_at:
+        relation: administrations
+        field: administered_at
+        format: datetime
+      _last_status:
+        relation: administrations
+        field: status
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+      - {param: status, field: status, op: in, default: all,
+         map: {open: [pending, prepared, partial]}, skip: [all]}
+    search: [medication_name]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 300
+
+  medication.get:
+    permission: view_medication
+    single:
+      model: PharmacyDispense
+      lookup: {param: dispense_id, field: id}
+      defaults: {}
+    rows:
+      patient: {field: patient, format: patient}
+      medication: medication_name
+      dose: {field: dosage, default: ''}
+      route: {field: route, default: ''}
+      frequency: {field: frequency, default: ''}
+      duration: {field: duration, default: ''}
+      instructions: {field: instructions, default: ''}
+      ordered: quantity_ordered
+      dispensed: quantity_dispensed
+      status: status
+      prescribed: {field: created_at, format: datetime}
+      prescriber:
+        expr: "(('Dr ' + record.medical_record.doctor.first_name + ' ' + record.medical_record.doctor.last_name) if record.medical_record and record.medical_record.doctor else '—')"
+    relations:
+      administration:
+        relation: administrations
+        fields:
+          when: {field: administered_at, format: datetime}
+          status: {field: status, format: title}
+          dose: {field: dose, default: ''}
+          route: {field: route, default: ''}
+          by:
+            expr: "(record.user.first_name + ' ' + record.user.last_name) if record.user else '—'"
+          reason: reason
+          notes: notes
+
+  # -------------------------------------------------------------------------
+  # Composite patient chart queries (native Qrokflow 1.1)
+  # -------------------------------------------------------------------------
+  patient.get:
+    permission: view_patients
+    single:
+      model: Patient
+      lookup: {param: patient_id, field: id}
+      defaults: {}
+    rows:
+      patient_number: patient_number
+      medical_record_number: medical_record_number
+      name: {expr: "(record.first_name + ' ' + record.last_name) if record else '—'"}
+      sex: gender
+      date_of_birth: {field: date_of_birth, format: date}
+      age: {expr: "age(record.date_of_birth) if record else None"}
+      phone: phone
+      email: email
+      codeword: {field: codeword, default: '—'}
+      active: {field: is_active, format: bool}
+      registered: {field: created_at, format: datetime}
+    lookups:
+      visit:
+        model: Encounter
+        match: {patient_id: id}
+        where:
+          - {field: status, op: in, value: [active, triaged, in_consultation, admitted]}
+        prefer: {field: encounter_type, order: [inpatient, er, outpatient, home_consultation]}
+        order: [{field: created_at, dir: desc}]
+        fields:
+          encounter_number: encounter_number
+          encounter_type: encounter_type
+          status: status
+          ward: ward
+          bed: bed
+          zone: zone
+          department: {expr: "record.department.display_name if record.department else ''"}
+      last_record:
+        model: MedicalRecord
+        match: {patient_id: id}
+        order: [{field: visit_date, dir: desc}]
+        fields:
+          vital_signs: vital_signs
+          diagnosis: diagnosis
+          visit_date: {field: visit_date, format: datetime}
+      queue:
+        model: ServiceQueue
+        match: {patient_id: id}
+        where: [{field: status, op: in, value: [waiting, called]}]
+        order: [{field: arrival_time, dir: asc}]
+        fields:
+          queue_type: queue_type
+          status: status
+    relation_aggregates:
+      outstanding:
+        relation: bills
+        aggregate: sum
+        where: [{field: payment_status, op: in, value: [pending, partial, hold]}]
+        expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"
+    computed:
+      address:
+        expr: >-
+          join_with(', ', [record.address.get('street'), record.address.get('city'),
+          record.address.get('state'), record.address.get('zip_code'),
+          record.address.get('country')]) if record and record.address else '—'
+      emergency_contact:
+        expr: >-
+          join_with(' · ', [record.emergency_contact.get('name'),
+          record.emergency_contact.get('relationship'),
+          record.emergency_contact.get('phone'),
+          record.emergency_contact.get('email')]) if record and record.emergency_contact else '—'
+      insurance:
+        expr: >-
+          join_with(' · ', [record.insurance_info.get('provider'),
+          record.insurance_info.get('policy_number'),
+          record.insurance_info.get('group_number'),
+          record.insurance_info.get('member_id')]) if record and record.insurance_info else '—'
+      latest_vitals: {expr: "(last_record.vital_signs or {}) if last_record else {}"}
+      primary_diagnosis:
+        expr: "summary(last_record.diagnosis) if last_record and last_record.diagnosis else '—'"
+      active_visit:
+        expr: >-
+          (visit.encounter_number + ' · ' + visit.encounter_type.replace('_', ' ').title())
+          if visit else 'No open visit'
+      visit_status: {expr: "visit.status if visit else '—'"}
+      location:
+        expr: >-
+          (join_parts(visit.ward, visit.bed) if (visit.ward or visit.bed)
+          else (visit.department or 'Ward')) if visit and visit.encounter_type == 'inpatient'
+          else ('Emergency · ' + (visit.zone or 'waiting').replace('_', ' ').title())
+          if visit and visit.encounter_type == 'er'
+          else (visit.department or 'Outpatient department') if visit else '—'
+      queue:
+        expr: >-
+          (queue.queue_type.replace('_', ' ').title() + ' · ' + queue.status)
+          if queue else '—'
+      last_visit: {expr: "last_record.visit_date if last_record else '—'"}
+      outstanding_balance: {expr: "round(outstanding, 2)"}
+
+  patient.vitals:
+    permission: view_vitals
+    series:
+      model: VitalObservation
+      filters:
+        - {context: patient_id, field: patient_id, op: eq}
+        - {param: period, field: measured_at, op: within, default: 7d, skip: [all]}
+      order: [{field: measured_at, dir: asc}]
+      x: measured_at
+      limit: 2000
+      metrics:
+        - {key: heart_rate, label: Heart rate, unit: bpm, color: '#dc3545', fields: [pulse, heart_rate]}
+        - {key: systolic, label: Blood pressure systolic, unit: mmHg, color: '#0d6efd', fields: [systolic]}
+        - {key: diastolic, label: Blood pressure diastolic, unit: mmHg, color: '#6ea8fe', fields: [diastolic]}
+        - {key: respiratory_rate, label: Respiratory rate, unit: /min, color: '#20c997', fields: [respiratory_rate]}
+        - {key: spo2, label: SpO2, unit: '%', color: '#0dcaf0', fields: [spo2]}
+        - {key: temperature, label: Temperature, unit: °C, color: '#fd7e14', fields: [temperature]}
+        - {key: weight, label: Weight, unit: kg, color: '#6f42c1', fields: [weight]}
+        - {key: pain_score, label: Pain score, unit: /10, color: '#d63384', fields: [pain_score]}
+
+  patient.vitals_summary:
+    permission: view_vitals
+    single:
+      model: VitalObservation
+      lookup: {param: vital_id, field: id}
+      resolve: [{param: patient_id, field: patient_id}]
+      order: [{field: measured_at, dir: desc}]
+      defaults:
+        last_measured: '—'
+        latest: 'No observations yet'
+        pain_score: '—'
+    rows:
+      last_measured: {field: measured_at, format: datetime, default: '—'}
+      pain_score: {field: pain_score, default: '—'}
+      latest:
+        expr: >-
+          join_with(' · ', [
+          ('BP ' + str(record.systolic) + '/' + str(record.diastolic)) if record and record.systolic and record.diastolic else None,
+          ('HR ' + str(record.pulse)) if record and record.pulse else None,
+          (str(record.temperature) + '°C') if record and record.temperature else None,
+          ('SpO2 ' + str(record.spo2) + '%') if record and record.spo2 else None
+          ]) if record else 'No observations yet'
+
+  patient.everything:
+    permission: view_medical_records
+    compose:
+      patient:
+        single:
+          model: Patient
+          lookup: {param: patient_id, field: id}
+          defaults: {}
+        rows:
+          patient: {expr: "(record.first_name + ' ' + record.last_name) if record else '—'"}
+          patient_number: patient_number
+          medical_record_number: {field: medical_record_number, default: ''}
+          sex_age:
+            expr: >-
+              ((record.gender or '?') + ' / ' + str(age(record.date_of_birth)) + 'Y')
+              if record else ''
+          date_of_birth: {field: date_of_birth, format: date}
+          phone: {field: phone, default: ''}
+          codeword: {field: codeword, default: ''}
+          address:
+            expr: >-
+              join_with(', ', [record.address.get('street'), record.address.get('city'),
+              record.address.get('state'), record.address.get('zip_code'),
+              record.address.get('country')]) if record and record.address else ''
+      allergies:
+        model: PatientProfileEntry
+        filters:
+          - {context: patient_id, field: patient_id, op: eq}
+          - {field: category, op: eq, value: allergy}
+        rows:
+          name: name
+          code: {field: code, default: ''}
+          severity: {field: severity, default: ''}
+          status: status
+          onset: {field: onset_date, format: date}
+          notes: {field: notes, default: ''}
+        order: [{field: name, dir: asc}]
+        paginate: false
+      diagnoses:
+        model: PatientProfileEntry
+        filters:
+          - {context: patient_id, field: patient_id, op: eq}
+          - {field: category, op: eq, value: diagnosis}
+        rows:
+          name: name
+          code: {field: code, default: ''}
+          severity: {field: severity, default: ''}
+          status: status
+          onset: {field: onset_date, format: date}
+          notes: {field: notes, default: ''}
+        order: [{field: name, dir: asc}]
+        paginate: false
+      symptoms:
+        model: PatientProfileEntry
+        filters:
+          - {context: patient_id, field: patient_id, op: eq}
+          - {field: category, op: eq, value: symptom}
+        rows:
+          name: name
+          code: {field: code, default: ''}
+          severity: {field: severity, default: ''}
+          status: status
+          onset: {field: onset_date, format: date}
+          notes: {field: notes, default: ''}
+        order: [{field: name, dir: asc}]
+        paginate: false
+      infections:
+        model: PatientProfileEntry
+        filters:
+          - {context: patient_id, field: patient_id, op: eq}
+          - {field: category, op: eq, value: infection}
+        rows:
+          name: name
+          code: {field: code, default: ''}
+          severity: {field: severity, default: ''}
+          status: status
+          onset: {field: onset_date, format: date}
+          notes: {field: notes, default: ''}
+        order: [{field: name, dir: asc}]
+        paginate: false
+      lifestyle:
+        model: PatientProfileEntry
+        filters:
+          - {context: patient_id, field: patient_id, op: eq}
+          - {field: category, op: eq, value: lifestyle}
+        rows:
+          name: name
+          code: {field: code, default: ''}
+          severity: {field: severity, default: ''}
+          status: status
+          onset: {field: onset_date, format: date}
+          notes: {field: notes, default: ''}
+        order: [{field: name, dir: asc}]
+        paginate: false
+      risk_flags:
+        model: PatientProfileEntry
+        filters:
+          - {context: patient_id, field: patient_id, op: eq}
+          - {field: category, op: eq, value: risk_flag}
+        rows:
+          name: name
+          code: {field: code, default: ''}
+          severity: {field: severity, default: ''}
+          status: status
+          onset: {field: onset_date, format: date}
+          notes: {field: notes, default: ''}
+        order: [{field: name, dir: asc}]
+        paginate: false
+      clinical_notes:
+        model: PatientProfileEntry
+        filters:
+          - {context: patient_id, field: patient_id, op: eq}
+          - {field: category, op: eq, value: note}
+        rows:
+          name: name
+          code: {field: code, default: ''}
+          severity: {field: severity, default: ''}
+          status: status
+          onset: {field: onset_date, format: date}
+          notes: {field: notes, default: ''}
+        order: [{field: name, dir: asc}]
+        paginate: false
+      encounters:
+        model: Encounter
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        rows:
+          visit: encounter_number
+          type: {expr: "record.encounter_type.replace('_', ' ').title()"}
+          status: status
+          date: {field: created_at, format: datetime}
+          location: {expr: "join_parts(record.ward, record.bed) if (record.ward or record.bed) else ''"}
+          clinician: {expr: "(record.doctor.first_name + ' ' + record.doctor.last_name) if record.doctor else ''"}
+        order: [{field: created_at, dir: desc}]
+        paginate: false
+      medical_records:
+        model: MedicalRecord
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        rows:
+          date: {field: visit_date, format: datetime}
+          complaint: {field: chief_complaint, default: ''}
+          diagnosis: {expr: "summary(record.diagnosis)"}
+          plan: {field: treatment_plan, default: ''}
+        order: [{field: visit_date, dir: desc}]
+        paginate: false
+      laboratory:
+        model: LaboratoryTest
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        rows:
+          date: {field: test_date, format: datetime}
+          test: test_type
+          status: status
+          result: {expr: "summary(record.results)"}
+        order: [{field: test_date, dir: desc}]
+        paginate: false
+      radiology:
+        model: RadiologyOrder
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        rows:
+          date: {field: created_at, format: datetime}
+          exam: {expr: "record.exam.name if record.exam else record.body_part"}
+          status: status
+          report: {expr: "(record.report or '')[:200]"}
+        order: [{field: created_at, dir: desc}]
+        paginate: false
+      medications:
+        model: PharmacyDispense
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        rows:
+          date: {field: created_at, format: datetime}
+          medication: medication_name
+          dose: {field: dosage, default: ''}
+          status: status
+          quantity: quantity_ordered
+        order: [{field: created_at, dir: desc}]
+        paginate: false
+      bills:
+        model: Billing
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        rows:
+          invoice: invoice_number
+          date: {field: invoice_date, format: date}
+          total: total_amount
+          paid: paid_amount
+          status: payment_status
+        order: [{field: invoice_date, dir: desc}]
+        paginate: false
+      appointments:
+        model: Appointment
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        rows:
+          date: {field: appointment_date, format: datetime}
+          type: {field: appointment_type, default: ''}
+          status: status
+        order: [{field: appointment_date, dir: desc}]
+        paginate: false
+      referrals:
+        model: Referral
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        rows:
+          date: {field: referral_date, format: datetime}
+          direction: direction
+          facility: {field: facility, default: ''}
+          status: status
+        order: [{field: referral_date, dir: desc}]
+        paginate: false
+
+  patient.timeline:
+    permission: view_patients
+    union:
+      sources:
+        - model: Encounter
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Visit ' + record.encounter_number"}
+            detail:
+              expr: "record.encounter_type.replace('_', ' ').title() + ' · ' + record.status"
+            created_at: {field: created_at, format: datetime}
+            kind: {expr: "'encounter'"}
+            url:
+              expr: "page_url('emergency.encounters', {'encounter_id': record.id}, 'view')"
+          order: [{field: created_at, dir: desc}]
+          limit: 100
+        - model: EncounterEvent
+          filters:
+            - {field: encounter.patient_id, context: patient_id, op: eq}
+            - {field: event_type, op: in, value: [started, appointment_checkin, triage, zone_change, admitted, discharged, closed]}
+          rows:
+            label: {expr: "record.event_type.replace('_', ' ').title()"}
+            detail: {field: message, default: ''}
+            created_at: {field: created_at, format: datetime}
+            kind: {expr: "'event'"}
+          order: [{field: created_at, dir: desc}]
+          limit: 200
+        - model: MedicalRecord
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Clinical record'"}
+            detail: {field: chief_complaint, default: ''}
+            created_at: {field: visit_date, format: datetime}
+            kind: {expr: "'clinical'"}
+            url: {expr: "page_url('clinical.records', {'record_id': record.id}, 'edit')"}
+          order: [{field: visit_date, dir: desc}]
+          limit: 100
+        - model: LaboratoryTest
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Laboratory: ' + record.test_type"}
+            detail: {expr: "'Status: ' + record.status"}
+            created_at: {field: test_date, format: datetime}
+            kind: {expr: "'laboratory'"}
+            url: {expr: "page_url('clinical.labs', {'test_id': record.id}, 'results')"}
+          order: [{field: test_date, dir: desc}]
+          limit: 100
+        - model: RadiologyOrder
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Radiology: ' + record.modality"}
+            detail: {expr: "record.body_part + ' · ' + record.status"}
+            created_at: {field: created_at, format: datetime}
+            kind: {expr: "'radiology'"}
+            url: {expr: "page_url('clinical.radiology', {'radiology_id': record.id}, 'view')"}
+          order: [{field: created_at, dir: desc}]
+          limit: 50
+        - model: BloodRequest
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Blood: ' + record.blood_type"}
+            detail: {expr: "record.product + ' · ' + record.status"}
+            created_at: {field: created_at, format: datetime}
+            kind: {expr: "'blood'"}
+            url: {expr: "page_url('clinical.bloodbank', {'blood_request_id': record.id}, 'status')"}
+          order: [{field: created_at, dir: desc}]
+          limit: 50
+        - model: Billing
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Invoice ' + record.invoice_number"}
+            detail: {expr: "money(record.total_amount) + ' · ' + record.payment_status"}
+            created_at: {field: created_at, format: datetime}
+            kind: {expr: "'billing'"}
+            url: {expr: "page_url('financial.billing', {'bill_id': record.id}, 'view')"}
+          order: [{field: created_at, dir: desc}]
+          limit: 100
+        - model: Appointment
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Appointment'"}
+            detail: {expr: "record.appointment_type + ' · ' + record.status"}
+            created_at: {field: appointment_date, format: datetime}
+            kind: {expr: "'appointment'"}
+            url: {expr: "page_url('clinical.appointments', {'appointment_id': record.id}, 'edit')"}
+          order: [{field: appointment_date, dir: desc}]
+          limit: 50
+        - model: Referral
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Referral ' + record.direction"}
+            detail: {expr: "join_with(' · ', [record.facility, record.status])"}
+            created_at: {field: created_at, format: datetime}
+            kind: {expr: "'referral'"}
+            url: {expr: "page_url('clinical.referrals', {'referral_id': record.id}, 'view')"}
+          order: [{field: created_at, dir: desc}]
+          limit: 50
+        - model: ServiceQueue
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Queue entry'"}
+            detail: {expr: "record.queue_type + ' · ' + record.status"}
+            created_at: {field: arrival_time, format: datetime}
+            kind: {expr: "'queue'"}
+            url: {expr: "page_url('clinical.queue', {}, 'list')"}
+          order: [{field: arrival_time, dir: desc}]
+          limit: 50
+        - model: ResultView
+          filters: [{context: patient_id, field: patient_id, op: eq}]
+          rows:
+            label: {expr: "'Result viewed' if record.viewed else 'Result ready'"}
+            detail: {expr: "record.result_type + ' · ' + record.result_reference"}
+            created_at: {field: created_at, format: datetime}
+            kind: {expr: "'result'"}
+            url: {expr: "page_url('clinical.results', {}, 'list')"}
+          order: [{field: created_at, dir: desc}]
+          limit: 50
+      order: [{field: created_at, dir: desc}]
+      limit: 150
+
+commands:
+  medication.administer:
+    permission: administer_medication
+    model: MedicationAdministration
+    operation: create
+    related:
+      line: {model: PharmacyDispense, param: dispense_id}
+    fields:
+      patient_id: {expr: "line.patient_id if line else None"}
+      encounter_id: {expr: "line.encounter_id if line else None"}
+      dispense_id: {field: dispense_id, transform: int}
+      medication_name: {expr: "line.medication_name if line else None"}
+      dose: {expr: "line.dosage if line else None"}
+      route: {expr: "line.route if line else None"}
+      status: {field: status, transform: lower}
+      reason: {field: reason, transform: strip}
+      notes: {field: notes}
+      administered_by: {expr: "context.actor.id"}
+      administered_at: {expr: "now()"}
+    required: [dispense_id]
+    validate:
+      - {expr: "data.status in ['given', 'not_given', 'held', 'refused']", message: Choose given, not given, held or refused.}
+      - {expr: "data.status == 'given' or (data.reason and data.reason.strip())", message: A reason is required when a dose is not given.}
+    events:
+      - target: {expr: "line.encounter_id if line else None"}
+        type: medication_administered
+        message:
+          expr: "(line.medication_name + ' ' + ('given' if data.status == 'given' else data.status.replace('_', ' ')) + '.') if line else ''"
+    audit: {table: medication_administrations, fields: [dispense_id, status]}
+    result:
+      administration_id: id
+      dispense_id: "row.dispense_id"
+      patient_id: {expr: "line.patient_id if line else None"}
+
+  nursing.order.log:
+    permission: log_nursing
+    model: NursingOrderLog
+    operation: create
+    related:
+      order: {model: NursingOrder, param: order_id}
+    fields:
+      order_id: {field: order_id, transform: int}
+      action: {field: outcome, transform: lower}
+      notes: {field: notes, transform: strip}
+      logged_by: {expr: "context.actor.id"}
+    required: [order_id]
+    validate:
+      - {expr: "data.outcome in ['performed', 'not_performed']", message: Choose performed or not performed.}
+    audit: {table: nursing_order_logs, fields: [order_id, action]}
+    result:
+      order_id: "row.order_id"
+      patient_id: {expr: "order.patient_id if order else None"}
+
+  patient.profile.resolve:
+    permission: edit_medical_record
+    model: PatientProfileEntry
+    operation: update
+    lookup: {param: entry_id, field: id}
+    set: {status: resolved}
+    audit: {table: patient_profile_entries, fields: [status]}
+    result: {entry_id: id, patient_id: "row.patient_id"}
+
+  # Native clinical-profile upsert: optional entry_id, whitelisted severity and
+  # status with the same fallbacks as the old capability.
+  patient.profile.save:
+    permission: create_medical_record
+    model: PatientProfileEntry
+    operation: create
+    upsert: true
+    lookup: {param: entry_id, field: id}
+    related:
+      patient: {model: Patient, param: patient_id}
+    required: [patient_id, category, name]
+    validate:
+      - {expr: "patient is not None", message: Patient not found.}
+      - {expr: "(data.get('category') or '').strip() in ['allergy', 'symptom', 'infection', 'lifestyle', 'risk_flag', 'diagnosis', 'note']", message: Choose a valid clinical category.}
+      - {expr: "(data.get('name') or '').strip() != ''", message: Name is required.}
+      - {expr: "not data.get('onset_date') or date(data.get('onset_date')) is not None", message: Onset date must use YYYY-MM-DD.}
+    fields:
+      patient_id: {expr: "patient.id"}
+      category: {field: category, transform: strip}
+      name: {field: name, transform: strip}
+      code: {expr: "(data.get('code') or '').strip() or None"}
+      severity:
+        expr: "(data.get('severity') or '').strip().lower()"
+        transform: choices
+        allowed: [mild, moderate, severe, critical]
+        fallback: null
+      status:
+        expr: "(data.get('status') or 'active').strip().lower()"
+        transform: choices
+        allowed: [active, resolved]
+        fallback: active
+      onset_date: {field: onset_date, transform: date}
+      notes: {expr: "(data.get('notes') or '').strip() or None"}
+      recorded_by: {expr: "context.actor.id"}
+    audit: {table: patient_profile_entries, fields: [patient_id, category, name, status]}
+    result: {entry_id: "row.id", patient_id: "row.patient_id"}
+
+  # Session-context commands now run through the delivered session primitive.
+  patient.set_context:
+    permission: view_patients
+    model: Patient
+    operation: update
+    lookup: {param: patient_id, field: id}
+    required: [patient_id]
+    fields:
+      updated_at: {expr: "record.updated_at"}
+    session:
+      set:
+        patient_context_id: {expr: "record.id"}
+    result: {patient_id: "row.id"}
+
+  patient.clear_context:
+    service: domain.clinical
+    service_name: patient.clear_context
+    permission: view_patients
+
+  patient.view:
+    service: domain.clinical
+    service_name: patient.view
+    permission: view_patients
+    required: [patient_id]
+
+  patient.merge.preview:
+    service: domain.clinical
+    service_name: patient.merge.preview
+    permission: edit_patient
+    required: [patient_id, duplicate_id]
+
+  # Merge re-points every related table, releases beds and combines drafts.
+  patient.merge:
+    service: domain.clinical
+    service_name: patient.merge
+    permission: edit_patient
+    required: [patient_id, duplicate_id]
+
+  # Encounter reuse is a domain service; the QF spec owns the contract.
+  nursing.order.create:
+    service: domain.clinical
+    service_name: nursing.order.create
+    permission: order_nursing
+    required: [patient_id, title]
+
+  # Unreachable page action command kept QF-owned: encounter numbering, clinic
+  # and doctor resolution remain connector work.
+  encounter.open:
+    service: domain.clinical
+    service_name: encounter.open
+    permission: create_medical_record

@@ -140,6 +140,11 @@ def _project_path(slug: str) -> Path:
     return path
 
 
+def project_root(slug: str) -> Path:
+    """Absolute root directory of a builder project."""
+    return _project_path(slug)
+
+
 def _db_dir(slug: str) -> Path:
     return _project_path(slug) / 'qf' / 'db'
 
@@ -280,6 +285,7 @@ def _run_script(seed_profile: str = 'warehouse',
 set -euo pipefail
 ROOT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")/../.." && pwd)"
 PROJECT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
+export QF_ROOT="$PROJECT"
 export QF_APP_DIR="$PROJECT"
 export QF_DB_DIR="$PROJECT/qf/db"
 export QF_DB_MANIFEST="$QF_DB_DIR/manifest.yaml"

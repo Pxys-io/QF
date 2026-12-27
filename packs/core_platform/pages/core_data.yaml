@@ -1,0 +1,170 @@
+key: core.data
+version: 1
+status: published
+name: Dynamic records
+description: Qrokflow record browser and form for any metadata-defined table.
+page:
+  title: Dynamic records
+  actions:
+    - {type: link, label: New record, icon: 'fas fa-plus', page: core.data, tab: new, params: {table: '$table'}, variant: primary, when: [table]}
+    - {type: link, label: Edit, icon: 'fas fa-pen', page: core.data, tab: edit, params: {table: '$table', record_id: '$record_id'}, variant: outline-primary, when: [record_id]}
+    - {type: command, label: Delete, icon: 'fas fa-trash', action: core.record.delete, params: {table: '$table', record_id: '$record_id'}, variant: outline-danger, when: [record_id]}
+    - {type: link, label: Table builder, icon: 'fas fa-table-columns', page: core.tables, variant: outline-secondary}
+  tabs:
+    - key: list
+      label: Records
+      icon: fas fa-database
+      view: core.list
+      permission: manage_data
+      default: true
+    - key: new
+      label: New record
+      icon: fas fa-plus
+      view: core.new
+      permission: manage_data
+      hidden: true
+    - key: edit
+      label: Edit record
+      icon: fas fa-pen
+      view: core.edit
+      permission: manage_data
+      hidden: true
+    - key: view
+      label: Record
+      icon: fas fa-eye
+      view: core.view
+      permission: manage_data
+      hidden: true
+views:
+  core.list:
+    type: list
+    query: core.records
+    columns_query: core.list_columns
+    search:
+      param: q
+      placeholder: Search records
+    row_page: core.data
+    row_tab: view
+    row_param: record_id
+    row_extra: {table: '$table'}
+    row_label: View
+    row_links:
+      - {label: Edit, field: id, param: record_id, page: core.data, tab: edit, extra: {table: '$table'}, variant: outline-primary}
+    empty: No records yet.
+  core.new:
+    type: form
+    fields_query: core.form_fields
+    action: core.record.create
+    submit: Save record
+    cancel_page: core.data
+    hidden: {table: table}
+  core.edit:
+    type: form
+    query: core.record
+    fields_query: core.form_fields
+    action: core.record.update
+    submit: Save record
+    cancel_page: core.data
+    hidden: {table: table, record_id: record_id}
+  core.view:
+    type: detail
+    query: core.record
+actions:
+  core.record.create:
+    command: core.record.create
+    permission: manage_data
+    required: [table]
+    redirect: {page: core.data, params: {table: '$table'}}
+  core.record.update:
+    command: core.record.update
+    permission: manage_data
+    required: [table, record_id]
+    redirect: {page: core.data, params: {table: '$table'}}
+  core.record.delete:
+    command: core.record.delete
+    permission: manage_data
+    required: [table, record_id]
+    redirect: {page: core.data, params: {table: '$table'}}
+
+queries:
+  core.records:
+    permission: manage_data
+    model: {dynamic: true}
+    fields_from: {param: table}
+    search_from: {param: table}
+    paginate: {size: 20}
+
+  core.record:
+    permission: manage_data
+    single:
+      model: {dynamic: true}
+      lookup: {param: record_id, field: id}
+      defaults: {}
+    record_fields: {param: table}
+
+  core.list_columns:
+    permission: manage_data
+    model: MetaField
+    rows:
+      key: name
+      label: display_name
+    filters:
+      - {param: table, field: table.name, op: eq}
+      - {param: table_id, field: table_id, op: eq}
+      - {field: is_deleted, op: eq, value: false}
+      - {field: is_visible_in_list, op: eq, value: true}
+    order: [{field: display_order, dir: asc}]
+    prepend_rows:
+      - {key: id, label: ID}
+    paginate: false
+
+  core.form_fields:
+    permission: manage_data
+    model: MetaField
+    rows:
+      key: name
+      label: display_name
+      type:
+        expr: "{'string': 'text', 'text': 'textarea', 'integer': 'number', 'number': 'number', 'float': 'number', 'decimal': 'number', 'boolean': 'checkbox', 'date': 'date', 'datetime': 'datetime-local', 'email': 'email', 'url': 'url', 'phone': 'tel', 'password': 'password', 'json': 'textarea', 'drawing_annotation': 'textarea', 'file': 'file', 'image': 'file', 'video': 'file'}.get(record.field_type, 'text')"
+      required: {expr: "not record.is_nullable"}
+      help: help_text
+      value: default_value
+      section: {expr: "record.table.display_name if record.table else ''"}
+      icon: {expr: "'fas fa-table-columns'"}
+      options_query:
+        expr: "'core.foreign_options' if record.field_type == 'foreign_key' and record.related_table else None"
+      options_value:
+        expr: "'id' if record.field_type == 'foreign_key' and record.related_table else None"
+      options_label:
+        expr: "'label' if record.field_type == 'foreign_key' and record.related_table else None"
+      options_params:
+        expr: "{'table_name': '=' + record.related_table.name, 'display_field': '=' + (record.display_field or '')} if record.field_type == 'foreign_key' and record.related_table else None"
+    filters:
+      - {param: table, field: table.name, op: eq}
+      - {param: table_id, field: table_id, op: eq}
+      - {field: is_deleted, op: eq, value: false}
+      - {field: is_visible_in_form, op: eq, value: true}
+    order: [{field: display_order, dir: asc}]
+    paginate: false
+
+commands:
+  # Dynamic MetaTable CRUD: the QF spec owns the permission and required
+  # contract; the connector resolves the meta table from table/table_id,
+  # coerces uploaded/JSON/boolean/number fields and writes the audit row
+  # against the physical table. A native command cannot yet resolve
+  # ``model: {dynamic: true}``, so these stay service connectors.
+  core.record.create:
+    service: domain.system
+    service_name: core.record.create
+    permission: manage_data
+    required: [table]
+  core.record.update:
+    service: domain.system
+    service_name: core.record.update
+    permission: manage_data
+    required: [table, record_id]
+  core.record.delete:
+    service: domain.system
+    service_name: core.record.delete
+    permission: manage_data
+    required: [table, record_id]

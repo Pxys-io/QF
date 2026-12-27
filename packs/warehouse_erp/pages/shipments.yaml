@@ -1,0 +1,75 @@
+key: warehouse.shipments
+version: 1
+status: published
+name: Shipments
+description: Outbound shipments.
+page:
+  title: Shipments
+  actions:
+    - {type: link, label: New shipment, icon: 'fas fa-plus', page: warehouse.shipments, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Shipments
+      view: shipments.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New shipment
+      view: shipments.new
+      permission: manage_data
+      hidden: true
+    - key: status
+      label: Update status
+      view: shipments.status
+      permission: manage_data
+      hidden: true
+views:
+  shipments.list:
+    type: list
+    query: warehouse.shipments
+    columns:
+      - {key: shipment_number, label: Shipment}
+      - {key: so_number, label: Sales order}
+      - {key: status, label: Status, type: badge}
+      - {key: ship_date, label: Ship date}
+      - {key: carrier, label: Carrier}
+      - {key: tracking_number, label: Tracking}
+    row_page: warehouse.shipments
+    row_tab: status
+    row_param: shipment_id
+    row_label: Update
+    empty: No shipments yet.
+  shipments.new:
+    type: form
+    action: warehouse.shipment.create
+    submit: Create shipment
+    cancel_page: warehouse.shipments
+    fields:
+      - {key: shipment_number, label: Shipment number, type: text, required: true, col: 3, section: Shipment, icon: 'fas fa-hashtag'}
+      - {key: ship_date, label: Ship date, type: date, col: 3, section: Shipment, icon: 'fas fa-calendar'}
+      - {key: sales_order_id, label: Sales order, type: select, required: true, col: 6, section: Shipment, icon: 'fas fa-file-export', options_query: warehouse.sales_order_options, options_value: id, options_label: label}
+      - {key: warehouse_id, label: Warehouse, type: select, required: true, col: 4, section: Shipment, icon: 'fas fa-warehouse', options_query: warehouse.warehouse_options, options_value: id, options_label: name}
+      - {key: carrier, label: Carrier, type: text, col: 4, section: Shipment, icon: 'fas fa-truck'}
+      - {key: tracking_number, label: Tracking number, type: text, col: 4, section: Shipment, icon: 'fas fa-barcode'}
+  shipments.status:
+    type: form
+    query: warehouse.shipment
+    action: warehouse.shipment.status
+    submit: Save status
+    cancel_page: warehouse.shipments
+    hidden: {shipment_id: shipment_id}
+    fields:
+      - {key: status, label: Status, type: select, col: 3, section: Shipment, icon: 'fas fa-circle-check', options: [{value: pending, label: Pending}, {value: picked, label: Picked}, {value: shipped, label: Shipped}, {value: delivered, label: Delivered}, {value: cancelled, label: Cancelled}]}
+      - {key: ship_date, label: Ship date, type: date, col: 3, section: Shipment, icon: 'fas fa-calendar'}
+      - {key: carrier, label: Carrier, type: text, col: 3, section: Shipment, icon: 'fas fa-truck'}
+      - {key: tracking_number, label: Tracking number, type: text, col: 3, section: Shipment, icon: 'fas fa-barcode'}
+actions:
+  warehouse.shipment.create:
+    command: warehouse.shipment.create
+    permission: manage_data
+    redirect: {page: warehouse.shipments}
+  warehouse.shipment.status:
+    command: warehouse.shipment.status
+    permission: manage_data
+    required: [shipment_id]
+    redirect: {page: warehouse.shipments}

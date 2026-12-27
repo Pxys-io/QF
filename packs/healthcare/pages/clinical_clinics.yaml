@@ -1,0 +1,260 @@
+key: clinical.clinics
+version: 1
+status: published
+name: Clinics
+description: Qrokflow clinic directory, opening hours, schedules and closures.
+page:
+  title: Clinics
+  actions:
+    - {type: link, label: New clinic, icon: 'fas fa-hospital', page: clinical.clinics, tab: new, variant: primary}
+    - {type: link, label: Closures, icon: 'fas fa-calendar-xmark', page: clinical.clinics, tab: holidays, variant: outline-secondary}
+  tabs:
+    - key: list
+      label: Clinics
+      icon: fas fa-hospital
+      view: clinic.list
+      permission: manage_system
+      default: true
+    - key: new
+      label: New clinic
+      icon: fas fa-hospital
+      view: clinic.new
+      permission: manage_system
+    - key: edit
+      label: Edit clinic
+      icon: fas fa-hospital
+      view: clinic.edit
+      permission: manage_system
+      hidden: true
+    - key: schedule
+      label: Schedule
+      icon: fas fa-clock
+      view: clinic.schedule
+      permission: manage_system
+      hidden: true
+    - key: holidays
+      label: Closures
+      icon: fas fa-calendar-xmark
+      view: clinic.holidays
+      permission: manage_system
+    - key: holiday
+      label: Add closure
+      icon: fas fa-calendar-plus
+      view: clinic.holiday
+      permission: manage_system
+      hidden: true
+views:
+  clinic.list:
+    type: list
+    query: clinic.list
+    columns:
+      - {key: name, label: Clinic}
+      - {key: code, label: Code}
+      - {key: open, label: Opens}
+      - {key: close, label: Closes}
+      - {key: slot, label: Slot minutes}
+      - {key: days, label: Working days}
+      - {key: active, label: Active, type: badge}
+    details:
+      summary:
+        - {label: Clinic, field: name}
+        - {label: Code, field: code}
+        - {label: Opens, field: open}
+        - {label: Closes, field: close}
+        - {label: Slot minutes, field: slot}
+        - {label: Working days, field: days}
+        - {label: Status, field: active, format: bool}
+    row_page: clinical.clinics
+    row_tab: edit
+    row_param: clinic_id
+    row_label: Edit
+    row_links:
+      - {label: Schedule, field: id, param: clinic_id, page: clinical.clinics, tab: schedule, variant: outline-secondary}
+    empty: No clinics configured.
+  clinic.new:
+    type: form
+    action: clinic.save
+    submit: Save clinic
+    fields:
+      - {key: display_name, label: Display name, type: text, required: true, col: 6, section: Clinic, icon: 'fas fa-hospital'}
+      - {key: name, label: Code, type: text, col: 6, section: Clinic, icon: 'fas fa-hospital', help: Lowercase identifier; generated from the display name when blank.}
+      - {key: open_time, label: Opens, type: time, col: 3, value: '09:00', section: Hours, icon: 'fas fa-clock'}
+      - {key: close_time, label: Closes, type: time, col: 3, value: '17:00', section: Hours, icon: 'fas fa-clock'}
+      - {key: slot_minutes, label: Slot minutes, type: number, col: 3, value: 30, section: Hours, icon: 'fas fa-clock'}
+      - {key: working_days, label: Working days, type: checkbox_group, name: 'working_days[]', col: 12, section: Hours, icon: 'fas fa-calendar-days', options: [{value: '0', label: Monday}, {value: '1', label: Tuesday}, {value: '2', label: Wednesday}, {value: '3', label: Thursday}, {value: '4', label: Friday}, {value: '5', label: Saturday}, {value: '6', label: Sunday}], help: 'Select every day this clinic is open.'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Status, icon: 'fas fa-toggle-on', help: 'Clinic is active', edit_permission: manage_system}
+  clinic.edit:
+    type: form
+    query: clinic.form
+    action: clinic.save
+    submit: Save clinic
+    cancel_page: clinical.clinics
+    hidden: {clinic_id: clinic_id}
+    fields:
+      - {key: display_name, label: Display name, type: text, required: true, col: 6, section: Clinic, icon: 'fas fa-hospital'}
+      - {key: name, label: Code, type: text, col: 6, section: Clinic, icon: 'fas fa-hospital'}
+      - {key: open_time, label: Opens, type: time, col: 3, section: Hours, icon: 'fas fa-clock'}
+      - {key: close_time, label: Closes, type: time, col: 3, section: Hours, icon: 'fas fa-clock'}
+      - {key: slot_minutes, label: Slot minutes, type: number, col: 3, section: Hours, icon: 'fas fa-clock'}
+      - {key: working_days, label: Working days, type: checkbox_group, name: 'working_days[]', col: 12, section: Hours, icon: 'fas fa-calendar-days', options: [{value: '0', label: Monday}, {value: '1', label: Tuesday}, {value: '2', label: Wednesday}, {value: '3', label: Thursday}, {value: '4', label: Friday}, {value: '5', label: Saturday}, {value: '6', label: Sunday}], help: 'Select every day this clinic is open.'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Status, icon: 'fas fa-toggle-on', help: 'Clinic is active', edit_permission: manage_system}
+  clinic.schedule:
+    type: form
+    query: clinic.schedule
+    action: clinic.schedule_save
+    submit: Save schedule
+    cancel_page: clinical.clinics
+    fields:
+      - {key: clinic_id, label: Clinic, type: select, required: true, col: 6, section: Schedule, icon: 'fas fa-clock', options_query: clinical.clinics, options_value: id, options_label: name}
+      - {key: schedule_yaml, label: Schedule YAML, type: textarea, rows: 14, col: 12, section: Schedule, icon: 'fas fa-clock', help: 'Leave blank to use the clinic opening hours.'}
+  clinic.holidays:
+    type: list
+    query: clinic.holidays
+    columns:
+      - {key: clinic, label: Clinic}
+      - {key: date, label: Date}
+      - {key: name, label: Closure}
+    row_actions:
+      - {label: Delete, action: clinic.holiday_delete, params: {holiday_id: id}, variant: outline-danger}
+    empty: No closures configured.
+  clinic.holiday:
+    type: form
+    action: clinic.holiday_add
+    submit: Add closure
+    cancel_page: clinical.clinics
+    fields:
+      - {key: clinic_id, label: Clinic, type: select, required: true, col: 6, section: Closure, icon: 'fas fa-calendar-xmark', options_query: clinical.clinics, options_value: id, options_label: name}
+      - {key: holiday_date, label: Date, type: date, required: true, col: 3, section: Closure, icon: 'fas fa-calendar-xmark'}
+      - {key: name, label: Reason, type: text, col: 3, section: Closure, icon: 'fas fa-calendar-xmark'}
+actions:
+  clinic.save:
+    command: clinic.save
+    permission: manage_system
+    required: [display_name]
+    message: Clinic saved.
+    redirect: {page: clinical.clinics}
+  clinic.schedule_save:
+    command: clinic.schedule
+    permission: manage_system
+    required: [clinic_id]
+    message: Clinic schedule saved.
+    redirect: {page: clinical.clinics}
+  clinic.holiday_add:
+    command: clinic.holiday_add
+    permission: manage_system
+    required: [clinic_id, holiday_date]
+    message: Clinic closure saved.
+    redirect: {page: clinical.clinics}
+  clinic.holiday_delete:
+    command: clinic.holiday_delete
+    permission: manage_system
+    required: [holiday_id]
+    message: Closure removed.
+    redirect: {page: clinical.clinics}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  clinic.list:
+    permission: manage_system
+    model: Clinic
+    rows:
+      id: id
+      name: display_name
+      code: name
+      open: open_time
+      close: close_time
+      slot: slot_minutes
+      days: working_days
+      active: is_active
+    order: [{field: display_name, dir: asc}]
+    paginate: false
+
+  clinic.form:
+    permission: manage_system
+    single:
+      model: Clinic
+      lookup: {param: clinic_id, field: id}
+      defaults: {clinic_id: '', name: '', display_name: '', open_time: '09:00',
+                 close_time: '17:00', slot_minutes: 30, working_days: [],
+                 is_active: 'y'}
+    rows:
+      clinic_id: id
+      name: name
+      display_name: display_name
+      open_time: open_time
+      close_time: close_time
+      slot_minutes: slot_minutes
+      working_days:
+        expr: "split_list(record.working_days) if record else []"
+      is_active:
+        expr: "'y' if record.is_active else ''"
+
+  clinic.holidays:
+    permission: manage_system
+    model: ClinicHoliday
+    rows:
+      id: id
+      clinic: clinic.display_name
+      clinic_id: clinic_id
+      date: {field: holiday_date, format: date}
+      name: name
+    filters:
+      - {param: clinic_id, field: clinic_id, op: eq}
+    order: [{field: holiday_date, dir: asc}]
+    paginate: false
+
+  clinical.clinics:
+    permission: view_appointments
+    model: Clinic
+    rows:
+      id: id
+      name: display_name
+      slot_minutes: slot_minutes
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: display_name, dir: asc}]
+    paginate: false
+
+commands:
+  clinic.holiday_delete:
+    model: ClinicHoliday
+    operation: delete
+    permission: manage_system
+    lookup: {param: holiday_id, field: id}
+    result:
+      clinic_id: {expr: "record.clinic_id"}
+      deleted: {expr: "True"}
+
+  # Native composite upsert on (clinic, closure date): a repeat post updates
+  # the reason instead of inserting a duplicate row.
+  clinic.holiday_add:
+    model: ClinicHoliday
+    operation: create
+    upsert: true
+    upsert_key: [clinic_id, holiday_date]
+    permission: manage_system
+    required: [clinic_id, holiday_date]
+    fields:
+      clinic_id: {field: clinic_id, transform: int}
+      holiday_date: {field: holiday_date, transform: date}
+      name: {expr: "data.get('name') or (record.name if record else None)"}
+    result:
+      clinic_id: {expr: "record.clinic_id"}
+
+  # Clinic save: slugged code, HH:MM validation, slot range and working-day
+  # normalisation stay in the connector.
+  clinic.save:
+    service: domain.clinical
+    service_name: clinic.save
+    permission: manage_system
+    required: [display_name]
+
+  # Schedule YAML is validated (weekly slots / exceptions) before storage.
+  clinic.schedule:
+    service: domain.clinical
+    service_name: clinic.schedule
+    permission: manage_system
+    required: [clinic_id]

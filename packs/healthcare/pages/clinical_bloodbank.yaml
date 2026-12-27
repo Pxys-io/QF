@@ -1,0 +1,180 @@
+key: clinical.bloodbank
+version: 1
+status: published
+name: Blood bank
+description: WF-18 blood availability, requests and unit status.
+page:
+  title: Blood bank
+  actions:
+    - {type: link, label: Request blood, icon: 'fas fa-droplet', page: clinical.bloodbank, tab: request, variant: primary, permission: request_blood}
+  tabs:
+    - key: list
+      label: Requests
+      icon: fas fa-droplet
+      view: blood.list
+      permission: view_bloodbank
+      default: true
+    - key: request
+      label: Request
+      icon: fas fa-droplet
+      view: blood.request
+      permission: request_blood
+    - key: status
+      label: Update availability
+      icon: fas fa-rotate
+      view: blood.status
+      permission: manage_blood_availability
+      hidden: true
+views:
+  blood.list:
+    permission: view_bloodbank
+    type: list
+    query: blood.list
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: blood_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: blood_type, label: Blood type}
+      - {key: product, label: Product}
+      - {key: units, label: Units}
+      - {key: urgency, label: Urgency}
+      - {key: availability, label: Availability}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Blood type, field: blood_type}
+        - {label: Product, field: product, format: title}
+        - {label: Units, field: units}
+        - {label: Urgency, field: urgency, format: title}
+        - {label: Availability, field: availability, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Requested, field: created_at, format: datetime}
+        - {label: Visit, field: encounter}
+      text:
+        - {label: Notes, field: notes}
+    row_links:
+      - {label: Availability, field: id, param: blood_request_id, page: clinical.bloodbank, tab: status, variant: outline-primary, permission: manage_blood_availability}
+    row_actions:
+      - {label: Issue, action: blood.issue, params: {blood_request_id: id}, variant: outline-primary, permission: issue_blood}
+      - {label: Transfuse, action: blood.transfuse, params: {blood_request_id: id}, variant: outline-success, permission: transfuse_blood}
+      - {label: Cancel, action: blood.cancel, params: {blood_request_id: id}, variant: outline-danger, permission: cancel_blood_request}
+    empty: No blood requests.
+  blood.request:
+    type: form
+    action: blood.request
+    submit: Request blood
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, required_permission: request_blood, col: 6, section: Request, icon: 'fas fa-droplet', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: blood_type, label: Blood type, type: select, required: true, required_permission: request_blood, col: 3, section: Request, icon: 'fas fa-droplet', options: {catalog: blood_groups, use_code: true}}
+      - {key: product, label: Product, type: select, col: 3, value: packed cells, section: Request, icon: 'fas fa-droplet', options: {catalog: blood_products, use_code: true}}
+      - {key: units, label: Units, type: number, required: true, required_permission: request_blood, col: 3, value: 1, section: Request, icon: 'fas fa-droplet'}
+      - {key: urgency, label: Urgency, type: select, col: 3, value: routine, section: Request, icon: 'fas fa-droplet', options: {catalog: blood_urgencies, use_code: true}}
+      - {key: availability, label: Availability, type: select, col: 3, section: Request, icon: 'fas fa-droplet', value: unknown, edit_permission: manage_blood_availability, options_by_permission: {manage_blood_availability: {catalog: blood_availability, use_code: true}, request_blood: [{value: unknown, label: Unknown}]}}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Request, icon: 'fas fa-droplet'}
+  blood.status:
+    type: form
+    action: blood.status
+    submit: Update availability
+    cancel_page: clinical.bloodbank
+    hidden: {blood_request_id: blood_request_id}
+    fields:
+      - {key: availability, label: Availability, type: select, col: 3, section: Status, icon: 'fas fa-rotate', required: true, required_permission: manage_blood_availability, edit_permission: manage_blood_availability, options_by_permission: {manage_blood_availability: {catalog: blood_availability, use_code: true}, view_bloodbank: [{value: unknown, label: Unknown}, {value: available, label: Available}, {value: unavailable, label: Unavailable}]}}
+actions:
+  blood.request:
+    command: blood.request
+    permission: request_blood
+    required: [patient_id, blood_type, units]
+    redirect: {page: clinical.bloodbank}
+  blood.status:
+    command: blood.status
+    permission: manage_blood_availability
+    required: [blood_request_id, availability]
+    redirect: {page: clinical.bloodbank}
+  blood.issue:
+    command: blood.issue
+    permission: issue_blood
+    required: [blood_request_id]
+    redirect: {page: clinical.bloodbank}
+  blood.transfuse:
+    command: blood.transfuse
+    permission: transfuse_blood
+    required: [blood_request_id]
+    redirect: {page: clinical.bloodbank}
+  blood.cancel:
+    command: blood.cancel
+    permission: cancel_blood_request
+    required: [blood_request_id]
+    redirect: {page: clinical.bloodbank}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  blood.list:
+    permission: view_bloodbank
+    model: BloodRequest
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      blood_type: blood_type
+      encounter: encounter.encounter_number
+      product: product
+      units: units
+      urgency: urgency
+      availability: availability
+      status: status
+      created_at: {field: created_at, format: datetime}
+      notes: notes
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+
+commands:
+  blood.status:
+    permission: manage_blood_availability
+    model: BloodRequest
+    operation: update
+    lookup: {param: blood_request_id, field: id}
+    set:
+      availability: {field: availability}
+    result: {blood_request_id: id}
+
+  blood.issue:
+    permission: issue_blood
+    model: BloodRequest
+    operation: update
+    lookup: {param: blood_request_id, field: id}
+    set:
+      status: issued
+      availability: {value: available}
+    result: {blood_request_id: id}
+
+  blood.transfuse:
+    permission: transfuse_blood
+    model: BloodRequest
+    operation: update
+    lookup: {param: blood_request_id, field: id}
+    set:
+      status: transfused
+    result: {blood_request_id: id}
+
+  blood.cancel:
+    permission: cancel_blood_request
+    model: BloodRequest
+    operation: update
+    lookup: {param: blood_request_id, field: id}
+    set:
+      status: cancelled
+    result: {blood_request_id: id}
+
+  # Requesting blood reuses/opens an encounter and enqueues the blood bank.
+  blood.request:
+    service: domain.clinical
+    service_name: blood.request
+    permission: request_blood
+    required: [patient_id, blood_type, units]
