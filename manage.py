@@ -14,6 +14,7 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -458,16 +459,95 @@ def schema_migration_status():
         return 1
 
 
+def qf_release_publish(args):
+    from hms.services import qf_releases
+    result = qf_releases.publish(
+        args.project, args.env, tenant=args.tenant or None,
+        author=args.author or 'cli', notes=args.notes or '',
+        approve_migrations=args.approve_migrations)
+    print(json.dumps(result['release'], indent=2))
+    return 0
+
+
+def qf_release_promote(args):
+    from hms.services import qf_releases
+    result = qf_releases.promote_release(
+        args.project, args.source_env, args.release_id, args.target_env,
+        tenant=args.tenant or None, author=args.author or 'cli',
+        notes=args.notes or '', approve_migrations=args.approve_migrations)
+    print(json.dumps(result['release'], indent=2))
+    return 0
+
+
+def qf_release_rollback(args):
+    from hms.services import qf_releases
+    result = qf_releases.rollback(
+        args.project, args.env, args.release_id, tenant=args.tenant or None,
+        author=args.author or 'cli', notes=args.notes or '')
+    print(json.dumps(result['release'], indent=2))
+    return 0
+
+
+def qf_release_history(args):
+    from hms.services import qf_releases
+    history = qf_releases.release_history(args.project, env=args.env or None,
+                                          tenant=args.tenant or None)
+    print(json.dumps(history, indent=2))
+    return 0
+
+
+def qf_release_diff(args):
+    from hms.services import qf_releases
+    if args.release_id and args.against:
+        diff = qf_releases.diff_release_against_release(
+            args.project, args.env, args.release_id, args.against)
+    elif args.release_id:
+        diff = qf_releases.diff_draft_against_release(
+            args.project, args.env, args.release_id)
+    else:
+        diff = qf_releases.diff_draft_against_active(
+            args.project, args.env, tenant=args.tenant or None)
+    print(json.dumps(diff, indent=2))
+    return 0
+
+
+def qf_release_plan(args):
+    from hms.services import qf_releases
+    plan = qf_releases.build_publish_plan(
+        args.project, args.env, tenant=args.tenant or None,
+        author=args.author or 'cli', notes=args.notes or '')
+    # Avoid dumping full diff entries by default in CLI summary.
+    summary = dict(plan)
+    diff = dict(summary.get('diff') or {})
+    diff['entries'] = diff.get('entries', [])[:50]
+    summary['diff'] = diff
+    print(json.dumps(summary, indent=2))
+    return 0 if plan.get('ok') else 1
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'create-admin', 'shell',
+        'qf-release-plan', 'qf-release-publish', 'qf-release-promote',
+        'qf-release-rollback', 'qf-release-history', 'qf-release-diff',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
+    parser.add_argument('--project', help='QF builder project slug')
+    parser.add_argument('--env', default='dev', help='Release environment')
+    parser.add_argument('--source-env', dest='source_env', help='Promotion source environment')
+    parser.add_argument('--target-env', dest='target_env', help='Promotion target environment')
+    parser.add_argument('--tenant', help='Tenant id (default: __global__)')
+    parser.add_argument('--release-id', dest='release_id', help='Release id')
+    parser.add_argument('--against', help='Compare against release id')
+    parser.add_argument('--notes', help='Release notes')
+    parser.add_argument('--author', help='Release author')
+    parser.add_argument('--approve-migrations', dest='approve_migrations',
+                        action='store_true', help='Approve pending migrations for publish/promote')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -497,6 +577,30 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command == 'qf-release-plan':
+        if not args.project:
+            parser.error('--project is required')
+        return qf_release_plan(args)
+    elif args.command == 'qf-release-publish':
+        if not args.project:
+            parser.error('--project is required')
+        return qf_release_publish(args)
+    elif args.command == 'qf-release-promote':
+        if not args.project or not args.source_env or not args.target_env or not args.release_id:
+            parser.error('--project, --source-env, --target-env and --release-id are required')
+        return qf_release_promote(args)
+    elif args.command == 'qf-release-rollback':
+        if not args.project or not args.release_id:
+            parser.error('--project and --release-id are required')
+        return qf_release_rollback(args)
+    elif args.command == 'qf-release-history':
+        if not args.project:
+            parser.error('--project is required')
+        return qf_release_history(args)
+    elif args.command == 'qf-release-diff':
+        if not args.project:
+            parser.error('--project is required')
+        return qf_release_diff(args)
     return 0
 
 

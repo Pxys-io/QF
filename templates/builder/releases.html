@@ -1,0 +1,181 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <div class="text-muted small">Draft workspace is the current project files. Publish creates an immutable snapshot and atomically switches the selected environment/tenant pointer.</div>
+  </div>
+  <form method="get" class="d-flex gap-2 align-items-end">
+    <div>
+      <label class="form-label small mb-1">Environment</label>
+      <select class="form-select form-select-sm" name="env" onchange="this.form.submit()">
+        {% for e in environments %}
+        <option value="{{ e.name }}" {{ 'selected' if e.name == selected_env else '' }}>{{ e.label }} ({{ e.name }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-1">Tenant</label>
+      <input class="form-control form-control-sm" name="tenant" value="{{ tenant }}" placeholder="__global__" list="tenant-list" style="width:180px">
+      <datalist id="tenant-list">
+        {% for t in tenants %}<option value="{{ t }}">{% endfor %}
+      </datalist>
+    </div>
+    <div><button class="btn btn-sm btn-outline-secondary">View</button></div>
+  </form>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-5">
+    <div class="card p-3 h-100">
+      <div class="fw-semibold mb-2">Publish draft to {{ selected_env }}{% if tenant %} / tenant {{ tenant }}{% endif %}</div>
+      <div class="small text-muted mb-2">Active release: <code>{{ (plan.active_release.id if plan.active_release else 'none') }}</code>
+        {% if plan.active_release and plan.active_release.resolved_from %}<span class="badge text-bg-light">{{ plan.active_release.resolved_from }}</span>{% endif %}
+      </div>
+      {% if plan.blockers %}
+      <div class="alert alert-danger py-2 small">
+        <div class="fw-semibold">Publish blocked</div>
+        <ul class="mb-0 ps-3">{% for b in plan.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+      </div>
+      {% else %}
+      <div class="alert alert-success py-2 small mb-2">Validation gate passed.</div>
+      {% endif %}
+      <div class="small mb-2">
+        <span class="badge {{ 'text-bg-warning' if plan.diff.has_changes else 'text-bg-secondary' }}">{{ plan.diff.totals.added }} added</span>
+        <span class="badge {{ 'text-bg-warning' if plan.diff.has_changes else 'text-bg-secondary' }}">{{ plan.diff.totals.changed }} changed</span>
+        <span class="badge {{ 'text-bg-warning' if plan.diff.has_changes else 'text-bg-secondary' }}">{{ plan.diff.totals.removed }} removed</span>
+        <a class="ms-2" href="{{ url_for('builder.release_diff', slug=project.slug, env=selected_env, tenant=tenant) }}">View diff</a>
+      </div>
+      <div class="small text-muted mb-2">Impact: pages {{ plan.impact.pages_changed|length }}, tables {{ plan.impact.tables_changed|length }}, permissions {{ plan.impact.permissions_changed|length }}, services {{ plan.impact.services_changed|length }}, navigation {{ plan.impact.navigation_changed|length }}, queries {{ plan.impact.queries_changed|length }}, commands {{ plan.impact.commands_changed|length }}.</div>
+      {% if plan.migration_blocked %}
+      <div class="alert alert-warning py-2 small">Pending migrations require explicit approval before publish.</div>
+      {% endif %}
+      <form method="post" action="{{ url_for('builder.releases_publish', slug=project.slug) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="env" value="{{ selected_env }}">
+        <input type="hidden" name="tenant" value="{{ tenant }}">
+        <div class="mb-2">
+          <label class="form-label small mb-1">Release notes</label>
+          <textarea class="form-control form-control-sm" name="notes" rows="2" placeholder="What changed and why"></textarea>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="approve_migrations" value="1" id="approve-migrations" {{ 'checked' if not plan.migration_blocked else '' }}>
+          <label class="form-check-label small" for="approve-migrations">Approve pending migrations / schema gate for this publish</label>
+        </div>
+        <button class="btn btn-primary btn-sm" {{ 'disabled' if plan.blockers else '' }}><i class="fas fa-rocket me-1"></i>Publish draft snapshot</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="card p-3 h-100">
+      <div class="fw-semibold mb-2">Promote existing release</div>
+      <form method="post" action="{{ url_for('builder.releases_promote', slug=project.slug) }}" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Source env</label>
+          <select class="form-select form-select-sm" name="source_env">
+            {% for e in environments %}<option value="{{ e.name }}" {{ 'selected' if e.name == selected_env else '' }}>{{ e.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Target env</label>
+          <select class="form-select form-select-sm" name="target_env">
+            {% for e in environments %}<option value="{{ e.name }}" {{ 'selected' if e.name != selected_env else '' }}>{{ e.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Release ID</label>
+          <input class="form-control form-control-sm font-monospace" name="release_id" placeholder="r-..." required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Tenant</label>
+          <input class="form-control form-control-sm" name="tenant" value="{{ tenant }}" placeholder="__global__">
+        </div>
+        <div class="col-md-9">
+          <label class="form-label small mb-1">Notes</label>
+          <input class="form-control form-control-sm" name="notes" placeholder="Promotion notes">
+        </div>
+        <div class="col-md-3">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="approve_migrations" value="1" id="promote-approve">
+            <label class="form-check-label small" for="promote-approve">Approve migrations</label>
+          </div>
+          <button class="btn btn-sm btn-outline-primary w-100">Promote</button>
+        </div>
+      </form>
+      <hr>
+      <div class="fw-semibold mb-2">Environments</div>
+      <form method="post" action="{{ url_for('builder.releases_save_environments', slug=project.slug) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="env" value="{{ selected_env }}">
+        <input type="hidden" name="tenant" value="{{ tenant }}">
+        <textarea class="form-control form-control-sm font-monospace" name="environments_yaml" rows="8">{{ {'environments': environments} | tojson(indent=2) }}</textarea>
+        <div class="d-flex justify-content-between align-items-center mt-2">
+          <div class="small text-muted">Edit environment names/labels/approval policy (YAML/JSON).</div>
+          <button class="btn btn-sm btn-outline-secondary">Save environments</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Release history ({{ selected_env }}{% if tenant %} / {{ tenant }}{% endif %})</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Release</th><th>Created</th><th>Author</th><th>Tenant</th><th>Hash</th><th>Diff</th><th>Notes</th><th></th></tr></thead>
+      <tbody>
+      {% for h in history.environments %}
+        {% for r in h.releases %}
+        <tr class="{{ 'table-success' if h.active and h.active.id == r.id else '' }}">
+          <td><code>{{ r.id }}</code>{% if h.active and h.active.id == r.id %} <span class="badge text-bg-success">active</span>{% endif %}
+            {% if r.parent_id %}<div class="small text-muted">parent {{ r.parent_id }}</div>{% endif %}</td>
+          <td class="small">{{ r.created_at }}</td>
+          <td class="small">{{ r.author or '—' }}</td>
+          <td class="small"><code>{{ r.tenant }}</code></td>
+          <td class="small font-monospace">{{ r.content_hash[:12] if r.content_hash else '' }}</td>
+          <td class="small">
+            {% set t = r.diff_summary.totals or {} %}
+            +{{ t.get('added',0) }} ~{{ t.get('changed',0) }} -{{ t.get('removed',0) }}
+            <a href="{{ url_for('builder.release_diff', slug=project.slug, env=selected_env, tenant=tenant, release_id=r.id) }}">diff</a>
+          </td>
+          <td class="small">{{ r.notes or '' }}</td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('builder.releases_rollback', slug=project.slug) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="env" value="{{ selected_env }}">
+              <input type="hidden" name="tenant" value="{{ tenant }}">
+              <input type="hidden" name="release_id" value="{{ r.id }}">
+              <button class="btn btn-sm btn-outline-warning" {{ 'disabled' if h.active and h.active.id == r.id else '' }}>Rollback</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+      {% if not history.environments or not history.environments[0].releases %}
+      <tr><td colspan="8" class="text-muted p-3">No releases yet for this environment/tenant. Publish the draft to create the first immutable snapshot.</td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Audit log</div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Time</th><th>Action</th><th>Env</th><th>Tenant</th><th>Release</th><th>Author</th><th>Notes</th></tr></thead>
+    <tbody>
+      {% for a in history.audit %}
+      <tr>
+        <td class="small">{{ a.at }}</td>
+        <td class="small">{{ a.action }}</td>
+        <td class="small">{{ a.env or a.source_env or '' }}</td>
+        <td class="small"><code>{{ a.tenant or '' }}</code></td>
+        <td class="small font-monospace">{{ a.release_id or '' }}{% if a.source_release_id %}<div class="text-muted">from {{ a.source_env }}/{{ a.source_release_id }}</div>{% endif %}</td>
+        <td class="small">{{ a.author or '' }}</td>
+        <td class="small">{{ a.notes or '' }}</td>
+      </tr>
+      {% else %}<tr><td colspan="7" class="text-muted p-3">No release audit events yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

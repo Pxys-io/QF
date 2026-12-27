@@ -335,12 +335,48 @@ as an admin, and create or import a project. Then:
 5. **Raw YAML** — edit the whole page document directly at any time.
 6. **Validate page** — checks queries, commands, actions, tabs and views.
 7. **Migrations** — generate a baseline or apply declared migrations.
-8. **Language** — shows the manifest, vocabulary and parity gaps.
+8. **Releases** — manage environments, publish immutable snapshots, diff draft
+   vs active/release, promote releases across environments, and roll back with
+   audit history.
+9. **Language** — shows the manifest, vocabulary and parity gaps.
 
 Unknown YAML keys are preserved when editing through structured forms or
 full-YAML mode, so newer language features round-trip safely.
 
-## 8. Run the warehouse ERP example
+## 8. Releases and environment promotion
+
+The builder keeps the working project files as the **draft workspace**. Publish
+creates an immutable snapshot under `releases/<env>/snapshots/<id>/` (content
+hash, author, timestamp, validation result, diff summary, source release) and
+atomically switches the environment active pointer.
+
+- **Environments** are configured in `qf/environments.yaml` (default:
+  `dev`, `staging`, `prod`).
+- **Draft isolation**: editing project files does not affect staging/prod until
+  a release is published/promoted to that environment.
+- **Validation gate**: publish runs project validation and blocks on validation
+  errors. Pending/broken migrations require explicit approval.
+- **Diff / impact**: compare draft vs active release or two releases; the diff
+  reports changed pages/tables/permissions/services/navigation and page
+  query/command/view impact.
+- **Per-tenant publish**: publish/promote/rollback can target a tenant id;
+  tenant pointers fall back to the global environment pointer.
+- **Rollback**: switches the active pointer back to a previous immutable
+  snapshot and records an audit event.
+- **Audit log**: append-only `releases/audit.jsonl`.
+
+CLI examples:
+
+```bash
+python manage.py qf-release-plan --project my-erp --env staging
+python manage.py qf-release-publish --project my-erp --env staging --notes "Initial staging"
+python manage.py qf-release-promote --project my-erp --source-env staging --target-env prod --release-id r-... --notes "Promote"
+python manage.py qf-release-rollback --project my-erp --env prod --release-id r-...
+python manage.py qf-release-diff --project my-erp --env staging
+python manage.py qf-release-history --project my-erp --env staging
+```
+
+## 9. Run the warehouse ERP example
 
 ```bash
 # create/seed the isolated warehouse database
