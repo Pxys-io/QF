@@ -398,3 +398,71 @@ relations:
     to: workflow_instances
     foreign_key: instance_id
     backref: tasks
+
+  # Enterprise auth: providers, service accounts, tokens, identities and 2FA.
+  auth_providers_default_role:
+    type: belongs_to
+    from: auth_providers
+    to: roles
+    foreign_key: default_role_id
+  auth_providers_identities:
+    type: has_many
+    from: auth_providers
+    to: user_auth_identities
+    foreign_key: provider_id
+    backref: provider
+  api_tokens_creator:
+    type: belongs_to
+    from: api_tokens
+    to: users
+    foreign_key: created_by
+  api_tokens_service_account:
+    type: belongs_to
+    from: api_tokens
+    to: service_accounts
+    foreign_key: service_account_id
+    backref: tokens
+  api_tokens_user:
+    type: belongs_to
+    from: api_tokens
+    to: users
+    foreign_key: user_id
+    backref: api_tokens
+  recovery_codes_user:
+    type: belongs_to
+    from: recovery_codes
+    to: users
+    foreign_key: user_id
+    backref: recovery_codes
+  service_accounts_creator:
+    type: belongs_to
+    from: service_accounts
+    to: users
+    foreign_key: created_by
+  service_accounts_role:
+    type: belongs_to
+    from: service_accounts
+    to: roles
+    foreign_key: role_id
+  service_accounts_tokens:
+    type: has_many
+    from: service_accounts
+    to: api_tokens
+    foreign_key: service_account_id
+  user_auth_identities_provider:
+    type: belongs_to
+    from: user_auth_identities
+    to: auth_providers
+    foreign_key: provider_id
+  user_auth_identities_user:
+    type: belongs_to
+    from: user_auth_identities
+    to: users
+    foreign_key: user_id
+    backref: auth_identities
+  user_two_factor_user:
+    type: belongs_to
+    from: user_two_factor
+    to: users
+    foreign_key: user_id
+    backref: two_factor

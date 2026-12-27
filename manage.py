@@ -306,6 +306,17 @@ def seed_pages():
     print(f"  Qrokflow pages: {len(pages)} definitions synced")
 
 
+def seed_auth_providers():
+    """Create built-in auth providers from qf/auth.yaml (idempotent)."""
+    try:
+        from hms.services.qf_auth import seed_auth_providers as _seed_auth
+        created = _seed_auth()
+    except Exception as exc:
+        print(f"  auth providers: skipped ({type(exc).__name__})")
+        return
+    print(f"  auth providers: {len(created)} ensured")
+
+
 def seed_all():
     import os
     profile = os.environ.get('QF_SEED_PROFILE', '')
@@ -319,6 +330,7 @@ def seed_all():
         seed_quick_actions()
         seed_workflows()
         seed_pages()
+        seed_auth_providers()
         return
     seed_clinics()
     seed_demo_doctor()
@@ -328,6 +340,7 @@ def seed_all():
     seed_meta_tables()
     seed_workflows()
     seed_pages()
+    seed_auth_providers()
 
 
 def init_db(reset=False):

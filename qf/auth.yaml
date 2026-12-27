@@ -1,0 +1,20 @@
+# Enterprise authentication policy metadata (secrets are NEVER stored here;
+# reference environment variable names via *_env fields).
+version: 1
+auth:
+  local:
+    enabled: true
+    label: Username and password
+  unmatched_policy: deny
+  require_verified_email: true
+  two_factor:
+    issuer: HealthOS
+    digits: 6
+    period: 30
+  tokens:
+    default_expiry_days: 30
+    max_expiry_days: 3650
+  session:
+    idle_minutes: 30
+    absolute_hours: 8
+  providers: []

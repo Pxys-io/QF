@@ -315,6 +315,7 @@ views:
       - {key: tables, label: Table scopes}
       - {key: modules, label: Module scopes}
       - {key: is_db_admin, label: DB admin, type: badge}
+      - {key: two_factor, label: Two-factor}
     row_page: system.admin
     row_tab: permissions
     row_param: role_id
@@ -329,6 +330,7 @@ views:
     hidden: {role_id: role_id}
     fields:
       - {key: is_db_admin, label: Database administrator, type: checkbox, section: Role, icon: 'fas fa-user-shield', help: 'Full database access'}
+      - {key: requires_2fa, label: Require two-factor authentication, type: checkbox, section: Role, icon: 'fas fa-shield-halved', help: 'Users in this role must enroll in TOTP 2FA before using the application', permission: manage_roles, edit_permission: manage_roles}
       - {key: permissions, label: General permissions, type: checkbox_group, name_prefix: 'perm_', section: General permissions, icon: 'fas fa-key', options_query: staff.permissions, options_value: value, options_label: label, edit_permission: manage_roles}
       - {key: table_permissions, label: Table permissions, type: checkbox_group, name_prefix: '', section: Table permissions, icon: 'fas fa-table', options_query: system.table_permission_options, options_value: value, options_label: label}
       - {key: module_permissions, label: Module permissions, type: checkbox_group, name_prefix: '', section: Module permissions, icon: 'fas fa-cubes', options_query: system.module_permission_options, options_value: value, options_label: label}
@@ -501,6 +503,7 @@ queries:
       name: name
       description: description
       is_db_admin: is_db_admin
+      two_factor: {expr: "'Required' if record.requires_2fa else 'Optional'"}
       permissions: {expr: "len(record.permissions or {})"}
       tables: {expr: "len(record.table_permissions or {})"}
       modules: {expr: "len(record.module_permissions or {})"}
@@ -548,6 +551,7 @@ queries:
       name: name
       description: {field: description, default: ''}
       is_db_admin: {expr: "'y' if record.is_db_admin else ''"}
+      requires_2fa: {expr: "'y' if record.requires_2fa else ''"}
     computed:
       permissions: {expr: "enabled_keys(record.permissions or {})"}
       table_permissions:

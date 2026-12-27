@@ -128,6 +128,32 @@ If a migration needs a new QF primitive:
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
 
+### Enterprise authentication primitives (issue #6)
+
+The `system.auth` page (Administration → Authentication) is the declarative
+admin surface for enterprise authentication. It declares tabs for providers,
+provider new/edit, service accounts, service-account new/edit, tokens,
+token-new and two-factor, backed by declarative `queries:` (`system.auth_*`),
+`actions:` and step-based `commands:` (all gated by `manage_system`):
+
+| Page command | Primitive (`hms/services/qf_steps.py`) |
+|---|---|
+| `system.auth_provider.save` | `auth_provider_save` |
+| `system.auth_provider.test` | `auth_provider_test` |
+| `system.auth_provider.delete` | `auth_provider_delete` |
+| `system.auth_service_account.save` | `auth_service_account_save` |
+| `system.auth_token.mint` | `auth_token_mint` |
+| `system.auth_token.revoke` | `auth_token_revoke` |
+| `system.auth_two_factor.reset` | `auth_two_factor_reset` |
+
+Declarative tables/permissions cover `auth_providers`, `service_accounts`,
+`api_tokens`, `user_auth_identities`, `user_two_factor` and `recovery_codes`
+(see `qf/db/tables/core.yaml`, `qf/db/permissions/crud.yaml` and
+`qf/db/permissions/rules.yaml`). `roles` gains a `requires_2fa` boolean field
+for role-level 2FA enforcement. Policy defaults (2FA issuer, token expiry,
+session timeouts, `unmatched_policy`) live in `qf/auth.yaml` with no secrets;
+framework `/auth/*` endpoints remain the authentication connector boundary.
+
 ## 6. Primitive requests
 
 | Date | Agent | Primitive | Signature / need | Affected files | Status |

@@ -52,11 +52,18 @@ class Config:
             'max_overflow': 20,
         }
 
-    # Session configuration
+    # Session configuration / hardening
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
-    SESSION_COOKIE_SECURE = False  # Set to True in production with HTTPS
+    SESSION_COOKIE_SECURE = (
+        os.environ.get('SESSION_COOKIE_SECURE', '').lower() in ('1', 'true', 'yes', 'on')
+    )
     SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SAMESITE = os.environ.get('SESSION_COOKIE_SAMESITE', 'Lax')
+    SESSION_IDLE_TIMEOUT_MINUTES = int(os.environ.get('SESSION_IDLE_TIMEOUT_MINUTES') or 30)
+    SESSION_ABSOLUTE_TIMEOUT_HOURS = int(os.environ.get('SESSION_ABSOLUTE_TIMEOUT_HOURS') or 8)
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = 'Lax'
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
 
     # File upload configuration (always absolute so send_from_directory is stable)
     _upload_folder = os.environ.get('UPLOAD_FOLDER') or 'uploads'
@@ -112,6 +119,7 @@ class ProductionConfig(Config):
     """Production configuration"""
     DEBUG = False
     SESSION_COOKIE_SECURE = True
+    REMEMBER_COOKIE_SECURE = True
     WTF_CSRF_SSL_STRICT = True
 
 

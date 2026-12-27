@@ -24,8 +24,10 @@ def save_role_permissions(context, data):
     old = {'permissions': role.permissions,
            'table_permissions': role.table_permissions,
            'module_permissions': role.module_permissions,
-           'is_db_admin': role.is_db_admin}
+           'is_db_admin': role.is_db_admin,
+           'requires_2fa': bool(role.requires_2fa)}
     role.is_db_admin = _truthy(data.get('is_db_admin'))
+    role.requires_2fa = _truthy(data.get('requires_2fa'))
     role.permissions = {perm: _truthy(data.get(f'perm_{perm}'))
                         for perm in ALL_PERMISSIONS}
     table_permissions = {}
@@ -48,7 +50,8 @@ def save_role_permissions(context, data):
                     new_values={'permissions': role.permissions,
                                 'table_permissions': role.table_permissions,
                                 'module_permissions': role.module_permissions,
-                                'is_db_admin': role.is_db_admin},
+                                'is_db_admin': role.is_db_admin,
+                                'requires_2fa': bool(role.requires_2fa)},
                     user_id=getattr(context.get('actor'), 'id', None))
     return {'role_id': role.id,
             'message': f'Permissions updated for role "{role.name}".'}

@@ -47,6 +47,7 @@ navigation:
       icon: fas fa-user-gear
       items:
         - {label: Staff, icon: 'fas fa-user-md', page: staff.directory, permission: view_staff}
+        - {label: Authentication, icon: 'fas fa-key', page: system.auth, permission: manage_system}
         - {label: Clinics, icon: 'fas fa-hospital', page: clinical.clinics, permission: manage_system}
         - {label: Doctor leave, icon: 'fas fa-user-clock', page: clinical.leave, permission: view_appointments}
     - label: Settings

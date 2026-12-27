@@ -7,13 +7,13 @@ import json
 
 import os
 
-from flask import (Blueprint, Response, current_app, flash, jsonify, redirect,
+from flask import (Blueprint, Response, current_app, flash, g, jsonify, redirect,
                    render_template, request, send_from_directory, session, url_for)
 from flask_login import current_user, login_required
 
 from hms.services.qf_queries import QueryError, run_query
 from hms.capabilities.registry import WorkflowError
-from hms.extensions import db
+from hms.extensions import csrf, db
 from hms.services.pages import (PageError, build_page_context, redirect_for,
                                 run_page_action, run_page_export)
 from hms.services.qf_language import QFLanguageError
@@ -23,6 +23,12 @@ pages_bp = Blueprint('pages', __name__)
 
 def _form_payload() -> dict:
     """Preserve repeated fields while flattening ordinary form values."""
+    if request.is_json:
+        payload = request.get_json(silent=True)
+        if isinstance(payload, dict):
+            return {key: value for key, value in payload.items()
+                    if key != 'csrf_token'}
+        return {}
     data = {}
     for key in request.form:
         if key == 'csrf_token':
@@ -102,7 +108,8 @@ def query_api(name):
     try:
         data = run_query(name, {'actor': current_user}, params)
     except (QueryError, QFLanguageError) as exc:
-        return jsonify({'error': str(exc)}), 404
+        status = 403 if g.get('api_token_principal') is not None else 404
+        return jsonify({'error': str(exc)}), status
     return jsonify(data)
 
 
@@ -265,12 +272,22 @@ def export(key, export_key):
 
 @pages_bp.route('/<key>/action/<action_key>', methods=['POST'])
 @login_required
+@csrf.exempt
 def action(key, action_key):
+    # Browser/session calls still require CSRF; API bearer-token requests are
+    # authenticated by the token itself and must not carry a session token.
+    if g.get('api_token_principal') is None:
+        if (current_app.config.get('WTF_CSRF_ENABLED', True)
+                and request.method in current_app.config.get(
+                    'WTF_CSRF_METHODS', ['POST', 'PUT', 'PATCH', 'DELETE'])):
+            csrf.protect(apply_exemptions=False)
     data = _form_payload()
     try:
         definition, result = run_page_action(key, action_key, current_user, data)
     except WorkflowError as exc:
         db.session.rollback()
+        if g.get('api_token_principal') is not None:
+            return jsonify({'error': str(exc)}), 403
         flash(str(exc), 'error')
         tab_key, subtab_key = _tab_for_action(key, action_key)
         if tab_key:
@@ -287,6 +304,9 @@ def action(key, action_key):
                 pass
         return redirect(request.referrer or url_for('pages.page', key=key))
     except PageError as exc:
+        if g.get('api_token_principal') is not None:
+            db.session.rollback()
+            return jsonify({'error': str(exc)}), 403
         flash(str(exc), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
     db.session.commit()

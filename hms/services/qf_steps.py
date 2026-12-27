@@ -2338,6 +2338,175 @@ def _primitive(name, args, scope):
             int(resolve(args.get('per_page'), scope) or 100))
         return {'records': records, 'total': total}
 
+    # -- Enterprise authentication primitives (issue #6) -------------------
+    if name == 'auth_provider_save':
+        from hms.services import qf_auth
+        provider_id = resolve(args.get('provider_id'), scope) or data.get('provider_id')
+        provider = None
+        if provider_id not in (None, ''):
+            provider = qf_auth.find_provider(provider_id)
+            if provider is None:
+                raise StepError('Authentication provider not found.')
+        payload = {key: value for key, value in dict(data).items()
+                   if not str(key).startswith('_')}
+        try:
+            provider = qf_auth.save_provider(context.get('actor'), payload,
+                                              provider=provider)
+        except qf_auth.AuthError as exc:
+            raise StepError(exc.message) from exc
+        return {'provider_id': provider.id,
+                'message': f'Authentication provider "{provider.name}" saved.'}
+
+    if name == 'auth_provider_test':
+        from hms.services import qf_auth
+        provider = qf_auth.find_provider(
+            resolve(args.get('provider_id'), scope) or data.get('provider_id'))
+        if provider is None:
+            raise StepError('Authentication provider not found.')
+        actor = context.get('actor')
+        if not qf_auth.is_admin_actor(actor):
+            raise StepError('Administrator permission is required.')
+        try:
+            result = qf_auth.test_provider(provider, actor)
+        except qf_auth.AuthError as exc:
+            raise StepError(exc.message) from exc
+        return {'ok': result.get('ok'),
+                'message': result.get('message') or 'Provider tested.'}
+
+    if name == 'auth_provider_delete':
+        from hms.services import qf_auth
+        from hms.models import UserAuthIdentity
+        from hms.utils import log_audit_event
+        provider = qf_auth.find_provider(
+            resolve(args.get('provider_id'), scope) or data.get('provider_id'))
+        if provider is None:
+            raise StepError('Authentication provider not found.')
+        if not qf_auth.is_admin_actor(context.get('actor')):
+            raise StepError('Administrator permission is required.')
+        if UserAuthIdentity.query.filter_by(provider_id=provider.id).first():
+            provider.enabled = False
+            db.session.flush()
+            log_audit_event('auth_providers', provider.id, 'UPDATE',
+                            new_values={'enabled': False},
+                            user_id=getattr(context.get('actor'), 'id', None))
+            return {'message': 'Provider has linked identities; it was disabled instead of deleted.'}
+        log_audit_event('auth_providers', provider.id, 'DELETE',
+                        new_values={'slug': provider.slug},
+                        user_id=getattr(context.get('actor'), 'id', None))
+        db.session.delete(provider)
+        db.session.flush()
+        return {'message': 'Authentication provider deleted.'}
+
+    if name == 'auth_service_account_save':
+        from hms.services import qf_auth
+        from hms.models import Role, ServiceAccount
+        from hms.utils import log_audit_event
+        import re as _re
+        actor = context.get('actor')
+        if not qf_auth.is_admin_actor(actor):
+            raise StepError('Administrator permission is required.')
+        account_id = (resolve(args.get('service_account_id'), scope)
+                      or data.get('service_account_id'))
+        account = None
+        if account_id not in (None, ''):
+            try:
+                account = db.session.get(ServiceAccount, int(account_id))
+            except (TypeError, ValueError, OverflowError):
+                account = None
+            if account is None:
+                raise StepError('Service account not found.')
+        name = (resolve(args.get('name'), scope) or data.get('name') or '').strip()
+        slug = (resolve(args.get('slug'), scope) or data.get('slug')
+                or data.get('key') or '').strip().lower()
+        if not name or not slug:
+            raise StepError('Name and slug are required.')
+        if not _re.fullmatch(r'[a-z][a-z0-9_-]{1,60}', slug):
+            raise StepError('Slug must start with a letter and use lower-case letters, digits, dashes or underscores.')
+        conflict = ServiceAccount.query.filter_by(slug=slug).first()
+        if conflict is not None and (account is None or conflict.id != account.id):
+            raise StepError('A service account with this slug already exists.')
+        role_id = (resolve(args.get('role_id'), scope)
+                   or data.get('role_id'))
+        try:
+            role = db.session.get(Role, int(role_id))
+        except (TypeError, ValueError, OverflowError):
+            role = None
+        if role is None:
+            raise StepError('A valid role is required.')
+        active = resolve(args.get('active'), scope)
+        if active is None:
+            active = data.get('active', data.get('is_active', 'y'))
+        active_value = str(active).lower() in ('y', 'yes', 'true', '1', 'on')
+        if account is None:
+            account = ServiceAccount(created_by=getattr(actor, 'id', None))
+            db.session.add(account)
+        account.name = name
+        account.slug = slug
+        account.role_id = role.id
+        account.description = resolve(args.get('description'), scope) if args.get('description') is not None else data.get('description')
+        account.active = active_value
+        db.session.flush()
+        log_audit_event('service_accounts', account.id,
+                        'CREATE' if account_id in (None, '') else 'UPDATE',
+                        new_values={'name': account.name, 'slug': account.slug,
+                                    'role_id': account.role_id,
+                                    'active': account.active},
+                        user_id=getattr(actor, 'id', None))
+        return {'service_account_id': account.id,
+                'message': f'Service account "{account.name}" saved.'}
+
+    if name == 'auth_token_mint':
+        from hms.services import qf_auth
+        try:
+            result = qf_auth.mint_token(context.get('actor'), dict(data))
+        except qf_auth.AuthError as exc:
+            raise StepError(exc.message) from exc
+        raw = result.get('token')
+        if raw:
+            result = dict(result)
+            result['message'] = (
+                f'Token created: {raw} — copy it now; it will not be shown '
+                'again.')
+        return result
+
+    if name == 'auth_token_revoke':
+        from hms.services import qf_auth
+        token_id = resolve(args.get('token_id'), scope) or data.get('token_id')
+        try:
+            token_id = int(token_id)
+        except (TypeError, ValueError, OverflowError):
+            raise StepError('Token is required.')
+        try:
+            result = qf_auth.revoke_token(context.get('actor'), token_id)
+        except qf_auth.AuthError as exc:
+            raise StepError(exc.message) from exc
+        return {'message': result.get('message', 'Token revoked.'),
+                'token_id': token_id}
+
+    if name == 'auth_two_factor_reset':
+        from hms.services import qf_auth
+        from hms.models import RecoveryCode, User, UserTwoFactor
+        from hms.utils import log_audit_event
+        actor = context.get('actor')
+        if not qf_auth.is_admin_actor(actor):
+            raise StepError('Administrator permission is required.')
+        user_id = (resolve(args.get('user_id'), scope) or data.get('user_id'))
+        try:
+            target = db.session.get(User, int(user_id))
+        except (TypeError, ValueError, OverflowError):
+            target = None
+        if target is None:
+            raise StepError('User not found.')
+        UserTwoFactor.query.filter_by(user_id=target.id).delete(
+            synchronize_session=False)
+        RecoveryCode.query.filter_by(user_id=target.id).delete(
+            synchronize_session=False)
+        db.session.flush()
+        log_audit_event('user_two_factor', target.id, 'TWO_FACTOR_RESET',
+                        new_values={'user_id': target.id},
+                        user_id=getattr(actor, 'id', None))
+        return {'message': f'Two-factor authentication reset for {target.username}.'}
+
     raise StepError(f'unknown QF primitive {name!r}')
 
 

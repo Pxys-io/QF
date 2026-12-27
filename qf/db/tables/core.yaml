@@ -25,6 +25,52 @@ tables:
     foreign_keys:
       - {columns: ["user_id"], target: "users.id"}
 
+  api_tokens:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      token_hash: {type: "string(128)", nullable: false}
+      token_prefix: {type: "string(20)"}
+      user_id: {type: "integer"}
+      service_account_id: {type: "integer"}
+      scopes: {type: "json"}
+      expires_at: {type: "timestamp"}
+      revoked_at: {type: "timestamp"}
+      last_used_at: {type: "timestamp"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_api_tokens_token_hash", columns: ["token_hash"], unique: true}
+      - {name: "ix_api_tokens_user_id", columns: ["user_id"]}
+      - {name: "ix_api_tokens_service_account_id", columns: ["service_account_id"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["service_account_id"], target: "service_accounts.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  auth_providers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      slug: {type: "string(80)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      provider_type: {type: "string(30)", nullable: false, default: "oidc"}
+      enabled: {type: "boolean", default: true}
+      config: {type: "json"}
+      secret_config: {type: "text"}
+      allowed_domains: {type: "json"}
+      unmatched_policy: {type: "string(20)", default: "deny"}
+      default_role_id: {type: "integer"}
+      last_tested_at: {type: "timestamp"}
+      last_test_ok: {type: "boolean"}
+      last_test_message: {type: "string(500)"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_auth_providers_slug", columns: ["slug"], unique: true}
+      - {name: "ix_auth_providers_provider_type", columns: ["provider_type"]}
+    foreign_keys:
+      - {columns: ["default_role_id"], target: "roles.id"}
+
   catalog_items:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
@@ -181,6 +227,20 @@ tables:
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["updated_by"], target: "users.id"}
 
+  recovery_codes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      code_hash: {type: "string(128)", nullable: false}
+      used_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_recovery_codes_user_id", columns: ["user_id"]}
+    unique_constraints:
+      - {name: "uq_recovery_codes_code_hash", columns: ["code_hash"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+
   roles:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
@@ -191,7 +251,26 @@ tables:
       module_permissions: {type: "json"}
       is_system_role: {type: "boolean", default: false}
       is_db_admin: {type: "boolean", default: false}
+      requires_2fa: {type: "boolean", default: false}
       created_at: {type: "timestamp", default: "current_timestamp"}
+
+  service_accounts:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      slug: {type: "string(80)", nullable: false}
+      description: {type: "text"}
+      role_id: {type: "integer", nullable: false}
+      active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_service_accounts_slug", columns: ["slug"], unique: true}
+      - {name: "ix_service_accounts_role_id", columns: ["role_id"]}
+    foreign_keys:
+      - {columns: ["role_id"], target: "roles.id"}
+      - {columns: ["created_by"], target: "users.id"}
 
   system_settings:
     columns:
@@ -223,6 +302,40 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
     foreign_keys:
       - {columns: ["role_id"], target: "roles.id"}
+
+  user_auth_identities:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      provider_id: {type: "integer", nullable: false}
+      provider_subject: {type: "string(255)", nullable: false}
+      email: {type: "string(200)"}
+      email_verified: {type: "boolean", default: false}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      last_login_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_user_auth_identities_user_id", columns: ["user_id"]}
+      - {name: "ix_user_auth_identities_provider_id", columns: ["provider_id"]}
+    unique_constraints:
+      - {name: "uq_user_auth_identity_subject", columns: ["provider_id", "provider_subject"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["provider_id"], target: "auth_providers.id"}
+
+  user_two_factor:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      secret_encrypted: {type: "text", nullable: false}
+      enabled: {type: "boolean", default: false}
+      confirmed_at: {type: "timestamp"}
+      last_used_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_user_two_factor_user_id", columns: ["user_id"], unique: true}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
 
   drawing_annotations:
     columns:

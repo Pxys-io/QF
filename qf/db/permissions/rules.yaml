@@ -61,6 +61,36 @@ rules:
     create: "actor.has('manage_system')"
     update: "False"
     delete: "False"
+  auth_providers:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  service_accounts:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  api_tokens:
+    read: "actor.has('manage_system') or actor.id == resource.user_id"
+    create: "actor.has('manage_system') or actor.id == data.get('user_id')"
+    update: "actor.has('manage_system') or actor.id == resource.user_id"
+    delete: "actor.has('manage_system') or actor.id == resource.user_id"
+  user_auth_identities:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  user_two_factor:
+    read: "actor.has('manage_system') or actor.id == resource.user_id"
+    create: "actor.has('manage_system') or actor.id == data.get('user_id')"
+    update: "actor.has('manage_system') or actor.id == resource.user_id"
+    delete: "actor.has('manage_system') or actor.id == resource.user_id"
+  recovery_codes:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
   modules:
     read: "actor.has('view_dashboard') or actor.has('manage_system')"
     create: "actor.has('manage_system')"

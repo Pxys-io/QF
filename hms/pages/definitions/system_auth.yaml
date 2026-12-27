@@ -1,0 +1,451 @@
+key: system.auth
+version: 1
+status: published
+name: Enterprise authentication
+description: Authentication providers, service accounts, API tokens and two-factor authentication.
+page:
+  title: Enterprise authentication
+  actions:
+    - {type: link, label: New provider, icon: 'fas fa-plus', page: system.auth, tab: provider-new, variant: primary, permission: manage_system}
+    - {type: link, label: New service account, icon: 'fas fa-robot', page: system.auth, tab: service-account-new, variant: outline-primary, permission: manage_system}
+    - {type: link, label: Mint token, icon: 'fas fa-key', page: system.auth, tab: token-new, variant: outline-primary, permission: manage_system}
+  tabs:
+    - key: providers
+      label: Providers
+      icon: fas fa-plug
+      view: system.auth_providers
+      permission: manage_system
+      default: true
+    - key: provider-new
+      label: New provider
+      icon: fas fa-plus
+      view: system.auth_provider_new
+      permission: manage_system
+      hidden: true
+    - key: provider-edit
+      label: Edit provider
+      icon: fas fa-pen
+      view: system.auth_provider_edit
+      permission: manage_system
+      hidden: true
+    - key: service-accounts
+      label: Service accounts
+      icon: fas fa-robot
+      view: system.auth_service_accounts
+      permission: manage_system
+    - key: service-account-new
+      label: New service account
+      icon: fas fa-plus
+      view: system.auth_service_account_new
+      permission: manage_system
+      hidden: true
+    - key: service-account-edit
+      label: Edit service account
+      icon: fas fa-pen
+      view: system.auth_service_account_edit
+      permission: manage_system
+      hidden: true
+    - key: tokens
+      label: API tokens
+      icon: fas fa-key
+      view: system.auth_tokens
+      permission: manage_system
+    - key: token-new
+      label: Mint token
+      icon: fas fa-plus
+      view: system.auth_token_new
+      permission: manage_system
+      hidden: true
+    - key: two-factor
+      label: Two-factor authentication
+      icon: fas fa-shield-halved
+      view: system.auth_two_factor
+      permission: manage_system
+      description: Role-level 2FA enforcement is configured in Staff → Roles / System administration → Permissions (edit requires_2fa there).
+views:
+  system.auth_providers:
+    type: list
+    query: system.auth_providers
+    columns:
+      - {key: name, label: Provider}
+      - {key: slug, label: Slug}
+      - {key: provider_type, label: Type}
+      - {key: enabled, label: Enabled, type: badge}
+      - {key: unmatched_policy, label: Unmatched users}
+      - {key: last_tested_at, label: Last tested}
+      - {key: last_test_message, label: Test result}
+    row_page: system.auth
+    row_tab: provider-edit
+    row_param: provider_id
+    row_label: Edit
+    row_actions:
+      - {label: Test, action: system.auth_provider.test, params: {provider_id: id}, variant: outline-primary, permission: manage_system}
+    empty: No authentication providers configured.
+  system.auth_provider_new:
+    type: form
+    action: system.auth_provider.save
+    submit: Create provider
+    cancel_page: system.auth
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 6, section: Provider, icon: 'fas fa-plug'}
+      - {key: slug, label: Slug, type: text, required: true, col: 6, section: Provider, icon: 'fas fa-tag'}
+      - {key: provider_type, label: Provider type, type: select, col: 4, value: oidc, section: Provider, icon: 'fas fa-plug', options: [{value: local, label: Local accounts}, {value: oauth2, label: OAuth 2.0}, {value: oidc, label: OpenID Connect (OIDC)}, {value: saml, label: SAML 2.0}, {value: ldap, label: LDAP / Active Directory}]}
+      - {key: enabled, label: Enabled, type: checkbox, col: 4, value: y, section: Provider, icon: 'fas fa-toggle-on', help: 'Provider is enabled'}
+      - {key: unmatched_policy, label: Unmatched users, type: select, col: 4, value: deny, section: Provider, icon: 'fas fa-user-shield', options: [{value: deny, label: Deny access}, {value: provision, label: Provision a new account}]}
+      - {key: default_role_id, label: Default role, type: select, col: 6, section: Provider, icon: 'fas fa-user-tag', options_query: system.auth_roles, options_value: id, options_label: name, edit_permission: manage_system, help: 'Role assigned when an unmatched user is provisioned'}
+      - {key: allowed_domains, label: Allowed email domains, type: text, col: 6, section: Provider, icon: 'fas fa-globe', help: 'Comma-separated domains allowed to sign in through this provider'}
+      - {key: issuer, label: Issuer URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-id-badge'}
+      - {key: discovery_url, label: Discovery URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-compass'}
+      - {key: authorize_url, label: Authorize URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-arrow-right-to-bracket'}
+      - {key: token_url, label: Token URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-key'}
+      - {key: userinfo_url, label: Userinfo URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-user'}
+      - {key: jwks_uri, label: JWKS URI, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-certificate'}
+      - {key: scopes, label: Scopes, type: text, col: 6, value: 'openid email profile', section: OpenID Connect / OAuth 2.0, icon: 'fas fa-list', help: 'Space-separated OAuth scopes'}
+      - {key: client_id, label: Client ID, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-id-card'}
+      - {key: client_secret, label: Client secret, type: password, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-lock', edit_permission: manage_system, help: 'Stored encrypted; never displayed again'}
+      - {key: allow_unsigned, label: Allow unsigned tokens, type: checkbox, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-triangle-exclamation', help: 'Testing only'}
+      - {key: require_verified_email, label: Require verified email, type: checkbox, col: 6, value: y, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-envelope-circle-check', help: 'Only accept identities with a verified email address'}
+      - {key: entity_id, label: Entity ID, type: text, col: 6, section: SAML 2.0, icon: 'fas fa-id-badge'}
+      - {key: sso_url, label: SSO URL, type: text, col: 6, section: SAML 2.0, icon: 'fas fa-arrow-right-to-bracket'}
+      - {key: certificate, label: Signing certificate, type: textarea, rows: 4, col: 12, section: SAML 2.0, icon: 'fas fa-certificate'}
+      - {key: server_url, label: Server URL, type: text, col: 6, section: LDAP, icon: 'fas fa-server'}
+      - {key: base_dn, label: Base DN, type: text, col: 6, section: LDAP, icon: 'fas fa-sitemap'}
+      - {key: bind_dn, label: Bind DN, type: text, col: 6, section: LDAP, icon: 'fas fa-user-lock'}
+      - {key: bind_password, label: Bind password, type: password, col: 6, section: LDAP, icon: 'fas fa-lock', edit_permission: manage_system, help: 'Stored encrypted; never displayed again'}
+      - {key: user_dn_template, label: User DN template, type: text, col: 6, section: LDAP, icon: 'fas fa-user'}
+      - {key: user_filter, label: User filter, type: text, col: 6, value: '(uid={username})', section: LDAP, icon: 'fas fa-filter'}
+  system.auth_provider_edit:
+    type: form
+    query: system.auth_provider_form
+    action: system.auth_provider.save
+    submit: Save provider
+    cancel_page: system.auth
+    hidden: {provider_id: provider_id}
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 6, section: Provider, icon: 'fas fa-plug'}
+      - {key: slug, label: Slug, type: text, required: true, col: 6, section: Provider, icon: 'fas fa-tag'}
+      - {key: provider_type, label: Provider type, type: select, col: 4, value: oidc, section: Provider, icon: 'fas fa-plug', options: [{value: local, label: Local accounts}, {value: oauth2, label: OAuth 2.0}, {value: oidc, label: OpenID Connect (OIDC)}, {value: saml, label: SAML 2.0}, {value: ldap, label: LDAP / Active Directory}]}
+      - {key: enabled, label: Enabled, type: checkbox, col: 4, value: y, section: Provider, icon: 'fas fa-toggle-on', help: 'Provider is enabled'}
+      - {key: unmatched_policy, label: Unmatched users, type: select, col: 4, value: deny, section: Provider, icon: 'fas fa-user-shield', options: [{value: deny, label: Deny access}, {value: provision, label: Provision a new account}]}
+      - {key: default_role_id, label: Default role, type: select, col: 6, section: Provider, icon: 'fas fa-user-tag', options_query: system.auth_roles, options_value: id, options_label: name, edit_permission: manage_system, help: 'Role assigned when an unmatched user is provisioned'}
+      - {key: allowed_domains, label: Allowed email domains, type: text, col: 6, section: Provider, icon: 'fas fa-globe', help: 'Comma-separated domains allowed to sign in through this provider'}
+      - {key: issuer, label: Issuer URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-id-badge'}
+      - {key: discovery_url, label: Discovery URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-compass'}
+      - {key: authorize_url, label: Authorize URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-arrow-right-to-bracket'}
+      - {key: token_url, label: Token URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-key'}
+      - {key: userinfo_url, label: Userinfo URL, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-user'}
+      - {key: jwks_uri, label: JWKS URI, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-certificate'}
+      - {key: scopes, label: Scopes, type: text, col: 6, value: 'openid email profile', section: OpenID Connect / OAuth 2.0, icon: 'fas fa-list', help: 'Space-separated OAuth scopes'}
+      - {key: client_id, label: Client ID, type: text, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-id-card'}
+      - {key: client_secret, label: Client secret, type: password, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-lock', edit_permission: manage_system, help: 'Leave blank to keep existing secret.'}
+      - {key: allow_unsigned, label: Allow unsigned tokens, type: checkbox, col: 6, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-triangle-exclamation', help: 'Testing only'}
+      - {key: require_verified_email, label: Require verified email, type: checkbox, col: 6, value: y, section: OpenID Connect / OAuth 2.0, icon: 'fas fa-envelope-circle-check', help: 'Only accept identities with a verified email address'}
+      - {key: entity_id, label: Entity ID, type: text, col: 6, section: SAML 2.0, icon: 'fas fa-id-badge'}
+      - {key: sso_url, label: SSO URL, type: text, col: 6, section: SAML 2.0, icon: 'fas fa-arrow-right-to-bracket'}
+      - {key: certificate, label: Signing certificate, type: textarea, rows: 4, col: 12, section: SAML 2.0, icon: 'fas fa-certificate'}
+      - {key: server_url, label: Server URL, type: text, col: 6, section: LDAP, icon: 'fas fa-server'}
+      - {key: base_dn, label: Base DN, type: text, col: 6, section: LDAP, icon: 'fas fa-sitemap'}
+      - {key: bind_dn, label: Bind DN, type: text, col: 6, section: LDAP, icon: 'fas fa-user-lock'}
+      - {key: bind_password, label: Bind password, type: password, col: 6, section: LDAP, icon: 'fas fa-lock', edit_permission: manage_system, help: 'Leave blank to keep existing secret.'}
+      - {key: user_dn_template, label: User DN template, type: text, col: 6, section: LDAP, icon: 'fas fa-user'}
+      - {key: user_filter, label: User filter, type: text, col: 6, value: '(uid={username})', section: LDAP, icon: 'fas fa-filter'}
+  system.auth_service_accounts:
+    type: list
+    query: system.auth_service_accounts
+    columns:
+      - {key: name, label: Name}
+      - {key: slug, label: Slug}
+      - {key: role, label: Role}
+      - {key: active, label: Active, type: badge}
+      - {key: created_at, label: Created}
+    row_page: system.auth
+    row_tab: service-account-edit
+    row_param: service_account_id
+    row_label: Edit
+    empty: No service accounts configured.
+  system.auth_service_account_new:
+    type: form
+    action: system.auth_service_account.save
+    submit: Create service account
+    cancel_page: system.auth
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 6, section: Service account, icon: 'fas fa-robot'}
+      - {key: slug, label: Slug, type: text, required: true, col: 6, section: Service account, icon: 'fas fa-tag'}
+      - {key: role_id, label: Role, type: select, required: true, col: 6, section: Service account, icon: 'fas fa-user-tag', options_query: system.auth_roles, options_value: id, options_label: name, edit_permission: manage_system}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Service account, icon: 'fas fa-note-sticky'}
+      - {key: active, label: Active, type: checkbox, col: 6, value: y, section: Service account, icon: 'fas fa-toggle-on', help: 'Service account is active'}
+  system.auth_service_account_edit:
+    type: form
+    query: system.auth_service_account_form
+    action: system.auth_service_account.save
+    submit: Save service account
+    cancel_page: system.auth
+    hidden: {service_account_id: service_account_id}
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 6, section: Service account, icon: 'fas fa-robot'}
+      - {key: slug, label: Slug, type: text, required: true, col: 6, section: Service account, icon: 'fas fa-tag'}
+      - {key: role_id, label: Role, type: select, required: true, col: 6, section: Service account, icon: 'fas fa-user-tag', options_query: system.auth_roles, options_value: id, options_label: name, edit_permission: manage_system}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Service account, icon: 'fas fa-note-sticky'}
+      - {key: active, label: Active, type: checkbox, col: 6, value: y, section: Service account, icon: 'fas fa-toggle-on', help: 'Service account is active'}
+  system.auth_tokens:
+    type: list
+    query: system.auth_tokens
+    columns:
+      - {key: name, label: Token}
+      - {key: owner, label: Owner}
+      - {key: owner_type, label: Owner type}
+      - {key: prefix, label: Prefix}
+      - {key: scopes, label: Scopes}
+      - {key: expires_at, label: Expires}
+      - {key: revoked_at, label: Revoked}
+      - {key: active, label: Status, type: badge}
+    row_actions:
+      - {label: Revoke, action: system.auth_token.revoke, params: {token_id: id}, variant: outline-danger, permission: manage_system}
+    empty: No API tokens have been issued.
+  system.auth_token_new:
+    type: form
+    action: system.auth_token.mint
+    submit: Mint token
+    cancel_page: system.auth
+    fields:
+      - {key: name, label: Token name, type: text, required: true, col: 6, section: Token, icon: 'fas fa-key'}
+      - {key: service_account_id, label: Service account, type: select, col: 6, section: Token, icon: 'fas fa-robot', options_query: system.auth_service_accounts, options_value: id, options_label: name, permission: manage_system, edit_permission: manage_system, help: 'Leave blank for a personal token'}
+      - {key: scopes, label: Scopes, type: text, col: 6, value: 'query:*', section: Token, icon: 'fas fa-lock', edit_permission: manage_system, help: 'Comma-separated scopes: query:*, action:*, query:<name>, action:<name>'}
+      - {key: expires_in_days, label: Expires in (days), type: number, col: 6, value: 30, section: Token, icon: 'fas fa-calendar-days', help: 'Leave blank for a token that does not expire'}
+  system.auth_two_factor:
+    type: list
+    query: system.auth_two_factor
+    description: Role-level 2FA enforcement is configured in Staff → Roles / System administration → Permissions (edit requires_2fa there).
+    columns:
+      - {key: name, label: Staff}
+      - {key: username, label: Username}
+      - {key: role, label: Role}
+      - {key: requires_2fa, label: Role 2FA}
+      - {key: two_factor, label: 2FA status, type: badge}
+      - {key: last_used, label: Last used}
+    row_actions:
+      - {label: Reset 2FA, action: system.auth_two_factor.reset, params: {user_id: id}, variant: outline-danger, permission: manage_system}
+    empty: No users found.
+actions:
+  system.auth_provider.save:
+    command: system.auth_provider.save
+    permission: manage_system
+    required: [name, slug]
+    redirect: {page: system.auth, tab: providers}
+  system.auth_provider.test:
+    command: system.auth_provider.test
+    permission: manage_system
+    required: [provider_id]
+    redirect: {page: system.auth, tab: providers}
+  system.auth_provider.delete:
+    command: system.auth_provider.delete
+    permission: manage_system
+    required: [provider_id]
+    redirect: {page: system.auth, tab: providers}
+  system.auth_service_account.save:
+    command: system.auth_service_account.save
+    permission: manage_system
+    required: [name, slug, role_id]
+    redirect: {page: system.auth, tab: service-accounts}
+  system.auth_token.mint:
+    command: system.auth_token.mint
+    permission: manage_system
+    required: [name]
+    redirect: {page: system.auth, tab: tokens}
+  system.auth_token.revoke:
+    command: system.auth_token.revoke
+    permission: manage_system
+    required: [token_id]
+    redirect: {page: system.auth, tab: tokens}
+  system.auth_two_factor.reset:
+    command: system.auth_two_factor.reset
+    permission: manage_system
+    required: [user_id]
+    redirect: {page: system.auth, tab: two-factor}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  system.auth_providers:
+    permission: manage_system
+    model: AuthProvider
+    rows:
+      id: id
+      slug: slug
+      name: name
+      provider_type: provider_type
+      enabled: enabled
+      unmatched_policy: unmatched_policy
+      last_test_ok: last_test_ok
+      last_test_message: last_test_message
+      last_tested_at: {field: last_tested_at, format: datetime}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  system.auth_provider_form:
+    permission: manage_system
+    single:
+      model: AuthProvider
+      lookup: {param: provider_id, field: id}
+      defaults:
+        provider_type: oidc
+        enabled: 'y'
+        unmatched_policy: deny
+        allowed_domains: ''
+        issuer: ''
+        discovery_url: ''
+        authorize_url: ''
+        token_url: ''
+        userinfo_url: ''
+        jwks_uri: ''
+        scopes: 'openid email profile'
+        client_id: ''
+        entity_id: ''
+        sso_url: ''
+        certificate: ''
+        server_url: ''
+        base_dn: ''
+        bind_dn: ''
+        user_dn_template: ''
+        user_filter: '(uid={username})'
+        require_verified_email: 'y'
+    rows:
+      provider_id: id
+      slug: slug
+      name: name
+      provider_type: provider_type
+      enabled: {expr: "'y' if record.enabled else ''"}
+      unmatched_policy: unmatched_policy
+      default_role_id: default_role_id
+      allowed_domains: {expr: "join(', ', record.allowed_domains or [])"}
+      issuer: {expr: "(record.config or {}).get('issuer', '')"}
+      discovery_url: {expr: "(record.config or {}).get('discovery_url', '')"}
+      authorize_url: {expr: "(record.config or {}).get('authorize_url', '')"}
+      token_url: {expr: "(record.config or {}).get('token_url', '')"}
+      userinfo_url: {expr: "(record.config or {}).get('userinfo_url', '')"}
+      jwks_uri: {expr: "(record.config or {}).get('jwks_uri', '')"}
+      scopes: {expr: "(record.config or {}).get('scopes', 'openid email profile')"}
+      client_id: {expr: "(record.config or {}).get('client_id', '')"}
+      entity_id: {expr: "(record.config or {}).get('entity_id', '')"}
+      sso_url: {expr: "(record.config or {}).get('sso_url', '')"}
+      certificate: {expr: "(record.config or {}).get('certificate', '')"}
+      server_url: {expr: "(record.config or {}).get('server_url', '')"}
+      base_dn: {expr: "(record.config or {}).get('base_dn', '')"}
+      bind_dn: {expr: "(record.config or {}).get('bind_dn', '')"}
+      user_dn_template: {expr: "(record.config or {}).get('user_dn_template', '')"}
+      user_filter: {expr: "(record.config or {}).get('user_filter', '(uid={username})')"}
+      allow_unsigned: {expr: "'y' if (record.config or {}).get('allow_unsigned') else ''"}
+      require_verified_email: {expr: "'y' if (record.config or {}).get('require_verified_email', True) else ''"}
+
+  system.auth_roles:
+    permission: manage_system
+    model: Role
+    rows:
+      id: id
+      name: name
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  system.auth_service_accounts:
+    permission: manage_system
+    model: ServiceAccount
+    rows:
+      id: id
+      name: name
+      slug: slug
+      role: role.name
+      description: description
+      active: active
+      created_at: {field: created_at, format: datetime}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  system.auth_service_account_form:
+    permission: manage_system
+    single:
+      model: ServiceAccount
+      lookup: {param: service_account_id, field: id}
+      defaults: {active: 'y'}
+    rows:
+      service_account_id: id
+      name: name
+      slug: slug
+      role_id: role_id
+      description: description
+      active: {expr: "'y' if record.active else ''"}
+
+  system.auth_tokens:
+    permission: manage_system
+    model: ApiToken
+    rows:
+      id: id
+      name: name
+      prefix: token_prefix
+      owner: {expr: "record.service_account.name if record.service_account else (record.user.username if record.user else '—')"}
+      owner_type: {expr: "'Service account' if record.service_account_id else 'Personal'"}
+      scopes: {expr: "join(', ', record.scopes or [])"}
+      expires_at: {field: expires_at, format: datetime}
+      revoked_at: {field: revoked_at, format: datetime}
+      last_used_at: {field: last_used_at, format: datetime}
+      active: {expr: "'Revoked' if record.revoked_at else 'Active'"}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  system.auth_two_factor:
+    permission: manage_system
+    model: User
+    rows:
+      id: id
+      name: {expr: "record.first_name + ' ' + record.last_name"}
+      username: username
+      role: {expr: "record.role.name if record.role else '—'"}
+      requires_2fa: {expr: "'Required' if record.role and record.role.requires_2fa else 'Optional'"}
+      two_factor: {expr: "'Enabled' if record.two_factor and record.two_factor.enabled else 'Not enrolled'"}
+      last_used: {expr: "record.two_factor.last_used_at.isoformat() if record.two_factor and record.two_factor.last_used_at else '—'"}
+    order: [{field: username, dir: asc}]
+    paginate: false
+
+commands:
+  system.auth_provider.save:
+    permission: manage_system
+    steps:
+      - primitive: {name: auth_provider_save, as: result}
+    returns: result
+
+  system.auth_provider.test:
+    permission: manage_system
+    steps:
+      - primitive: {name: auth_provider_test, as: result}
+    returns: result
+
+  system.auth_provider.delete:
+    permission: manage_system
+    steps:
+      - primitive: {name: auth_provider_delete, as: result}
+    returns: result
+
+  system.auth_service_account.save:
+    permission: manage_system
+    steps:
+      - primitive: {name: auth_service_account_save, as: result}
+    returns: result
+
+  system.auth_token.mint:
+    permission: manage_system
+    steps:
+      - primitive: {name: auth_token_mint, as: result}
+    returns: result
+
+  system.auth_token.revoke:
+    permission: manage_system
+    steps:
+      - primitive: {name: auth_token_revoke, as: result}
+    returns: result
+
+  system.auth_two_factor.reset:
+    permission: manage_system
+    steps:
+      - primitive: {name: auth_two_factor_reset, as: result}
+    returns: result

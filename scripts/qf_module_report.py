@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # module -> (category, reason)
 ALLOWED_CORE = {
     # auth
-    'hms/views/auth.py': ('auth', 'login/logout/register/profile'),
-    'hms/models.py': ('auth', 'User/Role auth ORM + core_platform re-export'),
+    'hms/views/auth.py': ('auth', 'login/logout/register/profile/SSO/2FA/tokens'),
+    'hms/services/qf_auth.py': ('auth', 'enterprise auth domain service (TOTP, tokens, SSO, providers)'),
+    'hms/models.py': ('auth', 'User/Role/auth ORM + core_platform re-export'),
     'hms/webforms.py': ('auth', 'LoginForm/UserForm only'),
     # I/O
     'hms/services/storage.py': ('io', 'local file storage'),

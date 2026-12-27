@@ -1,0 +1,13 @@
+# Enterprise authentication: providers, service accounts, API tokens, linked
+# identities, TOTP enrollments and one-time recovery codes.
+id: 0007-enterprise-auth
+description: Enterprise authentication tables and role 2FA policy
+operations:
+  - {type: add_column, table: roles,
+     column: {name: requires_2fa, type: boolean, default: false}}
+  - {type: create_table, table: auth_providers}
+  - {type: create_table, table: service_accounts}
+  - {type: create_table, table: api_tokens}
+  - {type: create_table, table: user_auth_identities}
+  - {type: create_table, table: user_two_factor}
+  - {type: create_table, table: recovery_codes}
