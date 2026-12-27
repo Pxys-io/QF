@@ -22,8 +22,13 @@ The legacy implementation is preserved on the `legacy-stable` branch.
 - **Financial** — bills, services, partial payments, printable invoice, financial report.
 - **Staff** — users, create/edit, activation, password reset; roles and granular
   permission management.
-- **Reporting** — dashboard, financial, patient activity, appointments, audit trail,
-  report builder, CSV export.
+- **Reporting** — dashboard, financial, patient analytics, KPI, activity,
+  appointment and audit reports; multi-section report views (KPIs, grouped
+  tables with totals, charts, notes, parameter filters, permissioned sections
+  and drill-down links); CSV/XLSX/PDF/print/JSON exports; durable async export
+  jobs with progress/download/expiry/audit; scheduled report digests with
+  delivery history; scoped materialised caching with invalidation; visual
+  report builder in Page Studio with live preview.
 - **Core** — dynamic table builder, metadata fields, relationships, dynamic CRUD,
   record view, physical-table sync, table-tree API.
 - **Type-aware dynamic fields** — image/file/video storage folder + naming rules,
@@ -68,6 +73,38 @@ in the view form, and page header widgets under **Tabs & header**.
 
 See `docs/qf-erp-guide.md` and the widget-driven warehouse ERP example in
 `examples/warehouse_erp/`.
+
+## Reporting platform primitives
+
+Qrokflow report views (`type: report`) render declarative `sections` (KPI
+metrics, tables, charts, notes) over one or many queries, with `filters`
+(parameters), per-section/KPI/column permissions, grouping, totals, formatting
+(`money`, `integer`, `percent`, `date`, `datetime`, `title`, `badge`, `bool`,
+...) and column `drilldown` links that preserve report filters and context.
+
+Exports are declared under a page's `exports:` map and support `csv`, `xlsx`,
+`pdf`, `print` and `json` (with PDF/print title, subtitle and footer options).
+The exports route applies the current report filters and permissions; large
+exports run through the generic background job queue (`background_jobs`),
+write artifacts under `instance/exports/`, expose progress/status/download URLs,
+expire after 24 hours and are audited. Scheduled reports evaluate cron
+expressions, render a digest and deliver through the notification framework
+(`notification_deliveries`, adapters `test`/`smtp`) while recording run and
+delivery history.
+
+Materialised results use query hints (`cache: {ttl: 60, name: ...}`),
+`export.cache_ttl` and per-view `cache_ttl`; cache keys include actor id, roles
+and tenant, and QF writes invalidate cached entries in the same transaction.
+
+Operational commands:
+
+```bash
+.venv/bin/python manage.py jobs-run            # process due background jobs
+.venv/bin/python manage.py scheduler-tick      # queue due report schedules
+.venv/bin/python manage.py notifications-send  # dispatch pending notifications
+.venv/bin/python manage.py jobs-worker         # run jobs + schedules + notifications
+.venv/bin/python manage.py exports-cleanup     # expire/remove old export artifacts
+```
 
 ## QF Builder (standalone)
 

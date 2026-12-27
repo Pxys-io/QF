@@ -1,0 +1,147 @@
+version: 1
+
+description: "Generic reporting platform and platform jobs/notifications: export jobs, schedules, run history, cache and delivery"
+
+tables:
+
+  background_jobs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      kind: {type: "string(120)", nullable: false}
+      payload: {type: "json"}
+      status: {type: "string(30)", nullable: false, default: "queued"}
+      attempts: {type: "integer", nullable: false, default: 0}
+      max_attempts: {type: "integer", nullable: false, default: 3}
+      priority: {type: "integer", nullable: false, default: 0}
+      run_after: {type: "timestamp"}
+      locked_at: {type: "timestamp"}
+      locked_by: {type: "string(120)"}
+      result: {type: "json"}
+      error: {type: "text"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      started_at: {type: "timestamp"}
+      completed_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_background_jobs_kind", columns: ["kind"]}
+      - {name: "ix_background_jobs_status", columns: ["status"]}
+      - {name: "ix_background_jobs_run_after", columns: ["run_after"]}
+      - {name: "ix_background_jobs_created_by", columns: ["created_by"]}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}
+
+  export_jobs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      page_key: {type: "string(200)", nullable: false}
+      export_key: {type: "string(120)", nullable: false}
+      format: {type: "string(20)", nullable: false, default: "csv"}
+      params: {type: "json"}
+      status: {type: "string(30)", nullable: false, default: "queued"}
+      progress: {type: "integer", nullable: false, default: 0}
+      row_count: {type: "integer"}
+      file_path: {type: "string(500)"}
+      filename: {type: "string(255)"}
+      content_type: {type: "string(120)"}
+      error: {type: "text"}
+      requested_by: {type: "integer", nullable: false}
+      background_job_id: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      started_at: {type: "timestamp"}
+      completed_at: {type: "timestamp"}
+      expires_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_export_jobs_requested_by", columns: ["requested_by"]}
+      - {name: "ix_export_jobs_status", columns: ["status"]}
+      - {name: "ix_export_jobs_created_at", columns: ["created_at"]}
+    foreign_keys:
+      - {columns: ["requested_by"], target: "users.id"}
+
+  notification_deliveries:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      channel: {type: "string(30)", nullable: false, default: "email"}
+      adapter: {type: "string(60)", nullable: false, default: "test"}
+      recipient: {type: "string(255)", nullable: false}
+      subject: {type: "string(500)", nullable: false}
+      body: {type: "text"}
+      payload: {type: "json"}
+      attachment_filename: {type: "string(255)"}
+      attachment_content_type: {type: "string(120)"}
+      attachment_path: {type: "string(500)"}
+      status: {type: "string(30)", nullable: false, default: "queued"}
+      attempts: {type: "integer", nullable: false, default: 0}
+      error: {type: "text"}
+      related_table: {type: "string(120)"}
+      related_id: {type: "integer"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      sent_at: {type: "timestamp"}
+      next_attempt_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_notification_deliveries_status", columns: ["status"]}
+      - {name: "ix_notification_deliveries_recipient", columns: ["recipient"]}
+      - {name: "ix_notification_deliveries_related", columns: ["related_table", "related_id"]}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}
+
+  report_cache:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      cache_key: {type: "string(255)", nullable: false}
+      cache_name: {type: "string(200)", nullable: false, default: ""}
+      scope: {type: "string(160)", nullable: false, default: "global"}
+      payload: {type: "json"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      expires_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_report_cache_key_scope", columns: ["cache_key", "scope"], unique: true}
+      - {name: "ix_report_cache_name", columns: ["cache_name"]}
+      - {name: "ix_report_cache_expires_at", columns: ["expires_at"]}
+
+  report_runs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      schedule_id: {type: "integer"}
+      job_id: {type: "integer"}
+      page_key: {type: "string(200)"}
+      export_key: {type: "string(120)"}
+      status: {type: "string(30)", nullable: false, default: "queued"}
+      delivery_status: {type: "string(30)"}
+      adapter: {type: "string(40)"}
+      recipient: {type: "string(255)"}
+      message: {type: "text"}
+      notification_id: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      started_at: {type: "timestamp"}
+      finished_at: {type: "timestamp"}
+      sent_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_report_runs_schedule_id", columns: ["schedule_id"]}
+      - {name: "ix_report_runs_job_id", columns: ["job_id"]}
+      - {name: "ix_report_runs_created_at", columns: ["created_at"]}
+    foreign_keys:
+      - {columns: ["schedule_id"], target: "report_schedules.id"}
+      - {columns: ["job_id"], target: "export_jobs.id"}
+
+  report_schedules:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      page_key: {type: "string(200)", nullable: false}
+      export_key: {type: "string(120)", nullable: false}
+      format: {type: "string(20)", nullable: false, default: "csv"}
+      params: {type: "json"}
+      cron: {type: "string(120)", nullable: false, default: "0 6 * * *"}
+      recipients: {type: "json"}
+      enabled: {type: "boolean", default: true}
+      last_run_at: {type: "timestamp"}
+      next_run_at: {type: "timestamp"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_report_schedules_enabled", columns: ["enabled"]}
+      - {name: "ix_report_schedules_next_run_at", columns: ["next_run_at"]}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}

@@ -53,6 +53,11 @@ def create_app(config_name=None, auto_migrate=True):
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs
     from hms.services.pages import register_page_runtime
+    try:
+        from hms.services.reporting import register_commands as _register_reporting_commands
+        _register_reporting_commands()
+    except Exception:
+        pass
 
     load_packs()
     from hms.services.qf_models import load_schema_models

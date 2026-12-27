@@ -19,6 +19,8 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "boto3",
     "botocore",
+    "openpyxl>=3.1.0",
+    "reportlab>=4.0.0",
 ]
 
 # Optional PostgreSQL support: add psycopg2-binary and set DATABASE_URL.

@@ -1,0 +1,15 @@
+# Generic platform jobs and notification delivery tables plus reporting
+# progress/delivery columns. Existing 0007 installs pick up the columns via
+# their table specs; the add_column operations keep older databases in sync.
+id: 0008-platform-jobs-notifications
+description: Background job queue, notification deliveries and reporting progress metadata
+operations:
+  - {type: create_table, table: background_jobs}
+  - {type: create_table, table: notification_deliveries}
+  - {type: add_column, table: export_jobs, column: {name: background_job_id, type: integer}}
+  - {type: add_column, table: export_jobs, column: {name: progress, type: integer, nullable: false, default: 0}}
+  - {type: add_column, table: report_runs, column: {name: notification_id, type: integer}}
+  - {type: add_column, table: report_runs, column: {name: started_at, type: timestamp}}
+  - {type: add_column, table: report_runs, column: {name: finished_at, type: timestamp}}
+  - {type: add_column, table: report_runs, column: {name: sent_at, type: timestamp}}
+  - {type: add_column, table: report_cache, column: {name: cache_name, type: string(200), nullable: false, default: ""}}

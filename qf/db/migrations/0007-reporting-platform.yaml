@@ -1,0 +1,8 @@
+# Generic reporting platform: export jobs, schedules and run history.
+id: 0007-reporting-platform
+description: Export jobs, report schedules and run/delivery history
+operations:
+  - {type: create_table, table: export_jobs}
+  - {type: create_table, table: report_schedules}
+  - {type: create_table, table: report_runs}
+  - {type: create_table, table: report_cache}

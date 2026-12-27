@@ -63,6 +63,28 @@ assert safe_eval(
     "chips([{'name': 'Penicillin', 'category': 'allergy'}], 'name',"
     " {'allergy': 'danger'}, 'category')") == [
         {'label': 'Penicillin', 'variant': 'danger'}]
+# Reporting expression helpers + format primitives (issue #2)
+assert safe_eval("count_where(rows, 'gender', 'F')",
+                 {'rows': [{'gender': 'F'}, {'gender': 'M'}, {'gender': 'F'}]}) == 2
+assert safe_eval("sum_values(rows, 'amount')",
+                 {'rows': [{'amount': 10}, {'amount': '20.5'}]}) == 30.5
+from hms.services.qf_language import _format_value
+assert _format_value(1234, 'integer', {}, None) == '1,234'
+assert _format_value(0.256, 'percent', {}, None) == '25.6%'
+assert _format_value(12.5, 'currency', {}, None) == '12.50'
+with app.app_context():
+    from hms.services.reporting import cache_get, invalidate_cache
+    invalidate_cache(name='qf_language_cache_probe', actor=None)
+    cached_rows = run_query_spec({
+        'model': 'User', 'rows': {'id': 'id'}, 'paginate': False,
+        'permission': 'view_dashboard',
+        'cache': {'ttl': 60, 'name': 'qf_language_cache_probe'},
+    }, {'actor': None, 'session': {}}, {})
+    assert isinstance(cached_rows, list)
+    hit = cache_get('qf_language_cache_probe', {}, None)
+    assert hit and isinstance(hit.get('value'), list)
+    assert invalidate_cache(name='qf_language_cache_probe', actor=None) >= 1
+print('OK reporting expression, format and query cache-hint primitives')
 with app.test_request_context('/q/patient.workspace'):
     assert safe_eval(
         "page_url('patient.workspace', {'patient_id': 1})").startswith(

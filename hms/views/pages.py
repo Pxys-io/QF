@@ -8,7 +8,8 @@ import json
 import os
 
 from flask import (Blueprint, Response, current_app, flash, jsonify, redirect,
-                   render_template, request, send_from_directory, session, url_for)
+                   render_template, request, send_file, send_from_directory,
+                   session, url_for)
 from flask_login import current_user, login_required
 
 from hms.services.qf_queries import QueryError, run_query
@@ -103,6 +104,10 @@ def query_api(name):
         data = run_query(name, {'actor': current_user}, params)
     except (QueryError, QFLanguageError) as exc:
         return jsonify({'error': str(exc)}), 404
+    except WorkflowError as exc:
+        message = str(exc)
+        status = 403 if 'permission' in message.lower() else 400
+        return jsonify({'error': message}), status
     return jsonify(data)
 
 
@@ -117,6 +122,37 @@ def download_attachment(attachment_id):
     return send_from_directory(current_app.config['UPLOAD_FOLDER'],
                                record.file_path, as_attachment=True,
                                download_name=record.original_filename)
+
+
+@pages_bp.route('/export-jobs/<int:job_id>')
+@pages_bp.route('/jobs/<int:job_id>')
+@login_required
+def export_job_status(job_id):
+    """Generic export job status endpoint (ownership + export permission)."""
+    from hms.services.reporting import ReportingError, get_job_for_actor, serialize_job
+    try:
+        job = get_job_for_actor(job_id, current_user)
+        return jsonify({'ok': True, 'job': serialize_job(job)})
+    except ReportingError as exc:
+        return jsonify({'ok': False, 'error': str(exc)}), 404
+
+
+@pages_bp.route('/export-jobs/<int:job_id>/download')
+@pages_bp.route('/jobs/<int:job_id>/download')
+@login_required
+def export_job_download(job_id):
+    """Download a completed export artifact (ownership + export permission)."""
+    from hms.services.reporting import (
+        ReportingError, get_job_for_actor, read_job_file, record_job_download,
+    )
+    try:
+        job = get_job_for_actor(job_id, current_user)
+        path, content_type, filename = read_job_file(job)
+        record_job_download(job, current_user)
+        return send_file(path, mimetype=content_type, as_attachment=True,
+                         download_name=filename, max_age=0)
+    except ReportingError as exc:
+        return jsonify({'ok': False, 'error': str(exc)}), 404
 
 
 @pages_bp.route('/api/theme', methods=['GET', 'POST'])
@@ -234,33 +270,53 @@ def workflow_complete(key):
 @login_required
 def export(key, export_key):
     params = request.args.to_dict()
+    fmt = str(params.pop('format', None) or 'csv').strip().lower()
+    async_value = params.pop('async', None)
+    sync_flag = str(params.pop('sync', '0')).lower()
+    async_mode = str(async_value).lower() in ('1', 'true', 'yes') if async_value is not None else False
+    from hms.services.reporting import (
+        ReportingError, EXPORT_FORMATS, cached_query_rows, create_export_job,
+        get_export_spec, render_export, _query_rows,
+    )
+    wants_json = (async_mode or request.accept_mimetypes.best == 'application/json'
+                  or 'application/json' in (request.headers.get('Accept') or ''))
     try:
-        spec, rows = run_page_export(key, export_key, current_user, params)
+        spec, _ = get_export_spec(key, export_key, current_user)
+        if (spec.get('async') and str(async_value).lower() not in ('0', 'false', 'no')
+                and sync_flag not in ('1', 'true', 'yes')):
+            async_mode = True
+            wants_json = True
+        if fmt not in EXPORT_FORMATS:
+            raise ReportingError(f'Unsupported export format: {fmt}')
+        if async_mode:
+            job = create_export_job(key, export_key, current_user, params, fmt=fmt)
+            return jsonify({'ok': True, 'job': job})
+        ttl = spec.get('cache_ttl') or spec.get('cache')
+        if ttl:
+            try:
+                ttl_seconds = max(1, int(ttl))
+            except (TypeError, ValueError):
+                ttl_seconds = 300
+            spec, rows, _hit = cached_query_rows(
+                key, export_key, current_user, params, ttl_seconds=ttl_seconds)
+        else:
+            spec, rows = _query_rows(key, export_key, current_user, params)
+        payload, content_type, filename = render_export(rows, spec, fmt, params)
+    except ReportingError as exc:
+        message = str(exc)
+        status = 403 if 'permission' in message.lower() else 400
+        if wants_json:
+            return jsonify({'ok': False, 'error': message}), status
+        flash(message, 'error')
+        return redirect(request.referrer or url_for('pages.page', key=key))
     except PageError as exc:
+        if wants_json:
+            return jsonify({'ok': False, 'error': str(exc)}), 400
         flash(str(exc), 'error')
-        return redirect(url_for('pages.page', key='home.dashboard'))
-    output = io.StringIO()
-    writer = csv.writer(output)
-    columns = spec.get('columns')
-    if columns:
-        writer.writerow([column.get('label', column['key']) if isinstance(column, dict)
-                         else column for column in columns])
-        keys = [column['key'] if isinstance(column, dict) else column
-                for column in columns]
-    else:
-        keys = list(rows[0].keys()) if rows else []
-        writer.writerow(keys)
-    for row in rows:
-        values = []
-        for key_name in keys:
-            value = row.get(key_name, '') if isinstance(row, dict) else ''
-            if isinstance(value, (dict, list)):
-                value = json.dumps(value)
-            values.append(value)
-        writer.writerow(values)
-    filename = spec.get('filename') or f'{export_key}.csv'
-    return Response(output.getvalue(), mimetype='text/csv',
-                    headers={'Content-Disposition': f'attachment; filename={filename}'})
+        return redirect(request.referrer or url_for('pages.page', key=key))
+    safe_name = filename.replace('"', '').replace('\r', '').replace('\n', '')
+    return Response(payload, mimetype=content_type,
+                    headers={'Content-Disposition': f'attachment; filename="{safe_name}"'})
 
 
 @pages_bp.route('/<key>/action/<action_key>', methods=['POST'])

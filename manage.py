@@ -458,16 +458,91 @@ def schema_migration_status():
         return 1
 
 
+def jobs_run(limit=20):
+    """Process due background jobs once (cron-friendly)."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.jobs import run_pending
+        results = run_pending(limit=limit, worker_id='manage-jobs-run')
+        for job in results:
+            print(f'  job #{job.id} {job.kind}: {job.status}')
+        print(f'Processed {len(results)} background job(s).')
+        return 0
+
+
+def notifications_send(limit=50):
+    """Dispatch pending notification deliveries."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.notifications import send_pending
+        results = send_pending(limit=limit)
+        for delivery in results:
+            print(f'  delivery #{delivery.id} -> {delivery.recipient}: {delivery.status}')
+        print(f'Processed {len(results)} notification(s).')
+        return 0
+
+
+def scheduler_tick(adapter='test'):
+    """Evaluate due report schedules (queues jobs unless --process)."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.reporting import run_due_schedules
+        results = run_due_schedules(actor=None, adapter=adapter, process=False)
+        for item in results:
+            print(f"  schedule #{item['schedule_id']}: {item['status']} {item.get('message','')}")
+        print(f'Due schedules evaluated: {len(results)}.')
+        return 0
+
+
+def exports_cleanup():
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.reporting import cleanup_expired_jobs
+        cleaned = cleanup_expired_jobs()
+        print(f'Expired export artifacts cleaned: {cleaned}.')
+        return 0
+
+
+def worker_loop(poll_seconds=2.0):
+    """Run the background job, notification and scheduler worker."""
+    import time
+    from hms.services.jobs import recover_stale, run_pending
+    from hms.services.notifications import configured_adapter, send_pending
+    from hms.services.reporting import cleanup_expired_jobs, run_due_schedules
+    ticks = 0
+    with create_app(auto_migrate=False).app_context():
+        print('QF worker started (jobs + notifications + scheduler). Ctrl+C to stop.')
+        try:
+            while True:
+                recover_stale()
+                jobs = run_pending(limit=50, worker_id='manage-worker')
+                sent = send_pending(limit=100)
+                due = run_due_schedules(adapter=configured_adapter(), process=False)
+                ticks += 1
+                if ticks % 300 == 0:
+                    cleanup_expired_jobs()
+                if jobs or sent or due:
+                    print(f'worker tick: {len(jobs)} job(s), {len(sent)} notification(s), '
+                          f'{len(due)} schedule(s)')
+                time.sleep(max(0.2, poll_seconds))
+        except KeyboardInterrupt:
+            print('QF worker stopped.')
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
-        'create-admin', 'shell',
+        'create-admin', 'shell', 'jobs-run', 'jobs-worker', 'scheduler-tick',
+        'notifications-send', 'exports-cleanup',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
+    parser.add_argument('--limit', type=int, default=20,
+                        help='jobs-run / notifications-send batch limit')
+    parser.add_argument('--adapter', default='test',
+                        help='notification adapter for scheduler-tick')
+    parser.add_argument('--poll', type=float, default=2.0,
+                        help='jobs-worker poll interval in seconds')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -497,6 +572,16 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command == 'jobs-run':
+        return jobs_run(limit=args.limit)
+    elif args.command == 'jobs-worker':
+        return worker_loop(poll_seconds=args.poll)
+    elif args.command == 'scheduler-tick':
+        return scheduler_tick(adapter=args.adapter)
+    elif args.command == 'notifications-send':
+        return notifications_send(limit=args.limit)
+    elif args.command == 'exports-cleanup':
+        return exports_cleanup()
     return 0
 
 

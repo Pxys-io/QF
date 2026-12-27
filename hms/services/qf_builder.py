@@ -748,6 +748,8 @@ VIEW_KEYS = (
     'actions', 'options', 'banner', 'description', 'expandable',
     'metrics', 'back_page', 'action_url', 'item_label', 'item_page',
     'item_param', 'summary', 'chart', 'table', 'widgets', 'widget',
+    'parameters', 'export_key', 'exports', 'default_export_format',
+    'cache_ttl', 'cache', 'subtitle', 'description', 'empty_message',
 )
 
 # Keys the structured view form manages. Unknown keys are preserved on edit.
@@ -758,7 +760,8 @@ VIEW_MANAGED_KEYS = (
     'cancel_page', 'permission_message', 'search', 'filters', 'details',
     'card', 'charts', 'sections', 'tabs', 'row_actions', 'row_links',
     'hidden', 'context', 'context_values', 'options', 'fields', 'columns',
-    'widgets', 'widget',
+    'widgets', 'widget', 'parameters', 'export_key', 'exports',
+    'default_export_format', 'cache_ttl', 'cache', 'subtitle',
 )
 QUERY_KEYS = (
     'permission', 'model', 'service', 'service_name', 'rows', 'single',
@@ -769,14 +772,14 @@ QUERY_KEYS = (
     'relation_aggregates', 'computed', 'chips', 'dynamic', 'row_class',
     'prepend_rows', 'extra_rows', 'post_filters', 'fallback',
     'fallback_when', 'ensure', 'group_by', 'key', 'index',
-    'dynamic_fields',
+    'dynamic_fields', 'cache', 'cache_ttl',
 )
 QUERY_MANAGED_KEYS = (
     'model', 'permission', 'service', 'service_name', 'search_param',
     'search', 'limit', 'paginate', 'rows_only', 'distinct', 'rows',
     'filters', 'order', 'single', 'summary', 'compose', 'switch', 'series',
     'union', 'board', 'expand', 'aggregate', 'context', 'constant',
-    'dynamic_fields',
+    'dynamic_fields', 'cache', 'cache_ttl',
 )
 
 COMMAND_KEYS = (
@@ -810,8 +813,25 @@ PAGE_ACTION_MANAGED_KEYS = (
     'permission', 'confirm', 'target_page', 'target_endpoint', 'params',
 )
 
-EXPORT_KEYS = ('query', 'format', 'filename', 'permission', 'title', 'columns')
+EXPORT_KEYS = ('query', 'format', 'filename', 'permission', 'all_permissions',
+               'rows_key', 'cache_ttl', 'title', 'columns', 'max_rows',
+               'subtitle', 'pdf', 'print', 'async')
 EXPORT_MANAGED_KEYS = EXPORT_KEYS
+REPORT_SECTION_KEYS = (
+    'key', 'type', 'title', 'query', 'params', 'permission', 'all_permissions',
+    'metrics', 'columns', 'group_by', 'totals', 'limit', 'data_key',
+    'label_key', 'value_key', 'x', 'y', 'chart_type', 'color', 'text',
+    'cache_ttl', 'cache', 'empty',
+)
+REPORT_FILTER_KEYS = (
+    'label', 'param', 'type', 'col', 'default', 'required', 'options',
+    'options_query', 'options_value', 'options_label', 'include_all',
+    'all_label', 'all_value', 'placeholder', 'help',
+)
+REPORT_COLUMN_KEYS = (
+    'key', 'label', 'format', 'total', 'drilldown', 'permission',
+    'align', 'width', 'hidden', 'suffix', 'money',
+)
 FIELD_KEYS = (
     'key', 'label', 'type', 'required', 'col', 'section', 'icon', 'help',
     'value', 'placeholder', 'rows', 'options', 'options_query',
@@ -825,6 +845,7 @@ FIELD_KEYS = (
     'default', 'filter', 'empty', 'banner', 'expandable', 'group_unit',
     'metrics', 'back_page', 'action_url', 'item_label', 'item_page',
     'item_param', 'summary_layout', 'chart', 'table', 'row_endpoint',
+    'total', 'drilldown', 'suffix', 'money',
 )
 
 
@@ -842,7 +863,8 @@ FIELD_MANAGED_KEYS = (
     'permission', 'edit_permission', 'required_permission',
     'fixed_by_permission', 'readonly_by_permission', 'required_by_permission',
     'options_by_permission', 'options_permission', 'access', 'field_rules',
-    'default', 'filter', 'empty', 'use', 'with',
+    'default', 'filter', 'empty', 'use', 'with', 'total', 'drilldown',
+    'suffix', 'money',
 )
 
 
@@ -1052,8 +1074,9 @@ def delete_view(slug: str, filename: str, key: str) -> dict:
 def save_view_field(slug: str, filename: str, view_key: str, field: dict,
                     index: int | None = None,
                     list_key: str = 'fields') -> dict:
-    if not isinstance(field, dict) or not (field.get('key') or field.get('use')):
-        raise QFBuilderError('field needs a key or a reusable definition')
+    if not isinstance(field, dict) or not (
+            field.get('key') or field.get('use') or field.get('param')):
+        raise QFBuilderError('field needs a key, param or reusable definition')
     data = _page_doc(slug, filename)
     view = (data.get('views') or {}).get(view_key)
     if view is None:
@@ -1410,6 +1433,9 @@ def language_manifest() -> dict:
         'action_keys': list(ACTION_KEYS),
         'export_keys': list(EXPORT_KEYS),
         'field_keys': list(FIELD_KEYS),
+        'report_section_keys': list(REPORT_SECTION_KEYS),
+        'report_filter_keys': list(REPORT_FILTER_KEYS),
+        'report_column_keys': list(REPORT_COLUMN_KEYS),
         'column_keys': sorted(COLUMN_KEYS),
         'parity_errors': parity,
         'coverage': [
@@ -1422,6 +1448,7 @@ def language_manifest() -> dict:
             {'language': 'Queries (all 14 modes)', 'builder': 'Pages → Queries'},
             {'language': 'Commands (all 7 operations)', 'builder': 'Pages → Commands'},
             {'language': 'Exports', 'builder': 'Pages → Exports'},
+            {'language': 'Report views (sections, KPIs, charts, totals, drill-down, filters)', 'builder': 'Pages → Views → Report builder'},
             {'language': 'Reusable field sets', 'builder': 'Pages → Field sets'},
             {'language': 'Page widgets', 'builder': 'Page Studio → Widgets'},
             {'language': 'Services (qf or connector)', 'builder': 'Services'},
@@ -1537,14 +1564,21 @@ def build_services(slug: str) -> dict:
     errors = []
     for name, entry in services.items():
         errors.extend(validate_definition(name, entry))
-    # Every page service reference must have a project definition.
+    # Every page service reference must have a project definition (or be a
+    # built-in engine domain connector registered on domain.clinical/finance/system).
+    import hms.services.reporting  # noqa: F401 - register reporting domain connectors
+    from hms.services.qf_domain import domain_for
     for item in list_pages(slug):
         data = item.get('data') or {}
         for section in ('queries', 'commands'):
+            kind = 'query' if section == 'queries' else 'command'
             for name, spec in (data.get(section) or {}).items():
                 if not isinstance(spec, dict) or not spec.get('service_name'):
                     continue
                 if spec['service_name'] not in services:
+                    service = spec.get('service')
+                    if service and domain_for(kind, spec['service_name']) == service:
+                        continue
                     errors.append(
                         f"{item['filename']}:{name}: service "
                         f"{spec['service_name']!r} has no project definition")

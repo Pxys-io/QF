@@ -127,6 +127,13 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Report view model | Delivered | `type: report` sections (`kpi`/`metrics`/`summary`, `table`, `chart`, `note`), query-backed or main-data sections, per-section/KPI/column permissions, grouping, totals, formatting, `filters`/`parameters` defaults, and `drilldown` links preserving filters/context; builder + runtime validation |
+| Report platform exports/jobs | Delivered | `exports:` formats `csv`/`xlsx`/`pdf`/`print`/`json` with columns/title/subtitle/PDF/print options/max_rows/cache_ttl; async `background_jobs` job platform with progress/status/download/expiry/audit; `reports.exports` QF page for jobs/schedules/runs/deliveries |
+| Scheduled report digests + notifications | Delivered | `report_schedules`/`report_runs`/`notification_deliveries`; cron evaluation, digest rendering, `test`/`smtp` adapters, run/delivery history, `manage.py scheduler-tick`/`jobs-worker` |
+| Scoped report cache + query hints | Delivered | `cache: {ttl, name}` / `cache_ttl` on queries/exports/views; actor/role/tenant-scoped `report_cache`, atomic upsert, expiry cleanup, transactional invalidation on QF writes, `report.cache.invalidate` command |
+| Report expression/format helpers | Delivered | `count_where(rows, field, value)`, `sum_values(rows, field)`; formats `integer`, `percent`, `currency`, `upper`, `lower`, `bool`, `badge` in reports/exports/builder |
+| Report builder | Delivered | Page Studio Report builder panel: query picker, export/cache settings, structured sections (KPI/table/chart/note, chart config, columns/totals/grouping/permissions), parameter/filter editor, column format/total/drill-down editor, preview endpoint, raw-YAML parity and unknown-key preservation |
+
 
 ## 6. Primitive requests
 
@@ -192,6 +199,7 @@ If a migration needs a new QF primitive:
 | 2026-12-01 | lead | Native role permission matrix and table/module permission options | (this batch) | tests/post_flows_extended.py, tests/qf_language.py |
 | 2026-12-01 | lead | Dynamic MetaTable queries (`core.records`, `core.record`, `core.list_columns`, `core.form_fields`) | (this batch) | tests/qf_language.py, tests/post_flows.py, tests/post_flows_extended.py |
 | 2026-12-02 | qf-q1 | QF service bridge (query + command), `PYTHON_QUERIES`/`PYTHON_COMMANDS` snapshots, connector-aware purity report | 6d193c9 | tests/qf_language.py, tests/qf_global_queries.py, scripts/qf_purity_report.py |
+| 2026-12-27 | reporting | Report view model, report builder, cache hints, report expression/format primitives, jobs/notifications platform primitives | (this batch) | tests/qf_language.py, tests/reporting_platform.py, tests/reporting_builder.py, tests/qf_builder_parity.py |
 | 2026-12-02 | qf-q1 | 46 global query specs: 14 declarative, 32 service-wrapped; `clinical.lab_types`, `clinical.medications`, `financial.services`, `financial.patient_bills`, `financial.bill_context`, `rcm.claim_context`, `core.relationships`, `patient.medications_summary`, `system.quick_actions_api`, `system.tables_api`, `workflow.definitions/instances/start_fields/widget_form` | (this batch) | tests/qf_global_queries.py, tests/qf_language.py, tests/permission_coverage.py |
 
 ## 8. Agent start log
