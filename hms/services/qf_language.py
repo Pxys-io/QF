@@ -813,6 +813,50 @@ def expression_scope(row: dict | None = None, data: dict | None = None,
 
 
 # ---------------------------------------------------------------------------
+# i18n expression helpers
+# ---------------------------------------------------------------------------
+
+def _i18n_t(key, *args, **kwargs):
+    from hms.services.qf_i18n import translate
+    return translate(key, *args, **kwargs)
+
+
+def _i18n_translate(key, *args, **kwargs):
+    from hms.services.qf_i18n import translate
+    return translate(key, *args, **kwargs)
+
+
+def _i18n_is_rtl(locale=None):
+    from hms.services.qf_i18n import is_rtl
+    return is_rtl(locale)
+
+
+def _i18n_format_date(value, locale=None, fmt=None):
+    from hms.services.qf_i18n import format_date
+    return format_date(value, locale=locale, fmt=fmt)
+
+
+def _i18n_format_number(value, locale=None):
+    from hms.services.qf_i18n import format_number
+    return format_number(value, locale=locale)
+
+
+def _i18n_format_money(value, locale=None, currency=None):
+    from hms.services.qf_i18n import format_money
+    return format_money(value, locale=locale, currency=currency)
+
+
+EXPRESSION_FUNCTIONS.update({
+    't': _i18n_t,
+    'translate': _i18n_translate,
+    'is_rtl': _i18n_is_rtl,
+    'format_date': _i18n_format_date,
+    'format_number': _i18n_format_number,
+    'format_money': _i18n_format_money,
+})
+
+
+# ---------------------------------------------------------------------------
 # Declarative row details
 # ---------------------------------------------------------------------------
 

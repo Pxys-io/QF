@@ -50,6 +50,53 @@ def create_app(config_name=None, auto_migrate=True):
     _register_blueprints(app)
     _register_system_routes(app)
 
+    # i18n / localization context
+    @app.before_request
+    def _qf_set_locale():
+        try:
+            from hms.services.qf_i18n import current_locale, set_locale
+            set_locale(current_locale(), session_store=False)
+        except Exception:
+            pass
+
+    @app.context_processor
+    def inject_locale():
+        try:
+            from hms.services.qf_i18n import (current_locale, is_rtl, translate,
+                                             format_date, format_number,
+                                             format_money)
+            loc = current_locale()
+        except Exception:
+            loc = 'en'
+        rtl = False
+        try:
+            rtl = bool(is_rtl(loc))
+        except Exception:
+            rtl = str(loc).split('-')[0].lower() in ('ar', 'he', 'fa', 'ur')
+        return {
+            'locale': loc,
+            'lang': str(loc).split('-')[0],
+            'dir': 'rtl' if rtl else 'ltr',
+            'is_rtl': rtl,
+            'rtl': rtl,
+            't': translate,
+            'translate': translate,
+            '_': translate,
+            'format_date': format_date,
+            'format_number': format_number,
+            'format_money': format_money,
+        }
+
+    try:
+        from hms.services.qf_i18n import translate, format_date, format_number, format_money
+        app.jinja_env.filters.setdefault('t', translate)
+        app.jinja_env.filters.setdefault('translate', translate)
+        app.jinja_env.filters.setdefault('format_date', format_date)
+        app.jinja_env.filters.setdefault('format_number', format_number)
+        app.jinja_env.filters.setdefault('format_money', format_money)
+    except Exception:
+        pass
+
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs
     from hms.services.pages import register_page_runtime
