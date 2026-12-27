@@ -125,6 +125,10 @@
       </tr></template>
       <button type="button" class="btn btn-sm btn-outline-primary" id="add-filter"><i class="fas fa-plus me-1"></i>Filter</button>
 
+      <h6 class="mt-4">Facets</h6>
+      <div class="form-text mb-1">YAML list/map of facet controls: <code>- {param: status, field: status, label: Status, catalog: appointment_statuses, use_code: true}</code>.</div>
+      <textarea class="form-control font-monospace" name="facets_yaml" rows="3">{{ c.get('facets')|tojson(indent=2) if c.get('facets') else '' }}</textarea>
+
       <h6 class="mt-4">Order</h6>
       <div class="table-responsive"><table class="table table-sm align-middle" id="order-table">
         <thead><tr><th>Field</th><th>Direction</th><th></th></tr></thead>
@@ -141,7 +145,7 @@
       <div class="mt-4">
         <label class="form-label">Mode block YAML <span class="text-muted small">({{ mode }})</span></label>
         <textarea class="form-control font-monospace" name="mode_yaml" rows="8" placeholder="summary:&#10;  total: {model: Items}">{{ c.get(mode)|tojson(indent=2) if c.get(mode) is not none and mode != 'rows' and mode != 'service' else '' }}</textarea>
-        <div class="form-text">For <code>summary</code>, <code>series</code>, <code>board</code>, <code>aggregate</code>, <code>union</code>, <code>expand</code>, <code>context</code>, <code>constant</code>, <code>compose</code>, <code>switch</code> and <code>single</code>. The YAML is the value of that mode key.</div>
+        <div class="form-text">For <code>summary</code>, <code>series</code>, <code>board</code>, <code>aggregate</code>, <code>union</code>, <code>expand</code>, <code>context</code>, <code>constant</code>, <code>compose</code>, <code>switch</code>, <code>single</code> and <code>search_index</code>. The YAML is the value of that mode key.</div>
       </div>
       {{ ui.yaml_mode(current_yaml, 18) }}
       {{ ui.extra_yaml('Additional query keys (lookups, counts, relations, computed, chips ...)') }}

@@ -1,0 +1,13 @@
+# Metadata-driven global/full-text search queries.
+# Search entities are declared by top-level ``search:`` metadata on page files
+# and indexed by the generic QF search runtime (hms/services/qf_search.py).
+version: 1
+description: Global search primitives shared by every page/widget.
+
+queries:
+  qf.search:
+    permission: view_dashboard
+    search_index: {}
+  qf.search.suggest:
+    permission: view_dashboard
+    search_index: {mode: suggest}

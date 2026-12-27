@@ -674,7 +674,7 @@ VIEW_TYPES = (
     'dashboard', 'list', 'detail', 'timeline', 'board', 'report', 'custom',
     'workflow', 'form', 'related', 'print', 'widget', 'chart', 'thread',
     'patient_chart', 'grouped',
-    'page_index',
+    'page_index', 'search',
 )
 FIELD_TYPES = (
     'text', 'textarea', 'number', 'email', 'tel', 'url', 'password',
@@ -685,7 +685,7 @@ FIELD_TYPES = (
 QUERY_MODES = (
     'rows', 'single', 'summary', 'compose', 'switch', 'series', 'union',
     'board', 'expand', 'aggregate', 'context', 'constant', 'service',
-    'dynamic_fields',
+    'dynamic_fields', 'search_index',
 )
 FILTER_OPS = (
     'eq', 'ne', 'like', 'in', 'gte', 'lte', 'gt', 'lt', 'period',
@@ -699,7 +699,7 @@ PAGE_STATUSES = ('draft', 'published', 'archived')
 ACTION_TYPES = ('command', 'link', 'route', 'endpoint', 'menu', 'modal')
 
 _LOCAL_WIDGET_TYPES = (
-    'metric', 'list', 'chart', 'detail', 'quick_actions', 'custom',
+    'metric', 'list', 'chart', 'detail', 'quick_actions', 'custom', 'search',
 )
 try:  # Runtime is the source of truth once the widget runtime lands.
     from hms.services.qf_language import WIDGET_TYPES as _runtime_widget_types
@@ -719,6 +719,8 @@ WIDGET_TYPE_KEYS = {
     'detail': ('query', 'fields', 'empty'),
     'quick_actions': ('actions',),
     'custom': ('key', 'query'),
+    'search': ('page', 'param', 'label', 'placeholder', 'suggest_query',
+               'url'),
 }
 # Every documented display-widget key (common keys plus every type-specific key).
 WIDGET_KEYS = tuple(dict.fromkeys(
@@ -728,7 +730,7 @@ WIDGET_KEYS = tuple(dict.fromkeys(
 WIDGET_MANAGED_KEYS = (
     'type', 'title', 'subtitle', 'description', 'icon', 'col', 'permission',
     'query', 'value', 'expr', 'format', 'variant', 'empty', 'link', 'url',
-    'key',
+    'key', 'page', 'param', 'label', 'placeholder', 'suggest_query',
 )
 TABLE_COLUMN_TYPES = (
     'integer', 'bigint', 'string', 'string(40)', 'string(80)', 'string(120)',
@@ -747,7 +749,7 @@ VIEW_KEYS = (
     'series', 'lanes', 'sections', 'tabs', 'permission_message',
     'actions', 'options', 'banner', 'description', 'expandable',
     'metrics', 'back_page', 'action_url', 'item_label', 'item_page',
-    'item_param', 'summary', 'chart', 'table', 'widgets', 'widget',
+    'item_param', 'summary', 'chart', 'table', 'widgets', 'widget', 'facets',
 )
 
 # Keys the structured view form manages. Unknown keys are preserved on edit.
@@ -758,7 +760,7 @@ VIEW_MANAGED_KEYS = (
     'cancel_page', 'permission_message', 'search', 'filters', 'details',
     'card', 'charts', 'sections', 'tabs', 'row_actions', 'row_links',
     'hidden', 'context', 'context_values', 'options', 'fields', 'columns',
-    'widgets', 'widget',
+    'widgets', 'widget', 'facets',
 )
 QUERY_KEYS = (
     'permission', 'model', 'service', 'service_name', 'rows', 'single',
@@ -769,14 +771,14 @@ QUERY_KEYS = (
     'relation_aggregates', 'computed', 'chips', 'dynamic', 'row_class',
     'prepend_rows', 'extra_rows', 'post_filters', 'fallback',
     'fallback_when', 'ensure', 'group_by', 'key', 'index',
-    'dynamic_fields',
+    'dynamic_fields', 'facets', 'search_index',
 )
 QUERY_MANAGED_KEYS = (
     'model', 'permission', 'service', 'service_name', 'search_param',
     'search', 'limit', 'paginate', 'rows_only', 'distinct', 'rows',
     'filters', 'order', 'single', 'summary', 'compose', 'switch', 'series',
     'union', 'board', 'expand', 'aggregate', 'context', 'constant',
-    'dynamic_fields',
+    'dynamic_fields', 'facets', 'search_index',
 )
 
 COMMAND_KEYS = (
@@ -1419,7 +1421,8 @@ def language_manifest() -> dict:
             {'language': 'View types and keys (15)', 'builder': 'Pages → Views'},
             {'language': 'Form/list/detail fields', 'builder': 'Pages → Views → Fields'},
             {'language': 'Actions (command specs, links)', 'builder': 'Pages → Actions'},
-            {'language': 'Queries (all 14 modes)', 'builder': 'Pages → Queries'},
+            {'language': 'Queries (all 15 modes, facets, global search)', 'builder': 'Pages → Queries'},
+            {'language': 'Search metadata (search:, search widget)', 'builder': 'Pages → Views / Widgets'},
             {'language': 'Commands (all 7 operations)', 'builder': 'Pages → Commands'},
             {'language': 'Exports', 'builder': 'Pages → Exports'},
             {'language': 'Reusable field sets', 'builder': 'Pages → Field sets'},

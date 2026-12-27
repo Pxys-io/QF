@@ -897,4 +897,47 @@ with app.app_context():
             raise AssertionError('a QF service command must enforce permission')
 print('OK QF service bridge enforces its own contract before the connector')
 
+# --- Metadata-driven search, facets and widgets -----------------------------
+from hms.services.qf_language import WIDGET_TYPES, validate_facets
+from hms.services.qf_search import validate_search_document
+
+assert 'search' in WIDGET_TYPES
+assert validate_facets([
+    {'param': 'gender', 'field': 'gender', 'label': 'Gender',
+     'catalog': 'genders', 'use_code': True},
+]) == []
+assert validate_facets([{'label': 'Missing field'}])
+assert validate_facets({'gender': {'field': 'gender', 'options': 'bad'}})
+search_doc = {
+    'key': 'qf.search.test', 'version': 1, 'name': 'Search', 'page': {},
+    'views': {},
+    'search': {'model': 'Patient', 'fields': ['first_name', 'last_name'],
+               'page': 'patient.list', 'permission': 'view_patients'},
+}
+assert validate_search_document(search_doc, 'qf.search.test') == []
+missing_perm = dict(search_doc)
+missing_perm['search'] = {'model': 'Patient', 'fields': ['first_name'],
+                          'page': 'patient.list'}
+assert validate_search_document(missing_perm, 'qf.search.test')
+bad_scope = dict(search_doc)
+bad_scope['search'] = {'model': 'Patient', 'fields': ['first_name'],
+                       'page': 'patient.list',
+                       'permission': 'view_patients',
+                       'tenant_scope': 'facility_id'}
+assert validate_search_document(bad_scope, 'qf.search.test')
+with app.app_context():
+    actor = User.query.filter_by(username='admin').first() or User.query.first()
+    facet_result = run_query_spec({
+        'permission': 'view_patients', 'model': 'Patient',
+        'rows': {'id': 'id'},
+        'facets': [{'param': 'gender', 'field': 'gender', 'label': 'Gender',
+                    'catalog': 'genders', 'use_code': True}],
+        'paginate': False,
+    }, {'actor': actor, 'session': {}}, {})
+    assert isinstance(facet_result, dict) and 'facets' in facet_result
+    shape = run_query_spec({'search_index': {}},
+                           {'actor': actor, 'session': {}}, {'q': ''})
+    assert shape['total'] == 0 and shape['results'] == []
+print('OK search metadata, facets and search widget are QF language primitives')
+
 print('QF LANGUAGE TESTS PASSED')

@@ -31,7 +31,8 @@ class QFLanguageError(WorkflowError):
 
 
 # Declarative page-widget types supported by the language/runtime.
-WIDGET_TYPES = ('metric', 'list', 'chart', 'detail', 'quick_actions', 'custom')
+WIDGET_TYPES = ('metric', 'list', 'chart', 'detail', 'quick_actions', 'custom',
+                'search')
 
 
 class LibraryDefinitions(dict):
@@ -1561,6 +1562,273 @@ def _query_filter(query, item: dict, model, context: dict, params: dict):
     return query.filter(clause) if clause is not None else query
 
 
+def normalize_facets(raw):
+    """Normalize declarative ``facets:`` metadata into facet definitions."""
+    if raw in (None, '', [], {}):
+        return []
+    if isinstance(raw, dict):
+        entries = []
+        for name, item in raw.items():
+            if isinstance(item, str):
+                item = {'field': item}
+            if not isinstance(item, dict):
+                raise QFLanguageError(f'Facet {name!r} must be a mapping.')
+            entry = dict(item)
+            entry.setdefault('field', name)
+            entry.setdefault('param', name)
+            entries.append(entry)
+    elif isinstance(raw, list):
+        entries = []
+        for item in raw:
+            if isinstance(item, str):
+                item = {'field': item}
+            if not isinstance(item, dict):
+                raise QFLanguageError('Facet definitions must be mappings.')
+            entries.append(dict(item))
+    else:
+        raise QFLanguageError('Facets metadata must be a list or mapping.')
+    normalized = []
+    for item in entries:
+        field = item.get('field') or item.get('key')
+        if not isinstance(field, str) or not field.strip():
+            raise QFLanguageError('Facet definition needs a field.')
+        field = field.strip()
+        param = str(item.get('param') or field)
+        if not param:
+            raise QFLanguageError('Facet definition needs a param.')
+        options = item.get('options')
+        if options is not None and not isinstance(options, (list, dict)):
+            raise QFLanguageError(f'Facet {param!r} options must be a list or map.')
+        catalog = item.get('catalog')
+        if catalog is not None and not isinstance(catalog, str):
+            raise QFLanguageError(f'Facet {param!r} catalog must be a string.')
+        query_name = item.get('options_query')
+        if query_name is not None and not isinstance(query_name, str):
+            raise QFLanguageError(f'Facet {param!r} options_query must be a string.')
+        norm = dict(item)
+        norm.update({
+            'field': field,
+            'param': param,
+            'label': str(item.get('label') or item.get('title')
+                         or _title(field)),
+        })
+        norm.setdefault('counts', True)
+        normalized.append(norm)
+    return normalized
+
+
+def validate_facets(raw):
+    """Return validation errors for facet metadata."""
+    try:
+        normalize_facets(raw)
+    except QFLanguageError as exc:
+        return [str(exc)]
+    return []
+
+
+def _filter_param_names(spec: dict):
+    names = set()
+    for item in list(spec.get('filters') or []) + list(spec.get('post_filters') or []):
+        if not isinstance(item, dict):
+            continue
+        if item.get('param'):
+            names.add(str(item['param']))
+        for sub in item.get('any') or []:
+            if isinstance(sub, dict) and sub.get('param'):
+                names.add(str(sub['param']))
+    return names
+
+
+def _facet_active_values(raw):
+    if raw in (None, ''):
+        return []
+    if isinstance(raw, (list, tuple)):
+        values = list(raw)
+    elif isinstance(raw, str):
+        values = [part.strip() for part in raw.split(',')]
+    else:
+        values = [raw]
+    return [value for value in values
+            if value not in (None, '') and str(value).lower() != 'all']
+
+
+def _facet_allowed(facet: dict, context: dict) -> bool:
+    permission = facet.get('permission') or facet.get('permissions')
+    if not permission:
+        return True
+    from hms.services.qf_permissions import permitted
+    return permitted(context.get('actor'), permission)
+
+
+def _apply_facet_filters(query, facet_specs, model, context, params, existing):
+    for facet in facet_specs:
+        if not _facet_allowed(facet, context):
+            continue
+        param = facet['param']
+        if param in existing:
+            continue
+        values = _facet_active_values(params.get(param))
+        if not values:
+            continue
+        choices = _facet_choices(facet, context, params)
+        if choices is not None:
+            by_key = {_facet_key(choice_value): choice_value
+                      for choice_value, _label in choices}
+            values = [by_key.get(_facet_key(value), value) for value in values]
+        op = 'in' if len(values) > 1 else 'eq'
+        value = values if len(values) > 1 else values[0]
+        clause = _filter_clause(
+            {'field': facet['field'], 'op': op, 'value': value},
+            model, context, params)
+        if clause is not None:
+            query = query.filter(clause)
+    return query
+
+
+def _facet_key(value):
+    if value is None:
+        return ''
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def _facet_choices(facet: dict, context: dict, params: dict):
+    raw = facet.get('options')
+    if raw is not None:
+        if isinstance(raw, dict):
+            if raw.get('catalog'):
+                raw = catalog_choices(raw)
+            else:
+                raw = [{'value': key, 'label': value}
+                       for key, value in raw.items()]
+    elif facet.get('catalog'):
+        spec = {'catalog': facet['catalog']}
+        for key in ('use_code', 'all_label', 'include_all', 'all_value'):
+            if key in facet:
+                spec[key] = facet[key]
+        raw = catalog_choices(spec)
+        if facet.get('skip_all', True):
+            raw = [item for item in raw
+                   if str(item.get('value')) not in ('all', '')]
+    elif facet.get('options_query'):
+        query_name = facet['options_query']
+        option_params = dict(params)
+        for key, value in (facet.get('options_params') or {}).items():
+            option_params[key] = value
+        try:
+            rows = run_query(query_name, context, option_params)
+        except Exception:
+            rows = []
+        if isinstance(rows, dict):
+            rows = rows.get('rows') or []
+        value_key = facet.get('options_value', 'value')
+        label_key = facet.get('options_label', 'label')
+        raw = []
+        for row in rows if isinstance(rows, list) else []:
+            if isinstance(row, dict):
+                value = row.get(value_key, row.get('id', ''))
+                label = row.get(label_key, row.get('name', value))
+                raw.append({'value': value, 'label': label})
+            else:
+                raw.append({'value': row, 'label': row})
+    else:
+        return None
+    if not isinstance(raw, list):
+        return []
+    choices = []
+    for entry in raw:
+        if isinstance(entry, dict):
+            if 'value' not in entry and 'label' not in entry:
+                continue
+            value = entry.get('value', entry.get('label'))
+            label = entry.get('label', value)
+        else:
+            value = entry
+            label = entry
+        choices.append((value, str(label)))
+    return choices
+
+
+def compute_facets(facet_specs, pairs, context: dict, params: dict):
+    """Compute facet option counts over the final filtered record pairs.
+
+    ``pairs`` is a list of ``(record, rendered_row)`` for every matching row
+    after search, filters, distinct, post_filters and context scoping. Counts
+    therefore always agree with the visible result set.
+    """
+    facets = []
+    for facet in facet_specs:
+        if not _facet_allowed(facet, context):
+            continue
+        choices = _facet_choices(facet, context, params)
+        counts = {}
+        for record, row in pairs:
+            value = None
+            if record is not None:
+                value = _path(record, facet['field'])
+            if value is None and isinstance(row, dict):
+                value = (row.get(facet['field'])
+                         if '.' not in facet['field']
+                         else _lookup(row, facet['field']))
+            key = _facet_key(value)
+            counts[key] = counts.get(key, 0) + 1
+        active_values = _facet_active_values(params.get(facet['param']))
+        active_keys = {_facet_key(value) for value in active_values}
+        options = []
+        seen = set()
+        if choices is not None:
+            for value, label in choices:
+                key = _facet_key(value)
+                seen.add(key)
+                options.append({
+                    'value': (('true' if value else 'false')
+                              if isinstance(value, bool) else value),
+                    'label': label,
+                    'count': counts.get(key, 0),
+                    'active': key in active_keys,
+                })
+            if not facet.get('only_options', False):
+                extra = sorted((key for key in counts if key not in seen),
+                               key=lambda key: (-counts[key], key))
+                for key in extra:
+                    if key == '' and not facet.get('include_empty'):
+                        continue
+                    options.append({
+                        'value': key,
+                        'label': (facet.get('empty_label', 'Not set')
+                                  if key == '' else (_title(key) or key)),
+                        'count': counts[key],
+                        'active': key in active_keys,
+                    })
+        else:
+            keys = [key for key in counts
+                    if key != '' or facet.get('include_empty')]
+            keys.sort(key=lambda key: (-counts[key], key))
+            for key in keys:
+                options.append({
+                    'value': key,
+                    'label': (facet.get('empty_label', 'Not set')
+                              if key == '' else (_title(key) or key)),
+                    'count': counts[key],
+                    'active': key in active_keys,
+                })
+        if not facet.get('counts', True):
+            for option in options:
+                option.pop('count', None)
+        facets.append({
+            'param': facet['param'],
+            'field': facet['field'],
+            'label': facet['label'],
+            'options': options,
+            'active': sorted(active_keys),
+            'total': len(pairs),
+        })
+    return facets
+
+
 def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                    _skip_service: bool = False):
     """Execute a generic ORM-backed Qrokflow query specification."""
@@ -1590,6 +1858,15 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         if func is None:
             raise QFLanguageError(f'Unknown QF query service {service!r}.')
         return func(context, params)
+    if spec.get('search_index') is not None:
+        from hms.services.qf_search import search as run_search
+        from hms.services.qf_search import suggest as run_suggest
+        config = spec.get('search_index')
+        mode = (config.get('mode') if isinstance(config, dict)
+                else spec.get('mode'))
+        if mode == 'suggest' or params.get('mode') == 'suggest':
+            return run_suggest(params, context)
+        return run_search(params, context)
     seeder = spec.get('ensure')
     if seeder == 'catalogs':
         from hms.services.qf_catalogs import ensure_catalogs
@@ -1756,9 +2033,14 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('board'):
         board = spec['board']
         model = _model(board['model'])
+        board_facets = normalize_facets(board.get('facets') or spec.get('facets'))
         query = db.session.query(model)
         for item in board.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
+        if board_facets:
+            query = _apply_facet_filters(
+                query, board_facets, model, context, params,
+                _filter_param_names(board))
         group_by = board.get('group_by', 'zone')
         lanes = []
         lane_index = {}
@@ -1769,6 +2051,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                      'empty': lane.get('empty', 'Empty'), 'items': []}
             lanes.append(entry)
             lane_index[entry['key']] = entry
+        pairs = []
         for record in query.all():
             key = str(_path(record, group_by) or '')
             lane = lane_index.get(key)
@@ -1795,6 +2078,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                 else:
                     item[out_key] = source
             lane['items'].append(item)
+            pairs.append((record, item))
         stats = {}
         for name, section in (board.get('stats') or {}).items():
             if (isinstance(section, dict) and section.get('model')
@@ -1808,7 +2092,11 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                 stats[name] = stat_query.count()
             else:
                 stats[name] = run_query_spec(section, context, params)
-        return {'lanes': lanes, 'stats': stats}
+        result = {'lanes': lanes, 'stats': stats}
+        if board_facets:
+            result['facets'] = compute_facets(board_facets, pairs, context,
+                                              params)
+        return result
 
     if spec.get('expand'):
         expand = spec['expand']
@@ -2076,6 +2364,10 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                 clauses.append(clause)
         if clauses:
             query = query.filter(or_(*clauses))
+    facet_specs = normalize_facets(spec.get('facets'))
+    if facet_specs:
+        query = _apply_facet_filters(query, facet_specs, model, context,
+                                     params, _filter_param_names(spec))
     total = query.count()
     for order in spec.get('order') or []:
         column = _path(model, order.get('field')) if isinstance(order, dict) else None
@@ -2116,22 +2408,38 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
 
     paginate_spec = spec.get('paginate')
     paginate = paginate_spec if isinstance(paginate_spec, dict) else {}
-    page = max(int(params.get(paginate.get('page_param', 'page')) or 1), 1)
-    size = int(paginate.get('size') or 20)
+    try:
+        page = max(int(params.get(paginate.get('page_param', 'page')) or 1), 1)
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        size = int(paginate.get('size') or 20)
+    except (TypeError, ValueError):
+        size = 20
     if spec.get('distinct'):
-        records = _dedupe_records(query.all(), spec['distinct'])
-        total = len(records)
-        if paginate_spec is not False:
-            records = records[(page - 1) * size:page * size]
+        all_records = _dedupe_records(query.all(), spec['distinct'])
+        total = len(all_records)
+        if facet_specs:
+            records = all_records
+        elif paginate_spec is not False:
+            records = all_records[(page - 1) * size:page * size]
         elif spec.get('limit'):
-            records = records[:int(spec['limit'])]
+            records = all_records[:int(spec['limit'])]
+        else:
+            records = all_records
     else:
-        if paginate_spec is not False:
-            query = query.offset((page - 1) * size).limit(size)
-        elif spec.get('limit'):
-            query = query.limit(int(spec['limit']))
-        records = query.all()
+        if facet_specs:
+            records = query.all()
+            if spec.get('limit'):
+                records = records[:int(spec['limit'])]
+        else:
+            if paginate_spec is not False:
+                query = query.offset((page - 1) * size).limit(size)
+            elif spec.get('limit'):
+                query = query.limit(int(spec['limit']))
+            records = query.all()
     rows = []
+    rendered_pairs = []
     for record in records:
         rendered = {}
         mapping = spec.get('rows') or {}
@@ -2225,6 +2533,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
             if safe_eval(row_class.get('expr'), scope):
                 rendered['_row_class'] = row_class.get('value', '')
         rows.append(rendered)
+        rendered_pairs.append((record, rendered))
     for item in spec.get('prepend_rows') or []:
         if isinstance(item, dict):
             rows.insert(0, dict(item))
@@ -2232,6 +2541,50 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         if isinstance(item, dict):
             rows.append(dict(item))
     post_filters = spec.get('post_filters') or []
+    if facet_specs:
+        pairs = list(rendered_pairs)
+        for item in spec.get('prepend_rows') or []:
+            if isinstance(item, dict):
+                pairs.insert(0, (None, dict(item)))
+        for item in spec.get('extra_rows') or []:
+            if isinstance(item, dict):
+                pairs.append((None, dict(item)))
+
+        def _post_keep(row):
+            for item in post_filters:
+                value = params.get(item.get('param'), item.get('default'))
+                skip = {str(entry) for entry in (item.get('skip') or [])}
+                if str(value) in skip:
+                    continue
+                if not safe_eval(item.get('expr'), expression_scope(
+                        row, params=params, context=context)):
+                    return False
+            return True
+
+        if post_filters:
+            pairs = [(record, row) for record, row in pairs
+                     if _post_keep(row)]
+        rows = [row for _record, row in pairs]
+        total = len(rows)
+        facets = compute_facets(facet_specs, pairs, context, params)
+        if spec.get('fallback') and not rows:
+            condition = spec.get('fallback_when')
+            if not condition or safe_eval(
+                    condition.get('expr') if isinstance(condition, dict)
+                    else condition,
+                    {'params': params, 'context': context}):
+                return run_query_spec(spec['fallback'], context, params)
+        if spec.get('rows_only'):
+            return rows
+        if paginate_spec is False:
+            paged_rows = rows
+            page = 1
+            pages = 1
+        else:
+            paged_rows = rows[(page - 1) * size:page * size]
+            pages = max((total + size - 1) // size, 1)
+        return {'rows': paged_rows, 'total': total, 'page': page,
+                'pages': pages, 'facets': facets}
     if post_filters:
         kept = []
         for row in rows:

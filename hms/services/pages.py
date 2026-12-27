@@ -47,7 +47,7 @@ def _merged_library() -> LibraryDefinitions:
 VIEW_TYPES = {
     'dashboard', 'list', 'detail', 'timeline', 'board', 'report', 'custom',
     'workflow', 'form', 'related', 'print', 'board', 'widget', 'chart',
-    'thread', 'page_index', 'patient_chart', 'grouped',
+    'thread', 'page_index', 'patient_chart', 'grouped', 'search',
 }
 
 
@@ -256,6 +256,14 @@ def _validate_widget_mapping(label: str, widget, known_queries) -> None:
             raise PageError(f'{label} of type {widget_type!r} needs a key.')
         if not isinstance(key, str):
             raise PageError(f'{label} key must be a string.')
+    elif widget_type == 'search':
+        for text_key in ('page', 'param', 'placeholder', 'label',
+                         'suggest_query'):
+            if widget.get(text_key) is not None and not isinstance(
+                    widget.get(text_key), str):
+                raise PageError(f'{label} {text_key} must be a string.')
+        if widget.get('page') == '':
+            raise PageError(f'{label} search page cannot be empty.')
 
 
 def _validate_widget_ref(ref, label: str, definitions: dict,
@@ -786,6 +794,19 @@ def resolve_widgets(page_def: dict, widget_refs, actor, context: dict,
                 continue
             resolved.append(widget)
             continue
+        if widget_type == 'search':
+            param = definition.get('param') or 'q'
+            widget['page'] = definition.get('page') or 'search.global'
+            widget['param'] = param
+            widget['label'] = definition.get('label') or 'Search'
+            widget['placeholder'] = (definition.get('placeholder')
+                                     or 'Search across records…')
+            widget['suggest_query'] = (definition.get('suggest_query')
+                                       or 'qf.search.suggest')
+            widget['value'] = (widget_params.get(param)
+                               or params.get(param) or '')
+            resolved.append(widget)
+            continue
 
         query_name = definition.get('query')
         try:
@@ -903,6 +924,23 @@ def validate_page(data: dict, extra_queries=None,
         else:
             _validate_widget_ref(header_refs, 'Page header widget',
                                  widgets, known_queries)
+    from hms.services.qf_search import validate_search_document
+    search_errors = validate_search_document(data, data.get('key'))
+    if search_errors:
+        raise PageError('Search metadata: ' + '; '.join(search_errors))
+    from hms.services.qf_language import validate_facets
+    for query_key, query_spec in (data.get('queries') or {}).items():
+        if isinstance(query_spec, dict) and query_spec.get('facets') is not None:
+            errors = validate_facets(query_spec.get('facets'))
+            if errors:
+                raise PageError(
+                    f"Query {query_key!r} facets: " + '; '.join(errors))
+    for view_key, view_spec in views.items():
+        if isinstance(view_spec, dict) and view_spec.get('facets') is not None:
+            errors = validate_facets(view_spec.get('facets'))
+            if errors:
+                raise PageError(
+                    f"View {view_key!r} facets: " + '; '.join(errors))
 
 
 def sync_pages(actor_id: int | None = None):
@@ -1178,10 +1216,22 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                 })
         view_data = {'rows': rows, 'total': len(rows)}
     elif view.get('query'):
-        try:
-            view_data = run_query(view['query'], {'actor': actor, 'session': session}, params)
-        except (QueryError, QFLanguageError):
-            view_data = None
+        local_queries = (page.definition or {}).get('queries') or {}
+        local_spec = local_queries.get(view['query'])
+        if (view.get('facets') and isinstance(local_spec, dict)
+                and 'facets' not in local_spec):
+            injected = dict(local_spec)
+            injected['facets'] = view['facets']
+            try:
+                view_data = run_query_spec(
+                    injected, {'actor': actor, 'session': session}, params)
+            except (QueryError, QFLanguageError):
+                view_data = None
+        else:
+            try:
+                view_data = run_query(view['query'], {'actor': actor, 'session': session}, params)
+            except (QueryError, QFLanguageError):
+                view_data = None
 
     if view.get('details') and view_data:
         rows = (view_data.get('rows') if isinstance(view_data, dict)

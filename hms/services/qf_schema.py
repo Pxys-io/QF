@@ -68,6 +68,15 @@ DEFAULT_DB_DIR = Path(os.environ.get(
 # Tables owned by machinery, not by the application schema. They are excluded
 # from ``extra_tables`` so a healthy database reports a clean diff.
 ENGINE_TABLES = frozenset({'alembic_version', 'qf_schema_migrations'})
+# Virtual/shadow tables created by the generic search adapters (FTS5).
+ENGINE_TABLE_PREFIXES = ('qf_search_fts',)
+
+
+def is_engine_table(name: str) -> bool:
+    return name in ENGINE_TABLES or any(
+        name == prefix or name.startswith(prefix + '_')
+        or name.startswith(prefix)
+        for prefix in ENGINE_TABLE_PREFIXES)
 
 TYPE_NAMES = {
     'integer', 'bigint', 'string', 'text', 'boolean', 'date', 'timestamp',
@@ -645,7 +654,8 @@ def diff_schema(engine: Engine, schema: dict[str, TableSpec] | None = None) -> d
     inspector = inspect(engine)
     live = set(inspector.get_table_names())
     missing_tables = sorted(set(schema) - live)
-    extra_tables = sorted(live - set(schema) - ENGINE_TABLES)
+    extra_tables = sorted(name for name in live - set(schema)
+                          if not is_engine_table(name))
 
     missing_columns: dict[str, list[str]] = {}
     extra_columns: dict[str, list[str]] = {}

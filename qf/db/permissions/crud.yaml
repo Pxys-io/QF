@@ -515,6 +515,20 @@ tables:
     update: [Admin]
     delete: []
 
+  qf_search_index:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   qrokflow_pages:
     read:
       - Admin

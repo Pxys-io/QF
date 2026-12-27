@@ -151,6 +151,8 @@
       {% include 'pages/views/grouped.html' %}
     {% elif view_type == 'page_index' %}
       {% include 'pages/views/page_index.html' %}
+    {% elif view_type == 'search' %}
+      {% include 'pages/views/search.html' %}
     {% else %}
       {% include 'pages/views/custom.html' %}
     {% endif %}

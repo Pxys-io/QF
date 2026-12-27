@@ -1,0 +1,86 @@
+{% set data = view_data if view_data is mapping else {} %}
+{% set query = data.get('query') or request.args.get('q', '') %}
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end" role="search">
+      <div class="col">
+        <label class="form-label small text-muted mb-1" for="qf-search-page-input">{{ view.get('title', 'Search') }}</label>
+        <input class="form-control" type="search" id="qf-search-page-input" name="q"
+               value="{{ query }}" autofocus autocomplete="off"
+               placeholder="{{ view.get('placeholder', 'Search patients, appointments and more…') }}"
+               data-qf-search-input
+               data-qf-suggest-url="{{ url_for('pages.query_api', name='qf.search.suggest') }}">
+      </div>
+      {% for key, value in request.args.items() if key not in ('q', 'page', 'entity') %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">
+      {% endfor %}
+      <div class="col-auto">
+        <button class="btn btn-primary" type="submit"><i class="fas fa-magnifying-glass me-1"></i>Search</button>
+      </div>
+      {% if request.args %}
+      <div class="col-auto">
+        <a class="btn btn-outline-secondary" href="{{ request.path }}">Clear</a>
+      </div>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+{% if data.get('facets') %}
+{% with facet_data = data.get('facets') %}
+{% include 'pages/views/_facets.html' %}
+{% endwith %}
+{% endif %}
+
+{% if not query %}
+<div class="alert alert-secondary">{{ view.get('empty', 'Enter a search term to find records.') }}</div>
+{% elif not view_data %}
+<div class="alert alert-warning"><i class="fas fa-triangle-exclamation me-1"></i>Search is temporarily unavailable. Please try again.</div>
+{% elif not data.get('results') %}
+<div class="alert alert-secondary">No results found for “{{ query }}”. Try a different name, number or keyword.</div>
+{% else %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <span class="text-muted small">{{ data.get('total', 0) }} result{{ '' if data.get('total') == 1 else 's' }} for “{{ query }}”</span>
+</div>
+{% for group in data.get('groups', []) %}
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong><i class="fas fa-layer-group me-2 text-muted"></i>{{ group.get('label', group.get('entity', 'Results')) }}</strong>
+    <span class="badge text-bg-secondary">{{ group.get('count', group.get('items', [])|length) }}</span>
+  </div>
+  <div class="list-group list-group-flush">
+    {% for item in group.get('items', []) %}
+    <div class="list-group-item">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div class="min-w-0">
+          {% if item.get('url') %}
+          <a class="fw-semibold text-decoration-none" href="{{ item.url }}">{{ item.title }}</a>
+          {% else %}
+          <span class="fw-semibold">{{ item.title }}</span>
+          {% endif %}
+          {% if item.get('subtitle') %}<div class="small text-muted">{{ item.subtitle }}</div>{% endif %}
+          {% if item.get('snippet_html') %}<div class="small mt-1">{{ item.snippet_html|safe }}</div>{% endif %}
+        </div>
+        <div class="text-end text-nowrap">
+          {% if item.get('url') %}<a class="btn btn-sm btn-outline-primary" href="{{ item.url }}">Open</a>{% endif %}
+          <div class="small text-muted">rank {{ '%.2f'|format(item.get('score', 0)) }}</div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+
+{% if data.get('pages', 1) > 1 %}
+<nav aria-label="Search result pages">
+  <ul class="pagination pagination-sm">
+    {% for number in range(1, data.get('pages', 1) + 1) %}
+    <li class="page-item {{ 'active' if number == data.get('page', 1) }}">
+      <a class="page-link" href="?page={{ number }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">{{ number }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+{% endif %}

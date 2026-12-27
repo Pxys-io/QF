@@ -136,7 +136,7 @@
           <div id="view-advanced-body" class="accordion-collapse collapse">
             <div class="accordion-body">
               <div class="row g-2">
-                {% for name, label in [('filters','Filters'),('details','Details'),('card','Card'),('charts','Charts'),('sections','Sections'),('tabs','Nested tabs'),('row_actions','Row actions'),('row_links','Row links'),('hidden','Hidden params'),('context','Context'),('context_values','Context values'),('options','Options'),('widgets','Widgets'),('widget','Single widget')] %}
+                {% for name, label in [('filters','Filters'),('facets','Facets'),('details','Details'),('card','Card'),('charts','Charts'),('sections','Sections'),('tabs','Nested tabs'),('row_actions','Row actions'),('row_links','Row links'),('hidden','Hidden params'),('context','Context'),('context_values','Context values'),('options','Options'),('widgets','Widgets'),('widget','Single widget')] %}
                 <div class="col-md-6"><label class="form-label small">{{ label }}</label><textarea class="form-control font-monospace" name="{{ name }}_yaml" rows="4">{{ v.get(name)|tojson(indent=2) if v.get(name) else '' }}</textarea></div>
                 {% endfor %}
               </div>

@@ -1,0 +1,21 @@
+key: search.global
+version: 1
+status: published
+name: Search
+description: Global metadata-driven search across registered records.
+page:
+  title: Search
+  tabs:
+    - key: results
+      label: Results
+      icon: fas fa-magnifying-glass
+      view: search.results
+      permission: view_dashboard
+      default: true
+views:
+  search.results:
+    type: search
+    query: qf.search
+    permission: view_dashboard
+    title: Global search
+    empty: Enter a search term to find patients, appointments and other records.

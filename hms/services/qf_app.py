@@ -28,6 +28,7 @@ DEFAULT_APP = {
     'theme_css': '',
     'skin': '',
     'sidebar_patient_context': True,
+    'header_search': None,
 }
 
 
@@ -93,6 +94,29 @@ def _allowed(item: dict, actor) -> bool:
                    for name in item['all_permissions'])
     permission = item.get('permission')
     return has_permission(actor, permission) if permission else True
+
+
+def header_search_for(actor) -> dict | None:
+    """Resolve the declarative header search widget for one actor."""
+    config = load_app_config().get('header_search')
+    if not isinstance(config, dict) or not config.get('enabled'):
+        return None
+    if actor is None or not getattr(actor, 'is_authenticated', False):
+        return None
+    if not getattr(actor, 'role', None):
+        return None
+    permission = config.get('permission')
+    if permission:
+        from hms.utils import has_permission
+        if not has_permission(actor, permission):
+            return None
+    return {
+        'page': config.get('page') or 'search.global',
+        'param': config.get('param') or 'q',
+        'label': config.get('label') or 'Search',
+        'placeholder': config.get('placeholder') or 'Search across records…',
+        'suggest_query': config.get('suggest_query') or 'qf.search.suggest',
+    }
 
 
 def navigation_for(actor) -> dict:

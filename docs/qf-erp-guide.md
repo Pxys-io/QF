@@ -192,6 +192,21 @@ Views may also pass per-instance overrides:
 `widgets: [{widget: recent_items, col: 8, params: {warehouse_id: '$warehouse_id'}}]`.
 A page may declare a single `widget: kpi_items` instead of a list.
 
+Widget types: `metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`
+and `search`. A `search` widget renders a GET search box with autocomplete
+suggestions that deep-link to records through the generic QF query API:
+
+```yaml
+widgets:
+  global_search:
+    type: search
+    title: Search
+    page: search.global
+    param: q
+    placeholder: Search items, orders and more…
+    suggest_query: qf.search.suggest
+```
+
 ## 4. Native queries and commands
 
 Queries are QF language specs (no Python needed for DB-backed queries):
@@ -245,6 +260,75 @@ actions:
     permission: manage_data
     redirect: {page: warehouse.items}
 ```
+
+### Global/full-text search
+
+Declare any model searchable with a top-level `search:` block in a page YAML
+(or shared runtime YAML). `permission` is mandatory and evaluated fail-closed;
+`tenant_scope` names a real model field and is matched against the acting
+user's tenant field (`department_id` on the built-in `User`, or an optional
+`tenant_scope: {field, actor_field}` mapping). Records are indexed automatically
+in the same transaction as QF commands, declarative steps, service connectors,
+seeders and direct ORM writes; deactivated/soft-deleted/deleted rows are
+removed from the index. Rows whose declaration was removed or renamed are never
+returned.
+
+```yaml
+search:
+  model: Patient
+  label: Patients
+  fields: [first_name, last_name, patient_number, phone]
+  title: {expr: "record.first_name + ' ' + record.last_name"}
+  subtitle: patient_number
+  page: patient.workspace
+  params: {patient_id: id}
+  permission: view_patients
+  # tenant_scope: department_id   # only when the model has that field
+```
+
+The generic queries `qf.search` and `qf.search.suggest` are provided by
+`_search.yaml` and served by the standard `/q/api/query/<name>` endpoint. The
+`search.global` page (`type: search`) renders grouped results with snippets,
+ranks and deep links; `qf/app.yaml` can enable a header search box
+(`header_search: {enabled: true, page: search.global, suggest_query:
+qf.search.suggest}`). Search terms are safely escaped for FTS5; page size is
+capped at 50 and the term at 200 characters.
+
+SQLite uses an FTS5 adapter over `qf_search_index`/`qf_search_fts`; other
+databases use a portable LIKE fallback and PostgreSQL can use the tsvector
+adapter. Rebuild and inspect from the CLI:
+
+```bash
+.venv/bin/python manage.py search-reindex
+.venv/bin/python manage.py search-status
+.venv/bin/python manage.py search-health
+```
+
+### Faceted search
+
+Queries and board specs accept declarative `facets:` metadata. Facet counts are
+computed over the *same* final result set as the query — after search,
+filters, auto facet filters, `distinct`, `post_filters` and context, before
+pagination — so counts always agree with the filtered result total. Each facet supports `field`,
+`param` (defaults to field), `label`, `options` list/map, `catalog`/`use_code`,
+`options_query`, `counts` and optional `permission`.
+
+```yaml
+patient.census:
+  permission: view_patients
+  model: Patient
+  # ... rows / filters / search / post_filters ...
+  facets:
+    - {param: gender, field: gender, label: Sex,
+       catalog: genders, use_code: true}
+```
+
+List, board and report views render facet controls (with counts and a working
+filter submit) from the query result's `facets` list. A view may also declare
+`facets:` metadata; when its query is a local page query without facets, the
+view facets are injected into that query so counts still follow the full query
+pipeline. Page Studio exposes facet YAML on queries/views and structured
+search-widget options.
 
 ## 5. Declarative tables, relations and permissions
 

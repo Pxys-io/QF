@@ -3,6 +3,15 @@ version: 1
 status: published
 name: Patients
 description: Qrokflow patient directory, registration and edit forms.
+search:
+  model: Patient
+  label: Patients
+  title: {expr: "record.first_name + ' ' + record.last_name"}
+  subtitle: patient_number
+  fields: [first_name, last_name, patient_number, medical_record_number, phone]
+  page: patient.workspace
+  params: {patient_id: id}
+  permission: view_patients
 page:
   title: Patients
   actions:
@@ -202,6 +211,17 @@ queries:
       - {field: is_active, op: eq, value: true}
       - {param: gender, field: gender, op: eq, default: all, skip: [all]}
     search: [first_name, last_name, patient_number, medical_record_number, phone]
+    facets:
+      - {param: gender, field: gender, label: Sex, catalog: genders, use_code: true}
+      - param: care
+        field: care_key
+        label: Care setting
+        options:
+          - {value: registered, label: Registered}
+          - {value: outpatient, label: Outpatient}
+          - {value: er, label: Emergency}
+          - {value: inpatient, label: Inpatient}
+          - {value: home_consultation, label: Home visit}
     order: [{field: last_name, dir: asc}, {field: first_name, dir: asc}]
     lookups:
       visit:

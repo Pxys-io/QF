@@ -9,6 +9,9 @@ Usage:
     python manage.py schema-sync        # apply safe QF schema changes
     python manage.py schema-migration-status   # applied/pending migration specs
     python manage.py schema-migrate     # apply pending migration specs
+    python manage.py search-reindex     # rebuild the global/full-text search index
+    python manage.py search-status      # indexed/source counts and staleness
+    python manage.py search-health      # verify search adapter and storage health
     python manage.py create-admin       # create (or reset) the admin account
     python manage.py shell              # open a Python shell with the app context
 """
@@ -347,9 +350,14 @@ def init_db(reset=False):
                     conn.exec_driver_sql('PRAGMA foreign_keys=OFF')
                 db.metadata.drop_all(bind=conn)
                 # Dynamic tables and engine bookkeeping live outside
-                # db.metadata, so remove leftovers.
+                # db.metadata, so remove leftovers. Search FTS virtual tables
+                # must be dropped as virtual tables before their shadows.
+                from hms.services.qf_search import drop_search_storage
+                drop_search_storage(conn)
                 remaining = inspect(conn).get_table_names()
                 for table_name in remaining:
+                    if str(table_name).startswith('qf_search_fts'):
+                        continue
                     conn.exec_driver_sql(f'DROP TABLE IF EXISTS "{table_name}"')
                 if db.engine.dialect.name == 'sqlite':
                     conn.exec_driver_sql('PRAGMA foreign_keys=ON')
@@ -458,11 +466,64 @@ def schema_migration_status():
         return 1
 
 
+def search_reindex():
+    """Rebuild the metadata-driven global/full-text search index."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.qf_search import reindex_all
+        report = reindex_all(db.engine)
+        print(f'  database: {db.engine.url}')
+        for entity, count in sorted(report['entities'].items()):
+            print(f'  {entity:<32} {count} row(s) indexed')
+        if report['pruned_entities']:
+            print('  pruned stale entities: '
+                  + ', '.join(report['pruned_entities']))
+        print(f"  total: {report['total']} row(s) indexed")
+        return 0
+
+
+def search_status():
+    """Print indexed/source counts and stale entities for global search."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.qf_search import status
+        report = status(db.engine)
+        print(f'  database: {db.engine.url}')
+        print(f"  adapter:  {report['adapter']}")
+        for item in report['entities']:
+            print(f"  {item['entity']:<32} indexed={item['indexed']} "
+                  f"source={item['source_rows']} model={item['model']}")
+        print(f"  indexed total: {report['total_indexed']}")
+        if report['stale_entities']:
+            print('  stale entities: ' + ', '.join(report['stale_entities']))
+        if report['missing_indexed']:
+            print('  out of sync: ' + ', '.join(
+                sorted(report['missing_indexed'])))
+            return 1
+        return 0
+
+
+def search_health():
+    """Verify search adapter, storage and definitions are healthy."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.qf_search import health
+        report = health(db.engine)
+        print(f'  database: {db.engine.url}')
+        print(f"  status:   {report['status']}")
+        print(f"  adapter:  {report['adapter']}")
+        print(f"  table:    {report['table_exists']} "
+              f"fts: {report['fts_table_exists']}")
+        print(f"  entities: {', '.join(report['entities']) or '—'}")
+        print(f"  indexed:  {report['indexed']}")
+        for issue in report['issues']:
+            print(f'  ! {issue}')
+        return 0 if report['status'] == 'ok' else 1
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
+        'search-reindex', 'search-status', 'search-health',
         'create-admin', 'shell',
     ])
     parser.add_argument('--destructive', action='store_true',
@@ -490,6 +551,12 @@ def main():
         return schema_migrate(destructive=args.destructive)
     elif args.command == 'schema-migration-status':
         return schema_migration_status()
+    elif args.command == 'search-reindex':
+        return search_reindex()
+    elif args.command == 'search-status':
+        return search_status()
+    elif args.command == 'search-health':
+        return search_health()
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
             seed_admin()

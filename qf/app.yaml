@@ -7,3 +7,11 @@ app:
   login_subtitle: Please sign in to your account
   show_patient_context: true
   show_default_credentials: true
+  header_search:
+    enabled: true
+    page: search.global
+    param: q
+    label: Global search
+    placeholder: Search patients, appointments and more…
+    permission: view_dashboard
+    suggest_query: qf.search.suggest

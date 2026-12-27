@@ -1,0 +1,30 @@
+{% set facets = facet_data if facet_data is defined else [] %}
+{% if facets %}
+<form method="get" class="qf-facets mb-3">
+  {% set facet_params = facets|map(attribute='param')|list %}
+  {% for key, value in request.args.items() if key not in facet_params and key not in ['page'] %}
+  <input type="hidden" name="{{ key }}" value="{{ value }}">
+  {% endfor %}
+  <div class="d-flex flex-wrap gap-3 align-items-end">
+    {% for facet in facets %}
+    <div>
+      <label class="form-label small text-muted mb-1" for="qf-facet-{{ facet.param }}">{{ facet.label }}</label>
+      <select class="form-select form-select-sm qf-facet-select" id="qf-facet-{{ facet.param }}" name="{{ facet.param }}" onchange="this.form.submit()">
+        <option value="">All {{ facet.label|lower }}</option>
+        {% for option in facet.get('options', []) %}
+        <option value="{{ option.value }}" {{ 'selected' if request.args.get(facet.param, '')|string == option.value|string else '' }}>
+          {{ option.label }}{% if option.count is defined and option.count is not none %} ({{ option.count }}){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endfor %}
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-primary" type="submit"><i class="fas fa-filter me-1"></i>Apply</button>
+      {% if request.args %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ request.path }}{% if request.args.get('q') %}?q={{ request.args.get('q')|urlencode }}{% endif %}">Reset facets</a>
+      {% endif %}
+    </div>
+  </div>
+</form>
+{% endif %}

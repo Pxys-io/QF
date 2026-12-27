@@ -132,6 +132,7 @@ query_modes = {
     'constant': {'mode_yaml': '{greeting: hello}'},
     'service': {'service': 'core_platform'},
     'dynamic_fields': {'mode_yaml': '{model: User, lookup: {param: id}}'},
+    'search_index': {'mode_yaml': '{mode: results}'},
 }
 for mode, extra in query_modes.items():
     data = {
@@ -229,7 +230,8 @@ print('OK actions, inline specs and YAML mode')
 # ---------------------------------------------------------------------------
 view_types = ['dashboard', 'list', 'detail', 'timeline', 'board', 'report',
               'custom', 'workflow', 'form', 'related', 'print', 'widget',
-              'chart', 'thread', 'page_index', 'patient_chart', 'grouped']
+              'chart', 'thread', 'page_index', 'patient_chart', 'grouped',
+              'search']
 for view_type in view_types:
     data = {'key': f'parity.{view_type}', 'type': view_type,
             'query': 'parity.rows', 'permission': 'view_items',
@@ -261,7 +263,7 @@ assert {view['type'] for view in saved.values()} >= set(view_types)
 assert saved['parity.form']['action'] == 'parity.submit'
 assert saved['parity.list']['search']['param'] == 'q'
 assert saved['parity.detail']['details']['summary'][0]['field'] == 'name'
-print('OK all 15 view types')
+print('OK all 18 view types')
 
 # ---------------------------------------------------------------------------
 # Fields: every field type plus a reusable definition

@@ -55,7 +55,7 @@ engine = create_engine(f'sqlite:///{DB_PATH}')
 # --- the canonical registry is valid and ordered ----------------------------
 migrations = load_migrations()
 assert [migration.id for migration in migrations] == [
-    '0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank'], migrations
+    '0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank', '0007-search-index'], migrations
 baseline = migrations[0]
 assert len(baseline.operations) == 67, len(baseline.operations)
 assert all(op['type'] == 'create_table' for op in baseline.operations)
@@ -64,23 +64,23 @@ print('OK registry loads one ordered migration with 67 create_table operations')
 
 # --- baseline is pending on an empty database -------------------------------
 assert [migration.id for migration in pending(engine)] == [
-    '0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank']
+    '0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank', '0007-search-index']
 fresh_status = status(engine)
-assert fresh_status['pending'] == ['0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank'], fresh_status
+assert fresh_status['pending'] == ['0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank', '0007-search-index'], fresh_status
 assert not fresh_status['in_sync']
 
 # --- baseline applies once --------------------------------------------------
 first = apply(engine)
-assert first['applied'] == ['0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank'], first
+assert first['applied'] == ['0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank', '0007-search-index'], first
 assert first['failed'] == [] and first['skipped'] == [], first
-assert len(first['tables_created']) == 83, first['tables_created']
+assert len(first['tables_created']) == 84, first['tables_created']
 live = set(inspect(engine).get_table_names())
 assert set(load_schema()) <= live, sorted(set(load_schema()) - live)
-print('OK baseline applied once: 83 tables created from table specs')
+print('OK baseline applied once: 84 tables created from table specs')
 
 applied_status = status(engine)
 assert applied_status['in_sync'], applied_status
-assert applied_status['applied'] == ['0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank'], applied_status
+assert applied_status['applied'] == ['0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank', '0007-search-index'], applied_status
 assert applied_status['pending'] == [] and applied_status['failed'] == []
 baseline_changes = applied_status['migrations'][0]['changes']
 assert baseline_changes[0]['type'] == 'migration'

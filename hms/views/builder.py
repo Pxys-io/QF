@@ -690,12 +690,13 @@ def _build_view(form):
     if search:
         view['search'] = search
     for name, label in (
-        ('filters', 'filters'), ('details', 'details'), ('card', 'card'),
-        ('charts', 'charts'), ('sections', 'sections'), ('tabs', 'tabs'),
-        ('row_actions', 'row actions'), ('row_links', 'row links'),
-        ('hidden', 'hidden'), ('context', 'context'),
-        ('context_values', 'context values'), ('options', 'options'),
-        ('widgets', 'widgets'), ('widget', 'single widget'),
+        ('filters', 'filters'), ('facets', 'facets'), ('details', 'details'),
+        ('card', 'card'), ('charts', 'charts'), ('sections', 'sections'),
+        ('tabs', 'tabs'), ('row_actions', 'row actions'),
+        ('row_links', 'row links'), ('hidden', 'hidden'),
+        ('context', 'context'), ('context_values', 'context values'),
+        ('options', 'options'), ('widgets', 'widgets'),
+        ('widget', 'single widget'),
     ):
         field = f'{name}_yaml'
         if (form.get(field) or '').strip():
@@ -887,6 +888,11 @@ def _build_query(form):
     filters = _build_filters(form)
     if filters:
         spec['filters'] = filters
+    if (form.get('facets_yaml') or '').strip():
+        facets = _load(form.get('facets_yaml'), None)
+        if facets is not None and not isinstance(facets, (list, dict)):
+            raise QFBuilderError('facets must be a list or mapping')
+        spec['facets'] = facets
     order = _build_order(form)
     if order:
         spec['order'] = order
@@ -900,6 +906,10 @@ def _build_query(form):
     elif mode == 'dynamic_fields':
         spec['dynamic_fields'] = _mapping(
             mode_yaml, 'dynamic fields', {}) if mode_yaml else {}
+    elif mode == 'search_index':
+        spec['search_index'] = _mapping(
+            mode_yaml, 'search index query', {}) if mode_yaml else {}
+        spec.pop('model', None)
     elif mode != 'rows':
         value = _load(mode_yaml, {}) if mode_yaml else {}
         if value in (None, ''):
@@ -975,7 +985,7 @@ def _query_mode(spec: dict) -> str:
         return 'rows'
     for name in ('dynamic_fields', 'single', 'summary', 'compose', 'switch',
                  'series', 'union', 'board', 'expand', 'aggregate',
-                 'context', 'constant'):
+                 'context', 'constant', 'search_index'):
         if name in spec:
             return name
     return 'service' if spec.get('service') else 'rows'
@@ -1000,6 +1010,10 @@ def _build_widget(form):
         custom_key = (form.get('custom_key') or form.get('widget_key')
                       or '').strip()
         _set_if(spec, form, 'key', custom_key)
+    if kind == 'search':
+        for name in ('page', 'param', 'label', 'placeholder',
+                     'suggest_query'):
+            _set_if(spec, form, name, (form.get(name) or '').strip())
     col = _optional_int(form, 'col')
     spec['col'] = col if col is not None else 4
     return spec
