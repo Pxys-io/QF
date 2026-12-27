@@ -1,0 +1,111 @@
+key: home.dashboard
+version: 1
+status: published
+name: __PROJECT_NAME__ overview
+description: Starter dashboard with QF widgets and quick actions.
+page:
+  title: __PROJECT_NAME__
+  actions:
+    - {type: link, label: New item, icon: 'fas fa-plus', page: starter.items, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: overview
+      label: Overview
+      view: dashboard.overview
+      permission: view_dashboard
+      default: true
+
+views:
+  dashboard.overview:
+    type: dashboard
+    widgets:
+      - kpi_items
+      - kpi_active
+      - kpi_categories
+      - kpi_stock
+      - recent_items
+      - quick_actions
+
+widgets:
+  kpi_items:
+    type: metric
+    title: Total items
+    subtitle: All items in the catalogue
+    icon: fas fa-boxes-stacked
+    col: 3
+    variant: primary
+    permission: view_dashboard
+    query: starter.dashboard
+    value: total_items
+    format: number
+    empty: No items yet
+    link: starter.items
+
+  kpi_active:
+    type: metric
+    title: Active items
+    subtitle: Items currently enabled
+    icon: fas fa-circle-check
+    col: 3
+    variant: success
+    permission: view_dashboard
+    query: starter.dashboard
+    value: active_items
+    format: number
+    empty: No active items
+    link: starter.items
+
+  kpi_categories:
+    type: metric
+    title: Categories
+    subtitle: Item groupings
+    icon: fas fa-tags
+    col: 3
+    variant: info
+    permission: view_dashboard
+    query: starter.dashboard
+    value: categories
+    format: number
+    empty: No categories
+
+  kpi_stock:
+    type: metric
+    title: Stock units
+    subtitle: Total quantity on hand
+    icon: fas fa-layer-group
+    col: 3
+    variant: warning
+    permission: view_dashboard
+    query: starter.dashboard
+    value: stock_units
+    format: number
+    empty: No stock recorded
+    link: starter.items
+
+  recent_items:
+    type: list
+    title: Items
+    subtitle: Latest catalogue entries
+    icon: fas fa-list
+    col: 8
+    permission: view_dashboard
+    query: starter.items
+    columns:
+      - {key: sku, label: SKU}
+      - {key: name, label: Item}
+      - {key: quantity, label: Qty}
+      - {key: unit_price, label: Price, format: money}
+    limit: 5
+    row_page: starter.items
+    row_tab: edit
+    row_param: item_id
+    row_key: id
+    empty: No items yet.
+    link: starter.items
+
+  quick_actions:
+    type: quick_actions
+    title: Quick actions
+    col: 4
+    actions:
+      - {label: New item, icon: 'fas fa-plus', page: starter.items, tab: new, variant: primary, permission: manage_data}
+      - {label: Browse items, icon: 'fas fa-list', page: starter.items, variant: outline-primary, permission: view_dashboard}

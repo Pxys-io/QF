@@ -1,0 +1,33 @@
+version: 1
+description: Starter ERP tables (categories and items)
+
+tables:
+
+  starter_categories:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      description: {type: "string(300)"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_starter_categories_name", columns: ["name"]}
+
+  starter_items:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      sku: {type: "string(60)", nullable: false}
+      category_id: {type: "integer"}
+      quantity: {type: "integer", default: 0}
+      unit_price: {type: "float", default: 0}
+      notes: {type: "text"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_starter_items_category", columns: ["category_id"]}
+    unique_constraints:
+      - {name: "uq_starter_items_sku", columns: ["sku"]}
+    foreign_keys:
+      - {columns: ["category_id"], target: "starter_categories.id"}

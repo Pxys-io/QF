@@ -34,6 +34,7 @@ ALLOWED_CORE = {
     'hms/__init__.py': ('api', 'application factory'),
     'hms/config.py': ('api', 'configuration'),
     'hms/extensions.py': ('api', 'Flask extension wiring'),
+    'hms/cli.py': ('api', 'QF CLI (new/dev/validate/test/db/pack/deploy/doctor)'),
     'hms/views/pages.py': ('api', 'QF page/action/query HTTP surface'),
     'hms/views/builder.py': ('api', 'QF visual builder UI/API surface'),
     # QF engine
@@ -58,6 +59,7 @@ ALLOWED_CORE = {
     'hms/services/qf_seeders.py': ('engine', 'seeder registry'),
     'hms/services/qf_app.py': ('engine', 'QF app identity/navigation loader'),
     'hms/services/qf_builder.py': ('engine', 'QF visual builder engine'),
+    'hms/services/qf_project.py': ('engine', 'QF project config, scaffold and validation'),
     'hms/services/qf_services.py': ('engine', 'declarative service registry/runtime'),
     'hms/services/qf_steps.py': ('engine', 'QF declarative step engine and primitives'),
     'hms/services/qf_bend.py': ('engine', 'Bend booking proof and runtime guard'),
@@ -74,8 +76,12 @@ ALLOWED_CORE = {
 
 
 def module_purity() -> dict:
-    core = sorted(p for p in (ROOT / 'hms').rglob('*.py')
-                  if '__pycache__' not in p.parts)
+    # hms/scaffold/** holds project template assets copied verbatim into user
+    # projects by `qf new`; they are not imported as part of the hms runtime.
+    core = sorted(
+        p for p in (ROOT / 'hms').rglob('*.py')
+        if '__pycache__' not in p.parts
+        and p.relative_to(ROOT / 'hms').parts[0] != 'scaffold')
     packs = sorted(p for p in (ROOT / 'packs').rglob('*.py')
                    if '__pycache__' not in p.parts)
     unexpected = []

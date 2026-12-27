@@ -1,0 +1,94 @@
+version: 1
+description: Shared starter queries and commands (pure QF, no Python connector).
+
+queries:
+
+  starter.dashboard:
+    permission: view_dashboard
+    summary:
+      total_items: {model: StarterItems}
+      active_items: {model: StarterItems, where: {is_active: true}}
+      categories: {model: StarterCategories}
+      stock_units: {model: StarterItems, sum: quantity}
+
+  starter.items:
+    permission: view_dashboard
+    model: StarterItems
+    rows:
+      id: id
+      name: name
+      sku: sku
+      category_name: {field: category_id}
+      quantity: quantity
+      unit_price: {field: unit_price, format: money}
+      active: {field: is_active, format: bool}
+    lookups:
+      category:
+        model: StarterCategories
+        match: {id: category_id}
+        fields: {name: category_name}
+    search: [name, sku]
+    order: [{field: name}]
+    paginate: false
+
+  starter.item:
+    permission: view_dashboard
+    single:
+      model: StarterItems
+      lookup: {param: item_id, field: id}
+    rows:
+      id: id
+      name: name
+      sku: sku
+      category_id: category_id
+      quantity: quantity
+      unit_price: unit_price
+      notes: notes
+      is_active: is_active
+
+  starter.categories:
+    permission: view_dashboard
+    model: StarterCategories
+    rows: {id: id, name: name}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+commands:
+
+  starter.item.create:
+    model: StarterItems
+    operation: create
+    permission: manage_data
+    required: [name, sku]
+    unique:
+      sku: {field: sku, transform: strip}
+    fields:
+      name: {field: name, transform: strip}
+      sku: {field: sku, transform: strip}
+      category_id: {field: category_id, transform: int_or_none}
+      quantity: {field: quantity, transform: int, default: 0}
+      unit_price: {field: unit_price, transform: float, default: 0}
+      notes: {field: notes}
+      is_active: {expr: "bool(data.get('is_active'))"}
+    audit: {table: starter_items, fields: [name, sku, quantity, unit_price, is_active]}
+    result: {item_id: id}
+
+  starter.item.update:
+    model: StarterItems
+    operation: update
+    permission: manage_data
+    lookup: {param: item_id, field: id}
+    required: [name, sku]
+    unique:
+      sku: {field: sku, transform: strip}
+    fields:
+      name: {field: name, transform: strip}
+      sku: {field: sku, transform: strip}
+      category_id: {field: category_id, transform: int_or_none}
+      quantity: {field: quantity, transform: int}
+      unit_price: {field: unit_price, transform: float}
+      notes: {field: notes}
+      is_active: {expr: "bool(data.get('is_active'))"}
+    audit: {table: starter_items, fields: [name, sku, quantity, unit_price, is_active]}
+    result: {item_id: id}

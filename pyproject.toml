@@ -1,10 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "healthos"
-version = "1.0.0"
-description = "Modular, customisable hospital information system (HMS) built with Flask and SQLite"
+name = "qf"
+version = "1.1.0"
+description = "QF — declarative, metadata-driven low-code application platform"
+readme = "README.md"
 requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "QF / HealthOS Development Team", email = "dev@healthos.com"},
+]
 dependencies = [
-    "email-validator",
+    "click>=8.1.3",
+    "email-validator>=2.2.0",
     "flask>=3.1.1",
     "flask-sqlalchemy>=3.1.1",
     "flask-wtf>=1.2.2",
@@ -19,6 +29,68 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "boto3",
     "botocore",
+    "pyyaml>=6.0",
 ]
 
-# Optional PostgreSQL support: add psycopg2-binary and set DATABASE_URL.
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "playwright>=1.40.0",
+    "build>=1.0.0",
+]
+postgres = [
+    "psycopg2-binary>=2.9.10",
+]
+
+[project.scripts]
+qf = "hms.cli:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+    "hms*",
+    "packs*",
+    "qf_builder_app*",
+    "templates*",
+    "static*",
+    "qf",
+    "examples*",
+]
+namespaces = true
+exclude = [
+    "*.__pycache__",
+    "*.__pycache__.*",
+]
+
+[tool.setuptools.package-data]
+hms = [
+    "pages/definitions/*.yaml",
+    "schema/definitions/*.yaml",
+    "data/*",
+    "scaffold/**/*.yaml",
+    "scaffold/**/*.yml",
+    "scaffold/**/*.py",
+    "scaffold/**/*.md",
+    "scaffold/starter/.gitignore",
+    "scaffold/warehouse_erp/.gitignore",
+    "scaffold/starter/instance/.gitkeep",
+    "scaffold/warehouse_erp/instance/.gitkeep",
+]
+packs = ["**/*.py", "**/*.yaml", "**/*.yml", "**/*.md"]
+templates = ["**/*.html"]
+static = ["**/*.css", "**/*.js", "**/*.svg"]
+qf = ["**/*.yaml", "**/*.yml", "**/*.bend", "**/*.md"]
+examples = ["**/*.yaml", "**/*.yml", "**/*.md", "**/*.sh", "**/*.py"]
+
+[tool.setuptools.exclude-package-data]
+"*" = [
+    "__pycache__/*",
+    "**/__pycache__/*",
+    "*.pyc",
+    "**/*.pyc",
+    "*.pyo",
+    "**/*.pyo",
+]

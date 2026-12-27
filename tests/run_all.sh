@@ -3,12 +3,15 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PY="$ROOT/.venv/bin/python"
+PY="${QF_TEST_PYTHON:-$ROOT/.venv/bin/python}"
 PORT="${TEST_PORT:-5002}"
 DB="$ROOT/instance/test-suite.db"
 
 if [ ! -x "$PY" ]; then
-  echo "Missing $PY. Create the venv first." >&2
+  PY="$(command -v python3 || true)"
+fi
+if [ -z "$PY" ] || [ ! -x "$PY" ]; then
+  echo "Missing Python interpreter (expected $ROOT/.venv/bin/python or python3)." >&2
   exit 1
 fi
 
@@ -31,7 +34,7 @@ for qf_db in qf-m1 qf-m2 qf-m3 qf-m4 qf-q1 qf-schema qf-r1; do
   DATABASE_URL="sqlite:////tmp/$qf_db.db" "$PY" "$ROOT/manage.py" reset-db >/dev/null
 done
 
-for test in crawl_get post_flows post_flows_extended security navigation dynamic_fields regressions role_access upload_test concurrency codes rcm workflows encounters ux_forms pharmacy radiology deposits billing kpis clinical_ux arrival surgery dialysis equipment housekeeping criticalcare lab_pipeline radiology_reports bloodbank qf_language qf_migration_audit qf_advanced_language catalogs chat profile flow nursing vitals medications beds printing qrokflow qrokflow_pages qrokflow_widgets qf_widgets fmoh_features permissions_clinical permissions_emergency permissions_finance permissions_admin qf_schema qf_purity qf_packs qf_module_purity qf_db_registry qf_crud_permissions qf_rules qf_migrations qf_global_queries qf_writes_clinical qf_writes_patient qf_writes_finance qf_writes_admin routes_qf warehouse_erp qf_erp_widgets oncoengine qf_builder builder_standalone qf_builder_parity qf_builder_battle qf_builder_widgets qf_services qf_primitive_purity bend_laws bend_booking bend_warehouse hms_builder_representation admin_qf_pages; do
+for test in crawl_get post_flows post_flows_extended security navigation dynamic_fields regressions role_access upload_test concurrency codes rcm workflows encounters ux_forms pharmacy radiology deposits billing kpis clinical_ux arrival surgery dialysis equipment housekeeping criticalcare lab_pipeline radiology_reports bloodbank qf_language qf_migration_audit qf_advanced_language catalogs chat profile flow nursing vitals medications beds printing qrokflow qrokflow_pages qrokflow_widgets qf_widgets fmoh_features permissions_clinical permissions_emergency permissions_finance permissions_admin qf_schema qf_purity qf_packs qf_cli qf_module_purity qf_db_registry qf_crud_permissions qf_rules qf_migrations qf_global_queries qf_writes_clinical qf_writes_patient qf_writes_finance qf_writes_admin routes_qf warehouse_erp qf_erp_widgets oncoengine qf_builder builder_standalone qf_builder_parity qf_builder_battle qf_builder_widgets qf_services qf_primitive_purity bend_laws bend_booking bend_warehouse hms_builder_representation admin_qf_pages; do
   echo "== $test =="
   "$PY" "$ROOT/tests/$test.py"
 done
@@ -42,8 +45,9 @@ if curl -sf "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
   echo "Port $PORT is already serving; stop it or set TEST_PORT." >&2
   exit 1
 fi
+mkdir -p "$ROOT/logs"
 BIND="127.0.0.1:$PORT" GUNICORN_RELOAD=0 \
-  "$ROOT/.venv/bin/gunicorn" --config "$ROOT/gunicorn.conf.py" app:app \
+  "$PY" -m gunicorn --config "$ROOT/gunicorn.conf.py" app:app \
   >"$ROOT/logs/test-e2e-server.log" 2>&1 &
 SERVER_PID=$!
 cleanup() {

@@ -149,7 +149,7 @@ def _expression_error(expression) -> str | None:
 
 def _yaml_tables(directory: Path) -> dict[str, frozenset[str]]:
     tables: dict[str, frozenset[str]] = {}
-    for path in sorted(directory.glob('*.yaml')):
+    for path in sorted(directory.glob('*.yaml')) + sorted(directory.glob('*.yml')):
         try:
             data = yaml.load(path.read_text(encoding='utf-8'), Loader=_YAML_LOADER) or {}
         except (OSError, yaml.YAMLError):
@@ -232,7 +232,17 @@ def field_allowed(table, field, mode, actor=None, resource=None, data=None,
 def validate(rules=None, path=None, db_dir=None) -> list[str]:
     """Return every problem in the rule registry. Empty list means valid."""
     errors: list[str] = []
-    loaded = rules if rules is not None else load_rules(path)
+    if rules is not None:
+        loaded = rules
+    else:
+        resolved = Path(path) if path is not None else RULES_PATH
+        if not resolved.exists():
+            loaded = {'rules': {}, 'fields': {}}
+        else:
+            try:
+                loaded = _load_cached(str(resolved), resolved.stat().st_mtime_ns)
+            except (RuleError, yaml.YAMLError, OSError) as exc:
+                return [f'{resolved}: invalid rules file: {exc}']
     if not isinstance(loaded, dict):
         return ['rules registry must be a mapping']
     table_rules = loaded.get('rules') or {}

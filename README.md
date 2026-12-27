@@ -4,6 +4,70 @@ Declarative, metadata-driven low-code application DSL/platform. This repo includ
 
 > **Platform backlog:** see [`docs/PLATFORM_GAPS.md`](docs/PLATFORM_GAPS.md) for the 65-issue FOCUS gap index, milestones, suggested execution waves and isolated-agent rules.
 
+## Standalone QF package and CLI
+
+QF 1.1.0 installs as the `qf` package and exposes the `qf` command for creating,
+validating, testing, running and packaging Qrokflow projects:
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e .               # editable install (development)
+pip install .                  # standalone wheel install
+pip install '.[dev]'           # pytest, Playwright, build
+pip install '.[postgres]'      # psycopg2-binary for PostgreSQL URLs
+qf --version                   # qf 1.1.0
+```
+
+`qf --version` reads `hms/__init__.py:__version__`. Releases follow
+[Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`) and are
+recorded in [`CHANGELOG.md`](CHANGELOG.md).
+
+### Quick start (new project)
+
+```bash
+qf new demo && cd demo && qf validate && qf test
+qf db reset          # optional: seed the project SQLite database
+qf dev               # http://127.0.0.1:5000, login admin / admin123
+```
+
+A generated project contains only Qrokflow definitions: `qf.project.yaml`
+(identity, database URL, packs, profiles), `qf/app.yaml`,
+`qf/navigation.yaml`, `qf/db/` (manifest, tables, relations, permissions,
+migrations), `qf/services/`, `pages/`, `tests/` and `instance/`. `./run.sh` is
+a thin wrapper around `qf`.
+
+### CLI overview
+
+| Command | Purpose |
+| --- | --- |
+| `qf new NAME` / `qf init NAME` | Scaffold a project (`--template starter\|warehouse_erp`, `--directory`, `--force`, `--database-url`) |
+| `qf templates` | List bundled templates |
+| `qf validate` | Validate schema, permissions, rules, services, pages, navigation, migrations and model refs |
+| `qf lint` / `qf fmt [--check]` | Validation + YAML hygiene / canonical YAML formatting |
+| `qf test [--profile test]` | Run generated project tests against an isolated temporary SQLite DB |
+| `qf db reset\|migrate\|status` | Manage the project DB (`--profile`, `--database`, `--destructive`, `--strict`) |
+| `qf dev` | Serve the project (`--host`, `--port`, `--profile`, `--no-migrate`) |
+| `qf build` / `qf export` | Validation-gated portable zip archive (`-o PATH`, `--format zip`) |
+| `qf pack list` / `qf pack install NAME` | Inspect runtime packs / enable a runtime pack for the project in `qf.project.yaml` |
+| `qf deploy [--adapter local\|docker\|systemd]` | Generate deployment files (`--dry-run`, `--host`, `--port`) |
+| `qf doctor [--profile]` | Environment, project, database and validator diagnostics |
+| `qf generate module NAME` | Generate a declarative CRUD module (table, page, service, commands, navigation) |
+
+Every command supports `--json` for CI-friendly machine-readable output and
+exits non-zero on validation, test, deployment or configuration errors. Project
+commands accept `-p/--project PATH`.
+
+Runtime packs are Python packages under `packs/<name>` shipped with QF
+(`core_platform`, `healthcare`) and loaded through `QF_PACKS`. `qf pack install`
+enables an already-installed runtime pack for the project by recording it in
+`qf.project.yaml` `packs:`; it does not copy pack source into the project.
+`qf pack list` reports runtime availability and project enablement.
+
+See
+[`docs/qf-erp-guide.md` section 9](docs/qf-erp-guide.md#9-standalone-qf-package-cli-and-project-scaffolding)
+for the full CLI, project layout, profile, environment variable, archive and
+deployment reference.
+
 ## Reference application — HealthOS HMS
 
 A modular, customisable hospital information system. This is the clean rewrite of

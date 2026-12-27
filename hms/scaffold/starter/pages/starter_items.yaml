@@ -1,0 +1,86 @@
+key: starter.items
+version: 1
+status: published
+name: Starter items
+description: CRUD list and form for starter items.
+page:
+  title: Items
+  actions:
+    - {type: link, label: New item, icon: 'fas fa-plus', page: starter.items, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Items
+      view: items.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New item
+      view: items.new
+      permission: manage_data
+      hidden: true
+    - key: edit
+      label: Edit item
+      view: items.edit
+      permission: manage_data
+      hidden: true
+
+views:
+  items.list:
+    type: list
+    query: starter.items
+    search: true
+    expandable: false
+    columns:
+      - {key: sku, label: SKU}
+      - {key: name, label: Item}
+      - {key: category_name, label: Category}
+      - {key: quantity, label: Qty}
+      - {key: unit_price, label: Price}
+      - {key: active, label: Active}
+    row_page: starter.items
+    row_tab: edit
+    row_param: item_id
+    row_key: id
+    row_label: Edit
+    empty: No items yet. Create the first one.
+
+  items.new:
+    type: form
+    action: starter.item.create
+    submit: Create item
+    cancel_page: starter.items
+    fields:
+      - {key: name, label: Item name, type: text, required: true, col: 6, section: Item, icon: 'fas fa-box'}
+      - {key: sku, label: SKU, type: text, required: true, col: 6, section: Item, icon: 'fas fa-barcode'}
+      - {key: category_id, label: Category, type: select, col: 4, section: Item, icon: 'fas fa-tags', options_query: starter.categories, options_value: id, options_label: name, placeholder: Uncategorised}
+      - {key: quantity, label: Quantity, type: number, col: 4, value: 0, section: Item, icon: 'fas fa-layer-group'}
+      - {key: unit_price, label: Unit price, type: number, col: 4, value: 0, step: '0.01', section: Pricing, icon: 'fas fa-tag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Details, icon: 'fas fa-note-sticky'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Details, icon: 'fas fa-circle-check'}
+
+  items.edit:
+    type: form
+    query: starter.item
+    action: starter.item.update
+    submit: Save item
+    cancel_page: starter.items
+    hidden: {item_id: item_id}
+    fields:
+      - {key: name, label: Item name, type: text, required: true, col: 6, section: Item, icon: 'fas fa-box'}
+      - {key: sku, label: SKU, type: text, required: true, col: 6, section: Item, icon: 'fas fa-barcode'}
+      - {key: category_id, label: Category, type: select, col: 4, section: Item, icon: 'fas fa-tags', options_query: starter.categories, options_value: id, options_label: name, placeholder: Uncategorised}
+      - {key: quantity, label: Quantity, type: number, col: 4, section: Item, icon: 'fas fa-layer-group'}
+      - {key: unit_price, label: Unit price, type: number, col: 4, step: '0.01', section: Pricing, icon: 'fas fa-tag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Details, icon: 'fas fa-note-sticky'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Details, icon: 'fas fa-circle-check'}
+
+actions:
+  starter.item.create:
+    command: starter.item.create
+    permission: manage_data
+    redirect: {page: starter.items}
+  starter.item.update:
+    command: starter.item.update
+    permission: manage_data
+    required: [item_id]
+    redirect: {page: starter.items}

@@ -6,7 +6,8 @@
   {% set pagination = none %}
 {% endif %}
 {% set columns = view.get('columns', []) %}
-{% set search = view.get('search') %}
+{% set raw_search = view.get('search') %}
+{% set search = raw_search if raw_search is mapping else ({'param': 'q'} if raw_search else none) %}
 {% set filters = view.get('filters', []) %}
 {% set layout = view.get('layout', 'table') %}
 {% set expandable = view.get('expandable', True) %}

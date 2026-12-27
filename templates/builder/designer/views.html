@@ -107,10 +107,11 @@
         <div class="col-md-2"><label class="form-label">Row label</label><input class="form-control" name="row_label" value="{{ v.row_label or '' }}"></div>
       </div>
 
+      {% set view_search = v.get('search') if v.get('search') is mapping else ({'param': 'q'} if v.get('search') else {}) %}
       <div class="row g-2 mt-1">
-        <div class="col-md-3"><label class="form-label">Search param</label><input class="form-control" name="search_param" value="{{ (v.search or {}).get('param', '') }}"></div>
-        <div class="col-md-3"><label class="form-label">Search label</label><input class="form-control" name="search_label" value="{{ (v.search or {}).get('label', '') }}"></div>
-        <div class="col-md-6"><label class="form-label">Search placeholder</label><input class="form-control" name="search_placeholder" value="{{ (v.search or {}).get('placeholder', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Search param</label><input class="form-control" name="search_param" value="{{ view_search.get('param', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Search label</label><input class="form-control" name="search_label" value="{{ view_search.get('label', '') }}"></div>
+        <div class="col-md-6"><label class="form-label">Search placeholder</label><input class="form-control" name="search_placeholder" value="{{ view_search.get('placeholder', '') }}"></div>
       </div>
 
       <div class="row g-2 mt-3">
