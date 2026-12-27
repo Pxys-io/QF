@@ -101,7 +101,7 @@ def query_api(name):
     params = request.args.to_dict()
     try:
         data = run_query(name, {'actor': current_user}, params)
-    except (QueryError, QFLanguageError) as exc:
+    except WorkflowError as exc:
         return jsonify({'error': str(exc)}), 404
     return jsonify(data)
 
@@ -110,8 +110,9 @@ def query_api(name):
 @login_required
 def download_attachment(attachment_id):
     from hms.services.qf_models import get_model
+    from hms.services.qf_tenancy import tenant_get
     WorkflowAttachment = get_model('WorkflowAttachment')
-    record = db.session.get(WorkflowAttachment, attachment_id)
+    record = tenant_get(WorkflowAttachment, attachment_id)
     if record is None:
         return jsonify({'error': 'Attachment not found.'}), 404
     return send_from_directory(current_app.config['UPLOAD_FOLDER'],
@@ -165,8 +166,9 @@ def upload():
 def download_file(file_id, filename):
     """Generic Qrokflow file download."""
     from hms.services.qf_models import get_model
+    from hms.services.qf_tenancy import tenant_get
     FileUpload = get_model('FileUpload')
-    record = db.session.get(FileUpload, file_id)
+    record = tenant_get(FileUpload, file_id)
     if record is None:
         return jsonify({'error': 'File not found.'}), 404
     local_path = os.path.join(current_app.config['UPLOAD_FOLDER'], record.file_path)

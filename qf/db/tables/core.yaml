@@ -12,6 +12,7 @@ tables:
 
   audit_logs:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       table_name: {type: "string(100)", nullable: false}
       record_id: {type: "integer", nullable: false}
@@ -27,6 +28,7 @@ tables:
 
   catalog_items:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       catalog_id: {type: "integer", nullable: false}
       name: {type: "string(200)", nullable: false}
@@ -38,12 +40,13 @@ tables:
     indexes:
       - {name: "ix_catalog_items_catalog_id", columns: ["catalog_id"]}
     unique_constraints:
-      - {name: "uq_catalog_item_name", columns: ["catalog_id", "name"]}
+      - {name: "uq_catalog_item_name", columns: ["tenant_id", "catalog_id", "name"]}
     foreign_keys:
       - {columns: ["catalog_id"], target: "catalogs.id"}
 
   catalogs:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       key: {type: "string(80)", nullable: false}
       name: {type: "string(200)", nullable: false}
@@ -52,12 +55,14 @@ tables:
       sort_order: {type: "integer", default: 0}
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_catalogs_tenant_key", columns: ["tenant_id", "key"]}
     indexes:
-      - {name: "ix_catalogs_key", columns: ["key"], unique: true}
       - {name: "ix_catalogs_scope", columns: ["scope"]}
 
   menu_items:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(200)", nullable: false}
       display_name: {type: "string(200)", nullable: false}
@@ -81,6 +86,7 @@ tables:
 
   meta_fields:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       table_id: {type: "integer", nullable: false}
       name: {type: "string(100)", nullable: false}
@@ -103,13 +109,14 @@ tables:
       display_field: {type: "string(500)"}
       relationship_type: {type: "string(20)", default: "many_to_one"}
     unique_constraints:
-      - {columns: ["table_id", "name"]}
+      - {columns: ["tenant_id", "table_id", "name"]}
     foreign_keys:
       - {columns: ["related_table_id"], target: "meta_tables.id"}
       - {columns: ["table_id"], target: "meta_tables.id", ondelete: "CASCADE"}
 
   meta_relationships:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(100)", nullable: false}
       source_table_id: {type: "integer"}
@@ -126,8 +133,9 @@ tables:
 
   meta_tables:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(100)", nullable: false, unique: true}
+      name: {type: "string(100)", nullable: false}
       display_name: {type: "string(200)", nullable: false}
       module_name: {type: "string(100)", nullable: false}
       description: {type: "text"}
@@ -139,14 +147,17 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
       created_by: {type: "integer"}
       updated_by: {type: "integer"}
+    unique_constraints:
+      - {name: "uq_meta_tables_tenant_name", columns: ["tenant_id", "name"]}
     foreign_keys:
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["updated_by"], target: "users.id"}
 
   modules:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(100)", nullable: false, unique: true}
+      name: {type: "string(100)", nullable: false}
       display_name: {type: "string(200)", nullable: false}
       description: {type: "text"}
       icon: {type: "string(50)"}
@@ -157,12 +168,15 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
       created_by: {type: "integer"}
       updated_by: {type: "integer"}
+    unique_constraints:
+      - {name: "uq_modules_tenant_name", columns: ["tenant_id", "name"]}
     foreign_keys:
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["updated_by"], target: "users.id"}
 
   quick_actions:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(200)", nullable: false}
       display_name: {type: "string(200)", nullable: false}
@@ -183,8 +197,9 @@ tables:
 
   roles:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(100)", nullable: false, unique: true}
+      name: {type: "string(100)", nullable: false}
       description: {type: "text"}
       permissions: {type: "json"}
       table_permissions: {type: "json"}
@@ -192,28 +207,32 @@ tables:
       is_system_role: {type: "boolean", default: false}
       is_db_admin: {type: "boolean", default: false}
       created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_roles_tenant_name", columns: ["tenant_id", "name"]}
 
   system_settings:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       key: {type: "string(80)", nullable: false}
       value: {type: "text"}
       updated_by: {type: "integer"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
-    indexes:
-      - {name: "ix_system_settings_key", columns: ["key"], unique: true}
+    unique_constraints:
+      - {name: "uq_system_settings_tenant_key", columns: ["tenant_id", "key"]}
     foreign_keys:
       - {columns: ["updated_by"], target: "users.id"}
 
   users:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
-      username: {type: "string(50)", nullable: false, unique: true}
-      email: {type: "string(100)", nullable: false, unique: true}
+      username: {type: "string(50)", nullable: false}
+      email: {type: "string(100)", nullable: false}
       password_hash: {type: "string(256)", nullable: false}
       first_name: {type: "string(100)", nullable: false}
       last_name: {type: "string(100)", nullable: false}
-      employee_id: {type: "string(50)", unique: true}
+      employee_id: {type: "string(50)"}
       department_id: {type: "integer"}
       doctor_level: {type: "string(30)", default: "specialist"}
       role_id: {type: "integer"}
@@ -221,11 +240,16 @@ tables:
       last_login: {type: "timestamp"}
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_users_tenant_username", columns: ["tenant_id", "username"]}
+      - {name: "uq_users_tenant_email", columns: ["tenant_id", "email"]}
+      - {name: "uq_users_tenant_employee_id", columns: ["tenant_id", "employee_id"]}
     foreign_keys:
       - {columns: ["role_id"], target: "roles.id"}
 
   drawing_annotations:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       form_submission_id: {type: "integer", nullable: false}
       form_field_id: {type: "integer", nullable: false}
@@ -243,6 +267,7 @@ tables:
 
   file_uploads:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       original_filename: {type: "string(255)", nullable: false}
       stored_filename: {type: "string(255)", nullable: false}
@@ -264,6 +289,7 @@ tables:
 
   form_field_values:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       submission_id: {type: "integer", nullable: false}
       field_id: {type: "integer", nullable: false}
@@ -272,13 +298,14 @@ tables:
       drawing_data: {type: "json"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     unique_constraints:
-      - {columns: ["submission_id", "field_id"]}
+      - {columns: ["tenant_id", "submission_id", "field_id"]}
     foreign_keys:
       - {columns: ["field_id"], target: "form_fields.id", ondelete: "CASCADE"}
       - {columns: ["submission_id"], target: "form_submissions.id", ondelete: "CASCADE"}
 
   form_fields:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       template_id: {type: "integer", nullable: false}
       section_id: {type: "integer"}
@@ -296,13 +323,14 @@ tables:
       conditional_logic: {type: "json"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     unique_constraints:
-      - {columns: ["template_id", "name"]}
+      - {columns: ["tenant_id", "template_id", "name"]}
     foreign_keys:
       - {columns: ["section_id"], target: "form_sections.id", ondelete: "SET NULL"}
       - {columns: ["template_id"], target: "form_templates.id", ondelete: "CASCADE"}
 
   form_sections:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       template_id: {type: "integer", nullable: false}
       name: {type: "string(200)", nullable: false}
@@ -312,12 +340,13 @@ tables:
       is_collapsed_by_default: {type: "boolean", default: false}
       created_at: {type: "timestamp", default: "current_timestamp"}
     unique_constraints:
-      - {columns: ["template_id", "name"]}
+      - {columns: ["tenant_id", "template_id", "name"]}
     foreign_keys:
       - {columns: ["template_id"], target: "form_templates.id", ondelete: "CASCADE"}
 
   form_submissions:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       template_id: {type: "integer", nullable: false}
       submission_data: {type: "json", nullable: false}
@@ -333,8 +362,9 @@ tables:
 
   form_templates:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(100)", nullable: false, unique: true}
+      name: {type: "string(100)", nullable: false}
       display_name: {type: "string(200)", nullable: false}
       description: {type: "text"}
       form_config: {type: "json", nullable: false}
@@ -345,6 +375,8 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
       created_by: {type: "integer"}
       updated_by: {type: "integer"}
+    unique_constraints:
+      - {name: "uq_form_templates_tenant_name", columns: ["tenant_id", "name"]}
     foreign_keys:
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["table_id"], target: "meta_tables.id"}
@@ -352,6 +384,7 @@ tables:
 
   qrokflow_pages:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       key: {type: "string(120)", nullable: false}
       version: {type: "integer", nullable: false, default: 1}
@@ -366,12 +399,13 @@ tables:
       - {name: "ix_qrokflow_pages_key", columns: ["key"]}
       - {name: "ix_qrokflow_pages_status", columns: ["status"]}
     unique_constraints:
-      - {name: "uq_qrokflow_page_key_version", columns: ["key", "version"]}
+      - {name: "uq_qrokflow_page_key_version", columns: ["tenant_id", "key", "version"]}
     foreign_keys:
       - {columns: ["created_by"], target: "users.id"}
 
   qrokflow_widgets:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       key: {type: "string(120)", nullable: false}
       name: {type: "string(200)", nullable: false}
@@ -388,15 +422,17 @@ tables:
       created_by: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_qrokflow_widgets_tenant_key", columns: ["tenant_id", "key"]}
     indexes:
       - {name: "ix_qrokflow_widgets_category", columns: ["category"]}
-      - {name: "ix_qrokflow_widgets_key", columns: ["key"], unique: true}
       - {name: "ix_qrokflow_widgets_status", columns: ["status"]}
     foreign_keys:
       - {columns: ["created_by"], target: "users.id"}
 
   workflow_attachments:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       instance_id: {type: "integer", nullable: false}
       task_id: {type: "integer"}
@@ -420,6 +456,7 @@ tables:
 
   workflow_definitions:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       key: {type: "string(120)", nullable: false}
       version: {type: "integer", nullable: false, default: 1}
@@ -434,12 +471,13 @@ tables:
       - {name: "ix_workflow_definitions_key", columns: ["key"]}
       - {name: "ix_workflow_definitions_status", columns: ["status"]}
     unique_constraints:
-      - {name: "uq_workflow_key_version", columns: ["key", "version"]}
+      - {name: "uq_workflow_key_version", columns: ["tenant_id", "key", "version"]}
     foreign_keys:
       - {columns: ["created_by"], target: "users.id"}
 
   workflow_events:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       instance_id: {type: "integer", nullable: false}
       event_type: {type: "string(60)", nullable: false}
@@ -456,6 +494,7 @@ tables:
 
   workflow_instances:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       definition_id: {type: "integer", nullable: false}
       workflow_key: {type: "string(120)", nullable: false}
@@ -485,6 +524,7 @@ tables:
 
   workflow_tasks:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       instance_id: {type: "integer", nullable: false}
       step_key: {type: "string(120)", nullable: false}
@@ -505,3 +545,51 @@ tables:
       - {columns: ["assigned_to"], target: "users.id"}
       - {columns: ["completed_by"], target: "users.id"}
       - {columns: ["instance_id"], target: "workflow_instances.id"}
+
+  tenants:
+    description: "Top-level tenant (hospital group / customer) in the multi-tenancy hierarchy"
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      slug: {type: "string(80)", nullable: false, unique: true}
+      status: {type: "string(30)", default: "active"}
+      is_active: {type: "boolean", default: true}
+      config: {type: "json"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+
+  organisations:
+    description: "Organisation / company inside a tenant"
+    columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      code: {type: "string(80)", nullable: false}
+      kind: {type: "string(40)", default: "company"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_organisations_tenant_code", columns: ["tenant_id", "code"]}
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
+
+  facilities:
+    description: "Facility / site / branch inside an organisation"
+    columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      organisation_id: {type: "integer", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      code: {type: "string(80)", nullable: false}
+      facility_type: {type: "string(40)", default: "hospital"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_facilities_tenant_code", columns: ["tenant_id", "code"]}
+    indexes:
+      - {name: "ix_facilities_organisation_id", columns: ["organisation_id"]}
+    foreign_keys:
+      - {columns: ["organisation_id"], target: "organisations.id"}
+      - {columns: ["tenant_id"], target: "tenants.id"}

@@ -102,6 +102,45 @@ def global_runtime_files() -> list[str]:
     return sorted(files)
 
 
+_BASE_PAGES_CACHE: dict = {}
+
+
+def _base_page_documents() -> dict:
+    """Resolved base YAML page definitions keyed by page key.
+
+    Tenants may override a page by storing their own ``qrokflow_pages`` row;
+    when they have not, the application's base YAML definition is the safe
+    fallback.  This is shared application metadata, never another tenant's
+    stored rows.
+    """
+    signature = []
+    for path in page_files():
+        try:
+            stat = os.stat(path)
+            signature.append((path, stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            signature.append((path, 0, 0))
+    cached = _BASE_PAGES_CACHE.get('entry')
+    if cached and cached[0] == tuple(signature):
+        return cached[1]
+    library = _merged_library()
+    documents = {}
+    for path in page_files():
+        with open(path, encoding='utf-8') as handle:
+            raw = yaml.load(handle, Loader=_YAML_LOADER) or {}
+        document = resolve_document(raw, library)
+        key = document.get('key')
+        if key:
+            documents[key] = document
+    _BASE_PAGES_CACHE['entry'] = (tuple(signature), documents)
+    return documents
+
+
+def base_page_definition(key: str):
+    """Return the base YAML definition for *key* (or None)."""
+    return _base_page_documents().get(key)
+
+
 def register_page_runtime() -> list[dict]:
     """Register QF-native queries and commands on every application start.
 
@@ -905,34 +944,64 @@ def validate_page(data: dict, extra_queries=None,
                                  widgets, known_queries)
 
 
-def sync_pages(actor_id: int | None = None):
+def sync_pages(actor_id: int | None = None, tenant_id: int | None = None):
     from hms.services.qf_models import get_model
+    from hms.services.qf_tenancy import (active_tenant_id,
+                                         resolve_active_tenant_id,
+                                         tenant_scope)
     QrokflowPage = get_model('QrokflowPage')
     pages = []
-    for data in register_page_runtime():
-        page = QrokflowPage.query.filter_by(key=data['key'], version=int(data['version'])).first()
-        if page is None:
-            page = QrokflowPage(key=data['key'], version=int(data['version']),
-                                created_by=actor_id)
-            db.session.add(page)
-        page.name = data['name']
-        page.description = data.get('description')
-        page.status = data.get('status', 'published')
-        page.definition = data
-        pages.append(page)
-    db.session.flush()
+    tid = tenant_id or active_tenant_id()
+    if tid is None:
+        tid = resolve_active_tenant_id()
+    with tenant_scope(tid):
+        for data in register_page_runtime():
+            page = QrokflowPage.query.filter_by(
+                key=data['key'], version=int(data['version'])).first()
+            if page is None:
+                page = QrokflowPage(key=data['key'],
+                                    version=int(data['version']),
+                                    created_by=actor_id)
+                db.session.add(page)
+            page.name = data['name']
+            page.description = data.get('description')
+            page.status = data.get('status', 'published')
+            page.definition = data
+            pages.append(page)
+        db.session.flush()
     return pages
 
 
 def published_page(key: str):
+    from types import SimpleNamespace
     from hms.services.qf_models import get_model
+    from hms.services.qf_tenancy import (active_tenant_id,
+                                         resolve_active_tenant_id,
+                                         tenant_scope)
     QrokflowPage = get_model('QrokflowPage')
-    if QrokflowPage is None:
+    row = None
+    tid = active_tenant_id()
+    if tid is None:
+        tid = resolve_active_tenant_id()
+    if QrokflowPage is not None and tid is not None:
+        with tenant_scope(tid):
+            row = (QrokflowPage.query
+                   .filter_by(key=key, status='published')
+                   .order_by(QrokflowPage.version.desc())
+                   .first())
+    if row is not None:
+        return row
+    definition = base_page_definition(key)
+    if definition is None or definition.get('status', 'published') != 'published':
         return None
-    return (QrokflowPage.query
-            .filter_by(key=key, status='published')
-            .order_by(QrokflowPage.version.desc())
-            .first())
+    return SimpleNamespace(
+        key=definition.get('key', key),
+        version=int(definition.get('version', 1)),
+        name=definition.get('name', key),
+        description=definition.get('description'),
+        status=definition.get('status', 'published'),
+        definition=definition,
+    )
 
 
 def _permitted(item: dict, actor) -> bool:
@@ -1157,25 +1226,43 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         QrokflowPage = get_model('QrokflowPage')
         rows = []
         seen = set()
+        page_items = []
         if QrokflowPage is not None:
-            for item in (QrokflowPage.query
-                         .filter_by(status='published')
-                         .order_by(QrokflowPage.name).all()):
-                if item.key in seen:
-                    continue
-                seen.add(item.key)
-                definition = item.definition or {}
-                page_part = definition.get('page') or {}
-                rows.append({
-                    'key': item.key,
-                    'name': item.name,
-                    'description': item.description or '',
-                    'status': item.status,
-                    'version': item.version,
-                    'tabs': len(page_part.get('tabs') or []),
-                    'views': len(definition.get('views') or {}),
-                    '_url': url_for('pages.page', key=item.key),
-                })
+            page_items = (QrokflowPage.query
+                          .filter_by(status='published')
+                          .order_by(QrokflowPage.name).all())
+        for item in page_items:
+            if item.key in seen:
+                continue
+            seen.add(item.key)
+            definition = item.definition or {}
+            page_part = definition.get('page') or {}
+            rows.append({
+                'key': item.key,
+                'name': item.name,
+                'description': item.description or '',
+                'status': item.status,
+                'version': item.version,
+                'tabs': len(page_part.get('tabs') or []),
+                'views': len(definition.get('views') or {}),
+                '_url': url_for('pages.page', key=item.key),
+            })
+        for key_name, definition in sorted(_base_page_documents().items()):
+            if key_name in seen or definition.get('status', 'published') != 'published':
+                continue
+            seen.add(key_name)
+            page_part = definition.get('page') or {}
+            rows.append({
+                'key': key_name,
+                'name': definition.get('name', key_name),
+                'description': definition.get('description') or '',
+                'status': definition.get('status', 'published'),
+                'version': int(definition.get('version', 1)),
+                'tabs': len(page_part.get('tabs') or []),
+                'views': len(definition.get('views') or {}),
+                '_url': url_for('pages.page', key=key_name),
+            })
+        rows.sort(key=lambda row: str(row.get('name') or ''))
         view_data = {'rows': rows, 'total': len(rows)}
     elif view.get('query'):
         try:

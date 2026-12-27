@@ -11,8 +11,9 @@ tables:
 
   dialysis_machines:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(60)", nullable: false, unique: true}
+      name: {type: "string(60)", nullable: false}
       location: {type: "string(100)"}
       status: {type: "string(30)", default: "available"}
       last_service_date: {type: "date"}
@@ -24,10 +25,11 @@ tables:
     indexes:
       - {name: "ix_dialysis_machines_status", columns: ["status"]}
     unique_constraints:
-      - {name: "uq_dialysis_machine_name", columns: ["name"]}
+      - {name: "uq_dialysis_machine_name", columns: ["tenant_id", "name"]}
 
   dialysis_sessions:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       machine_id: {type: "integer"}

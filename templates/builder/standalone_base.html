@@ -38,6 +38,11 @@
           <a class="nav-link" href="{{ url_for('builder.language') }}">QF language</a>
           <a class="nav-link" href="/" target="_blank" rel="noopener">Main application <i class="fas fa-arrow-up-right-from-square ms-1 small"></i></a>
         </div>
+        {% if current_tenant %}
+        <span class="navbar-text small me-3" data-tenant-context>
+          <i class="fas fa-building-user me-1"></i>{{ current_tenant.name }}
+        </span>
+        {% endif %}
         {% if current_user.is_authenticated %}
         <div class="navbar-nav">
           <span class="navbar-text small me-3">{{ current_user.first_name }} {{ current_user.last_name }}</span>

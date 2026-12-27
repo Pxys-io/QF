@@ -280,6 +280,60 @@ Permissions are split into:
   (`actor.has('manage_data')`) and field-level rules
   (`fields: {items.sale_price: {write: actor.has('manage_data')}}`).
 
+## 5b. Multi-tenancy and data scope
+
+Every tenant-owned table carries `tenant_id` plus tenant-composite unique
+constraints (`(tenant_id, username)`, `(tenant_id, key)`, …). The
+`tenants → organisations → facilities` hierarchy lives in `qf/db/tables/core.yaml`.
+`hms/services/qf_tenancy.py` is the enforcement authority:
+
+- **Authenticated requests** scope to the signed-in user's own `tenant_id`;
+  `X-Tenant-*` headers and `tenant`/`tenant_slug` query/form parameters are
+  accepted only as login/branding hints and are never trusted after login.
+- **QF runtime** (`run_query`, `run_command`, query/command specs, services,
+  steps, capability/domain connectors) establishes tenant scope before any
+  permission check or ORM access. `context.tenant`, `context.org` and
+  `context.facility` are attached to the invocation context.
+- **Reads/writes fail closed**: records from another tenant are invisible and
+  return a friendly not-found error; explicit `tenant_id` in a payload, a
+  cross-tenant FK reference, tenant changes and cross-tenant deletes raise
+  `TenantError`.
+- **Tenant-scoped metadata**: catalogs, settings, roles, sequences/numbering
+  (patient/encounter/claim numbers) and audit logs are allocated per tenant.
+- **Per-tenant overrides** live in `Tenant.config`:
+
+  ```json
+  {
+    "app": {"name": "Alpha Health", "tagline": "…"},
+    "navigation": {"groups": ["…"], "hidden_items": ["care.chat"]}
+  }
+  ```
+
+  Missing or malformed overrides fall back to `qf/app.yaml` and
+  `qf/navigation.yaml`; page definitions fall back to their base YAML document
+  when a tenant has no stored `qrokflow_pages` row.
+- **Provisioning / migration**:
+
+  ```bash
+  python manage.py reset-db
+  python manage.py tenant-create --name "Tenant A" --slug ta \
+    --admin-username admin --admin-password 'strong-password' \
+    --config '{"app": {"name": "Alpha Health"}}'
+  python manage.py tenant-backfill   # legacy single-tenant rows → default tenant
+  ```
+
+  Existing single-tenant databases get `tenant_id NOT NULL DEFAULT 1` columns
+  through the safe schema migrator / migration `0007-tenancy.yaml`; data is
+  preserved and repaired by `tenant-backfill` / startup tenancy.
+- **Builder awareness**: the standalone builder installs the same request
+  scope and login hint handling, displays the active tenant/org/facility, and
+  namespaces project storage per tenant (default tenant keeps the legacy
+  `projects/` root). Admin and login pages show explicit tenant context.
+
+`tests/tenancy.py` covers provisioning, the isolation matrix, crafted
+IDs/params/headers, service/step/capability paths, settings/catalogs/audit,
+numbering and legacy backfill/migration.
+
 ## 6. Bend domain laws
 
 Bend is the hard write guard. Pure Bend law modules live under

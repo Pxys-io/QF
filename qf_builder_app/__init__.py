@@ -63,6 +63,18 @@ def create_builder_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(builder_auth_bp)
     app.register_blueprint(builder_bp)
 
+    from hms.services.qf_tenancy import (begin_request_tenant,
+                                         end_request_tenant,
+                                         tenant_branding_context)
+
+    @app.before_request
+    def _qf_tenant_before_request():
+        begin_request_tenant()
+
+    @app.teardown_request
+    def _qf_tenant_teardown_request(exc):
+        end_request_tenant(exc)
+
     @app.context_processor
     def builder_context():
         return {
@@ -73,6 +85,7 @@ def create_builder_app(config_name: str | None = None) -> Flask:
                 'icon': 'fas fa-wand-magic-sparkles',
                 'tagline': 'Author Qrokflow applications',
             },
+            **tenant_branding_context(),
         }
 
     @app.route('/')

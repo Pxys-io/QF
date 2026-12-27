@@ -127,6 +127,7 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Multi-tenancy scope | Delivered | Tenant/organisation/facility hierarchy (`tenants`, `organisations`, `facilities`); every tenant-owned table has `tenant_id` with tenant-composite unique keys; automatic read filtering (`with_loader_criteria`) and write stamping/validation, including cross-tenant FK rejection; context exposes `tenant`, `org`, `facility`; authenticated requests scope only to the user's tenant (client headers/params are login hints only); `manage.py tenant-create` seeds roles/catalogs/admin/metadata and `manage.py tenant-backfill` moves legacy rows to the default tenant; per-tenant `Tenant.config.app` / `.navigation` overrides fall back to base YAML |
 
 ## 6. Primitive requests
 

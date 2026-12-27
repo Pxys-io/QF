@@ -1,0 +1,94 @@
+# Multi-tenancy: tenant/organisation/facility hierarchy and row-level tenant_id.
+#
+# Existing single-tenant rows receive the default tenant id (1) when the
+# new columns are added; tenant_id=0/NULL rows are repaired by
+# `manage.py tenant-backfill` / startup_tenancy without dropping data.
+id: 0007-tenancy
+description: Tenant, organisation and facility hierarchy with row-level tenant scope
+operations:
+  - {type: create_table, table: tenants}
+  - {type: create_table, table: organisations}
+  - {type: create_table, table: facilities}
+  - {type: add_column, table: appointments, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: audit_logs, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: beds, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: billing, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: blood_crossmatches, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: blood_requests, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: blood_units, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: care_episodes, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: care_observations, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: care_units, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: catalog_items, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: catalogs, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: charge_rules, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: chat_messages, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: chat_participants, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: chat_rooms, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: claim_events, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: claim_lines, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: claims, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: clinic_holidays, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: clinical_certificates, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: clinical_codes, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: clinics, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: dialysis_machines, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: dialysis_sessions, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: drawing_annotations, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: encounter_events, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: encounters, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: equipment_assets, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: equipment_maintenance, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: file_uploads, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: form_field_values, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: form_fields, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: form_sections, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: form_submissions, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: form_templates, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: housekeeping_tasks, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: lab_specimens, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: lab_test_types, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: laboratory_tests, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: medical_records, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: medication_administrations, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: medications, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: menu_items, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: meta_fields, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: meta_relationships, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: meta_tables, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: modules, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: nursing_order_logs, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: nursing_orders, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: patient_profile_entries, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: patients, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: payers, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: payments, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: pharmacy_dispenses, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: pharmacy_stock, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: pharmacy_stock_movements, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: prior_authorizations, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: qrokflow_pages, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: qrokflow_widgets, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: quick_actions, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: radiology_exams, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: radiology_orders, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: radiology_reports, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: referrals, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: result_views, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: roles, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: rooms, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: service_catalog, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: service_queues, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: surgery_cases, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: surgery_checklist, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: surgery_notes, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: surgery_team, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: system_settings, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: users, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: vital_observations, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: wards, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: workflow_attachments, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: workflow_definitions, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: workflow_events, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: workflow_instances, column: {name: tenant_id, type: integer, nullable: false, default: 1}}
+  - {type: add_column, table: workflow_tasks, column: {name: tenant_id, type: integer, nullable: false, default: 1}}

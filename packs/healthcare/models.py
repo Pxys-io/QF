@@ -4,17 +4,17 @@ This is an external connector pack: the core owns only the generic ORM models.
 The classes register into the shared SQLAlchemy metadata and (through the pack
 loader) onto ``hms.models`` so existing QF model-name resolution keeps working.
 """
-from hms.extensions import db
+from hms.extensions import db, TenantOwned
 from sqlalchemy import Column, Integer, String, Boolean, Text, Date, JSON, Numeric
 from sqlalchemy.sql import func
 from sqlalchemy import TIMESTAMP
 
-class Clinic(db.Model):
+class Clinic(TenantOwned, db.Model):
     """A clinic / department with its own opening hours and slot length."""
     __tablename__ = 'clinics'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
     description = Column(Text)
     open_time = Column(String(5), default='09:00')
@@ -26,7 +26,7 @@ class Clinic(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
 
-class ClinicHoliday(db.Model):
+class ClinicHoliday(TenantOwned, db.Model):
     """A date on which a clinic is closed (public holiday, closure, etc.)."""
     __tablename__ = 'clinic_holidays'
 
@@ -39,7 +39,7 @@ class ClinicHoliday(db.Model):
     clinic = db.relationship('Clinic', backref=db.backref('holidays', cascade='all, delete-orphan'))
 
 
-class ClinicalCode(db.Model):
+class ClinicalCode(TenantOwned, db.Model):
     """Cached clinical terminology (ICD-10-CM, ICD-11, HCPCS, WHO ICHI).
 
     Remote dictionaries are fetched on demand and persisted here so the
@@ -56,11 +56,11 @@ class ClinicalCode(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
     __table_args__ = (
-        db.UniqueConstraint('system', 'code', name='uq_clinical_code_system_code'),
+        db.UniqueConstraint('tenant_id', 'system', 'code', name='uq_clinical_code_system_code'),
     )
 
 
-class ChatRoom(db.Model):
+class ChatRoom(TenantOwned, db.Model):
     """Encounter-centric conversation room.
 
     One room can exist per visit; rooms survive discharge so the clinical
@@ -73,7 +73,7 @@ class ChatRoom(db.Model):
     room_type = Column(String(30), default='patient', index=True)
     patient_id = Column(Integer, db.ForeignKey('patients.id'), index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'),
-                          unique=True, index=True)
+                          )
     created_by = Column(Integer, db.ForeignKey('users.id'))
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     last_message_at = Column(TIMESTAMP)
@@ -88,7 +88,7 @@ class ChatRoom(db.Model):
                                    cascade='all, delete-orphan')
 
 
-class ChatMessage(db.Model):
+class ChatMessage(TenantOwned, db.Model):
     __tablename__ = 'chat_messages'
 
     id = Column(Integer, primary_key=True)
@@ -102,7 +102,7 @@ class ChatMessage(db.Model):
     author = db.relationship('User', foreign_keys=[user_id])
 
 
-class ChatParticipant(db.Model):
+class ChatParticipant(TenantOwned, db.Model):
     __tablename__ = 'chat_participants'
 
     id = Column(Integer, primary_key=True)
@@ -114,16 +114,16 @@ class ChatParticipant(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
     __table_args__ = (
-        db.UniqueConstraint('room_id', 'user_id', name='uq_chat_participant'),
+        db.UniqueConstraint('tenant_id', 'room_id', 'user_id', name='uq_chat_participant'),
     )
 
 
-class Medication(db.Model):
+class Medication(TenantOwned, db.Model):
     """Prescribable medication dictionary (table-driven, not hardcoded UI)."""
     __tablename__ = 'medications'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(200), unique=True, nullable=False)
+    name = Column(String(200), nullable=False)
     generic_name = Column(String(200))
     form = Column(String(50))
     strength = Column(String(50))
@@ -132,7 +132,7 @@ class Medication(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
 
-class PharmacyStock(db.Model):
+class PharmacyStock(TenantOwned, db.Model):
     """Stock batch held by a pharmacy dispensary."""
     __tablename__ = 'pharmacy_stock'
 
@@ -151,7 +151,7 @@ class PharmacyStock(db.Model):
     medication = db.relationship('Medication', foreign_keys=[medication_id])
 
 
-class PharmacyStockMovement(db.Model):
+class PharmacyStockMovement(TenantOwned, db.Model):
     """Append-only stock ledger for receive, adjust, transfer and dispense."""
     __tablename__ = 'pharmacy_stock_movements'
 
@@ -170,7 +170,7 @@ class PharmacyStockMovement(db.Model):
     medication = db.relationship('Medication', foreign_keys=[medication_id])
 
 
-class PharmacyDispense(db.Model):
+class PharmacyDispense(TenantOwned, db.Model):
     """One prescription line awaiting, partially or fully dispensed."""
     __tablename__ = 'pharmacy_dispenses'
 
@@ -212,7 +212,7 @@ class PharmacyDispense(db.Model):
         order_by='MedicationAdministration.administered_at')
 
 
-class MedicationAdministration(db.Model):
+class MedicationAdministration(TenantOwned, db.Model):
     """Ward administration record: given, held, refused or not given."""
     __tablename__ = 'medication_administrations'
 
@@ -240,12 +240,12 @@ class MedicationAdministration(db.Model):
     user = db.relationship('User', foreign_keys=[administered_by])
 
 
-class LabTestType(db.Model):
+class LabTestType(TenantOwned, db.Model):
     """Laboratory test catalogue, including structured result fields."""
     __tablename__ = 'lab_test_types'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(200), unique=True, nullable=False)
+    name = Column(String(200), nullable=False)
     code = Column(String(30))  # LOINC where available
     category = Column(String(100))
     specimen = Column(String(100))
@@ -256,12 +256,12 @@ class LabTestType(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
 
-class ServiceCatalog(db.Model):
+class ServiceCatalog(TenantOwned, db.Model):
     """Billable service catalogue used by the billing module."""
     __tablename__ = 'service_catalog'
 
     id = Column(Integer, primary_key=True)
-    code = Column(String(30), unique=True, nullable=False)
+    code = Column(String(30), nullable=False)
     name = Column(String(200), nullable=False)
     category = Column(String(100))
     unit_price = Column(Numeric(12, 2), default=0)
@@ -269,19 +269,19 @@ class ServiceCatalog(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
 
-class Payer(db.Model):
+class Payer(TenantOwned, db.Model):
     """Insurance payer / financial responsibility party."""
     __tablename__ = 'payers'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(200), unique=True, nullable=False)
-    code = Column(String(30), unique=True)
+    name = Column(String(200), nullable=False)
+    code = Column(String(30))
     contact = Column(String(200))
     is_active = Column(Boolean, default=True)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
 
-class PriorAuthorization(db.Model):
+class PriorAuthorization(TenantOwned, db.Model):
     """Pre-authorization request for a service."""
     __tablename__ = 'prior_authorizations'
 
@@ -303,12 +303,12 @@ class PriorAuthorization(db.Model):
     payer = db.relationship('Payer')
 
 
-class Claim(db.Model):
+class Claim(TenantOwned, db.Model):
     """Insurance claim / receivable for a patient encounter."""
     __tablename__ = 'claims'
 
     id = Column(Integer, primary_key=True)
-    claim_number = Column(String(50), unique=True, nullable=False)
+    claim_number = Column(String(50), nullable=False)
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     payer_id = Column(Integer, db.ForeignKey('payers.id'))
     billing_id = Column(Integer, db.ForeignKey('billing.id'))
@@ -332,7 +332,7 @@ class Claim(db.Model):
                              order_by='ClaimEvent.created_at')
 
 
-class ClaimLine(db.Model):
+class ClaimLine(TenantOwned, db.Model):
     __tablename__ = 'claim_lines'
 
     id = Column(Integer, primary_key=True)
@@ -347,7 +347,7 @@ class ClaimLine(db.Model):
     claim = db.relationship('Claim', back_populates='lines')
 
 
-class ClaimEvent(db.Model):
+class ClaimEvent(TenantOwned, db.Model):
     __tablename__ = 'claim_events'
 
     id = Column(Integer, primary_key=True)
@@ -361,19 +361,19 @@ class ClaimEvent(db.Model):
     claim = db.relationship('Claim', back_populates='events')
 
 
-class ChargeRule(db.Model):
+class ChargeRule(TenantOwned, db.Model):
     """Maps clinical events to billable service codes."""
     __tablename__ = 'charge_rules'
 
     id = Column(Integer, primary_key=True)
-    trigger_key = Column(String(120), unique=True, nullable=False)
+    trigger_key = Column(String(120), nullable=False)
     service_code = Column(String(30), nullable=False)
     requires_auth = Column(Boolean, default=False)
     is_active = Column(Boolean, default=True)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
 
-class Encounter(db.Model):
+class Encounter(TenantOwned, db.Model):
     """Unified clinical encounter.
 
     encounter_type: outpatient | home_consultation | er | inpatient
@@ -383,7 +383,7 @@ class Encounter(db.Model):
     __tablename__ = 'encounters'
 
     id = Column(Integer, primary_key=True)
-    encounter_number = Column(String(50), unique=True, nullable=False)
+    encounter_number = Column(String(50), nullable=False)
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     encounter_type = Column(String(30), nullable=False, index=True)
     status = Column(String(30), default='active', index=True)
@@ -423,7 +423,7 @@ class Encounter(db.Model):
                              cascade='all, delete-orphan', order_by='EncounterEvent.created_at')
 
 
-class EncounterEvent(db.Model):
+class EncounterEvent(TenantOwned, db.Model):
     __tablename__ = 'encounter_events'
 
     id = Column(Integer, primary_key=True)
@@ -436,11 +436,11 @@ class EncounterEvent(db.Model):
     encounter = db.relationship('Encounter', back_populates='events')
 
 
-class Patient(db.Model):
+class Patient(TenantOwned, db.Model):
     __tablename__ = 'patients'
     
     id = Column(Integer, primary_key=True)
-    patient_number = Column(String(50), unique=True, nullable=False)
+    patient_number = Column(String(50), nullable=False)
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
     date_of_birth = Column(Date, nullable=False)
@@ -450,7 +450,7 @@ class Patient(db.Model):
     address = Column(JSON)
     emergency_contact = Column(JSON)
     insurance_info = Column(JSON)
-    medical_record_number = Column(String(50), unique=True)
+    medical_record_number = Column(String(50))
     codeword = Column(String(80))
     registration_date = Column(TIMESTAMP, default=func.current_timestamp())
     is_active = Column(Boolean, default=True)
@@ -464,7 +464,7 @@ class Patient(db.Model):
     deleted_at = Column(TIMESTAMP)
     deleted_by = Column(Integer, db.ForeignKey('users.id'))
 
-class VitalObservation(db.Model):
+class VitalObservation(TenantOwned, db.Model):
     """One set of vital signs measured at a point in time."""
     __tablename__ = 'vital_observations'
 
@@ -492,7 +492,7 @@ class VitalObservation(db.Model):
     user = db.relationship('User', foreign_keys=[recorded_by])
 
 
-class NursingOrder(db.Model):
+class NursingOrder(TenantOwned, db.Model):
     """Nursing task/order with perform/not-perform logging."""
     __tablename__ = 'nursing_orders'
 
@@ -516,7 +516,7 @@ class NursingOrder(db.Model):
                            order_by='NursingOrderLog.logged_at')
 
 
-class NursingOrderLog(db.Model):
+class NursingOrderLog(TenantOwned, db.Model):
     __tablename__ = 'nursing_order_logs'
 
     id = Column(Integer, primary_key=True)
@@ -530,7 +530,7 @@ class NursingOrderLog(db.Model):
     user = db.relationship('User', foreign_keys=[logged_by])
 
 
-class PatientProfileEntry(db.Model):
+class PatientProfileEntry(TenantOwned, db.Model):
     """Editable longitudinal clinical profile item.
 
     One table serves allergies, symptoms, infections, lifestyle factors, risk
@@ -559,7 +559,7 @@ class PatientProfileEntry(db.Model):
     recorder = db.relationship('User', foreign_keys=[recorded_by])
 
 
-class Appointment(db.Model):
+class Appointment(TenantOwned, db.Model):
     __tablename__ = 'appointments'
     
     id = Column(Integer, primary_key=True)
@@ -585,7 +585,7 @@ class Appointment(db.Model):
     encounter = db.relationship('Encounter', foreign_keys=[encounter_id],
                                 backref='appointments')
 
-class MedicalRecord(db.Model):
+class MedicalRecord(TenantOwned, db.Model):
     __tablename__ = 'medical_records'
     
     id = Column(Integer, primary_key=True)
@@ -610,7 +610,7 @@ class MedicalRecord(db.Model):
     encounter = db.relationship('Encounter', foreign_keys=[encounter_id],
                                 backref='medical_records')
 
-class LaboratoryTest(db.Model):
+class LaboratoryTest(TenantOwned, db.Model):
     __tablename__ = 'laboratory_tests'
     
     id = Column(Integer, primary_key=True)
@@ -634,13 +634,13 @@ class LaboratoryTest(db.Model):
     encounter = db.relationship('Encounter', foreign_keys=[encounter_id],
                                 backref='lab_tests')
 
-class Billing(db.Model):
+class Billing(TenantOwned, db.Model):
     __tablename__ = 'billing'
     
     id = Column(Integer, primary_key=True)
     patient_id = Column(Integer, db.ForeignKey('patients.id'))
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
-    invoice_number = Column(String(50), unique=True, nullable=False)
+    invoice_number = Column(String(50), nullable=False)
     invoice_date = Column(Date, default=func.current_date())
     total_amount = Column(Numeric(12, 2), nullable=False)
     paid_amount = Column(Numeric(12, 2), default=0)
@@ -657,7 +657,7 @@ class Billing(db.Model):
                                 backref='bills')
 
 
-class Payment(db.Model):
+class Payment(TenantOwned, db.Model):
     """Cash, deposit, insurance, CBHI, credit and refund ledger entry."""
     __tablename__ = 'payments'
 
@@ -666,7 +666,7 @@ class Payment(db.Model):
                         index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     bill_id = Column(Integer, db.ForeignKey('billing.id'), index=True)
-    receipt_number = Column(String(60), unique=True, nullable=False)
+    receipt_number = Column(String(60), nullable=False)
     direction = Column(String(20), default='payment', index=True)
     amount = Column(Numeric(12, 2), nullable=False)
     method = Column(String(30), default='cash', index=True)
@@ -685,7 +685,7 @@ class Payment(db.Model):
     creator = db.relationship('User', foreign_keys=[created_by])
 
 # Audit Log Model
-class Referral(db.Model):
+class Referral(TenantOwned, db.Model):
     """FMOH WF-05/06/07 referral, feedback and internal handoff."""
     __tablename__ = 'referrals'
 
@@ -714,7 +714,7 @@ class Referral(db.Model):
     encounter = db.relationship('Encounter', foreign_keys=[encounter_id])
 
 
-class ServiceQueue(db.Model):
+class ServiceQueue(TenantOwned, db.Model):
     """Chronological service-area queue used by WF-08."""
     __tablename__ = 'service_queues'
 
@@ -736,7 +736,7 @@ class ServiceQueue(db.Model):
     service_area = db.relationship('Clinic', foreign_keys=[service_area_id])
 
 
-class RadiologyExam(db.Model):
+class RadiologyExam(TenantOwned, db.Model):
     """Configured radiology procedure with a daily quota and report template."""
     __tablename__ = 'radiology_exams'
 
@@ -750,10 +750,10 @@ class RadiologyExam(db.Model):
     is_active = Column(Boolean, default=True)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
-    __table_args__ = (db.UniqueConstraint('name', name='uq_radiology_exam_name'),)
+    __table_args__ = (db.UniqueConstraint('tenant_id', 'name', name='uq_radiology_exam_name'),)
 
 
-class RadiologyOrder(db.Model):
+class RadiologyOrder(TenantOwned, db.Model):
     """Radiology order and report lifecycle (WF-17)."""
     __tablename__ = 'radiology_orders'
 
@@ -780,7 +780,7 @@ class RadiologyOrder(db.Model):
     exam = db.relationship('RadiologyExam', foreign_keys=[exam_id])
 
 
-class BloodRequest(db.Model):
+class BloodRequest(TenantOwned, db.Model):
     """Blood product request and unit status (WF-18)."""
     __tablename__ = 'blood_requests'
 
@@ -801,7 +801,7 @@ class BloodRequest(db.Model):
     encounter = db.relationship('Encounter', foreign_keys=[encounter_id])
 
 
-class ResultView(db.Model):
+class ResultView(TenantOwned, db.Model):
     """Audited result notification/view event (WF-19)."""
     __tablename__ = 'result_views'
 
@@ -821,12 +821,12 @@ class ResultView(db.Model):
     encounter = db.relationship('Encounter', foreign_keys=[encounter_id])
 
 
-class Ward(db.Model):
+class Ward(TenantOwned, db.Model):
     """Physical ward inside a department."""
     __tablename__ = 'wards'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(120), unique=True, nullable=False)
+    name = Column(String(120), nullable=False)
     department_id = Column(Integer, db.ForeignKey('clinics.id'), index=True)
     floor = Column(String(40))
     description = Column(String(300))
@@ -838,7 +838,7 @@ class Ward(db.Model):
                             order_by='Room.number')
 
 
-class Room(db.Model):
+class Room(TenantOwned, db.Model):
     """Room inside a ward."""
     __tablename__ = 'rooms'
 
@@ -852,11 +852,11 @@ class Room(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
     __table_args__ = (
-        db.UniqueConstraint('ward_id', 'number', name='uq_room_ward_number'),
+        db.UniqueConstraint('tenant_id', 'ward_id', 'number', name='uq_room_ward_number'),
     )
 
 
-class Bed(db.Model):
+class Bed(TenantOwned, db.Model):
     """Ward/bed inventory and active assignment (WF-13/14)."""
     __tablename__ = 'beds'
 
@@ -877,10 +877,10 @@ class Bed(db.Model):
     ward_ref = db.relationship('Ward', foreign_keys=[ward_id], backref='beds')
     room_ref = db.relationship('Room', foreign_keys=[room_id], backref='beds')
 
-    __table_args__ = (db.UniqueConstraint('ward', 'bed_number', name='uq_bed_ward_number'),)
+    __table_args__ = (db.UniqueConstraint('tenant_id', 'ward', 'bed_number', name='uq_bed_ward_number'),)
 
 
-class ClinicalCertificate(db.Model):
+class ClinicalCertificate(TenantOwned, db.Model):
     """Issued clinical/administrative certificate for WF-20."""
     __tablename__ = 'clinical_certificates'
 
@@ -894,5 +894,4 @@ class ClinicalCertificate(db.Model):
     created_by = Column(Integer, db.ForeignKey('users.id'))
 
     patient = db.relationship('Patient', foreign_keys=[patient_id])
-
 

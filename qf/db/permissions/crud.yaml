@@ -275,6 +275,12 @@ tables:
     update: [Admin, Doctor]
     delete: [Admin]
 
+  facilities:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   file_uploads:
     read:
       - Admin
@@ -458,6 +464,12 @@ tables:
     create: [Admin, Nurse]
     update: [Admin, Nurse]
     delete: []
+
+  organisations:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
 
   patient_profile_entries:
     read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
@@ -669,6 +681,12 @@ tables:
     create: [Admin]
     update: [Admin]
     delete: [Admin]
+
+  tenants:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: []
 
   users:
     read:

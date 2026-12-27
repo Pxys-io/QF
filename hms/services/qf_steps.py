@@ -26,6 +26,7 @@ from typing import Any
 
 from hms.extensions import db
 from hms.capabilities.registry import WorkflowError
+from hms.services.qf_tenancy import scoped_runtime as _tenant_scoped_runtime
 
 _MISSING = object()
 _PATIENT_LOCK = threading.Lock()
@@ -102,6 +103,9 @@ def _eval(expression, scope):
     }
     eval_scope.update(scope.get('steps', {}))
     eval_scope.update(scope.get('vars', {}))
+    for key in ('record', 'item', 'row'):
+        if key in scope:
+            eval_scope[key] = scope[key]
     return safe_eval(expression, eval_scope)
 
 
@@ -2654,6 +2658,7 @@ def _run_step(step, scope):
     return None
 
 
+@_tenant_scoped_runtime
 def run_steps(spec: dict, context: dict, data: dict, scope: dict | None = None):
     scope = scope or {}
     scope.setdefault('context', context)

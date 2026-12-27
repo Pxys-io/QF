@@ -59,6 +59,7 @@ ALLOWED_CORE = {
     'hms/services/qf_app.py': ('engine', 'QF app identity/navigation loader'),
     'hms/services/qf_builder.py': ('engine', 'QF visual builder engine'),
     'hms/services/qf_services.py': ('engine', 'declarative service registry/runtime'),
+    'hms/services/qf_tenancy.py': ('engine', 'tenant scope, provisioning and backfill'),
     'hms/services/qf_steps.py': ('engine', 'QF declarative step engine and primitives'),
     'hms/services/qf_bend.py': ('engine', 'Bend booking proof and runtime guard'),
     'hms/services/qf_catalogs.py': ('engine', 'catalog-provider hook'),

@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 import yaml
-from flask import url_for
+from flask import g, has_request_context, url_for
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,6 +49,29 @@ def _read(path: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _tenant_override() -> dict:
+    """Return the active tenant's config overrides (safe empty fallback)."""
+    tenant = None
+    if has_request_context():
+        tenant = getattr(g, 'tenant', None)
+    if tenant is None:
+        try:
+            from hms.services.qf_tenancy import active_tenant_id
+            tid = active_tenant_id()
+            if tid is not None:
+                from hms.extensions import db
+                from hms.models import Tenant
+                from hms.services.qf_tenancy import without_tenant_scope
+                with without_tenant_scope():
+                    tenant = db.session.get(Tenant, int(tid))
+        except Exception:
+            tenant = None
+    config = getattr(tenant, 'config', None)
+    if isinstance(tenant, dict):
+        config = tenant.get('config')
+    return config if isinstance(config, dict) else {}
+
+
 def load_app_config() -> dict:
     path = Path(os.environ.get('QF_APP_CONFIG') or qf_dir() / 'app.yaml')
     data = _read(path)
@@ -56,6 +79,10 @@ def load_app_config() -> dict:
     config = dict(DEFAULT_APP)
     if isinstance(app, dict):
         config.update({key: value for key, value in app.items()
+                       if value is not None})
+    override = _tenant_override().get('app')
+    if isinstance(override, dict):
+        config.update({key: value for key, value in override.items()
                        if value is not None})
     return config
 
@@ -67,7 +94,25 @@ def load_navigation() -> dict:
     if not isinstance(nav, dict):
         return {'groups': []}
     groups = nav.get('groups') or []
-    return {'groups': groups if isinstance(groups, list) else []}
+    groups = groups if isinstance(groups, list) else []
+    override = _tenant_override().get('navigation')
+    if isinstance(override, dict):
+        override_groups = override.get('groups')
+        if isinstance(override_groups, list) and override_groups:
+            groups = override_groups
+        hidden = {str(item) for item in (override.get('hidden_items') or [])}
+        if hidden:
+            filtered = []
+            for group in groups:
+                if not isinstance(group, dict):
+                    continue
+                items = [item for item in (group.get('items') or [])
+                         if not (isinstance(item, dict)
+                                 and str(item.get('page') or item.get('url') or '')
+                                 in hidden)]
+                filtered.append({**group, 'items': items})
+            groups = filtered
+    return {'groups': groups}
 
 
 def _item_href(item: dict) -> str:

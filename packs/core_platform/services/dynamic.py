@@ -91,6 +91,9 @@ def create_dynamic_model(meta_table):
         '__table_args__': {'extend_existing': True},
         'id': Column(Integer, primary_key=True)
     }
+
+    from hms.extensions import TenantOwned
+    bases = (TenantOwned, db.Model) if 'tenant_id' in existing_columns else (db.Model,)
     
     # Add audit fields only if they exist in the physical table
     if meta_table.audit_enabled:
@@ -114,7 +117,7 @@ def create_dynamic_model(meta_table):
     
     # Add custom fields from meta_fields, filtering out deleted fields
     for field in meta_table.fields:
-        if field.name in ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'is_deleted', 'deleted_at', 'deleted_by']:
+        if field.name in ['id', 'tenant_id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'is_deleted', 'deleted_at', 'deleted_by']:
             continue  # Skip system fields
         
         # Skip logically deleted fields
@@ -138,7 +141,7 @@ def create_dynamic_model(meta_table):
     # name so rebuilding the class after a schema change does not collide.
     class_name = ''.join(part.capitalize() for part in meta_table.name.split('_'))
     attrs['__module__'] = f"dynamic_models.dyn_{meta_table.name}_{abs(hash(cache_key)) % 1000000}"
-    model_class = type(class_name, (db.Model,), attrs)
+    model_class = type(class_name, bases, attrs)
     _MODEL_CACHE[cache_key] = model_class
 
     return model_class
@@ -157,7 +160,10 @@ def migrate_table_structure(meta_table):
             physical_columns = {col['name']: col for col in columns_info}
         
         # Get desired structure from meta fields
-        desired_columns = {'id': {'type': 'INTEGER', 'nullable': False, 'primary_key': True}}
+        desired_columns = {
+            'id': {'type': 'INTEGER', 'nullable': False, 'primary_key': True},
+            'tenant_id': {'type': 'INTEGER', 'nullable': False, 'default': 1},
+        }
         
         # Add audit fields if enabled
         if meta_table.audit_enabled:
@@ -181,7 +187,7 @@ def migrate_table_structure(meta_table):
             if getattr(field, 'is_deleted', False):
                 continue  # Skip logically deleted fields
                 
-            if field.name not in ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'is_deleted', 'deleted_at', 'deleted_by']:
+            if field.name not in ['id', 'tenant_id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'is_deleted', 'deleted_at', 'deleted_by']:
                 db_type = get_database_type(field.field_type, field.max_length)
                 desired_columns[field.name] = {
                     'type': db_type,
@@ -306,7 +312,8 @@ def create_physical_table(meta_table):
             return migrate_table_structure(meta_table)
         
         # Create table definition
-        columns = [Column('id', Integer, primary_key=True)]
+        columns = [Column('id', Integer, primary_key=True),
+                   Column('tenant_id', Integer, nullable=False, default=1)]
         
         # Add audit fields if enabled
         if meta_table.audit_enabled:
@@ -330,7 +337,7 @@ def create_physical_table(meta_table):
             if getattr(field, 'is_deleted', False):
                 continue  # Skip logically deleted fields
                 
-            if field.name in ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'is_deleted', 'deleted_at', 'deleted_by']:
+            if field.name in ['id', 'tenant_id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'is_deleted', 'deleted_at', 'deleted_by']:
                 continue
             
             column_type = get_sqlalchemy_type(field.field_type, field.max_length)
@@ -594,6 +601,12 @@ def get_all_related_records_for_patient(patient_id):
                     # Use raw SQL to avoid SQLAlchemy model issues
                     query_sql = f'SELECT * FROM "{table.name}" WHERE patient_id = :patient_id'
                     params = {'patient_id': patient_id}
+                    if 'tenant_id' in column_names:
+                        from hms.services.qf_tenancy import active_tenant_id
+                        tenant_id = active_tenant_id()
+                        if tenant_id is not None:
+                            query_sql += ' AND tenant_id = :tenant_id'
+                            params['tenant_id'] = tenant_id
                     
                     # Add soft delete filter if the column exists
                     if table.soft_delete_enabled and 'is_deleted' in column_names:

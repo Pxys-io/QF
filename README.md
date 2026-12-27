@@ -143,7 +143,16 @@ python manage.py init-db      # migrate + seed an empty/existing DB
 python manage.py reset-db     # destructive full reset
 python manage.py seed         # roles/admin/modules/menu only
 python manage.py create-admin # create/reset the admin account
+python manage.py tenant-create --name "Tenant A" --slug ta \
+  --admin-username admin --admin-password 'strong-password'
+python manage.py tenant-backfill   # move legacy single-tenant rows to default tenant
 ```
+
+Multi-tenancy is row-level (`tenant_id` on every tenant-owned table). Login
+accepts an organisation code (`tenant` form field/query/header/subdomain) to
+disambiguate duplicate usernames; after login the signed-in user's tenant is
+the only scope source. See `docs/qf-erp-guide.md` §5b for context keys,
+per-tenant app/navigation overrides and isolation guarantees.
 
 ## Tests
 
