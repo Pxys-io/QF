@@ -1,0 +1,155 @@
+key: accounting.core
+version: 1
+status: published
+name: Accounting
+description: Accounting core - chart of accounts, journals, AR/AP, reports.
+page:
+  title: Accounting
+  actions:
+    - {type: link, label: New account, icon: 'fas fa-plus', page: accounting.core, tab: account-new, variant: primary, permission: manage_system}
+    - {type: link, label: New period, icon: 'fas fa-calendar-plus', page: accounting.core, tab: period-new, variant: outline-primary, permission: manage_system}
+  tabs:
+    - key: accounts
+      label: Chart of accounts
+      icon: fas fa-sitemap
+      view: accounting.accounts
+      permission: view_billing
+      default: true
+    - key: account-new
+      label: New account
+      icon: fas fa-plus
+      view: accounting.account_new
+      permission: manage_system
+      hidden: true
+    - key: journals
+      label: Journals
+      icon: fas fa-book
+      view: accounting.journals
+      permission: view_billing
+    - key: ar
+      label: AR
+      icon: fas fa-file-invoice-dollar
+      view: accounting.ar_invoices
+      permission: view_billing
+    - key: ap
+      label: AP
+      icon: fas fa-file-invoice
+      view: accounting.ap_bills
+      permission: view_billing
+    - key: reports
+      label: Reports
+      icon: fas fa-chart-line
+      view: accounting.trial_balance
+      permission: view_billing
+    - key: periods
+      label: Periods
+      icon: fas fa-calendar
+      view: accounting.periods
+      permission: view_billing
+    - key: period-new
+      label: New period
+      icon: fas fa-calendar-plus
+      view: accounting.period_new
+      permission: manage_system
+      hidden: true
+views:
+  accounting.accounts:
+    type: list
+    query: accounting.accounts
+    search:
+      param: q
+      placeholder: Filter by account code or name
+    filters:
+      - {label: Type, param: account_type, type: select, col: 3, default: all, options: [{value: all, label: All types}, {value: asset, label: Asset}, {value: liability, label: Liability}, {value: equity, label: Equity}, {value: income, label: Income}, {value: expense, label: Expense}]}
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Name}
+      - {key: account_type, label: Type}
+      - {key: normal_balance, label: Normal balance}
+      - {key: parent_name, label: Parent}
+      - {key: is_postable, label: Postable}
+      - {key: is_active, label: Active}
+    empty: No accounts yet.
+  accounting.account_new:
+    type: form
+    action: accounting.account.create
+    submit: Create account
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Account}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Account}
+      - {key: account_type, label: Type, type: select, required: true, col: 4, section: Account, options: [{value: asset, label: Asset}, {value: liability, label: Liability}, {value: equity, label: Equity}, {value: income, label: Income}, {value: expense, label: Expense}]}
+      - {key: normal_balance, label: Normal balance, type: select, col: 3, section: Account, options: [{value: debit, label: Debit}, {value: credit, label: Credit}]}
+      - {key: parent_id, label: Parent account, type: select, col: 5, section: Account, options_query: accounting.account_options, options_value: id, options_label: name}
+      - {key: is_postable, label: Postable, type: checkbox, value: '1', col: 2, section: Account}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 2, section: Account}
+  accounting.journals:
+    type: list
+    query: accounting.journals
+    columns:
+      - {key: entry_number, label: Journal}
+      - {key: entry_date, label: Date}
+      - {key: memo, label: Memo}
+      - {key: source_type, label: Source}
+      - {key: total_debit, label: Debit}
+      - {key: total_credit, label: Credit}
+      - {key: status, label: Status, type: badge}
+    empty: No journal entries yet.
+  accounting.ar_invoices:
+    type: list
+    query: accounting.ar.invoices
+    columns:
+      - {key: invoice_number, label: Invoice}
+      - {key: customer_id, label: Customer}
+      - {key: invoice_date, label: Date}
+      - {key: due_date, label: Due}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: balance_due, label: Balance}
+      - {key: status, label: Status, type: badge}
+    empty: No AR invoices yet.
+  accounting.ap_bills:
+    type: list
+    query: accounting.ap.bills
+    columns:
+      - {key: bill_number, label: Bill}
+      - {key: supplier_id, label: Supplier}
+      - {key: bill_date, label: Date}
+      - {key: due_date, label: Due}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: balance_due, label: Balance}
+      - {key: status, label: Status, type: badge}
+    empty: No AP bills yet.
+  accounting.trial_balance:
+    type: list
+    query: accounting.accounts
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: account_type, label: Type}
+      - {key: normal_balance, label: Normal balance}
+    empty: No accounts.
+  accounting.periods:
+    type: list
+    query: accounting.periods
+    columns:
+      - {key: name, label: Period}
+      - {key: year_name, label: Year}
+      - {key: period_no, label: No}
+      - {key: start_date, label: Start}
+      - {key: end_date, label: End}
+      - {key: status, label: Status, type: badge}
+    empty: No fiscal periods.
+  accounting.period_new:
+    type: form
+    action: accounting.period.create
+    submit: Create period
+    cancel_page: accounting.core
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 3, section: Period}
+      - {key: year_name, label: Year, type: text, required: true, col: 2, section: Period}
+      - {key: period_no, label: Period no, type: number, required: true, col: 2, section: Period}
+      - {key: start_date, label: Start date, type: date, required: true, col: 2, section: Period}
+      - {key: end_date, label: End date, type: date, required: true, col: 2, section: Period}
+      - {key: status, label: Status, type: select, col: 2, section: Period, options: [{value: open, label: Open}, {value: closed, label: Closed}]}

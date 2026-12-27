@@ -368,4 +368,134 @@ tables:
     - User
     update:
     - Admin
-version: 1
+  ap_allocations:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  ap_bills:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  ap_payments:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  ar_allocations:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  ar_invoices:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  ar_payments:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  cost_centers:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  currencies:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  exchange_rates:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  gl_accounts:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  tax_codes:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  fiscal_periods:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  journal_entries:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  journal_lines:
+    create:
+    - Admin
+    delete: []
+    read:
+    - Admin
+    - User
+    update:
+    - Admin

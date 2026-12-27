@@ -72,7 +72,7 @@ If a migration needs a new QF primitive:
 | Native commands | Delivered | create/update/upsert/soft_delete/delete, required, validate, defaults, unique, key, audit, result |
 | Related records in commands | Delivered | `related` + event/result expressions |
 | Domain events | Delivered | `events` with target/type/message |
-| Expression helpers | Delivered | money, summary, medication_summary, minutes_since, setting, deposit_balance, split_list, join_parts, first_where, action_url |
+| Expression helpers | Delivered | money, summary, medication_summary, minutes_since, setting, deposit_balance, split_list, join_parts, first_where, action_url, sum_field(rows, key) |
 | Dictionary seeding | Delivered | `ensure: radiology_exams | lab_test_types | catalogs` |
 | Date filters | Delivered | `op: date` compares `func.date(column)` to an ISO date or `today`, in list and summary filters |
 | Dynamic form fields | Delivered | `dynamic_fields` (or `single.dynamic`) expands a record's JSON list into form fields and prefilled values via `through`/`source`/`fields`/`append`/`values` templates |

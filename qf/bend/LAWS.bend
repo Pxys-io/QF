@@ -10,3 +10,4 @@ import ./laws/finance.bend as Finance
 import ./laws/inventory.bend as Inventory
 import ./laws/platform.bend as Platform
 import ./laws/warehouse.bend as Warehouse
+import ./laws/accounting.bend as Accounting

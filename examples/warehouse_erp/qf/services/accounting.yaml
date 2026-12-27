@@ -1,0 +1,225 @@
+version: 1
+services:
+  warehouse.accounting.accounts:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    spec:
+      model: GlAccounts
+      rows:
+        id: id
+        code: code
+        name: name
+        account_type: account_type
+        normal_balance: normal_balance
+      order: [{field: code}]
+      paginate: false
+
+  warehouse.accounting.journals:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    spec:
+      model: JournalEntries
+      rows:
+        id: id
+        entry_number: entry_number
+        entry_date: {field: entry_date, format: date}
+        memo: memo
+        source_type: source_type
+        status: status
+        total_debit: {field: total_debit, format: money}
+        total_credit: {field: total_credit, format: money}
+      order: [{field: id, dir: desc}]
+      paginate: false
+
+  warehouse.accounting.trial_balance:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    spec:
+      compose:
+        accounts:
+          rows:
+            model: GlAccounts
+            rows: {id: id, code: code, name: name, account_type: account_type, normal_balance: normal_balance}
+            order: [{field: code}]
+        lines:
+          rows:
+            model: JournalLines
+            rows: {account_id: account_id, debit: debit, credit: credit, journal_entry_id: journal_entry_id}
+        posted:
+          rows:
+            model: JournalEntries
+            filters: [{field: status, op: eq, value: posted}]
+            rows: {id: id}
+    result:
+      accounts: "accounts.rows"
+      posted_entry_ids: "[r['id'] for r in posted.rows]"
+      lines: "lines.rows"
+
+  warehouse.accounting.seed_demo:
+    kind: command
+    provider: qf
+    permission: manage_data
+    description: Seed minimal accounting data for the warehouse demo.
+    spec:
+      steps:
+        - find: {model: Currencies, where: [{field: code, op: eq, value: USD}], as: usd}
+        - if:
+            expr: "not bool(steps.usd)"
+            then:
+              - create:
+                  model: Currencies
+                  fields: {code: USD, name: 'US Dollar', symbol: '$', decimal_places: 2, is_base: true, is_active: true}
+                  as: usd
+        - find: {model: FiscalPeriods, where: [{field: name, op: eq, value: '2026-01'}], as: period}
+        - if:
+            expr: "not bool(steps.period)"
+            then:
+              - create:
+                  model: FiscalPeriods
+                  fields:
+                    name: '2026-01'
+                    year_name: '2026'
+                    period_no: 1
+                    start_date: {expr: "date('2026-01-01')"}
+                    end_date: {expr: "date('2026-01-31')"}
+                    status: open
+                    company_id: 1
+                  as: period
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '1000'}], as: cash}
+        - if:
+            expr: "not bool(steps.cash)"
+            then:
+              - create: {model: GlAccounts, fields: {code: '1000', name: Cash, account_type: asset, normal_balance: debit, is_postable: true, is_active: true, company_id: 1}, as: cash}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '1200'}], as: ar}
+        - if:
+            expr: "not bool(steps.ar)"
+            then:
+              - create: {model: GlAccounts, fields: {code: '1200', name: 'Accounts Receivable', account_type: asset, normal_balance: debit, is_postable: true, is_active: true, company_id: 1}, as: ar}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '2000'}], as: ap}
+        - if:
+            expr: "not bool(steps.ap)"
+            then:
+              - create: {model: GlAccounts, fields: {code: '2000', name: 'Accounts Payable', account_type: liability, normal_balance: credit, is_postable: true, is_active: true, company_id: 1}, as: ap}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '4000'}], as: revenue}
+        - if:
+            expr: "not bool(steps.revenue)"
+            then:
+              - create: {model: GlAccounts, fields: {code: '4000', name: 'Sales Revenue', account_type: income, normal_balance: credit, is_postable: true, is_active: true, company_id: 1}, as: revenue}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '5000'}], as: cogs}
+        - if:
+            expr: "not bool(steps.cogs)"
+            then:
+              - create: {model: GlAccounts, fields: {code: '5000', name: 'Cost of Goods Sold', account_type: expense, normal_balance: debit, is_postable: true, is_active: true, company_id: 1}, as: cogs}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '1300'}], as: inventory}
+        - if:
+            expr: "not bool(steps.inventory)"
+            then:
+              - create: {model: GlAccounts, fields: {code: '1300', name: Inventory, account_type: asset, normal_balance: debit, is_postable: true, is_active: true, company_id: 1}, as: inventory}
+        - return: {ok: true, message: Warehouse accounting demo seeded.}
+
+  warehouse.accounting.post_sale:
+    kind: command
+    provider: qf
+    permission: manage_data
+    description: Post a warehouse sale to GL (DR AR / CR Revenue).
+    spec:
+      steps:
+        - find: {model: SalesOrders, where: [{field: id, op: eq, value: '$sales_order_id'}], as: so}
+        - assert: {expr: "bool(steps.so)", message: Sales order not found.}
+        - find: {model: FiscalPeriods, where: [{field: status, op: eq, value: open}], order: [{field: start_date, dir: desc}], as: period}
+        - assert: {expr: "bool(steps.period)", message: No open fiscal period.}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '1200'}], as: ar}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '4000'}], as: revenue}
+        - assert: {expr: "bool(steps.ar) and bool(steps.revenue)", message: Accounting accounts not seeded (1200/4000).}
+        - set:
+            amount: {expr: "round(float(steps.so.total_amount or 0), 2)"}
+            entry_number: {expr: "'JE-SO-' + str(steps.so.id)"}
+        - assert: {expr: "vars.amount > 0", message: Sales order total must be positive.}
+        - primitive:
+            name: bend_law
+            law: journal_balanced
+            args:
+              - {type: u32, value: {expr: "int(round(vars.amount * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.amount * 100))"}}
+              - {type: u32, value: 2}
+            message: Bend refused the sale journal.
+        - create:
+            model: JournalEntries
+            fields:
+              entry_number: {expr: "vars.entry_number"}
+              entry_date: {expr: "date(data.get('entry_date')) or today()"}
+              period_id: '@period.id'
+              memo: {expr: "'Sale posting for ' + str(steps.so.so_number)"}
+              source_type: sales_order
+              source_id: '@so.id'
+              status: posted
+              total_debit: {expr: "vars.amount"}
+              total_credit: {expr: "vars.amount"}
+              posted_at: {expr: "now()"}
+              company_id: 1
+            as: entry
+        - create:
+            model: JournalLines
+            fields: {journal_entry_id: '@entry.id', line_no: 1, account_id: '@ar.id', description: 'AR for sale', debit: {expr: "vars.amount"}, credit: 0, amount_currency: {expr: "vars.amount"}}
+        - create:
+            model: JournalLines
+            fields: {journal_entry_id: '@entry.id', line_no: 2, account_id: '@revenue.id', description: 'Revenue for sale', debit: 0, credit: {expr: "vars.amount"}, amount_currency: {expr: "vars.amount"}}
+        - return:
+            journal_entry_id: '@entry.id'
+            entry_number: '@entry.entry_number'
+            amount: {expr: "vars.amount"}
+
+  warehouse.accounting.post_purchase:
+    kind: command
+    provider: qf
+    permission: manage_data
+    description: Post a warehouse purchase to GL (DR Inventory / CR AP).
+    spec:
+      steps:
+        - find: {model: PurchaseOrders, where: [{field: id, op: eq, value: '$purchase_order_id'}], as: po}
+        - assert: {expr: "bool(steps.po)", message: Purchase order not found.}
+        - find: {model: FiscalPeriods, where: [{field: status, op: eq, value: open}], order: [{field: start_date, dir: desc}], as: period}
+        - assert: {expr: "bool(steps.period)", message: No open fiscal period.}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '1300'}], as: inventory}
+        - find: {model: GlAccounts, where: [{field: code, op: eq, value: '2000'}], as: ap}
+        - assert: {expr: "bool(steps.inventory) and bool(steps.ap)", message: Accounting accounts not seeded (1300/2000).}
+        - set:
+            amount: {expr: "round(float(steps.po.total_amount or 0), 2)"}
+            entry_number: {expr: "'JE-PO-' + str(steps.po.id)"}
+        - assert: {expr: "vars.amount > 0", message: Purchase order total must be positive.}
+        - primitive:
+            name: bend_law
+            law: journal_balanced
+            args:
+              - {type: u32, value: {expr: "int(round(vars.amount * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.amount * 100))"}}
+              - {type: u32, value: 2}
+            message: Bend refused the purchase journal.
+        - create:
+            model: JournalEntries
+            fields:
+              entry_number: {expr: "vars.entry_number"}
+              entry_date: {expr: "date(data.get('entry_date')) or today()"}
+              period_id: '@period.id'
+              memo: {expr: "'Purchase posting for ' + str(steps.po.po_number)"}
+              source_type: purchase_order
+              source_id: '@po.id'
+              status: posted
+              total_debit: {expr: "vars.amount"}
+              total_credit: {expr: "vars.amount"}
+              posted_at: {expr: "now()"}
+              company_id: 1
+            as: entry
+        - create:
+            model: JournalLines
+            fields: {journal_entry_id: '@entry.id', line_no: 1, account_id: '@inventory.id', description: 'Inventory for purchase', debit: {expr: "vars.amount"}, credit: 0, amount_currency: {expr: "vars.amount"}}
+        - create:
+            model: JournalLines
+            fields: {journal_entry_id: '@entry.id', line_no: 2, account_id: '@ap.id', description: 'AP for purchase', debit: 0, credit: {expr: "vars.amount"}, amount_currency: {expr: "vars.amount"}}
+        - return:
+            journal_entry_id: '@entry.id'
+            entry_number: '@entry.entry_number'
+            amount: {expr: "vars.amount"}

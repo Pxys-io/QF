@@ -237,6 +237,48 @@ queries:
       model: Shipments
       lookup: {param: shipment_id, field: id}
 
+  warehouse.accounting.accounts:
+    permission: view_dashboard
+    model: GlAccounts
+    rows:
+      id: id
+      code: code
+      name: name
+      account_type: account_type
+      normal_balance: normal_balance
+    order: [{field: code}]
+    paginate: false
+
+  warehouse.accounting.journals:
+    permission: view_dashboard
+    model: JournalEntries
+    rows:
+      id: id
+      entry_number: entry_number
+      entry_date: {field: entry_date, format: date}
+      memo: memo
+      source_type: source_type
+      status: status
+      total_debit: {field: total_debit, format: money}
+      total_credit: {field: total_credit, format: money}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  warehouse.accounting.trial_balance_rows:
+    permission: view_dashboard
+    model: GlAccounts
+    rows:
+      id: id
+      code: code
+      name: name
+      account_type: account_type
+      debit: {value: ''}
+      credit: {value: ''}
+      balance: {value: ''}
+    order: [{field: code}]
+    paginate: false
+
+
 commands:
 
   warehouse.item.create:

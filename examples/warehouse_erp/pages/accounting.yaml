@@ -1,0 +1,57 @@
+key: warehouse.accounting
+version: 1
+status: published
+name: Accounting
+description: Warehouse accounting demo - journals and chart of accounts (GL postings from sale/purchase).
+page:
+  title: Accounting
+  tabs:
+    - key: journals
+      label: Journals
+      icon: fas fa-book
+      view: warehouse.accounting.journals
+      permission: view_dashboard
+      default: true
+    - key: accounts
+      label: Chart of accounts
+      icon: fas fa-sitemap
+      view: warehouse.accounting.accounts
+      permission: view_dashboard
+    - key: trial_balance
+      label: Trial balance
+      icon: fas fa-scale-balanced
+      view: warehouse.accounting.trial_balance
+      permission: view_dashboard
+views:
+  warehouse.accounting.journals:
+    type: list
+    query: warehouse.accounting.journals
+    columns:
+      - {key: entry_number, label: Journal}
+      - {key: entry_date, label: Date}
+      - {key: memo, label: Memo}
+      - {key: source_type, label: Source}
+      - {key: total_debit, label: Debit}
+      - {key: total_credit, label: Credit}
+      - {key: status, label: Status, type: badge}
+    empty: No journal entries yet. Post a sale or purchase to GL.
+  warehouse.accounting.accounts:
+    type: list
+    query: warehouse.accounting.accounts
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Name}
+      - {key: account_type, label: Type}
+      - {key: normal_balance, label: Normal balance}
+    empty: No accounts yet.
+  warehouse.accounting.trial_balance:
+    type: list
+    query: warehouse.accounting.trial_balance_rows
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: account_type, label: Type}
+      - {key: debit, label: Debit}
+      - {key: credit, label: Credit}
+      - {key: balance, label: Balance}
+    empty: No posted balances.

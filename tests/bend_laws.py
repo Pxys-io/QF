@@ -46,7 +46,7 @@ commands = sorted(name for name, entry in services.items()
                   if entry.get('provider', 'qf') == 'qf'
                   and entry.get('kind') in ('command', 'both'))
 assert commands, 'no command services found'
-assert len(commands) == 83, len(commands)
+assert len(commands) == 98, len(commands)
 assert set(commands) == set(qf_bend.COMMAND_LAWS), (
     set(commands) ^ set(qf_bend.COMMAND_LAWS))
 assert len(set(qf_bend.COMMAND_LAWS.values())) >= 40, set(
@@ -146,6 +146,22 @@ safe_payloads = {
     'workflow.start': {'key': 'admission', 'patient_id': 1},
     'workflow.task.complete': {'task_id': 1, 'status': 'completed'},
     'workflow.widget.save': {'name': 'Widget', 'kind': 'html'},
+    # accounting
+    'accounting.account.create': {'code': '1000', 'name': 'Cash', 'account_type': 'asset'},
+    'accounting.ap.allocate': {'payment_id': 1, 'bill_id': 1, 'amount': 10},
+    'accounting.ap.bill.create': {'supplier_id': 1, 'subtotal': 100, 'tax_amount': 0, 'total_amount': 100},
+    'accounting.ap.payment.create': {'supplier_id': 1, 'amount': 10},
+    'accounting.ar.allocate': {'payment_id': 1, 'invoice_id': 1, 'amount': 10},
+    'accounting.ar.invoice.create': {'customer_id': 1, 'subtotal': 100, 'tax_amount': 0, 'total_amount': 100},
+    'accounting.ar.payment.create': {'customer_id': 1, 'amount': 10},
+    'accounting.cost_center.create': {'code': 'OPS', 'name': 'Operations'},
+    'accounting.currency.create': {'code': 'USD', 'name': 'US Dollar'},
+    'accounting.exchange_rate.create': {'from_currency_id': 1, 'to_currency_id': 2, 'rate': 1.1},
+    'accounting.journal.post': {'period_id': 1, 'entry_date': '2026-01-01', 'lines': []},
+    'accounting.journal.reverse': {'journal_entry_id': 1},
+    'accounting.period.close': {'period_id': 1},
+    'accounting.period.create': {'name': '2026-01', 'start_date': '2026-01-01', 'end_date': '2026-01-31'},
+    'accounting.tax.create': {'code': 'VAT', 'name': 'VAT', 'rate': 15},
 }
 for name in commands:
     payload = safe_payloads.get(name, {})

@@ -56,7 +56,7 @@ external = [name for name, entry in services.items()
             if entry.get('provider') == 'connector'
             and qf_services.is_external(name, entry)]
 assert sorted(external) == ['clinical.code_systems', 'clinical.codes'], external
-assert len(services) == 114, len(services)
+assert len(services) == 150, len(services)
 print(f'OK 114 services: {len(services) - len(external)} qf, '
       f'{len(external)} external, 0 internal connectors')
 

@@ -1,0 +1,1132 @@
+version: 1
+services:
+
+  accounting.accounts:
+    kind: query
+    provider: qf
+    permission: view_billing
+    description: Chart of accounts.
+    spec:
+      model: GlAccounts
+      rows:
+        id: id
+        code: code
+        name: name
+        account_type: account_type
+        normal_balance: normal_balance
+        parent_id: parent_id
+        is_postable: {field: is_postable, format: bool}
+        is_active: {field: is_active, format: bool}
+      lookups:
+        parent:
+          model: GlAccounts
+          match: {id: parent_id}
+          fields: {name: parent_name}
+      filters:
+        - {param: q, field: name, op: ilike}
+        - {param: account_type, field: account_type, op: eq, skip: ['', all]}
+      search: [code, name]
+      order: [{field: code}]
+      paginate: false
+
+  accounting.account:
+    kind: query
+    provider: qf
+    permission: view_billing
+    description: One GL account.
+    spec:
+      single:
+        model: GlAccounts
+        lookup: {param: account_id, field: id}
+
+  accounting.account_options:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: GlAccounts
+      rows:
+        id: id
+        name: {expr: "record.code + ' — ' + record.name"}
+      filters:
+        - {field: is_active, op: eq, value: true}
+      order: [{field: code}]
+      paginate: false
+
+  accounting.periods:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: FiscalPeriods
+      rows:
+        id: id
+        name: name
+        year_name: year_name
+        period_no: period_no
+        start_date: {field: start_date, format: date}
+        end_date: {field: end_date, format: date}
+        status: status
+      order: [{field: start_date, dir: desc}]
+      paginate: false
+
+  accounting.period_options:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: FiscalPeriods
+      rows:
+        id: id
+        name: name
+        status: status
+      order: [{field: start_date, dir: desc}]
+      paginate: false
+
+  accounting.currencies:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: Currencies
+      rows:
+        id: id
+        code: code
+        name: name
+        symbol: symbol
+        is_base: {field: is_base, format: bool}
+      order: [{field: code}]
+      paginate: false
+
+  accounting.tax_codes:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: TaxCodes
+      rows:
+        id: id
+        code: code
+        name: name
+        rate: rate
+        tax_type: tax_type
+        scope: scope
+      order: [{field: code}]
+      paginate: false
+
+  accounting.cost_centers:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: CostCenters
+      rows:
+        id: id
+        code: code
+        name: name
+        is_active: {field: is_active, format: bool}
+      order: [{field: code}]
+      paginate: false
+
+  accounting.journals:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: JournalEntries
+      rows:
+        id: id
+        entry_number: entry_number
+        entry_date: {field: entry_date, format: date}
+        memo: memo
+        source_type: source_type
+        status: status
+        total_debit: {field: total_debit, format: money}
+        total_credit: {field: total_credit, format: money}
+      lookups:
+        period:
+          model: FiscalPeriods
+          match: {id: period_id}
+          fields: {name: period_name}
+      filters:
+        - {param: status, field: status, op: eq, skip: ['', all]}
+      search: [entry_number, memo, source_type]
+      order: [{field: entry_date, dir: desc}, {field: id, dir: desc}]
+      paginate: false
+
+  accounting.journal:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      single:
+        model: JournalEntries
+        lookup: {param: journal_entry_id, field: id}
+
+  accounting.journal_lines:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: JournalLines
+      rows:
+        id: id
+        line_no: line_no
+        account_id: account_id
+        description: description
+        debit: {field: debit, format: money}
+        credit: {field: credit, format: money}
+        amount_currency: amount_currency
+        partner_type: partner_type
+        partner_id: partner_id
+      lookups:
+        account:
+          model: GlAccounts
+          match: {id: account_id}
+          fields: {code: account_code, name: account_name}
+        cost_center:
+          model: CostCenters
+          match: {id: cost_center_id}
+          fields: {name: cost_center_name}
+      filters:
+        - {param: journal_entry_id, field: journal_entry_id, op: eq}
+      order: [{field: line_no}, {field: id}]
+      paginate: false
+
+  accounting.trial_balance:
+    kind: query
+    provider: qf
+    permission: view_billing
+    description: Trial balance derived from posted journal lines.
+    spec:
+      compose:
+        lines:
+          rows:
+            model: JournalLines
+            order: [{field: id}]
+            rows:
+              account_id: account_id
+              debit: debit
+              credit: credit
+              journal_entry_id: journal_entry_id
+        posted:
+          rows:
+            model: JournalEntries
+            filters:
+              - {field: status, op: eq, value: posted}
+            rows:
+              id: id
+        accounts:
+          rows:
+            model: GlAccounts
+            rows:
+              id: id
+              code: code
+              name: name
+              account_type: account_type
+              normal_balance: normal_balance
+            order: [{field: code}]
+    result:
+      rows: "accounts.rows"
+      posted_ids: "[r.id for r in posted.rows]"
+      lines: "lines.rows"
+
+  accounting.account.create:
+    kind: command
+    provider: qf
+    permission: manage_system
+    description: Create a GL account.
+    spec:
+      steps:
+        - assert:
+            expr: "bool((data.get('code') or '').strip()) and bool((data.get('name') or '').strip())"
+            message: Account code and name are required.
+        - assert:
+            expr: "(data.get('account_type') or '') in ('asset','liability','equity','income','expense')"
+            message: Account type must be asset, liability, equity, income, or expense.
+        - set:
+            normal: {expr: "data.get('normal_balance') or ('debit' if data.get('account_type') in ('asset','expense') else 'credit')"}
+        - create:
+            model: GlAccounts
+            fields:
+              code: {expr: "str(data.get('code')).strip()"}
+              name: {expr: "str(data.get('name')).strip()"}
+              account_type: {expr: "data.get('account_type')"}
+              normal_balance: {expr: "vars.normal"}
+              parent_id: {expr: "int(data.get('parent_id')) if data.get('parent_id') else None"}
+              is_postable: {expr: "str(data.get('is_postable', '1')).lower() not in ('0','false','no','')"}
+              is_active: {expr: "str(data.get('is_active', '1')).lower() not in ('0','false','no','')"}
+              description: {expr: "data.get('description')"}
+              company_id: {expr: "int(data.get('company_id') or 1)"}
+            as: account
+        - return:
+            account_id: '@account.id'
+            message: "{expr: \"'Account ' + steps.account.code + ' created.'\"}"
+
+  accounting.currency.create:
+    kind: command
+    provider: qf
+    permission: manage_system
+    spec:
+      steps:
+        - assert:
+            expr: "bool((data.get('code') or '').strip())"
+            message: Currency code is required.
+        - create:
+            model: Currencies
+            fields:
+              code: {expr: "str(data.get('code')).strip().upper()"}
+              name: {expr: "str(data.get('name') or data.get('code')).strip()"}
+              symbol: {expr: "data.get('symbol')"}
+              decimal_places: {expr: "int(data.get('decimal_places') or 2)"}
+              is_base: {expr: "str(data.get('is_base', '0')).lower() in ('1','true','yes','on')"}
+              is_active: true
+            as: currency
+        - return:
+            currency_id: '@currency.id'
+            message: "{expr: \"'Currency ' + steps.currency.code + ' saved.'\"}"
+
+  accounting.exchange_rate.create:
+    kind: command
+    provider: qf
+    permission: manage_system
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('from_currency_id')) and bool(data.get('to_currency_id'))"
+            message: From and to currencies are required.
+        - set:
+            rate: {expr: "float(data.get('rate') or 0)"}
+        - assert:
+            expr: "vars.rate > 0"
+            message: Exchange rate must be greater than zero.
+        - create:
+            model: ExchangeRates
+            fields:
+              from_currency_id: {expr: "int(data.get('from_currency_id'))"}
+              to_currency_id: {expr: "int(data.get('to_currency_id'))"}
+              rate: {expr: "vars.rate"}
+              rate_date: {expr: "date(data.get('rate_date')) or today()"}
+              source: {expr: "data.get('source') or 'manual'"}
+              is_active: true
+            as: rate
+        - return:
+            exchange_rate_id: '@rate.id'
+            message: Exchange rate saved.
+
+  accounting.tax.create:
+    kind: command
+    provider: qf
+    permission: manage_system
+    spec:
+      steps:
+        - assert:
+            expr: "bool((data.get('code') or '').strip()) and bool((data.get('name') or '').strip())"
+            message: Tax code and name are required.
+        - set:
+            rate: {expr: "float(data.get('rate') or 0)"}
+            ttype: {expr: "data.get('tax_type') or 'exclusive'"}
+        - assert:
+            expr: "vars.rate >= 0 and vars.rate <= 100"
+            message: Tax rate must be between 0 and 100.
+        - assert:
+            expr: "vars.ttype in ('exclusive','inclusive')"
+            message: Tax type must be exclusive or inclusive.
+        - create:
+            model: TaxCodes
+            fields:
+              code: {expr: "str(data.get('code')).strip()"}
+              name: {expr: "str(data.get('name')).strip()"}
+              rate: {expr: "vars.rate"}
+              tax_type: {expr: "vars.ttype"}
+              scope: {expr: "data.get('scope') or 'both'"}
+              rounding: {expr: "data.get('rounding') or 'half_up'"}
+              company_id: {expr: "int(data.get('company_id') or 1)"}
+              is_active: true
+            as: tax
+        - return:
+            tax_code_id: '@tax.id'
+            message: "{expr: \"'Tax ' + steps.tax.code + ' saved.'\"}"
+
+  accounting.cost_center.create:
+    kind: command
+    provider: qf
+    permission: manage_system
+    spec:
+      steps:
+        - assert:
+            expr: "bool((data.get('code') or '').strip()) and bool((data.get('name') or '').strip())"
+            message: Cost center code and name are required.
+        - create:
+            model: CostCenters
+            fields:
+              code: {expr: "str(data.get('code')).strip()"}
+              name: {expr: "str(data.get('name')).strip()"}
+              parent_id: {expr: "int(data.get('parent_id')) if data.get('parent_id') else None"}
+              company_id: {expr: "int(data.get('company_id') or 1)"}
+              is_active: true
+            as: cc
+        - return:
+            cost_center_id: '@cc.id'
+            message: "{expr: \"'Cost center ' + steps.cc.code + ' saved.'\"}"
+
+  accounting.period.create:
+    kind: command
+    provider: qf
+    permission: manage_system
+    spec:
+      steps:
+        - assert:
+            expr: "bool((data.get('name') or '').strip())"
+            message: Period name is required.
+        - set:
+            start: {expr: "date(data.get('start_date'))"}
+            end: {expr: "date(data.get('end_date'))"}
+        - assert:
+            expr: "bool(vars.start) and bool(vars.end) and vars.end >= vars.start"
+            message: A valid period start/end date range is required.
+        - create:
+            model: FiscalPeriods
+            fields:
+              name: {expr: "str(data.get('name')).strip()"}
+              year_name: {expr: "str(data.get('year_name') or str(vars.start.year)).strip()"}
+              period_no: {expr: "int(data.get('period_no') or 1)"}
+              start_date: {expr: "vars.start"}
+              end_date: {expr: "vars.end"}
+              status: {expr: "data.get('status') or 'open'"}
+              company_id: {expr: "int(data.get('company_id') or 1)"}
+            as: period
+        - return:
+            period_id: '@period.id'
+            message: "{expr: \"'Period ' + steps.period.name + ' created.'\"}"
+
+  accounting.journal.post:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    description: Post a balanced double-entry journal. Fails closed on imbalance or closed period.
+    spec:
+      steps:
+        - set:
+            entry_date: {expr: "date(data.get('entry_date')) or today()"}
+            memo: {expr: "data.get('memo') or ''"}
+            source_type: {expr: "data.get('source_type') or 'manual'"}
+            source_id: {expr: "int(data.get('source_id')) if data.get('source_id') else None"}
+            lines: {expr: "data.get('lines') or []"}
+            company_id: {expr: "int(data.get('company_id') or 1)"}
+        - assert:
+            expr: "len(vars.lines) >= 2"
+            message: A journal entry requires at least two lines.
+        - find:
+            model: FiscalPeriods
+            where:
+              - {field: id, op: eq, value: {expr: "data.get('period_id')"}}
+            as: period
+        - assert:
+            expr: "bool(steps.period)"
+            message: Fiscal period is required.
+        - assert:
+            expr: "steps.period.status == 'open'"
+            message: Posting is blocked because the fiscal period is not open.
+        - assert:
+            expr: "vars.entry_date >= steps.period.start_date and vars.entry_date <= steps.period.end_date"
+            message: Entry date must fall within the selected fiscal period.
+        - set:
+            total_debit: {expr: "round(sum_field(vars.lines, 'debit'), 2)"}
+            total_credit: {expr: "round(sum_field(vars.lines, 'credit'), 2)"}
+            line_count: {expr: "len(vars.lines)"}
+        - assert:
+            expr: "round(vars.total_debit, 2) == round(vars.total_credit, 2)"
+            message: Journal entry is not balanced (debits must equal credits).
+        - assert:
+            expr: "vars.total_debit > 0"
+            message: Journal entry total must be greater than zero.
+        - primitive:
+            name: bend_law
+            law: journal_balanced
+            args:
+              - {type: u32, value: {expr: "int(round(vars.total_debit * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.total_credit * 100))"}}
+              - {type: u32, value: {expr: "int(vars.line_count)"}}
+            message: "Bend refused the journal: entry must be balanced with at least two lines."
+        - foreach:
+            items: {expr: "vars.lines"}
+            as: line
+            steps:
+              - set:
+                  debit: {expr: "round(float(vars.line.get('debit') or 0), 2)"}
+                  credit: {expr: "round(float(vars.line.get('credit') or 0), 2)"}
+              - assert:
+                  expr: "(vars.debit > 0 and vars.credit == 0) or (vars.credit > 0 and vars.debit == 0)"
+                  message: Each journal line must have either a debit or a credit amount.
+              - primitive:
+                  name: bend_law
+                  law: journal_line_ok
+                  args:
+                    - {type: u32, value: {expr: "int(round(vars.debit * 100))"}}
+                    - {type: u32, value: {expr: "int(round(vars.credit * 100))"}}
+                  message: "Bend refused a journal line: debit/credit must be one-sided."
+        - set:
+            entry_number: {expr: "data.get('entry_number') or ('JE-' + str(int(now().timestamp())))"}
+        - create:
+            model: JournalEntries
+            fields:
+              entry_number: {expr: "vars.entry_number"}
+              entry_date: {expr: "vars.entry_date"}
+              period_id: {expr: "int(data.get('period_id'))"}
+              memo: {expr: "vars.memo"}
+              source_type: {expr: "vars.source_type"}
+              source_id: {expr: "vars.source_id"}
+              currency_id: {expr: "int(data.get('currency_id')) if data.get('currency_id') else None"}
+              exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+              status: posted
+              total_debit: {expr: "vars.total_debit"}
+              total_credit: {expr: "vars.total_credit"}
+              posted_at: {expr: "now()"}
+              posted_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+              company_id: {expr: "vars.company_id"}
+            as: entry
+        - foreach:
+            items: {expr: "vars.lines"}
+            as: line
+            steps:
+              - create:
+                  model: JournalLines
+                  fields:
+                    journal_entry_id: '@entry.id'
+                    line_no: {expr: "int(vars.line.get('line_no') or 1)"}
+                    account_id: {expr: "int(vars.line.get('account_id'))"}
+                    cost_center_id: {expr: "int(vars.line.get('cost_center_id')) if vars.line.get('cost_center_id') else None"}
+                    description: {expr: "vars.line.get('description') or vars.memo"}
+                    debit: {expr: "round(float(vars.line.get('debit') or 0), 2)"}
+                    credit: {expr: "round(float(vars.line.get('credit') or 0), 2)"}
+                    amount_currency: {expr: "round(float(vars.line.get('amount_currency') or vars.line.get('debit') or vars.line.get('credit') or 0), 2)"}
+                    currency_id: {expr: "int(vars.line.get('currency_id')) if vars.line.get('currency_id') else (int(data.get('currency_id')) if data.get('currency_id') else None)"}
+                    partner_type: {expr: "vars.line.get('partner_type')"}
+                    partner_id: {expr: "int(vars.line.get('partner_id')) if vars.line.get('partner_id') else None"}
+                    tax_code_id: {expr: "int(vars.line.get('tax_code_id')) if vars.line.get('tax_code_id') else None"}
+        - return:
+            journal_entry_id: '@entry.id'
+            entry_number: '@entry.entry_number'
+            total_debit: {expr: "vars.total_debit"}
+            total_credit: {expr: "vars.total_credit"}
+            status: posted
+            message: "{expr: \"'Journal ' + steps.entry.entry_number + ' posted.'\"}"
+
+  accounting.journal.reverse:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    description: Reverse a posted journal with a balanced mirror entry.
+    spec:
+      steps:
+        - find:
+            model: JournalEntries
+            where: [{field: id, op: eq, value: '$journal_entry_id'}]
+            as: entry
+        - assert:
+            expr: "bool(steps.entry)"
+            message: Journal entry not found.
+        - assert:
+            expr: "steps.entry.status == 'posted'"
+            message: Only posted journal entries can be reversed.
+        - assert:
+            expr: "not bool(steps.entry.reversed_by_id)"
+            message: Journal entry has already been reversed.
+        - find:
+            model: FiscalPeriods
+            where: [{field: id, op: eq, value: {expr: "data.get('period_id') or steps.entry.period_id"}}]
+            as: period
+        - assert:
+            expr: "bool(steps.period) and steps.period.status == 'open'"
+            message: Reversal must be posted into an open fiscal period.
+        - find:
+            model: JournalLines
+            where: [{field: journal_entry_id, op: eq, value: '$journal_entry_id'}]
+            order: [{field: line_no}]
+            as: lines
+        - set:
+            reversal_date: {expr: "date(data.get('entry_date')) or today()"}
+            entry_number: {expr: "data.get('entry_number') or (str(steps.entry.entry_number) + '-REV')"}
+        - create:
+            model: JournalEntries
+            fields:
+              entry_number: {expr: "vars.entry_number"}
+              entry_date: {expr: "vars.reversal_date"}
+              period_id: {expr: "steps.period.id"}
+              memo: {expr: "data.get('memo') or ('Reversal of ' + str(steps.entry.entry_number))"}
+              source_type: journal_reversal
+              source_id: '@entry.id'
+              currency_id: '@entry.currency_id'
+              exchange_rate: {expr: "steps.entry.exchange_rate or 1"}
+              status: posted
+              total_debit: '@entry.total_debit'
+              total_credit: '@entry.total_credit'
+              reversal_of_id: '@entry.id'
+              posted_at: {expr: "now()"}
+              posted_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+              company_id: '@entry.company_id'
+            as: reversal
+        - foreach:
+            items: '@lines'
+            as: line
+            steps:
+              - create:
+                  model: JournalLines
+                  fields:
+                    journal_entry_id: '@reversal.id'
+                    line_no: {expr: "vars.line.line_no"}
+                    account_id: {expr: "vars.line.account_id"}
+                    cost_center_id: {expr: "vars.line.cost_center_id"}
+                    description: {expr: "'Reversal: ' + (vars.line.description or '')"}
+                    debit: {expr: "float(vars.line.credit or 0)"}
+                    credit: {expr: "float(vars.line.debit or 0)"}
+                    amount_currency: {expr: "float(vars.line.amount_currency or 0)"}
+                    currency_id: {expr: "vars.line.currency_id"}
+                    partner_type: {expr: "vars.line.partner_type"}
+                    partner_id: {expr: "vars.line.partner_id"}
+                    tax_code_id: {expr: "vars.line.tax_code_id"}
+        - update:
+            model: JournalEntries
+            lookup: {id: '@entry.id'}
+            fields:
+              status: voided
+              reversed_by_id: '@reversal.id'
+            as: original
+        - return:
+            journal_entry_id: '@reversal.id'
+            reversed_entry_id: '@entry.id'
+            status: posted
+            message: "{expr: \"'Journal ' + str(steps.entry.entry_number) + ' reversed.'\"}"
+
+  accounting.period.close:
+    kind: command
+    provider: qf
+    permission: manage_system
+    description: Close a fiscal period. Closed periods block backdated postings.
+    spec:
+      steps:
+        - find:
+            model: FiscalPeriods
+            where: [{field: id, op: eq, value: '$period_id'}]
+            as: period
+        - assert:
+            expr: "bool(steps.period)"
+            message: Fiscal period not found.
+        - assert:
+            expr: "steps.period.status == 'open'"
+            message: Only an open period can be closed.
+        - primitive:
+            name: bend_law
+            law: period_transition_ok
+            args:
+              - {type: u32, value: 0}
+              - {type: u32, value: 1}
+            message: Bend refused the period transition.
+        - update:
+            model: FiscalPeriods
+            lookup: {id: '$period_id'}
+            fields:
+              status: closed
+              closed_at: {expr: "now()"}
+              closed_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: period
+        - return:
+            period_id: '@period.id'
+            status: closed
+            message: "{expr: \"'Period ' + steps.period.name + ' closed.'\"}"
+
+  accounting.ar.invoices:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: ArInvoices
+      rows:
+        id: id
+        invoice_number: invoice_number
+        customer_id: customer_id
+        invoice_date: {field: invoice_date, format: date}
+        due_date: {field: due_date, format: date}
+        total_amount: {field: total_amount, format: money}
+        paid_amount: {field: paid_amount, format: money}
+        balance_due: {field: balance_due, format: money}
+        status: status
+      order: [{field: invoice_date, dir: desc}]
+      paginate: false
+
+  accounting.ar.payments:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: ArPayments
+      rows:
+        id: id
+        payment_number: payment_number
+        customer_id: customer_id
+        payment_date: {field: payment_date, format: date}
+        amount: {field: amount, format: money}
+        unallocated_amount: {field: unallocated_amount, format: money}
+        method: method
+        status: status
+      order: [{field: payment_date, dir: desc}]
+      paginate: false
+
+  accounting.ar.invoice.create:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('customer_id'))"
+            message: Customer is required.
+        - set:
+            subtotal: {expr: "round(float(data.get('subtotal') or 0), 2)"}
+            tax_amount: {expr: "round(float(data.get('tax_amount') or 0), 2)"}
+            total: {expr: "round(float(data.get('total_amount') or (vars.subtotal + vars.tax_amount)), 2)"}
+            paid: {expr: "round(float(data.get('paid_amount') or 0), 2)"}
+        - assert:
+            expr: "vars.total > 0 and vars.paid >= 0 and vars.paid <= vars.total"
+            message: Invoice amounts are invalid.
+        - assert:
+            expr: "round(vars.subtotal + vars.tax_amount, 2) == round(vars.total, 2)"
+            message: Invoice totals do not balance.
+        - primitive:
+            name: bend_law
+            law: document_totals_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.subtotal * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.tax_amount * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.total * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.paid * 100))"}}
+              - {type: u32, value: {expr: "int(round((vars.total - vars.paid) * 100))"}}
+            message: Bend refused the invoice totals.
+        - create:
+            model: ArInvoices
+            fields:
+              invoice_number: {expr: "data.get('invoice_number') or ('ARINV-' + str(int(now().timestamp())))"}
+              customer_id: {expr: "int(data.get('customer_id'))"}
+              invoice_date: {expr: "date(data.get('invoice_date')) or today()"}
+              due_date: {expr: "date(data.get('due_date'))"}
+              currency_id: {expr: "int(data.get('currency_id')) if data.get('currency_id') else None"}
+              exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+              subtotal: {expr: "vars.subtotal"}
+              tax_amount: {expr: "vars.tax_amount"}
+              total_amount: {expr: "vars.total"}
+              paid_amount: {expr: "vars.paid"}
+              balance_due: {expr: "round(vars.total - vars.paid, 2)"}
+              status: {expr: "data.get('status') or 'posted'"}
+              period_id: {expr: "int(data.get('period_id')) if data.get('period_id') else None"}
+              notes: {expr: "data.get('notes')"}
+              company_id: {expr: "int(data.get('company_id') or 1)"}
+            as: invoice
+        - return:
+            ar_invoice_id: '@invoice.id'
+            invoice_number: '@invoice.invoice_number'
+            balance_due: '@invoice.balance_due'
+
+  accounting.ar.payment.create:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('customer_id'))"
+            message: Customer is required.
+        - set:
+            amount: {expr: "round(float(data.get('amount') or 0), 2)"}
+        - primitive:
+            name: bend_law
+            law: payment_amount_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.amount * 100))"}}
+            message: Payment amount must be positive.
+        - create:
+            model: ArPayments
+            fields:
+              payment_number: {expr: "data.get('payment_number') or ('ARPMT-' + str(int(now().timestamp())))"}
+              customer_id: {expr: "int(data.get('customer_id'))"}
+              payment_date: {expr: "date(data.get('payment_date')) or today()"}
+              currency_id: {expr: "int(data.get('currency_id')) if data.get('currency_id') else None"}
+              exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+              amount: {expr: "vars.amount"}
+              unallocated_amount: {expr: "vars.amount"}
+              method: {expr: "data.get('method') or 'cash'"}
+              reference: {expr: "data.get('reference')"}
+              status: posted
+              notes: {expr: "data.get('notes')"}
+              company_id: {expr: "int(data.get('company_id') or 1)"}
+            as: payment
+        - return:
+            ar_payment_id: '@payment.id'
+            payment_number: '@payment.payment_number'
+            unallocated_amount: '@payment.unallocated_amount'
+
+  accounting.ar.allocate:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    spec:
+      steps:
+        - find:
+            model: ArPayments
+            where: [{field: id, op: eq, value: '$payment_id'}]
+            as: payment
+        - find:
+            model: ArInvoices
+            where: [{field: id, op: eq, value: '$invoice_id'}]
+            as: invoice
+        - assert:
+            expr: "bool(steps.payment) and bool(steps.invoice)"
+            message: Payment and invoice are required.
+        - set:
+            amount: {expr: "round(float(data.get('amount') or 0), 2)"}
+        - primitive:
+            name: bend_law
+            law: allocation_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.amount * 100))"}}
+              - {type: u32, value: {expr: "int(round(float(steps.payment.unallocated_amount or 0) * 100))"}}
+              - {type: u32, value: {expr: "int(round(float(steps.invoice.balance_due or 0) * 100))"}}
+            message: Allocation is invalid (exceeds unallocated amount or invoice balance).
+        - create:
+            model: ArAllocations
+            fields:
+              payment_id: {expr: "int(data.get('payment_id'))"}
+              invoice_id: {expr: "int(data.get('invoice_id'))"}
+              amount: {expr: "vars.amount"}
+              allocation_date: {expr: "date(data.get('allocation_date')) or today()"}
+            as: alloc
+        - update:
+            model: ArPayments
+            lookup: {id: '$payment_id'}
+            fields:
+              unallocated_amount: {expr: "round(float(steps.payment.unallocated_amount or 0) - vars.amount, 2)"}
+            as: payment
+        - set:
+            new_paid: {expr: "round(float(steps.invoice.paid_amount or 0) + vars.amount, 2)"}
+            new_balance: {expr: "round(float(steps.invoice.total_amount or 0) - vars.new_paid, 2)"}
+        - update:
+            model: ArInvoices
+            lookup: {id: '$invoice_id'}
+            fields:
+              paid_amount: {expr: "vars.new_paid"}
+              balance_due: {expr: "vars.new_balance"}
+              status: {expr: "'paid' if vars.new_balance <= 0 else 'partially_paid'"}
+            as: invoice
+        - return:
+            allocation_id: '@alloc.id'
+            invoice_balance_due: {expr: "vars.new_balance"}
+            payment_unallocated: {expr: "round(float(steps.payment.unallocated_amount or 0), 2)"}
+
+  accounting.ap.bills:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: ApBills
+      rows:
+        id: id
+        bill_number: bill_number
+        supplier_id: supplier_id
+        bill_date: {field: bill_date, format: date}
+        due_date: {field: due_date, format: date}
+        total_amount: {field: total_amount, format: money}
+        paid_amount: {field: paid_amount, format: money}
+        balance_due: {field: balance_due, format: money}
+        status: status
+      order: [{field: bill_date, dir: desc}]
+      paginate: false
+
+  accounting.ap.payments:
+    kind: query
+    provider: qf
+    permission: view_billing
+    spec:
+      model: ApPayments
+      rows:
+        id: id
+        payment_number: payment_number
+        supplier_id: supplier_id
+        payment_date: {field: payment_date, format: date}
+        amount: {field: amount, format: money}
+        unallocated_amount: {field: unallocated_amount, format: money}
+        method: method
+        status: status
+      order: [{field: payment_date, dir: desc}]
+      paginate: false
+
+  accounting.ap.bill.create:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('supplier_id'))"
+            message: Supplier is required.
+        - set:
+            subtotal: {expr: "round(float(data.get('subtotal') or 0), 2)"}
+            tax_amount: {expr: "round(float(data.get('tax_amount') or 0), 2)"}
+            total: {expr: "round(float(data.get('total_amount') or (vars.subtotal + vars.tax_amount)), 2)"}
+            paid: {expr: "round(float(data.get('paid_amount') or 0), 2)"}
+        - assert:
+            expr: "vars.total > 0 and round(vars.subtotal + vars.tax_amount, 2) == round(vars.total, 2)"
+            message: Bill totals are invalid.
+        - primitive:
+            name: bend_law
+            law: document_totals_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.subtotal * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.tax_amount * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.total * 100))"}}
+              - {type: u32, value: {expr: "int(round(vars.paid * 100))"}}
+              - {type: u32, value: {expr: "int(round((vars.total - vars.paid) * 100))"}}
+            message: Bend refused the bill totals.
+        - create:
+            model: ApBills
+            fields:
+              bill_number: {expr: "data.get('bill_number') or ('APBILL-' + str(int(now().timestamp())))"}
+              supplier_id: {expr: "int(data.get('supplier_id'))"}
+              bill_date: {expr: "date(data.get('bill_date')) or today()"}
+              due_date: {expr: "date(data.get('due_date'))"}
+              currency_id: {expr: "int(data.get('currency_id')) if data.get('currency_id') else None"}
+              exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+              subtotal: {expr: "vars.subtotal"}
+              tax_amount: {expr: "vars.tax_amount"}
+              total_amount: {expr: "vars.total"}
+              paid_amount: {expr: "vars.paid"}
+              balance_due: {expr: "round(vars.total - vars.paid, 2)"}
+              status: {expr: "data.get('status') or 'posted'"}
+              period_id: {expr: "int(data.get('period_id')) if data.get('period_id') else None"}
+              notes: {expr: "data.get('notes')"}
+              company_id: {expr: "int(data.get('company_id') or 1)"}
+            as: bill
+        - return:
+            ap_bill_id: '@bill.id'
+            bill_number: '@bill.bill_number'
+            balance_due: '@bill.balance_due'
+
+  accounting.ap.payment.create:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('supplier_id'))"
+            message: Supplier is required.
+        - set:
+            amount: {expr: "round(float(data.get('amount') or 0), 2)"}
+        - primitive:
+            name: bend_law
+            law: payment_amount_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.amount * 100))"}}
+            message: Payment amount must be positive.
+        - create:
+            model: ApPayments
+            fields:
+              payment_number: {expr: "data.get('payment_number') or ('APPMT-' + str(int(now().timestamp())))"}
+              supplier_id: {expr: "int(data.get('supplier_id'))"}
+              payment_date: {expr: "date(data.get('payment_date')) or today()"}
+              currency_id: {expr: "int(data.get('currency_id')) if data.get('currency_id') else None"}
+              exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+              amount: {expr: "vars.amount"}
+              unallocated_amount: {expr: "vars.amount"}
+              method: {expr: "data.get('method') or 'bank'"}
+              reference: {expr: "data.get('reference')"}
+              status: posted
+              notes: {expr: "data.get('notes')"}
+              company_id: {expr: "int(data.get('company_id') or 1)"}
+            as: payment
+        - return:
+            ap_payment_id: '@payment.id'
+            payment_number: '@payment.payment_number'
+            unallocated_amount: '@payment.unallocated_amount'
+
+  accounting.ap.allocate:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    spec:
+      steps:
+        - find:
+            model: ApPayments
+            where: [{field: id, op: eq, value: '$payment_id'}]
+            as: payment
+        - find:
+            model: ApBills
+            where: [{field: id, op: eq, value: '$bill_id'}]
+            as: bill
+        - assert:
+            expr: "bool(steps.payment) and bool(steps.bill)"
+            message: Payment and bill are required.
+        - set:
+            amount: {expr: "round(float(data.get('amount') or 0), 2)"}
+        - primitive:
+            name: bend_law
+            law: allocation_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.amount * 100))"}}
+              - {type: u32, value: {expr: "int(round(float(steps.payment.unallocated_amount or 0) * 100))"}}
+              - {type: u32, value: {expr: "int(round(float(steps.bill.balance_due or 0) * 100))"}}
+            message: Allocation is invalid (exceeds unallocated amount or bill balance).
+        - create:
+            model: ApAllocations
+            fields:
+              payment_id: {expr: "int(data.get('payment_id'))"}
+              bill_id: {expr: "int(data.get('bill_id'))"}
+              amount: {expr: "vars.amount"}
+              allocation_date: {expr: "date(data.get('allocation_date')) or today()"}
+            as: alloc
+        - update:
+            model: ApPayments
+            lookup: {id: '$payment_id'}
+            fields:
+              unallocated_amount: {expr: "round(float(steps.payment.unallocated_amount or 0) - vars.amount, 2)"}
+            as: payment
+        - set:
+            new_paid: {expr: "round(float(steps.bill.paid_amount or 0) + vars.amount, 2)"}
+            new_balance: {expr: "round(float(steps.bill.total_amount or 0) - vars.new_paid, 2)"}
+        - update:
+            model: ApBills
+            lookup: {id: '$bill_id'}
+            fields:
+              paid_amount: {expr: "vars.new_paid"}
+              balance_due: {expr: "vars.new_balance"}
+              status: {expr: "'paid' if vars.new_balance <= 0 else 'partially_paid'"}
+            as: bill
+        - return:
+            allocation_id: '@alloc.id'
+            bill_balance_due: {expr: "vars.new_balance"}
+            payment_unallocated: {expr: "round(float(steps.payment.unallocated_amount or 0), 2)"}
+
+  accounting.trial_balance_report:
+    kind: query
+    provider: qf
+    permission: view_billing
+    description: Trial balance rows (posted journals only).
+    spec:
+      compose:
+        accounts:
+          rows:
+            model: GlAccounts
+            rows: {id: id, code: code, name: name, account_type: account_type, normal_balance: normal_balance}
+            order: [{field: code}]
+        lines:
+          rows:
+            model: JournalLines
+            rows: {account_id: account_id, debit: debit, credit: credit, journal_entry_id: journal_entry_id}
+        posted:
+          rows:
+            model: JournalEntries
+            filters: [{field: status, op: eq, value: posted}]
+            rows: {id: id}
+    result:
+      accounts: "accounts.rows"
+      posted_entry_ids: "[r['id'] for r in posted.rows]"
+      lines: "lines.rows"
+
+  accounting.pnl_report:
+    kind: query
+    provider: qf
+    permission: view_billing
+    description: Profit and loss source rows (income/expense accounts, posted lines).
+    spec:
+      compose:
+        accounts:
+          rows:
+            model: GlAccounts
+            filters:
+              - {field: account_type, op: in, value: [income, expense]}
+            rows: {id: id, code: code, name: name, account_type: account_type, normal_balance: normal_balance}
+            order: [{field: code}]
+        lines:
+          rows:
+            model: JournalLines
+            rows: {account_id: account_id, debit: debit, credit: credit, journal_entry_id: journal_entry_id}
+        posted:
+          rows:
+            model: JournalEntries
+            filters: [{field: status, op: eq, value: posted}]
+            rows: {id: id}
+    result:
+      accounts: "accounts.rows"
+      posted_entry_ids: "[r['id'] for r in posted.rows]"
+      lines: "lines.rows"
+
+  accounting.balance_sheet_report:
+    kind: query
+    provider: qf
+    permission: view_billing
+    description: Balance sheet source rows (asset/liability/equity accounts, posted lines).
+    spec:
+      compose:
+        accounts:
+          rows:
+            model: GlAccounts
+            filters:
+              - {field: account_type, op: in, value: [asset, liability, equity]}
+            rows: {id: id, code: code, name: name, account_type: account_type, normal_balance: normal_balance}
+            order: [{field: code}]
+        lines:
+          rows:
+            model: JournalLines
+            rows: {account_id: account_id, debit: debit, credit: credit, journal_entry_id: journal_entry_id}
+        posted:
+          rows:
+            model: JournalEntries
+            filters: [{field: status, op: eq, value: posted}]
+            rows: {id: id}
+    result:
+      accounts: "accounts.rows"
+      posted_entry_ids: "[r['id'] for r in posted.rows]"
+      lines: "lines.rows"
+
+  accounting.ar.aging:
+    kind: query
+    provider: qf
+    permission: view_billing
+    description: AR aging / statement source rows.
+    spec:
+      model: ArInvoices
+      rows:
+        id: id
+        invoice_number: invoice_number
+        customer_id: customer_id
+        invoice_date: {field: invoice_date, format: date}
+        due_date: {field: due_date, format: date}
+        total_amount: total_amount
+        paid_amount: paid_amount
+        balance_due: balance_due
+        status: status
+      filters:
+        - {field: balance_due, op: gt, value: 0}
+      order: [{field: due_date}, {field: id}]
+      paginate: false
+
+  accounting.ap.aging:
+    kind: query
+    provider: qf
+    permission: view_billing
+    description: AP aging / statement source rows.
+    spec:
+      model: ApBills
+      rows:
+        id: id
+        bill_number: bill_number
+        supplier_id: supplier_id
+        bill_date: {field: bill_date, format: date}
+        due_date: {field: due_date, format: date}
+        total_amount: total_amount
+        paid_amount: paid_amount
+        balance_due: balance_due
+        status: status
+      filters:
+        - {field: balance_due, op: gt, value: 0}
+      order: [{field: due_date}, {field: id}]
+      paginate: false
