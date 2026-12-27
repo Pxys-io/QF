@@ -3,7 +3,12 @@ from datetime import timedelta
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 INSTANCE_DIR = os.path.join(BASE_DIR, 'instance')
-os.makedirs(INSTANCE_DIR, exist_ok=True)
+try:
+    os.makedirs(INSTANCE_DIR, exist_ok=True)
+except OSError:
+    # Read-only package installs (e.g. system site-packages) must still let
+    # ``import hms``, ``qf --help`` and explicit DATABASE_URL projects work.
+    pass
 
 DEFAULT_DATABASE_URI = 'sqlite:///' + os.path.join(INSTANCE_DIR, 'hms.db')
 

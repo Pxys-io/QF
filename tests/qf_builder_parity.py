@@ -534,4 +534,18 @@ assert qf_builder.project_summary('imported-parity')['tables'] >= 26
 client.post('/builder/imported-parity/delete', follow_redirects=False)
 assert not (PROJECTS / 'imported-parity').exists()
 print('OK page validation, export and import')
+
+# Boolean `search: true` (the scaffolded list default) must render in Page
+# Studio instead of assuming the search option is a mapping.
+bool_page = page()
+bool_page['views']['parity.list']['search'] = True
+response = client.post(f'/builder/{slug}/pages/studio.yaml',
+                       data={'filename': 'studio.yaml',
+                             'page': yaml.safe_dump(bool_page)},
+                       follow_redirects=False)
+assert response.status_code == 302
+bool_html = render('section=views&edit=parity.list')
+assert 'name="search_param"' in bool_html
+assert 'value="q"' in bool_html
+print('OK boolean search:true view renders in Page Studio')
 print('QF BUILDER LANGUAGE PARITY PASSED')

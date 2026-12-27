@@ -1,0 +1,14 @@
+version: 1
+description: Starter services expressed in the QF language.
+
+services:
+  starter.item_count:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    description: Count all starter items through a declarative query service.
+    spec:
+      summary:
+        items: {model: StarterItems}
+    result:
+      items: items

@@ -51,6 +51,16 @@ queries:
     single:
       model: Items
       lookup: {param: item_id, field: id}
+    rows:
+      id: id
+      sku: sku
+      name: name
+      category_id: category_id
+      uom: uom
+      unit_cost: unit_cost
+      sale_price: sale_price
+      reorder_level: reorder_level
+      is_active: is_active
 
   warehouse.item_options:
     permission: view_dashboard
@@ -236,6 +246,15 @@ queries:
     single:
       model: Shipments
       lookup: {param: shipment_id, field: id}
+    rows:
+      id: id
+      shipment_number: shipment_number
+      sales_order_id: sales_order_id
+      warehouse_id: warehouse_id
+      status: status
+      ship_date: ship_date
+      carrier: carrier
+      tracking_number: tracking_number
 
 commands:
 

@@ -3,6 +3,8 @@
 import logging
 import os
 
+__version__ = "1.1.0"
+
 try:
     from dotenv import load_dotenv
     load_dotenv()

@@ -1,0 +1,8 @@
+version: 1
+relations:
+  starter_item_category:
+    type: belongs_to
+    from: starter_items
+    to: starter_categories
+    foreign_key: category_id
+    name: category

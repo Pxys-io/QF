@@ -1,0 +1,7 @@
+navigation:
+  groups:
+    - label: Workspace
+      icon: fas fa-house
+      items:
+        - {label: Overview, icon: 'fas fa-gauge-high', page: home.dashboard, permission: view_dashboard}
+        - {label: Items, icon: 'fas fa-box', page: starter.items, permission: view_dashboard}

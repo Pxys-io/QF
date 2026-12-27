@@ -1,0 +1,15 @@
+version: 1
+name: __PROJECT_SLUG__
+description: __PROJECT_NAME__ — Qrokflow CRUD starter
+paths:
+  tables: tables
+  relations: relations
+  migrations: migrations
+  permissions: permissions
+packs:
+  core:
+    tables: [core.yaml]
+    relations: []
+  app:
+    tables: [app.yaml]
+    relations: [app.yaml]

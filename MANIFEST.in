@@ -1,0 +1,15 @@
+include README.md
+include CHANGELOG.md
+include requirements.txt
+include pyproject.toml
+recursive-include hms/pages *.yaml
+recursive-include hms/schema *.yaml
+recursive-include hms/data *
+recursive-include hms/scaffold *
+recursive-include packs *.py *.yaml *.md
+recursive-include qf *
+recursive-include templates *
+recursive-include static *
+recursive-include examples *
+recursive-include migrations *
+global-exclude __pycache__/* *.py[cod]

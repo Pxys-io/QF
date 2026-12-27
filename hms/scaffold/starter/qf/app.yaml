@@ -1,0 +1,9 @@
+app:
+  name: __PROJECT_NAME__
+  short_name: __PROJECT_SHORT_NAME__
+  tagline: A Qrokflow CRUD starter application
+  icon: fas fa-cubes
+  login_title: __PROJECT_NAME__
+  login_subtitle: Sign in to __PROJECT_NAME__
+  show_patient_context: false
+  show_default_credentials: true

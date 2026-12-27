@@ -173,7 +173,10 @@ def validate(path: str | Path | None = None,
         return [str(exc)]
 
     errors: list[str] = []
-    known = known_tables(db_dir)
+    try:
+        known = known_tables(db_dir)
+    except Exception as exc:
+        return [*errors, f'table registry: {exc}']
     if not tables:
         errors.append('no tables declared')
 
