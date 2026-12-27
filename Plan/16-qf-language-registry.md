@@ -127,6 +127,11 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Step command contract | Delivered | `steps:` commands now enforce `required` and `validate` before law arguments and execution (like model/service commands), so declarative workflows fail closed on missing or invalid input and report the declared validation message |
+| Row lookup flattening | Delivered | List-row `lookups` keep the nested map (`row.item.name`) and also expose projected fields at top level (`row.item_name`, `row.sku`) so list columns need no computed glue |
+| `valuation_consume` primitive | Delivered | Generic QF step primitive for inventory valuation layers: consumes FIFO or weighted-average layers at `item_id`/`location_id`, returns `unit_cost`, `value_amount`, allocations, and fails closed when layers are insufficient |
+| `with_lock` step | Delivered | Declarative file-lock primitive (`with_lock: {key, steps, commit}`) serializes concurrent writes; nested `commit: false` locks stay held until the outermost lock exits/commits; inventory commands lock every stock dimension on `stock:<item>:<location_id>` |
+| Numeric expression safety | Delivered | `safe_eval` converts arithmetic/type errors (e.g. `float('abc')`) into a user-safe `WorkflowError`, and `decimal()` rejects NaN/Infinity, so malformed or non-finite input never becomes an HTTP 500 or leaks expression internals |
 
 ## 6. Primitive requests
 

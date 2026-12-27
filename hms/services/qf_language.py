@@ -486,9 +486,12 @@ def _to_json(value, indent=None):
 def _decimal(value, label='Value'):
     from decimal import Decimal, InvalidOperation
     try:
-        return Decimal(str(value).strip())
+        parsed = Decimal(str(value).strip())
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise WorkflowError(f'{label} must be a number.') from exc
+    if not parsed.is_finite():
+        raise WorkflowError(f'{label} must be a finite number.')
+    return parsed
 
 
 def _age(value):
@@ -801,7 +804,12 @@ def safe_eval(expression, scope: dict | None = None):
                         **{kw.arg: evaluate(kw.value) for kw in node.keywords})
         return None
 
-    return evaluate(tree)
+    try:
+        return evaluate(tree)
+    except QFLanguageError:
+        raise
+    except (ValueError, TypeError, ArithmeticError) as exc:
+        raise QFLanguageError('Invalid numeric value or type.') from exc
 
 
 def expression_scope(row: dict | None = None, data: dict | None = None,
@@ -2212,7 +2220,13 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         for key, source in (spec.get('relations') or {}).items():
             rendered[key] = _relation_rows(source, record, context, params)
         for key, source in (spec.get('lookups') or {}).items():
-            rendered[key] = _row_lookup(source, record, context, params)
+            lookup = _row_lookup(source, record, context, params)
+            rendered[key] = lookup
+            # Keep the nested map for backwards compatibility and expose the
+            # projected fields at the top level so list columns such as
+            # ``item_name`` render without per-page computed glue.
+            for lookup_key, lookup_value in (lookup or {}).items():
+                rendered.setdefault(lookup_key, lookup_value)
         for key, source in (spec.get('computed') or {}).items():
             expression = source.get('expr') if isinstance(source, dict) else source
             scope = expression_scope(rendered, params=params, context=context)
@@ -2461,8 +2475,11 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                 output[key] = data.get(key)
         return output
     params = dict(data)
-    law = spec.get('law')
-    if law:
+
+    def run_law():
+        law = spec.get('law')
+        if not law:
+            return
         from hms.services.qf_bend import BendError, check_law
         rendered = []
         for item in spec.get('law_args') or []:
@@ -2479,6 +2496,18 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             raise QFLanguageError(
                 spec.get('law_message')
                 or 'The domain law refused this write.')
+
+    def run_validation(scope):
+        for rule in spec.get('validate') or []:
+            try:
+                valid = safe_eval(rule.get('expr'), scope)
+            except WorkflowError as exc:
+                raise QFLanguageError(
+                    rule.get('message', 'Validation failed.')) from exc
+            if not valid:
+                raise QFLanguageError(
+                    rule.get('message', 'Validation failed.'))
+
     operation = spec.get('operation', 'create')
     db_operation = ('create' if operation in ('create', 'upsert')
                     else 'update' if operation == 'update'
@@ -2492,6 +2521,15 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if handled:
             return result
     if spec.get('steps'):
+        missing = [name for name in (spec.get('required') or [])
+                   if data.get(name) in (None, '')]
+        if missing:
+            raise QFLanguageError(
+                'Missing required fields: ' + ', '.join(missing) + '.')
+        validate_scope = expression_scope(data=data, params=params,
+                                          context=context)
+        run_validation(validate_scope)
+        run_law()
         from hms.services.qf_steps import run_steps
         return run_steps(spec, context, data)
     service = spec.get('service')
@@ -2514,9 +2552,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         validate_scope = expression_scope(data=data, params=params,
                                           context=context)
         validate_scope.update(related)
-        for rule in spec.get('validate') or []:
-            if not safe_eval(rule.get('expr'), validate_scope):
-                raise QFLanguageError(rule.get('message', 'Validation failed.'))
+        run_validation(validate_scope)
+        run_law()
         from hms.services.qf_domain import is_domain, resolve as resolve_domain
         if is_domain(service):
             name = spec.get('service_name') or spec.get('name') or ''
@@ -2530,6 +2567,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         return result if isinstance(result, dict) else {'result': result}
     operation = spec.get('operation', 'create')
     if operation == 'settings':
+        run_law()
         from hms.services.qf_models import get_model
         SystemSetting = get_model('SystemSetting')
         saved = {}
@@ -2563,6 +2601,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                             user_id=getattr(context.get('actor'), 'id', None))
         return {'saved': len(saved)}
     if operation == 'session':
+        run_law()
         from flask import has_request_context, session as flask_session
         state = spec.get('session') or {}
         if has_request_context():
@@ -2626,9 +2665,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     validate_scope = expression_scope(data=data, params=params,
                                       context=context, row=validate_row)
     validate_scope.update(related)
-    for rule in spec.get('validate') or []:
-        if not safe_eval(rule.get('expr'), validate_scope):
-            raise QFLanguageError(rule.get('message', 'Validation failed.'))
+    run_validation(validate_scope)
+    run_law()
 
     if operation in ('delete', 'soft_delete'):
         if record is None:

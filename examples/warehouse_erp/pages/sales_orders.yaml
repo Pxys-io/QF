@@ -22,6 +22,18 @@ views:
   so.list:
     type: list
     query: warehouse.sales_orders
+    details:
+      summary:
+        - {label: 'SO', field: so_number}
+        - {label: 'Customer', field: customer_name}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Quantity', field: quantity}
+        - {label: 'Unit price', field: unit_price}
+        - {label: 'Total', field: total_amount}
+        - {label: 'Status', field: status}
+        - {label: 'Ordered', field: order_date}
+        - {label: 'Notes', field: notes}
     columns:
       - {key: so_number, label: SO}
       - {key: customer_name, label: Customer}

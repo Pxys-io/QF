@@ -2,17 +2,22 @@ key: warehouse.items
 version: 1
 status: published
 name: Items
-description: Item master and catalogue.
+description: Item master and catalogue with costing, tracking and UoM conversion settings.
 page:
   title: Items
   actions:
     - {type: link, label: New item, icon: 'fas fa-plus', page: warehouse.items, tab: new, variant: primary, permission: manage_data}
+    - {type: link, label: Add UoM conversion, icon: 'fas fa-right-left', page: warehouse.items, tab: conversion-new, variant: outline-primary, permission: manage_data}
   tabs:
     - key: list
       label: Items
       view: items.list
       permission: view_dashboard
       default: true
+    - key: conversions
+      label: UoM conversions
+      view: items.conversions
+      permission: view_dashboard
     - key: new
       label: New item
       view: items.new
@@ -23,10 +28,33 @@ page:
       view: items.edit
       permission: manage_data
       hidden: true
+    - key: conversion-new
+      label: Add UoM conversion
+      view: items.conversion_new
+      permission: manage_data
+      hidden: true
 views:
   items.list:
     type: list
     query: warehouse.items
+    details:
+      summary:
+        - {label: 'SKU', field: sku}
+        - {label: 'Item', field: name}
+        - {label: 'Category', field: category_name}
+        - {label: 'UOM', field: uom}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Sale price', field: sale_price}
+        - {label: 'Costing method', field: costing_method}
+        - {label: 'Track batches', field: track_batch}
+        - {label: 'Track serials', field: track_serial}
+        - {label: 'Track expiry', field: track_expiry}
+        - {label: 'Reorder policy', field: reorder_policy}
+        - {label: 'Reorder level', field: reorder_level}
+        - {label: 'Reorder quantity', field: reorder_quantity}
+        - {label: 'Safety stock', field: safety_stock}
+        - {label: 'Lead time (days)', field: lead_time_days}
+        - {label: 'Active', field: active}
     columns:
       - {key: sku, label: SKU}
       - {key: name, label: Item}
@@ -35,12 +63,34 @@ views:
       - {key: unit_cost, label: Cost}
       - {key: sale_price, label: Price}
       - {key: reorder_level, label: Reorder}
+      - {key: costing_method, label: Costing}
+      - {key: track_batch, label: Batch}
+      - {key: track_serial, label: Serial}
+      - {key: track_expiry, label: Expiry}
       - {key: active, label: Active}
     row_page: warehouse.items
     row_tab: edit
     row_param: item_id
     row_label: Edit
     empty: No items yet.
+  items.conversions:
+    type: list
+    query: warehouse.uom_conversions
+    details:
+      summary:
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'From UoM', field: from_uom}
+        - {label: 'To UoM', field: to_uom}
+        - {label: 'Factor', field: factor}
+        - {label: 'Created', field: created_at}
+    columns:
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: from_uom, label: From UoM}
+      - {key: to_uom, label: To UoM}
+      - {key: factor, label: Factor}
+    empty: No UoM conversions yet.
   items.new:
     type: form
     action: warehouse.item.create
@@ -51,9 +101,17 @@ views:
       - {key: name, label: Item name, type: text, required: true, col: 5, section: Item, icon: 'fas fa-box'}
       - {key: category_id, label: Category, type: select, col: 4, section: Item, icon: 'fas fa-tags', options_query: warehouse.categories, options_value: id, options_label: name, placeholder: Uncategorised}
       - {key: uom, label: Unit of measure, type: text, col: 3, value: unit, section: Item, icon: 'fas fa-ruler'}
-      - {key: unit_cost, label: Unit cost, type: number, col: 3, value: 0, section: Pricing, icon: 'fas fa-tag'}
-      - {key: sale_price, label: Sale price, type: number, col: 3, value: 0, section: Pricing, icon: 'fas fa-tag'}
-      - {key: reorder_level, label: Reorder level, type: number, col: 3, value: 0, section: Pricing, icon: 'fas fa-triangle-exclamation'}
+      - {key: costing_method, label: Costing method, type: select, col: 3, value: fifo, section: Costing, icon: 'fas fa-calculator', options: [{value: fifo, label: FIFO}, {value: weighted_average, label: Weighted average}]}
+      - {key: unit_cost, label: Unit cost, type: number, col: 3, value: 0, section: Costing, icon: 'fas fa-tag'}
+      - {key: sale_price, label: Sale price, type: number, col: 3, value: 0, section: Costing, icon: 'fas fa-tag'}
+      - {key: track_batch, label: Track batches, type: checkbox, section: Tracking, icon: 'fas fa-boxes-packing'}
+      - {key: track_serial, label: Track serials, type: checkbox, section: Tracking, icon: 'fas fa-barcode'}
+      - {key: track_expiry, label: Track expiry, type: checkbox, section: Tracking, icon: 'fas fa-hourglass-half'}
+      - {key: reorder_policy, label: Reorder policy, type: select, col: 3, value: reorder_point, section: Reorder, icon: 'fas fa-arrows-rotate', options: [{value: reorder_point, label: Reorder point}, {value: min_max, label: Min / max}]}
+      - {key: reorder_level, label: Reorder level, type: number, col: 3, value: 0, section: Reorder, icon: 'fas fa-triangle-exclamation'}
+      - {key: reorder_quantity, label: Reorder quantity, type: number, col: 2, value: 0, section: Reorder, icon: 'fas fa-cart-plus'}
+      - {key: safety_stock, label: Safety stock, type: number, col: 2, value: 0, section: Reorder, icon: 'fas fa-shield-halved'}
+      - {key: lead_time_days, label: Lead time (days), type: number, col: 2, value: 0, section: Reorder, icon: 'fas fa-clock'}
       - {key: is_active, label: Active, type: checkbox, value: '1', section: Item, icon: 'fas fa-circle-check'}
   items.edit:
     type: form
@@ -67,10 +125,28 @@ views:
       - {key: name, label: Item name, type: text, required: true, col: 5, section: Item, icon: 'fas fa-box'}
       - {key: category_id, label: Category, type: select, col: 4, section: Item, icon: 'fas fa-tags', options_query: warehouse.categories, options_value: id, options_label: name, placeholder: Uncategorised}
       - {key: uom, label: Unit of measure, type: text, col: 3, section: Item, icon: 'fas fa-ruler'}
-      - {key: unit_cost, label: Unit cost, type: number, col: 3, section: Pricing, icon: 'fas fa-tag'}
-      - {key: sale_price, label: Sale price, type: number, col: 3, section: Pricing, icon: 'fas fa-tag'}
-      - {key: reorder_level, label: Reorder level, type: number, col: 3, section: Pricing, icon: 'fas fa-triangle-exclamation'}
+      - {key: costing_method, label: Costing method, type: select, col: 3, section: Costing, icon: 'fas fa-calculator', options: [{value: fifo, label: FIFO}, {value: weighted_average, label: Weighted average}]}
+      - {key: unit_cost, label: Unit cost, type: number, col: 3, section: Costing, icon: 'fas fa-tag'}
+      - {key: sale_price, label: Sale price, type: number, col: 3, section: Costing, icon: 'fas fa-tag'}
+      - {key: track_batch, label: Track batches, type: checkbox, section: Tracking, icon: 'fas fa-boxes-packing'}
+      - {key: track_serial, label: Track serials, type: checkbox, section: Tracking, icon: 'fas fa-barcode'}
+      - {key: track_expiry, label: Track expiry, type: checkbox, section: Tracking, icon: 'fas fa-hourglass-half'}
+      - {key: reorder_policy, label: Reorder policy, type: select, col: 3, section: Reorder, icon: 'fas fa-arrows-rotate', options: [{value: reorder_point, label: Reorder point}, {value: min_max, label: Min / max}]}
+      - {key: reorder_level, label: Reorder level, type: number, col: 3, section: Reorder, icon: 'fas fa-triangle-exclamation'}
+      - {key: reorder_quantity, label: Reorder quantity, type: number, col: 2, section: Reorder, icon: 'fas fa-cart-plus'}
+      - {key: safety_stock, label: Safety stock, type: number, col: 2, section: Reorder, icon: 'fas fa-shield-halved'}
+      - {key: lead_time_days, label: Lead time (days), type: number, col: 2, section: Reorder, icon: 'fas fa-clock'}
       - {key: is_active, label: Active, type: checkbox, section: Item, icon: 'fas fa-circle-check'}
+  items.conversion_new:
+    type: form
+    action: warehouse.uom_conversion.create
+    submit: Add conversion
+    cancel_page: warehouse.items
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Conversion, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: from_uom, label: From UoM, type: text, required: true, col: 2, section: Conversion, icon: 'fas fa-ruler'}
+      - {key: to_uom, label: To UoM, type: text, required: true, col: 2, section: Conversion, icon: 'fas fa-ruler'}
+      - {key: factor, label: Factor (to = from × factor), type: number, required: true, col: 2, value: 1, section: Conversion, icon: 'fas fa-times'}
 actions:
   warehouse.item.create:
     command: warehouse.item.create
@@ -81,3 +157,7 @@ actions:
     permission: manage_data
     required: [item_id]
     redirect: {page: warehouse.items}
+  warehouse.uom_conversion.create:
+    command: warehouse.uom_conversion.create
+    permission: manage_data
+    redirect: {page: warehouse.items, tab: conversions}

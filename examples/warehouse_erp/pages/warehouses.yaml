@@ -33,6 +33,13 @@ views:
   warehouses.list:
     type: list
     query: warehouse.warehouses
+    details:
+      summary:
+        - {label: 'Code', field: code}
+        - {label: 'Warehouse', field: name}
+        - {label: 'City', field: city}
+        - {label: 'Country', field: country}
+        - {label: 'Active', field: active}
     columns:
       - {key: code, label: Code}
       - {key: name, label: Warehouse}
@@ -72,6 +79,13 @@ views:
   warehouses.locations:
     type: list
     query: warehouse.locations
+    details:
+      summary:
+        - {label: 'Code', field: code}
+        - {label: 'Location', field: name}
+        - {label: 'Zone', field: zone}
+        - {label: 'Aisle', field: aisle}
+        - {label: 'Bin', field: bin}
     columns:
       - {key: code, label: Code}
       - {key: name, label: Location}

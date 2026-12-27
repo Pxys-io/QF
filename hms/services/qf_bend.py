@@ -195,7 +195,17 @@ LAW_MODULE = {
     'warehouse_location_ok': 'Wh', 'warehouse_partner_ok': 'Wh',
     'warehouse_stock_ok': 'Wh', 'purchase_order_ok': 'Wh',
     'sales_order_ok': 'Wh', 'shipment_ok': 'Wh',
-    'shipment_transition_ok': 'Wh',
+    'shipment_transition_ok': 'Wh', 'warehouse_move_ok': 'Wh',
+    'warehouse_receipt_ok': 'Wh', 'warehouse_issue_ok': 'Wh',
+    'warehouse_reserve_ok': 'Wh', 'warehouse_release_ok': 'Wh',
+    'warehouse_batch_ok': 'Wh', 'warehouse_batch_status_ok': 'Wh',
+    'warehouse_transfer_ok': 'Wh',
+    'warehouse_transfer_transition_ok': 'Wh',
+    'warehouse_stocktake_ok': 'Wh', 'warehouse_stocktake_line_ok': 'Wh',
+    'warehouse_stocktake_transition_ok': 'Wh',
+    'warehouse_stocktake_approve_ok': 'Wh', 'warehouse_return_ok': 'Wh',
+    'warehouse_valuation_ok': 'Wh', 'warehouse_uom_ok': 'Wh',
+    'warehouse_optional_id_ok': 'Wh', 'warehouse_reference_ok': 'Wh',
 }
 
 BEND_PRELUDE = [

@@ -1,0 +1,128 @@
+key: warehouse.transfers
+version: 1
+status: published
+name: Transfers
+description: Stock transfers between locations with in-transit tracking.
+page:
+  title: Transfers
+  actions:
+    - {type: link, label: New transfer, icon: 'fas fa-plus', page: warehouse.transfers, tab: new, variant: primary, permission: manage_data}
+    - {type: link, label: Receive transfer, icon: 'fas fa-arrow-down-to-line', page: warehouse.transfers, tab: receive, variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Transfers
+      view: transfers.list
+      permission: view_dashboard
+      default: true
+    - key: board
+      label: Board
+      view: transfers.board
+      permission: view_dashboard
+    - key: new
+      label: New transfer
+      view: transfers.new
+      permission: manage_data
+      hidden: true
+    - key: ship
+      label: Ship transfer
+      view: transfers.ship
+      permission: manage_data
+      hidden: true
+    - key: receive
+      label: Receive transfer
+      view: transfers.receive
+      permission: manage_data
+      hidden: true
+views:
+  transfers.list:
+    type: list
+    query: warehouse.transfers
+    details:
+      summary:
+        - {label: 'Transfer', field: transfer_number}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'From', field: from_location_name}
+        - {label: 'To', field: to_location_name}
+        - {label: 'Quantity', field: quantity}
+        - {label: 'Status', field: status}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Value', field: value_amount}
+        - {label: 'Batch', field: batch_number}
+        - {label: 'Expiry', field: expiry_date}
+        - {label: 'Transfer date', field: transfer_date}
+        - {label: 'Received date', field: received_date}
+        - {label: 'Notes', field: notes}
+    columns:
+      - {key: transfer_number, label: Transfer}
+      - {key: item_name, label: Item}
+      - {key: from_location_name, label: From}
+      - {key: to_location_name, label: To}
+      - {key: quantity, label: Qty}
+      - {key: status, label: Status, type: badge}
+      - {key: unit_cost, label: Unit cost}
+      - {key: value_amount, label: Value}
+      - {key: transfer_date, label: Sent}
+      - {key: received_date, label: Received}
+    row_page: warehouse.transfers
+    row_tab: ship
+    row_param: transfer_id
+    row_key: id
+    row_label: Open
+    empty: No transfers yet.
+  transfers.board:
+    type: board
+    query: warehouse.transfers_board
+    empty: No transfers yet.
+  transfers.new:
+    type: form
+    action: warehouse.transfer.create
+    submit: Create transfer
+    cancel_page: warehouse.transfers
+    fields:
+      - {key: transfer_number, label: Transfer number, type: text, required: true, col: 3, section: Transfer, icon: 'fas fa-hashtag'}
+      - {key: transfer_date, label: Transfer date, type: date, col: 3, section: Transfer, icon: 'fas fa-calendar'}
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Transfer, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: from_location_id, label: From location, type: select, required: true, col: 6, section: Route, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: to_location_id, label: To location, type: select, required: true, col: 6, section: Route, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Route, icon: 'fas fa-layer-group'}
+      - {key: batch_number, label: Batch number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-boxes-packing'}
+      - {key: lot_number, label: Lot number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-hashtag'}
+      - {key: expiry_date, label: Expiry date, type: date, col: 3, section: Batch / serial, icon: 'fas fa-calendar'}
+      - {key: serial_number, label: Serial number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-barcode'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Transfer, icon: 'fas fa-note-sticky'}
+  transfers.ship:
+    type: form
+    query: warehouse.transfer
+    action: warehouse.transfer.ship
+    submit: Ship transfer
+    cancel_page: warehouse.transfers
+    hidden: {transfer_id: transfer_id}
+    description: Shipping removes stock from the source location and puts the transfer in transit.
+    fields:
+      - {key: transfer_number, label: Transfer, type: static, col: 4, section: Transfer}
+      - {key: status, label: Status, type: static, col: 4, section: Transfer}
+      - {key: quantity, label: Quantity, type: static, col: 4, section: Transfer}
+  transfers.receive:
+    type: form
+    action: warehouse.transfer.receive
+    submit: Receive transfer
+    cancel_page: warehouse.transfers
+    fields:
+      - {key: transfer_id, label: In-transit transfer, type: select, required: true, col: 8, section: Transfer, icon: 'fas fa-truck', options_query: warehouse.in_transit_transfer_options, options_value: id, options_label: label}
+      - {key: received_date, label: Received date, type: date, col: 4, section: Transfer, icon: 'fas fa-calendar'}
+actions:
+  warehouse.transfer.create:
+    command: warehouse.transfer.create
+    permission: manage_data
+    redirect: {page: warehouse.transfers}
+  warehouse.transfer.ship:
+    command: warehouse.transfer.ship
+    permission: manage_data
+    required: [transfer_id]
+    redirect: {page: warehouse.transfers}
+  warehouse.transfer.receive:
+    command: warehouse.transfer.receive
+    permission: manage_data
+    required: [transfer_id]
+    redirect: {page: warehouse.transfers}

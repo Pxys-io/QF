@@ -46,7 +46,8 @@ assert safe_eval("len(collect(data, 'result_'))",
                  {'data': {'result_a': '1', 'range_a': 'x'}}) == 1
 assert safe_eval("flatten_dict({'a': {'b': 1}}, 't_')") == {'t_a_b': 1}
 assert str(safe_eval("number_series('TST')")).startswith('TST-')
-for bad in ("decimal('nope')", "datetime('2026-01-02', '99:99')"):
+for bad in ("decimal('nope')", "datetime('2026-01-02', '99:99')",
+            "float('not-a-number')"):
     try:
         safe_eval(bad)
     except WorkflowError:
@@ -74,6 +75,30 @@ except Exception:
 else:
     raise AssertionError('arbitrary Python must not be executable')
 print('OK QF expressions are safe and useful')
+
+# --- Step command required/validate contract -------------------------------
+step_context = {'actor': None, 'session': {}}
+assert run_command_spec({
+    'required': ['name'],
+    'validate': [{'expr': "len(str(data.get('name') or '')) >= 2",
+                  'message': 'Name is too short.'}],
+    'steps': [{'return': {'ok': True}}],
+}, step_context, {'name': 'AB'}) == {'ok': True}
+for payload, expected in (({}, 'Missing required fields'),
+                          ({'name': 'A'}, 'Name is too short')):
+    try:
+        run_command_spec({
+            'required': ['name'],
+            'validate': [{'expr': "len(str(data.get('name') or '')) >= 2",
+                          'message': 'Name is too short.'}],
+            'steps': [{'return': {'ok': True}}],
+        }, step_context, payload)
+    except WorkflowError as exc:
+        assert expected in str(exc), (expected, str(exc))
+    else:
+        raise AssertionError(f'step command accepted invalid payload {payload}')
+print('OK step commands enforce required and validate before running')
+
 
 # --- Reusable definitions ---------------------------------------------------
 definition = load_page_file('hms/pages/definitions/clinical_appointments.yaml')
@@ -259,6 +284,7 @@ looked = run_query_spec({
     'paginate': False,
 }, ctx, {})
 assert looked[0]['visit']['type'] == 'inpatient', looked
+assert looked[0]['type'] == 'inpatient', 'lookup fields are also flattened'
 
 related = run_query_spec({
     'model': 'Patient',

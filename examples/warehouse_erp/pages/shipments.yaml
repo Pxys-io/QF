@@ -27,6 +27,14 @@ views:
   shipments.list:
     type: list
     query: warehouse.shipments
+    details:
+      summary:
+        - {label: 'Shipment', field: shipment_number}
+        - {label: 'Sales order', field: so_number}
+        - {label: 'Status', field: status}
+        - {label: 'Ship date', field: ship_date}
+        - {label: 'Carrier', field: carrier}
+        - {label: 'Tracking', field: tracking_number}
     columns:
       - {key: shipment_number, label: Shipment}
       - {key: so_number, label: Sales order}

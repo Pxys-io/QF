@@ -57,12 +57,14 @@ PAGES = [
     '/', '/q/warehouse.items', '/q/warehouse.warehouses',
     '/q/warehouse.stock', '/q/warehouse.partners',
     '/q/warehouse.purchase_orders', '/q/warehouse.sales_orders',
-    '/q/warehouse.shipments',
+    '/q/warehouse.shipments', '/q/warehouse.transfers',
+    '/q/warehouse.stocktakes', '/q/warehouse.returns',
+    '/q/warehouse.batches', '/q/warehouse.reorder',
 ]
 for path in PAGES:
     response = client.get(path)
     assert response.status_code == 200, (path, response.status_code)
-print('OK warehouse pages render', len(PAGES))
+print('OK warehouse pages render', len(PAGES))  # 13 pages
 
 items_html = client.get('/q/warehouse.items').get_data(as_text=True)
 assert 'Inventory' in items_html, 'QF navigation must show warehouse groups'
@@ -168,7 +170,12 @@ with app.app_context():
         text("select name from sqlite_master where type='table'"))]
     assert 'clinics' not in tables, 'healthcare pack must not be loaded'
     assert 'warehouses' in tables and 'items' in tables
-    assert len(tables) == 37, tables
+    for table in ('stock_batches', 'stock_serials', 'valuation_layers',
+                  'stock_reservations', 'stock_transfers', 'stocktakes',
+                  'stocktake_lines', 'stock_returns', 'purchase_requisitions',
+                  'inventory_postings', 'item_uom_conversions'):
+        assert table in tables, table
+    assert len(tables) == 48, tables
 print('OK native shipment.create')
 
 # No warehouse Python connector was needed.

@@ -306,6 +306,68 @@ with `cd qf/bend && bend PROOF.bend`.
 If Bend is unavailable, writes fail closed unless `QF_BEND_REQUIRED=0` is set
 explicitly for a degraded environment.
 
+
+## 6.1 Inventory depth (valuation, batches, transfers, stocktakes, returns)
+
+The warehouse example demonstrates an ERP-grade inventory lifecycle using only
+QF declarations:
+
+- **Item master extensions** — `costing_method` (`fifo` or
+  `weighted_average`), tracking flags (`track_batch`, `track_serial`,
+  `track_expiry`), `reorder_policy`, `reorder_level`, `reorder_quantity`,
+  `safety_stock`, `lead_time_days`, plus `item_uom_conversions` for UoM
+  conversion factors.
+- **Ledger and valuation** — every movement carries `quantity`, `unit_cost`
+  and signed `value_amount`; receipts create `valuation_layers`, issues,
+  transfers, supplier returns and stocktake shrinkages consume them, and
+  stocktake gains create new layers. `inventory_postings` records COGS and
+  adjustment hooks (`cogs`, `adjustment`, `stocktake_adjustment`,
+  `return_out`) for finance (E1) to post.
+- **Lifecycle commands** — `warehouse.stock.receive/issue/reserve/release`,
+  `warehouse.transfer.create/ship/receive`, `warehouse.stocktake.create/count/approve`,
+  `warehouse.return.create`, `warehouse.batch.status`,
+  `warehouse.reorder.generate` and `warehouse.uom_conversion.create`.
+  Commands with `steps:` must declare `required`, `validate`, and a Bend
+  `law`/`law_args`; validation runs before law evaluation so malformed input
+  produces the declared message, and state-aware guards are called with the
+  `bend_law` primitive inside locks. `reorder.generate` runs under a global
+  lock so duplicate draft requisitions and document-number collisions cannot
+  happen, and includes active reorder-enabled items that have no stock row yet.
+- **Concurrency and idempotency** — stock mutations wrap `with_lock` on the
+  same key `stock:<item_id>:<location_id>`. Transfer, return and stocktake
+  commands take an outer record lock and nested stock locks with
+  `commit: false`; nested locks stay held until the outer transaction commits
+  so the whole operation is serialized atomically. Transfers guard `reserved_quantity`;
+  stocktake approval is single-use, refuses stale counts and cannot be
+  repeated; reservation release rejects non-active reservations; duplicate
+  or blank document numbers are rejected as workflow errors.
+- **Valuation primitive** — the generic step primitive
+  `valuation_consume` chooses FIFO or weighted-average costing from the item,
+  consumes layers in creation order (FIFO allocates each layer's actual value
+  balance proportionally so fractional issues leave no cent drift), returns
+  the balanced `unit_cost` and `value_amount`, and fails closed on non-finite
+  input or if the layers cannot cover the issue. Batch/serial-tracked items
+  must use the batch/serial-aware receipt, issue, transfer and return commands;
+  generic `stock.adjust` and stocktake adjustments reject them rather than
+  bypass traceability.
+- **Pages, reports and widgets** — stock on hand, stock by item, low stock,
+  valuation layers, ledger, postings, reservations, transfers (list + board),
+  stocktakes (list + count + approval), returns, expiring batches/serials and
+  reorder suggestions/requisitions, plus dashboard KPI/list widgets for
+  inventory value, open stocktakes, low stock and expiring batches. Lookup
+  projections are flattened onto list rows so columns can render `item_name`,
+  `sku`, `location_name` directly. Reorder suggestions and generation accept a
+  location filter. UoM conversions are maintained as item master/reference
+  data; stock movements are recorded in the item base UoM.
+- **Bend laws and proofs** — `qf/bend/laws/warehouse.bend` and
+  `qf/bend/proofs/warehouse.bend` cover item policy bounds, receipt/move/
+  issue/reserve/release, batch remaining quantity and status, transfer and
+  stocktake transitions, return types, valuation balance and UoM factors.
+- **Tests** — `tests/warehouse_inventory.py` runs the receive/issue FIFO and
+  weighted-average lifecycle, reservations, transfers, stocktakes, returns,
+  reorder generation, reports reconciliation, negative/malformed refusals and
+  a concurrent reserve-vs-issue lock test on an isolated SQLite database.
+
 ## 7. Builder workflow (Page Studio)
 
 Open the standalone builder (`/builder`, usually on port 5001 in dev), sign in
@@ -351,6 +413,7 @@ full-YAML mode, so newer language features round-trip safely.
 
 # end-to-end verification
 .venv/bin/python tests/warehouse_erp.py
+.venv/bin/python tests/warehouse_inventory.py
 ```
 
 The dashboard (`home.dashboard`) demonstrates metric KPIs from the

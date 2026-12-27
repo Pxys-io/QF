@@ -45,3 +45,138 @@ relations:
     from: shipments
     to: sales_orders
     foreign_key: sales_order_id
+  stock_batch_item:
+    type: belongs_to
+    from: stock_batches
+    to: items
+    foreign_key: item_id
+  stock_batch_location:
+    type: belongs_to
+    from: stock_batches
+    to: locations
+    foreign_key: location_id
+  stock_serial_item:
+    type: belongs_to
+    from: stock_serials
+    to: items
+    foreign_key: item_id
+  stock_serial_location:
+    type: belongs_to
+    from: stock_serials
+    to: locations
+    foreign_key: location_id
+  stock_serial_batch:
+    type: belongs_to
+    from: stock_serials
+    to: stock_batches
+    foreign_key: batch_id
+  valuation_layer_item:
+    type: belongs_to
+    from: valuation_layers
+    to: items
+    foreign_key: item_id
+  valuation_layer_location:
+    type: belongs_to
+    from: valuation_layers
+    to: locations
+    foreign_key: location_id
+  valuation_layer_movement:
+    type: belongs_to
+    from: valuation_layers
+    to: stock_movements
+    foreign_key: movement_id
+  valuation_layer_batch:
+    type: belongs_to
+    from: valuation_layers
+    to: stock_batches
+    foreign_key: batch_id
+  stock_reservation_item:
+    type: belongs_to
+    from: stock_reservations
+    to: items
+    foreign_key: item_id
+  stock_reservation_location:
+    type: belongs_to
+    from: stock_reservations
+    to: locations
+    foreign_key: location_id
+  stock_transfer_item:
+    type: belongs_to
+    from: stock_transfers
+    to: items
+    foreign_key: item_id
+  stock_transfer_from_location:
+    type: belongs_to
+    from: stock_transfers
+    to: locations
+    foreign_key: from_location_id
+  stock_transfer_to_location:
+    type: belongs_to
+    from: stock_transfers
+    to: locations
+    foreign_key: to_location_id
+  stocktake_location:
+    type: belongs_to
+    from: stocktakes
+    to: locations
+    foreign_key: location_id
+  stocktake_line_stocktake:
+    type: belongs_to
+    from: stocktake_lines
+    to: stocktakes
+    foreign_key: stocktake_id
+  stocktake_line_item:
+    type: belongs_to
+    from: stocktake_lines
+    to: items
+    foreign_key: item_id
+  stocktake_line_location:
+    type: belongs_to
+    from: stocktake_lines
+    to: locations
+    foreign_key: location_id
+  stock_return_item:
+    type: belongs_to
+    from: stock_returns
+    to: items
+    foreign_key: item_id
+  stock_return_location:
+    type: belongs_to
+    from: stock_returns
+    to: locations
+    foreign_key: location_id
+  stock_return_movement:
+    type: belongs_to
+    from: stock_returns
+    to: stock_movements
+    foreign_key: movement_id
+  stock_return_batch:
+    type: belongs_to
+    from: stock_returns
+    to: stock_batches
+    foreign_key: batch_id
+  purchase_requisition_item:
+    type: belongs_to
+    from: purchase_requisitions
+    to: items
+    foreign_key: item_id
+  purchase_requisition_location:
+    type: belongs_to
+    from: purchase_requisitions
+    to: locations
+    foreign_key: location_id
+  purchase_requisition_warehouse:
+    type: belongs_to
+    from: purchase_requisitions
+    to: warehouses
+    foreign_key: warehouse_id
+  inventory_posting_movement:
+    type: belongs_to
+    from: inventory_postings
+    to: stock_movements
+    foreign_key: movement_id
+  item_uom_conversion_item:
+    type: belongs_to
+    from: item_uom_conversions
+    to: items
+    foreign_key: item_id

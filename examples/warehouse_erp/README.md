@@ -20,7 +20,7 @@ is no warehouse Python connector; the QF engine plus the `core_platform` pack
 ```text
 examples/warehouse_erp/
   qf/db/tables/core.yaml          generic tables (users, roles, pages, forms...)
-  qf/db/tables/warehouse.yaml     11 warehouse tables
+  qf/db/tables/warehouse.yaml     22 warehouse tables
   qf/db/relations/warehouse.yaml  named relations
   qf/db/permissions/crud.yaml     table-level CRUD contract
   qf/db/permissions/rules.yaml    row/field equations (Firestore style)
@@ -29,11 +29,20 @@ examples/warehouse_erp/
 
 ## Pages
 
-- Warehouse overview (dashboard with metric KPIs, quick actions, recent-items
-  list, shared recent-shipments list and a stock-by-item chart)
-- Items (list/create/edit)
+- Warehouse overview (dashboard with metric KPIs, inventory value, low stock
+  and expiring-batch widgets, quick actions, recent items/shipments and a
+  stock-by-item chart)
+- Items (list/create/edit with costing, tracking, reorder policy and UoM
+  conversions)
 - Warehouses + locations
-- Stock on hand + adjustment
+- Stock (on hand, by item, low stock, valuation layers, ledger, COGS
+  postings, reservations, receipt, issue, adjust, reserve/release)
+- Transfers (list, status board, create, ship in-transit, receive)
+- Stocktakes (list, count lines, create, count, approve/adjust)
+- Returns (customer returns to stock and supplier returns with valuation)
+- Batches & traceability (expiring batches, all batches, serials, movement
+  trace, quarantine/expiry status control)
+- Reorder (low-stock suggestions, purchase requisition generation and list)
 - Suppliers + customers
 - Purchase orders
 - Sales orders
@@ -61,7 +70,7 @@ declarative tables/permissions, Bend laws and the builder workflow.
 
 ```text
 .venv/bin/python tests/warehouse_erp.py
-OK warehouse pages render 8
+OK warehouse pages render 13
 OK native item.create
 OK native warehouse.create
 OK native location.create
@@ -72,9 +81,31 @@ OK native sales_order.create
 OK native shipment.create
 OK warehouse commands are pure QF (no Python connector)
 WAREHOUSE ERP TESTS PASSED
+
+.venv/bin/python tests/warehouse_inventory.py
+OK 17 inventory commands declare law, required and validate
+OK 13 warehouse pages and every tab render; all actions are bound
+OK item extensions, UoM conversion and master data persisted
+OK duplicate SKU is friendly and new items default to untracked
+OK negative/malformed stock commands fail closed
+OK FIFO valuation, COGS posting and negative issue refusal
+OK weighted-average costing and valuation layers
+OK multi-layer valuation rounding and wide unit-cost/quantity bounds
+OK fractional FIFO consumption preserves exact layer/ledger value
+OK batch quantity law, expiry query, quarantine and serial traceability
+OK batch-specific valuation, batch status lifecycle and serial ownership guards
+OK reservations, double-release guard, reserved transfer check and transfer lifecycle
+OK stocktake approve adjustment, no-stock handling, zero-count, stale/idempotency guards
+OK customer/supplier returns, low-stock/UI labels, min/max reorder and idempotent requisitions
+OK concurrency lock serialized reserve vs issue (one winner)
+OK concurrent transfer ship/receive and reservation release refresh under lock
+OK concurrent transfer ship vs stock issue serialized on the stock lock
+OK concurrent reorder generation is idempotent under the global lock
+OK stock on hand, movements, valuation layers and reports reconcile
+WAREHOUSE INVENTORY DEPTH TESTS PASSED
 ```
 
-- 37 tables created (26 core + 11 warehouse); no `clinics` table is created,
+- 48 tables created (26 core + 22 warehouse); no `clinics` table is created,
   because the healthcare pack is not loaded.
 - ORM models are generated from `qf/db/tables/warehouse.yaml`.
 - Every warehouse command resolves to no Python connector.

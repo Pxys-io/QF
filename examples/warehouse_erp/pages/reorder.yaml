@@ -1,0 +1,85 @@
+key: warehouse.reorder
+version: 1
+status: published
+name: Reorder
+description: Low-stock reorder suggestions and purchase requisition generation.
+page:
+  title: Reorder
+  actions:
+    - {type: link, label: Generate requisitions, icon: 'fas fa-cart-plus', page: warehouse.reorder, tab: generate, variant: primary, permission: manage_data}
+  tabs:
+    - key: suggestions
+      label: Suggestions
+      view: reorder.suggestions
+      permission: view_dashboard
+      default: true
+    - key: requisitions
+      label: Purchase requisitions
+      view: reorder.requisitions
+      permission: view_dashboard
+    - key: generate
+      label: Generate requisitions
+      view: reorder.generate
+      permission: manage_data
+      hidden: true
+views:
+  reorder.suggestions:
+    type: list
+    query: warehouse.reorder_suggestions
+    details:
+      summary:
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'On hand', field: quantity}
+        - {label: 'Reserved', field: reserved_quantity}
+        - {label: 'Available', field: available}
+        - {label: 'Reorder policy', field: reorder_policy}
+        - {label: 'Reorder point', field: reorder_point}
+        - {label: 'Suggested order', field: suggested_quantity}
+        - {label: 'Lead time (days)', field: lead_time_days}
+    columns:
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: location_name, label: Location}
+      - {key: available, label: Available}
+      - {key: reorder_point, label: Reorder point}
+      - {key: suggested_quantity, label: Suggested order}
+      - {key: lead_time_days, label: Lead time (days)}
+    empty: No items currently need reordering.
+  reorder.requisitions:
+    type: list
+    query: warehouse.purchase_requisitions
+    details:
+      summary:
+        - {label: 'Requisition', field: requisition_number}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Warehouse', field: warehouse_name}
+        - {label: 'Quantity', field: quantity}
+        - {label: 'Status', field: status}
+        - {label: 'Notes', field: notes}
+        - {label: 'Created', field: created_at}
+    columns:
+      - {key: requisition_number, label: Requisition}
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: warehouse_name, label: Warehouse}
+      - {key: quantity, label: Quantity}
+      - {key: status, label: Status}
+      - {key: created_at, label: Created}
+    empty: No purchase requisitions yet.
+  reorder.generate:
+    type: form
+    action: warehouse.reorder.generate
+    submit: Generate draft requisitions
+    cancel_page: warehouse.reorder
+    description: Creates draft purchase requisitions for low-stock items that do not already have an open draft.
+    fields:
+      - {key: location_id, label: Location (blank = all locations), type: select, col: 8, section: Scope, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name, placeholder: All locations}
+actions:
+  warehouse.reorder.generate:
+    command: warehouse.reorder.generate
+    permission: manage_data
+    redirect: {page: warehouse.reorder, tab: requisitions}

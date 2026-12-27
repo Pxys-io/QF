@@ -1,0 +1,74 @@
+key: warehouse.returns
+version: 1
+status: published
+name: Returns
+description: Customer and supplier returns with valuation impact.
+page:
+  title: Returns
+  actions:
+    - {type: link, label: Register return, icon: 'fas fa-plus', page: warehouse.returns, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Returns
+      view: returns.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: Register return
+      view: returns.new
+      permission: manage_data
+      hidden: true
+views:
+  returns.list:
+    type: list
+    query: warehouse.returns
+    details:
+      summary:
+        - {label: 'Return', field: return_number}
+        - {label: 'Type', field: return_type}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Quantity', field: quantity}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Value', field: value_amount}
+        - {label: 'Status', field: status}
+        - {label: 'Reference', field: reference}
+        - {label: 'Reason', field: reason}
+        - {label: 'Batch', field: batch_number}
+        - {label: 'Created', field: created_at}
+    columns:
+      - {key: return_number, label: Return}
+      - {key: return_type, label: Type}
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: quantity, label: Qty}
+      - {key: unit_cost, label: Unit cost}
+      - {key: value_amount, label: Value}
+      - {key: status, label: Status}
+      - {key: reference, label: Reference}
+    empty: No returns yet.
+  returns.new:
+    type: form
+    action: warehouse.return.create
+    submit: Register return
+    cancel_page: warehouse.returns
+    fields:
+      - {key: return_number, label: Return number, type: text, required: true, col: 3, section: Return, icon: 'fas fa-hashtag'}
+      - {key: return_type, label: Return type, type: select, required: true, col: 3, section: Return, icon: 'fas fa-rotate-left', options: [{value: customer, label: Customer return to stock}, {value: supplier, label: Return to supplier}]}
+      - {key: item_id, label: Item, type: select, required: true, col: 3, section: Return, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 3, section: Return, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Return, icon: 'fas fa-layer-group'}
+      - {key: unit_cost, label: Unit cost (blank = item cost), type: number, col: 3, section: Return, icon: 'fas fa-tag'}
+      - {key: reference, label: Reference, type: text, col: 3, section: Return, icon: 'fas fa-hashtag'}
+      - {key: batch_number, label: Batch number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-boxes-packing'}
+      - {key: lot_number, label: Lot number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-hashtag'}
+      - {key: expiry_date, label: Expiry date, type: date, col: 3, section: Batch / serial, icon: 'fas fa-calendar'}
+      - {key: serial_number, label: Serial number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-barcode'}
+      - {key: quarantine, label: Hold customer return in quarantine, type: checkbox, section: Batch / serial, icon: 'fas fa-ban'}
+      - {key: reason, label: Reason, type: textarea, rows: 2, col: 12, section: Return, icon: 'fas fa-note-sticky'}
+actions:
+  warehouse.return.create:
+    command: warehouse.return.create
+    permission: manage_data
+    redirect: {page: warehouse.returns}

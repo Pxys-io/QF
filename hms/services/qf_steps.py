@@ -184,7 +184,9 @@ def _build_query(model_name, config, scope):
                                else column.asc())
     if config.get('limit'):
         query = query.limit(int(config['limit']))
-    return model, query
+    # Refresh rows already present in the session identity map so state read
+    # inside ``with_lock`` reflects commits made by another worker.
+    return model, query.populate_existing()
 
 
 def _select(record, fields):
@@ -1847,6 +1849,150 @@ def _primitive(name, args, scope):
         run_seeder(resolve(args.get('seed_name') or args.get('name'), scope))
         return {'seeded': True}
 
+    if name == 'valuation_consume':
+        import math
+        from hms.services.qf_models import get_model
+        ValuationLayer = get_model('ValuationLayers')
+        try:
+            item_id = int(resolve(args.get('item_id'), scope) or 0)
+            location_id = int(resolve(args.get('location_id'), scope) or 0)
+            quantity = float(resolve(args.get('quantity'), scope) or 0)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise StepError(
+                'Valuation consumption needs numeric item, location and quantity.'
+            ) from exc
+        if item_id <= 0 or location_id <= 0:
+            raise StepError('Valuation consumption needs a valid item and location.')
+        if not math.isfinite(quantity) or quantity <= 0:
+            raise StepError(
+                'Valuation consumption quantity must be finite and positive.')
+        batch_id = resolve(args.get('batch_id'), scope)
+        if batch_id not in (None, ''):
+            try:
+                batch_id = int(batch_id)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise StepError('Valuation batch identifier is invalid.') from exc
+        method = str(resolve(args.get('costing_method'), scope)
+                     or 'fifo').strip().lower().replace('-', '_')
+        query = (ValuationLayer.query
+                 .filter(ValuationLayer.item_id == item_id,
+                         ValuationLayer.location_id == location_id,
+                         ValuationLayer.quantity_remaining > 0))
+        if batch_id not in (None, ''):
+            query = query.filter(ValuationLayer.batch_id == batch_id)
+        layers = (query
+                  .order_by(ValuationLayer.created_at.asc(),
+                            ValuationLayer.id.asc()).all())
+        available = 0.0
+        old_value = 0.0
+        for layer in layers:
+            layer_qty = float(layer.quantity_remaining or 0)
+            layer_value = float(layer.value_remaining or 0)
+            layer_unit = float(layer.unit_cost or 0)
+            if (not all(math.isfinite(value) for value in
+                        (layer_qty, layer_value, layer_unit))
+                    or layer_qty < 0 or layer_value < 0 or layer_unit < 0):
+                raise StepError(
+                    'A valuation layer contains an invalid quantity or value.')
+            available += layer_qty
+            old_value += layer_value
+        if not math.isfinite(available) or available + 1e-9 < quantity:
+            raise StepError(
+                f'Insufficient valuation layers for item {item_id} at '
+                f'location {location_id}: need {quantity:g}, have '
+                f'{available:g}.')
+        old_value = round(old_value, 2)
+        weighted = method in ('weighted_average', 'weighted_avg', 'average', 'wac')
+        average_cost = old_value / available if available else 0.0
+        allocations = []
+        remaining = quantity
+        total_cost = 0.0
+        if weighted:
+            remaining_total = available - quantity
+            if remaining_total <= 1e-9:
+                total_cost = old_value
+                new_total = 0.0
+                new_average = 0.0
+            else:
+                total_cost = round(average_cost * quantity, 2)
+                new_total = max(round(old_value - total_cost, 2), 0.0)
+                new_average = new_total / remaining_total
+            for layer in layers:
+                if remaining <= 1e-9:
+                    break
+                layer_qty = float(layer.quantity_remaining or 0)
+                take = min(layer_qty, remaining)
+                if take <= 0:
+                    continue
+                layer.quantity_remaining = max(round(layer_qty - take, 6), 0.0)
+                allocations.append({'layer_id': layer.id, 'quantity': take,
+                                    'unit_cost': float(layer.unit_cost or 0)})
+                remaining -= take
+            assigned = 0.0
+            live = [layer for layer in layers
+                    if float(layer.quantity_remaining or 0) > 0]
+            last_live_id = live[-1].id if live else None
+            for layer in layers:
+                layer_qty = float(layer.quantity_remaining or 0)
+                if layer_qty <= 0:
+                    layer.quantity_remaining = 0.0
+                    layer.value_remaining = 0.0
+                elif layer.id == last_live_id:
+                    layer.value_remaining = max(
+                        round(new_total - assigned, 2), 0.0)
+                    layer.unit_cost = round(
+                        float(layer.value_remaining or 0) / layer_qty, 6)
+                else:
+                    value = round(layer_qty * new_average, 2)
+                    assigned += value
+                    layer.value_remaining = value
+                    layer.unit_cost = round(
+                        float(layer.value_remaining or 0) / layer_qty, 6)
+            unit_cost = round(total_cost / quantity, 6)
+        else:
+            for layer in layers:
+                if remaining <= 1e-9:
+                    break
+                layer_qty = float(layer.quantity_remaining or 0)
+                layer_value = float(layer.value_remaining or 0)
+                if layer_qty <= 1e-9:
+                    continue
+                take = min(layer_qty, remaining)
+                full = take >= layer_qty - 1e-9
+                if full:
+                    take = layer_qty
+                    layer_cost = round(layer_value, 2)
+                    new_value = 0.0
+                else:
+                    layer_cost = round(layer_value * take / layer_qty, 2)
+                    layer_cost = min(max(layer_cost, 0.0),
+                                     round(layer_value, 2))
+                    new_value = round(layer_value - layer_cost, 2)
+                new_qty = max(round(layer_qty - take, 6), 0.0)
+                if new_qty <= 1e-9:
+                    new_qty = 0.0
+                    if not full:
+                        layer_cost = round(layer_value, 2)
+                    new_value = 0.0
+                layer.quantity_remaining = new_qty
+                layer.value_remaining = new_value
+                allocations.append({
+                    'layer_id': layer.id,
+                    'quantity': take,
+                    'unit_cost': round(layer_cost / take, 6) if take else 0.0,
+                })
+                total_cost += layer_cost
+                remaining -= take
+            total_cost = round(total_cost, 2)
+            unit_cost = round(total_cost / quantity, 6)
+        db.session.flush()
+        return {'quantity': quantity,
+                'unit_cost': unit_cost,
+                'value_amount': total_cost,
+                'costing_method': method,
+                'layers_consumed': len(allocations),
+                'allocations': allocations}
+
     if name == 'allocate_stock':
         from hms.services.qf_models import get_model
         PharmacyStockMovement = get_model('PharmacyStockMovement')
@@ -2633,19 +2779,31 @@ def _run_step(step, scope):
         lock_dir.mkdir(parents=True, exist_ok=True)
         digest = hashlib.sha256(key.encode('utf-8')).hexdigest()[:32]
         lock_path = lock_dir / f'{digest}.lock'
-        with lock_path.open('a+') as handle:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-            try:
-                result = run_steps({'steps': config.get('steps') or []},
-                                   context, data, scope)
-                if config.get('commit', True):
-                    db.session.commit()
-                return result
-            except Exception:
-                db.session.rollback()
-                raise
-            finally:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        # Nested locks are held until the outermost lock exits (and the outer
+        # transaction commits) so a child stock lock cannot open a race window
+        # while the parent is still finalising its writes.
+        held = scope.setdefault('_lock_handles', [])
+        outermost = not held
+        handle = lock_path.open('a+')
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        held.append(handle)
+        try:
+            result = run_steps({'steps': config.get('steps') or []},
+                               context, data, scope)
+            if config.get('commit', True):
+                db.session.commit()
+            return result
+        except Exception:
+            db.session.rollback()
+            raise
+        finally:
+            if outermost:
+                while held:
+                    held_handle = held.pop()
+                    try:
+                        fcntl.flock(held_handle.fileno(), fcntl.LOCK_UN)
+                    finally:
+                        held_handle.close()
 
     if kind == 'return':
         return {'__return__': {key: _value(source, scope)

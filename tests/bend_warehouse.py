@@ -30,7 +30,16 @@ assert qf_bend.PAGE_WIDGET_KIND == {
 }
 for law in ('warehouse_item_ok', 'warehouse_ok', 'warehouse_location_ok',
             'warehouse_partner_ok', 'warehouse_stock_ok', 'purchase_order_ok',
-            'sales_order_ok', 'shipment_ok', 'shipment_transition_ok'):
+            'sales_order_ok', 'shipment_ok', 'shipment_transition_ok',
+            'warehouse_move_ok', 'warehouse_receipt_ok', 'warehouse_issue_ok',
+            'warehouse_reserve_ok', 'warehouse_release_ok',
+            'warehouse_batch_ok', 'warehouse_batch_status_ok',
+            'warehouse_transfer_ok', 'warehouse_transfer_transition_ok',
+            'warehouse_stocktake_ok', 'warehouse_stocktake_line_ok',
+            'warehouse_stocktake_transition_ok',
+            'warehouse_stocktake_approve_ok', 'warehouse_return_ok',
+            'warehouse_valuation_ok', 'warehouse_uom_ok',
+            'warehouse_optional_id_ok', 'warehouse_reference_ok'):
     assert qf_bend.LAW_MODULE.get(law) == 'Wh', law
 assert qf_bend.LAW_MODULE.get('page_widget_ok') == 'Pl'
 print('OK warehouse and page-widget law modules are registered')
@@ -51,19 +60,53 @@ print('OK Bend domain proof with warehouse laws: PROOF.bend')
 law_cases = [
     # Item catalogue.
     ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 1000),
-                          ('u32', 1500), ('u32', 500)], True),
-    ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 100000000),
-                          ('u32', 100000000), ('u32', 1000000000)], True),
+                          ('u32', 1500), ('u32', 500), ('u32', 0),
+                          ('u32', 0), ('u32', 100), ('u32', 50),
+                          ('u32', 7)], True),
+    ('warehouse_item_ok', [('u32', 1), ('u32', 1), ('u32', 100000000),
+                          ('u32', 100000000), ('u32', 1000000000),
+                          ('u32', 1), ('u32', 1), ('u32', 1000000000),
+                          ('u32', 1000000000), ('u32', 365)], True),
     ('warehouse_item_ok', [('u32', 0), ('u32', 5), ('u32', 1000),
-                          ('u32', 1500), ('u32', 500)], False),
+                          ('u32', 1500), ('u32', 500), ('u32', 0),
+                          ('u32', 0), ('u32', 100), ('u32', 50),
+                          ('u32', 7)], False),
     ('warehouse_item_ok', [('u32', 3), ('u32', 0), ('u32', 1000),
-                          ('u32', 1500), ('u32', 500)], False),
+                          ('u32', 1500), ('u32', 500), ('u32', 0),
+                          ('u32', 0), ('u32', 100), ('u32', 50),
+                          ('u32', 7)], False),
     ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 100000001),
-                          ('u32', 1500), ('u32', 500)], False),
+                          ('u32', 1500), ('u32', 500), ('u32', 0),
+                          ('u32', 0), ('u32', 100), ('u32', 50),
+                          ('u32', 7)], False),
     ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 1000),
-                          ('u32', 100000001), ('u32', 500)], False),
+                          ('u32', 100000001), ('u32', 500), ('u32', 0),
+                          ('u32', 0), ('u32', 100), ('u32', 50),
+                          ('u32', 7)], False),
     ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 1000),
-                          ('u32', 1500), ('u32', 1000000001)], False),
+                          ('u32', 1500), ('u32', 1000000001), ('u32', 0),
+                          ('u32', 0), ('u32', 100), ('u32', 50),
+                          ('u32', 7)], False),
+    ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 1000),
+                          ('u32', 1500), ('u32', 500), ('u32', 2),
+                          ('u32', 0), ('u32', 100), ('u32', 50),
+                          ('u32', 7)], False),
+    ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 1000),
+                          ('u32', 1500), ('u32', 500), ('u32', 0),
+                          ('u32', 2), ('u32', 100), ('u32', 50),
+                          ('u32', 7)], False),
+    ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 1000),
+                          ('u32', 1500), ('u32', 500), ('u32', 0),
+                          ('u32', 0), ('u32', 1000000001), ('u32', 50),
+                          ('u32', 7)], False),
+    ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 1000),
+                          ('u32', 1500), ('u32', 500), ('u32', 0),
+                          ('u32', 0), ('u32', 100), ('u32', 1000000001),
+                          ('u32', 7)], False),
+    ('warehouse_item_ok', [('u32', 3), ('u32', 5), ('u32', 1000),
+                          ('u32', 1500), ('u32', 500), ('u32', 0),
+                          ('u32', 0), ('u32', 100), ('u32', 50),
+                          ('u32', 366)], False),
     # Warehouse and location.
     ('warehouse_ok', [('u32', 3), ('u32', 5)], True),
     ('warehouse_ok', [('u32', 0), ('u32', 5)], False),
@@ -146,6 +189,222 @@ law_cases = [
     ('shipment_transition_ok', [('u32', 2), ('u32', 3)], False),
     ('shipment_transition_ok', [('u32', 3), ('u32', 1)], False),
     ('shipment_transition_ok', [('u32', 4), ('u32', 4)], False),
+    # Stock movement.
+    ('warehouse_move_ok', [('u32', 1), ('u32', 2), ('u32', 100)], True),
+    ('warehouse_move_ok', [('u32', 1), ('u32', 2), ('u32', 1000000000)],
+     True),
+    ('warehouse_move_ok', [('u32', 0), ('u32', 2), ('u32', 100)], False),
+    ('warehouse_move_ok', [('u32', 1), ('u32', 0), ('u32', 100)], False),
+    ('warehouse_move_ok', [('u32', 1), ('u32', 2), ('u32', 0)], False),
+    ('warehouse_move_ok', [('u32', 1), ('u32', 2), ('u32', 1000000001)],
+     False),
+    # Receipts.
+    ('warehouse_receipt_ok', [('u32', 1), ('u32', 2), ('u32', 100),
+                             ('u32', 0)], True),
+    ('warehouse_receipt_ok', [('u32', 1), ('u32', 2), ('u32', 1000000000),
+                             ('u32', 100000000)], True),
+    ('warehouse_receipt_ok', [('u32', 0), ('u32', 2), ('u32', 100),
+                             ('u32', 1000)], False),
+    ('warehouse_receipt_ok', [('u32', 1), ('u32', 0), ('u32', 100),
+                             ('u32', 1000)], False),
+    ('warehouse_receipt_ok', [('u32', 1), ('u32', 2), ('u32', 0),
+                             ('u32', 1000)], False),
+    ('warehouse_receipt_ok', [('u32', 1), ('u32', 2), ('u32', 1000000001),
+                             ('u32', 1000)], False),
+    ('warehouse_receipt_ok', [('u32', 1), ('u32', 2), ('u32', 100),
+                             ('u32', 100000001)], False),
+    # Issues.
+    ('warehouse_issue_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                           ('u32', 200), ('u32', 300)], True),
+    ('warehouse_issue_ok', [('u32', 1), ('u32', 2), ('u32', 1000000000),
+                           ('u32', 0), ('u32', 1000000000)], True),
+    ('warehouse_issue_ok', [('u32', 0), ('u32', 2), ('u32', 1000),
+                           ('u32', 200), ('u32', 300)], False),
+    ('warehouse_issue_ok', [('u32', 1), ('u32', 0), ('u32', 1000),
+                           ('u32', 200), ('u32', 300)], False),
+    ('warehouse_issue_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                           ('u32', 200), ('u32', 0)], False),
+    ('warehouse_issue_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                           ('u32', 200), ('u32', 1000000001)], False),
+    ('warehouse_issue_ok', [('u32', 1), ('u32', 2), ('u32', 1000000001),
+                           ('u32', 200), ('u32', 300)], False),
+    ('warehouse_issue_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                           ('u32', 1001), ('u32', 100)], False),
+    ('warehouse_issue_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                           ('u32', 600), ('u32', 500)], False),
+    # Reserves.
+    ('warehouse_reserve_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                             ('u32', 200), ('u32', 300)], True),
+    ('warehouse_reserve_ok', [('u32', 1), ('u32', 2), ('u32', 1000000000),
+                             ('u32', 0), ('u32', 1000000000)], True),
+    ('warehouse_reserve_ok', [('u32', 0), ('u32', 2), ('u32', 1000),
+                             ('u32', 200), ('u32', 300)], False),
+    ('warehouse_reserve_ok', [('u32', 1), ('u32', 0), ('u32', 1000),
+                             ('u32', 200), ('u32', 300)], False),
+    ('warehouse_reserve_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                             ('u32', 200), ('u32', 0)], False),
+    ('warehouse_reserve_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                             ('u32', 200), ('u32', 1000000001)], False),
+    ('warehouse_reserve_ok', [('u32', 1), ('u32', 2), ('u32', 1000000001),
+                             ('u32', 200), ('u32', 300)], False),
+    ('warehouse_reserve_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                             ('u32', 1001), ('u32', 100)], False),
+    ('warehouse_reserve_ok', [('u32', 1), ('u32', 2), ('u32', 1000),
+                             ('u32', 600), ('u32', 500)], False),
+    # Releases.
+    ('warehouse_release_ok', [('bool', True), ('u32', 100), ('u32', 500)],
+     True),
+    ('warehouse_release_ok', [('bool', True), ('u32', 500), ('u32', 500)],
+     True),
+    ('warehouse_release_ok', [('bool', False), ('u32', 100), ('u32', 500)],
+     False),
+    ('warehouse_release_ok', [('bool', True), ('u32', 0), ('u32', 500)],
+     False),
+    ('warehouse_release_ok', [('bool', True), ('u32', 1000000001),
+                             ('u32', 1000000000)], False),
+    ('warehouse_release_ok', [('bool', True), ('u32', 100),
+                             ('u32', 1000000001)], False),
+    ('warehouse_release_ok', [('bool', True), ('u32', 600), ('u32', 500)],
+     False),
+    # Batches.
+    ('warehouse_batch_ok', [('u32', 100), ('u32', 500)], True),
+    ('warehouse_batch_ok', [('u32', 1000000000), ('u32', 1000000000)],
+     True),
+    ('warehouse_batch_ok', [('u32', 0), ('u32', 500)], False),
+    ('warehouse_batch_ok', [('u32', 1000000001), ('u32', 1000000000)],
+     False),
+    ('warehouse_batch_ok', [('u32', 100), ('u32', 1000000001)], False),
+    ('warehouse_batch_ok', [('u32', 600), ('u32', 500)], False),
+    ('warehouse_batch_status_ok', [('u32', 1), ('u32', 0)], True),
+    ('warehouse_batch_status_ok', [('u32', 1), ('u32', 2)], True),
+    ('warehouse_batch_status_ok', [('u32', 0), ('u32', 0)], False),
+    ('warehouse_batch_status_ok', [('u32', 1), ('u32', 3)], False),
+    # Transfers and their transitions.
+    ('warehouse_transfer_ok', [('u32', 1), ('u32', 2), ('u32', 100)],
+     True),
+    ('warehouse_transfer_ok', [('u32', 1), ('u32', 2), ('u32', 1000000000)],
+     True),
+    ('warehouse_transfer_ok', [('u32', 0), ('u32', 2), ('u32', 100)], False),
+    ('warehouse_transfer_ok', [('u32', 1), ('u32', 0), ('u32', 100)], False),
+    ('warehouse_transfer_ok', [('u32', 1), ('u32', 1), ('u32', 100)], False),
+    ('warehouse_transfer_ok', [('u32', 1), ('u32', 2), ('u32', 0)], False),
+    ('warehouse_transfer_ok', [('u32', 1), ('u32', 2), ('u32', 1000000001)],
+     False),
+    ('warehouse_transfer_transition_ok', [('u32', 0), ('u32', 1)], True),
+    ('warehouse_transfer_transition_ok', [('u32', 0), ('u32', 3)], True),
+    ('warehouse_transfer_transition_ok', [('u32', 1), ('u32', 2)], True),
+    ('warehouse_transfer_transition_ok', [('u32', 0), ('u32', 0)], False),
+    ('warehouse_transfer_transition_ok', [('u32', 0), ('u32', 2)], False),
+    ('warehouse_transfer_transition_ok', [('u32', 1), ('u32', 0)], False),
+    ('warehouse_transfer_transition_ok', [('u32', 1), ('u32', 1)], False),
+    ('warehouse_transfer_transition_ok', [('u32', 1), ('u32', 3)], False),
+    ('warehouse_transfer_transition_ok', [('u32', 2), ('u32', 2)], False),
+    ('warehouse_transfer_transition_ok', [('u32', 3), ('u32', 3)], False),
+    ('warehouse_transfer_transition_ok', [('u32', 4), ('u32', 4)], False),
+    # Stocktakes.
+    ('warehouse_stocktake_ok', [('u32', 1), ('u32', 3)], True),
+    ('warehouse_stocktake_ok', [('u32', 0), ('u32', 3)], False),
+    ('warehouse_stocktake_ok', [('u32', 1), ('u32', 0)], False),
+    ('warehouse_stocktake_line_ok', [('u32', 1), ('u32', 0)], True),
+    ('warehouse_stocktake_line_ok', [('u32', 1), ('u32', 1000000000)],
+     True),
+    ('warehouse_stocktake_line_ok', [('u32', 0), ('u32', 500)], False),
+    ('warehouse_stocktake_line_ok', [('u32', 1), ('u32', 1000000001)],
+     False),
+    ('warehouse_stocktake_transition_ok', [('u32', 0), ('u32', 1)], True),
+    ('warehouse_stocktake_transition_ok', [('u32', 1), ('u32', 1)], True),
+    ('warehouse_stocktake_transition_ok', [('u32', 1), ('u32', 2)], True),
+    ('warehouse_stocktake_transition_ok', [('u32', 0), ('u32', 0)], False),
+    ('warehouse_stocktake_transition_ok', [('u32', 0), ('u32', 2)], False),
+    ('warehouse_stocktake_transition_ok', [('u32', 1), ('u32', 0)], False),
+    ('warehouse_stocktake_transition_ok', [('u32', 2), ('u32', 0)], False),
+    ('warehouse_stocktake_transition_ok', [('u32', 2), ('u32', 2)], False),
+    ('warehouse_stocktake_transition_ok', [('u32', 3), ('u32', 3)], False),
+    ('warehouse_stocktake_approve_ok', [('u32', 1000), ('u32', 500),
+                                       ('u32', 500)], True),
+    ('warehouse_stocktake_approve_ok', [('u32', 1000000000),
+                                       ('u32', 1000000000),
+                                       ('u32', 1000000000)], True),
+    ('warehouse_stocktake_approve_ok', [('u32', 1000000001), ('u32', 0),
+                                       ('u32', 800)], False),
+    ('warehouse_stocktake_approve_ok', [('u32', 1000), ('u32', 1000000001),
+                                       ('u32', 1000000001)], False),
+    ('warehouse_stocktake_approve_ok', [('u32', 1000), ('u32', 0),
+                                       ('u32', 1000000001)], False),
+    ('warehouse_stocktake_approve_ok', [('u32', 100), ('u32', 200),
+                                       ('u32', 300)], False),
+    ('warehouse_stocktake_approve_ok', [('u32', 500), ('u32', 300),
+                                       ('u32', 200)], False),
+    # Returns.
+    ('warehouse_return_ok', [('u32', 1), ('u32', 2), ('u32', 100),
+                            ('u32', 0)], True),
+    ('warehouse_return_ok', [('u32', 1), ('u32', 2), ('u32', 100),
+                            ('u32', 1)], True),
+    ('warehouse_return_ok', [('u32', 0), ('u32', 2), ('u32', 100),
+                            ('u32', 0)], False),
+    ('warehouse_return_ok', [('u32', 1), ('u32', 0), ('u32', 100),
+                            ('u32', 0)], False),
+    ('warehouse_return_ok', [('u32', 1), ('u32', 2), ('u32', 0),
+                            ('u32', 0)], False),
+    ('warehouse_return_ok', [('u32', 1), ('u32', 2), ('u32', 1000000001),
+                            ('u32', 0)], False),
+    ('warehouse_return_ok', [('u32', 1), ('u32', 2), ('u32', 100),
+                            ('u32', 2)], False),
+    # Valuation (rounded-average tolerance).
+    ('warehouse_valuation_ok', [('u32', 1500), ('u32', 1333),
+                              ('u32', 20000)], True),
+    ('warehouse_valuation_ok', [('u32', 400), ('u32', 1864),
+                              ('u32', 7455)], True),
+    ('warehouse_valuation_ok', [('u32', 600), ('u32', 1067),
+                              ('u32', 6400)], True),
+    ('warehouse_valuation_ok', [('u32', 100), ('u32', 0), ('u32', 0)], True),
+    ('warehouse_valuation_ok', [('u32', 50000), ('u32', 100),
+                              ('u32', 50000)], True),
+    ('warehouse_valuation_ok', [('u32', 100), ('u32', 200000),
+                              ('u32', 200000)], True),
+    ('warehouse_valuation_ok', [('u32', 1000000), ('u32', 100000),
+                              ('u32', 1000000000)], True),
+    ('warehouse_valuation_ok', [('u32', 1000000000), ('u32', 0),
+                              ('u32', 0)], True),
+    ('warehouse_valuation_ok', [('u32', 0), ('u32', 1333), ('u32', 0)],
+     False),
+    ('warehouse_valuation_ok', [('u32', 1000000001), ('u32', 1333),
+                              ('u32', 0)], False),
+    ('warehouse_valuation_ok', [('u32', 1500), ('u32', 100000001),
+                              ('u32', 20000)], False),
+    ('warehouse_valuation_ok', [('u32', 1500), ('u32', 1333),
+                              ('u32', 4000000001)], False),
+    ('warehouse_valuation_ok', [('u32', 1500), ('u32', 1333),
+                              ('u32', 40000000)], False),
+    ('warehouse_valuation_ok', [('u32', 1500), ('u32', 1333),
+                              ('u32', 10000)], False),
+    ('warehouse_valuation_ok', [('u32', 100), ('u32', 100), ('u32', 0)],
+     False),
+    ('warehouse_valuation_ok', [('u32', 100), ('u32', 1), ('u32', 100)],
+     False),
+    # UOM conversions.
+    ('warehouse_uom_ok', [('u32', 1), ('u32', 1), ('u32', 1), ('u32', 1)],
+     True),
+    ('warehouse_uom_ok', [('u32', 1), ('u32', 3), ('u32', 2), ('u32', 1000000)],
+     True),
+    ('warehouse_uom_ok', [('u32', 0), ('u32', 1), ('u32', 1), ('u32', 1)],
+     False),
+    ('warehouse_uom_ok', [('u32', 1), ('u32', 0), ('u32', 1), ('u32', 1)],
+     False),
+    ('warehouse_uom_ok', [('u32', 1), ('u32', 1), ('u32', 0), ('u32', 1)],
+     False),
+    ('warehouse_uom_ok', [('u32', 1), ('u32', 1), ('u32', 1), ('u32', 0)],
+     False),
+    ('warehouse_uom_ok', [('u32', 1), ('u32', 1), ('u32', 1),
+                        ('u32', 1000001)], False),
+    # Optional and required references.
+    ('warehouse_optional_id_ok', [('u32', 0)], True),
+    ('warehouse_optional_id_ok', [('u32', 1000000000)], True),
+    ('warehouse_optional_id_ok', [('u32', 1000000001)], False),
+    ('warehouse_reference_ok', [('u32', 1)], True),
+    ('warehouse_reference_ok', [('u32', 1000000000)], True),
+    ('warehouse_reference_ok', [('u32', 0)], False),
+    ('warehouse_reference_ok', [('u32', 1000000001)], False),
     # Page widget layout.
     ('page_widget_ok', [('u32', 0), ('u32', 1), ('u32', 1)], True),
     ('page_widget_ok', [('u32', 2), ('u32', 6), ('u32', 10)], True),
@@ -197,8 +456,8 @@ global_path = ROOT / 'examples' / 'warehouse_erp' / 'pages' / '_global.yaml'
 document = yaml.safe_load(global_path.read_text(encoding='utf-8')) or {}
 commands = document.get('commands') or {}
 guarded = {
-    'warehouse.item.create': ('warehouse_item_ok', 5),
-    'warehouse.item.update': ('warehouse_item_ok', 5),
+    'warehouse.item.create': ('warehouse_item_ok', 10),
+    'warehouse.item.update': ('warehouse_item_ok', 10),
     'warehouse.create': ('warehouse_ok', 2),
     'warehouse.location.create': ('warehouse_location_ok', 3),
     'warehouse.supplier.create': ('warehouse_partner_ok', 2),
@@ -208,6 +467,20 @@ guarded = {
     'warehouse.sales_order.create': ('sales_order_ok', 6),
     'warehouse.shipment.create': ('shipment_ok', 3),
     'warehouse.shipment.status': ('shipment_ok', 3),
+    'warehouse.stock.receive': ('warehouse_receipt_ok', 4),
+    'warehouse.stock.issue': ('warehouse_move_ok', 3),
+    'warehouse.stock.reserve': ('warehouse_move_ok', 3),
+    'warehouse.stock.release': ('warehouse_reference_ok', 1),
+    'warehouse.transfer.create': ('warehouse_transfer_ok', 3),
+    'warehouse.transfer.ship': ('warehouse_reference_ok', 1),
+    'warehouse.transfer.receive': ('warehouse_reference_ok', 1),
+    'warehouse.stocktake.create': ('warehouse_stocktake_ok', 2),
+    'warehouse.stocktake.count': ('warehouse_stocktake_line_ok', 2),
+    'warehouse.stocktake.approve': ('warehouse_reference_ok', 1),
+    'warehouse.return.create': ('warehouse_return_ok', 4),
+    'warehouse.batch.status': ('warehouse_batch_status_ok', 2),
+    'warehouse.reorder.generate': ('warehouse_optional_id_ok', 1),
+    'warehouse.uom_conversion.create': ('warehouse_uom_ok', 4),
 }
 for name, (law, arity) in guarded.items():
     spec = commands.get(name)
@@ -242,16 +515,41 @@ def guard_ok(name, payload):
     return qf_bend.check_law(commands[name]['law'], args)
 
 
-assert guard_ok('warehouse.item.create', {
+item_payload = {
     'sku': 'SKU-1', 'name': 'Widget', 'unit_cost': '10',
-    'sale_price': '15', 'reorder_level': '5'}) is True
+    'sale_price': '15', 'reorder_level': '5',
+    'costing_method': 'fifo', 'reorder_policy': 'reorder_point',
+    'reorder_quantity': '10', 'safety_stock': '5', 'lead_time_days': '7'}
+assert guard_ok('warehouse.item.create', item_payload) is True
 assert guard_ok('warehouse.item.create', {
-    'sku': '   ', 'name': 'Widget', 'unit_cost': '10'}) is False
+    **item_payload, 'sku': '   '}) is False
 assert guard_ok('warehouse.item.create', {
-    'sku': 'SKU-1', 'name': 'Widget', 'unit_cost': '1000001'}) is False
+    **item_payload, 'name': '   '}) is False
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'unit_cost': '1000001'}) is False
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'sale_price': '1000001'}) is False
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'reorder_level': '10000001'}) is False
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'costing_method': 'lifo'}) is False
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'costing_method': 'weighted_average'}) is True
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'reorder_policy': 'bogus'}) is False
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'reorder_policy': 'min_max'}) is True
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'reorder_quantity': '10000001'}) is False
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'safety_stock': '10000001'}) is False
+assert guard_ok('warehouse.item.create', {
+    **item_payload, 'lead_time_days': '366'}) is False
+assert guard_ok('warehouse.item.update', item_payload) is True
 assert guard_ok('warehouse.item.update', {
-    'sku': 'SKU-1', 'name': 'Widget', 'unit_cost': '10',
-    'sale_price': '15', 'reorder_level': '5'}) is True
+    **item_payload, 'costing_method': 'lifo'}) is False
+assert guard_ok('warehouse.item.update', {
+    **item_payload, 'lead_time_days': '366'}) is False
 assert guard_ok('warehouse.create', {'code': 'WH1', 'name': 'Main'}) is True
 assert guard_ok('warehouse.create', {'code': '', 'name': 'Main'}) is False
 assert guard_ok('warehouse.location.create', {

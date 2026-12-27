@@ -32,6 +32,13 @@ views:
   partners.suppliers:
     type: list
     query: warehouse.suppliers
+    details:
+      summary:
+        - {label: 'Code', field: code}
+        - {label: 'Supplier', field: name}
+        - {label: 'Contact', field: contact_name}
+        - {label: 'Email', field: email}
+        - {label: 'Phone', field: phone}
     columns:
       - {key: code, label: Code}
       - {key: name, label: Supplier}
@@ -42,6 +49,12 @@ views:
   partners.customers:
     type: list
     query: warehouse.customers
+    details:
+      summary:
+        - {label: 'Code', field: code}
+        - {label: 'Customer', field: name}
+        - {label: 'Email', field: email}
+        - {label: 'Phone', field: phone}
     columns:
       - {key: code, label: Code}
       - {key: name, label: Customer}
