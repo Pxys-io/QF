@@ -444,6 +444,38 @@ rules:
     update: "actor.has('issue_blood')"
     delete: "actor.has('manage_system')"
 
+  # Reporting and platform job tables
+  background_jobs:
+    read: "actor.role == 'Admin' or actor.has('manage_system')"
+    create: "actor.role == 'Admin' or actor.has('manage_system')"
+    update: "actor.role == 'Admin' or actor.has('manage_system')"
+    delete: "actor.role == 'Admin'"
+  export_jobs:
+    read: "actor.role == 'Admin' or resource.requested_by == actor.id"
+    create: "actor.has('export_data') or actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  notification_deliveries:
+    read: "actor.role == 'Admin' or actor.has('manage_system')"
+    create: "actor.role == 'Admin' or actor.has('manage_system')"
+    update: "actor.role == 'Admin' or actor.has('manage_system')"
+    delete: "actor.role == 'Admin'"
+  report_cache:
+    read: "actor.role == 'Admin' or actor.has('manage_system')"
+    create: "actor.role == 'Admin' or actor.has('manage_system')"
+    update: "actor.role == 'Admin' or actor.has('manage_system')"
+    delete: "actor.role == 'Admin' or actor.has('manage_system')"
+  report_runs:
+    read: "actor.role == 'Admin' or actor.has('manage_system')"
+    create: "actor.role == 'Admin' or actor.has('manage_system')"
+    update: "actor.role == 'Admin' or actor.has('manage_system')"
+    delete: "actor.role == 'Admin'"
+  report_schedules:
+    read: "actor.role == 'Admin' or actor.has('manage_system')"
+    create: "actor.role == 'Admin' or actor.has('manage_system')"
+    update: "actor.role == 'Admin' or actor.has('manage_system')"
+    delete: "actor.role == 'Admin'"
+
 fields:
   # Identity and patient safety
   patients.codeword:

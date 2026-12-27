@@ -31,7 +31,13 @@
         <div class="col-md-2"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ c.get('permission', '') }}"></div>
         <div class="col-md-4"><label class="form-label">Filename</label><input class="form-control" name="filename" value="{{ c.get('filename', '') }}"></div>
         <div class="col-md-4"><label class="form-label">Title</label><input class="form-control" name="title" value="{{ c.get('title', '') }}"></div>
-        <div class="col-md-4"><label class="form-label">Columns (YAML list)</label><textarea class="form-control font-monospace" name="columns_yaml" rows="3">{{ c.get('columns')|tojson(indent=2) if c.get('columns') else '' }}</textarea></div>
+        <div class="col-md-2"><label class="form-label">Cache TTL (s)</label><input class="form-control" type="number" name="cache_ttl" value="{{ c.get('cache_ttl', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Max rows</label><input class="form-control" type="number" name="max_rows" value="{{ c.get('max_rows', '') }}"></div>
+        <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="async_only" id="exp-async" {{ 'checked' if c.get('async') }}><label class="form-check-label" for="exp-async">Async</label></div></div>
+        <div class="col-md-6"><label class="form-label">Subtitle</label><input class="form-control" name="subtitle" value="{{ c.get('subtitle', '') }}"></div>
+        <div class="col-md-6"><label class="form-label">Columns (YAML list)</label><textarea class="form-control font-monospace" name="columns_yaml" rows="3">{{ c.get('columns')|tojson(indent=2) if c.get('columns') else '' }}</textarea></div>
+        <div class="col-md-6"><label class="form-label">PDF options (YAML)</label><textarea class="form-control font-monospace" name="pdf_yaml" rows="3" placeholder="{orientation: landscape, subtitle: Monthly, footer: Confidential}">{{ c.get('pdf')|tojson(indent=2) if c.get('pdf') else '' }}</textarea></div>
+        <div class="col-md-6"><label class="form-label">Print options (YAML)</label><textarea class="form-control font-monospace" name="print_yaml" rows="3">{{ c.get('print')|tojson(indent=2) if c.get('print') else '' }}</textarea></div>
       </div>
       {{ ui.yaml_mode(current_yaml) }}
       {{ ui.extra_yaml() }}

@@ -418,6 +418,35 @@ def _coalesce(*values):
     return None
 
 
+def _count_where(rows, field, value=None, truthy=False):
+    """Count report rows matching a field value (generic KPI helper)."""
+    total = 0
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        current = _path(row, field) if isinstance(field, str) else None
+        if truthy:
+            if current not in (None, '', 0, False):
+                total += 1
+        elif current == value:
+            total += 1
+    return total
+
+
+def _sum_values(rows, field):
+    """Sum a numeric field across report rows."""
+    total = 0.0
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        value = _path(row, field) if isinstance(field, str) else None
+        try:
+            total += float(str(value).replace(',', ''))
+        except (TypeError, ValueError):
+            continue
+    return total
+
+
 def _sum(values):
     total = 0
     for value in values or []:
@@ -619,7 +648,8 @@ EXPRESSION_FUNCTIONS = {
     'abs': abs, 'action_url': _action_url, 'age': _age,
     'parse_days': _parse_days, 'days': _parse_days,
     'audit_detail': _audit_detail, 'bool': bool, 'chips': _chips,
-    'coalesce': _coalesce, 'collect': _collect, 'date': _as_date,
+    'coalesce': _coalesce, 'collect': _collect, 'count_where': _count_where,
+    'sum_values': _sum_values, 'date': _as_date,
     'datetime': _combine_datetime, 'to_datetime': _to_datetime, 'decimal': _decimal,
     'days_ago': _days_ago,
     'days_between': _days_between, 'deposit_balance': _deposit_balance,
@@ -836,6 +866,22 @@ def _format_value(value, fmt: str | None, spec: dict, context: dict | None):
         return _title(value)
     if fmt == 'bool':
         return 'Yes' if value else 'No'
+    if fmt == 'upper':
+        return str(value or '').upper()
+    if fmt == 'lower':
+        return str(value or '').lower()
+    if fmt == 'integer':
+        try:
+            return f'{int(float(value)):,}'
+        except (TypeError, ValueError):
+            return value
+    if fmt == 'percent':
+        try:
+            return f'{float(value) * 100:.1f}%'
+        except (TypeError, ValueError):
+            return value
+    if fmt == 'currency':
+        return _money(value)
     if fmt == 'patient':
         from hms.utils import patient_display_name
         from hms.services.qf_models import get_model
@@ -1561,8 +1607,8 @@ def _query_filter(query, item: dict, model, context: dict, params: dict):
     return query.filter(clause) if clause is not None else query
 
 
-def run_query_spec(spec: dict, context: dict, params: dict | None = None,
-                   _skip_service: bool = False):
+def _run_query_spec_impl(spec: dict, context: dict, params: dict | None = None,
+                        _skip_service: bool = False):
     """Execute a generic ORM-backed Qrokflow query specification."""
     from sqlalchemy import or_
     params = params or {}
@@ -2262,6 +2308,59 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
             'pages': max((total + size - 1) // size, 1)}
 
 
+def run_query_spec(spec: dict, context: dict, params: dict | None = None,
+                   _skip_service: bool = False, _skip_cache: bool = False,
+                   _name: str | None = None):
+    """Execute a QF query spec, honoring optional ``cache`` query hints.
+
+    A spec may declare ``cache: {ttl: 60, name: reports.daily}`` (or a numeric
+    ``cache_ttl``). Cached results are scoped by actor id, roles and tenant so a
+    cache hit never crosses users; writes invalidate the cache transactionally.
+    """
+    cache_spec = None
+    if isinstance(spec, dict) and not _skip_cache:
+        cache_spec = spec.get('cache') if spec.get('cache') is not None else spec.get('cache_ttl')
+    if not cache_spec:
+        return _run_query_spec_impl(spec, context, params,
+                                    _skip_service=_skip_service)
+    ttl = 300
+    cache_name = _name or spec.get('key') or 'query'
+    if isinstance(cache_spec, dict):
+        ttl = cache_spec.get('ttl') or cache_spec.get('seconds') or ttl
+        cache_name = cache_spec.get('name') or cache_name
+    else:
+        ttl = cache_spec
+    try:
+        ttl = max(1, int(ttl))
+    except (TypeError, ValueError):
+        ttl = 300
+    from hms.services.qf_permissions import query_permitted
+    if not query_permitted(spec.get('key') or _name or '', context.get('actor'), spec):
+        raise QFLanguageError('You do not have permission to run this query.')
+    from hms.services.reporting import cache_get, cache_set
+    cached = cache_get(str(cache_name), params or {}, context.get('actor'),
+                       context=context)
+    if isinstance(cached, dict) and 'value' in cached:
+        return cached.get('value')
+    result = _run_query_spec_impl(spec, context, params,
+                                  _skip_service=_skip_service)
+    try:
+        cache_set(str(cache_name), {'value': result}, params or {},
+                  context.get('actor'), ttl_seconds=ttl, context=context)
+    except Exception:
+        db.session.rollback()
+    return result
+
+
+def invalidate_data_cache() -> None:
+    """Clear materialised report/query cache inside the current transaction."""
+    try:
+        from hms.services.reporting import invalidate_all_cache
+        invalidate_all_cache(commit=False)
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------------------
 # Command specifications
 # ---------------------------------------------------------------------------
@@ -2388,6 +2487,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                         value = _transform(value, source.get('transform'), source)
                     setattr(header_record, attribute, value)
         db.session.flush()
+        invalidate_data_cache()
         return {'updated': updated}
 
     repeat = spec.get('repeat') or {}
@@ -2527,6 +2627,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if func is None:
             raise QFLanguageError(f'Unknown QF command service {service!r}.')
         result = func(context, data) or {}
+        invalidate_data_cache()
         return result if isinstance(result, dict) else {'result': result}
     operation = spec.get('operation', 'create')
     if operation == 'settings':
@@ -2561,6 +2662,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             log_audit_event(spec['audit'].get('table', 'system_settings'), 0,
                             'UPDATE', new_values=saved,
                             user_id=getattr(context.get('actor'), 'id', None))
+        invalidate_data_cache()
         return {'saved': len(saved)}
     if operation == 'session':
         from flask import has_request_context, session as flask_session
@@ -2646,6 +2748,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                 audit.get('action') or 'DELETE',
                 new_values={spec.get('active_field', 'is_active'): False},
                 user_id=getattr(context.get('actor'), 'id', None))
+        invalidate_data_cache()
         return {'deleted': True, 'id': record.id}
 
     key_spec = spec.get('key')
@@ -2717,6 +2820,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     if created:
         db.session.add(record)
     db.session.flush()
+    invalidate_data_cache()
     for child in spec.get('children') or []:
         child_scope = expression_scope(data=data, params=params,
                                        context=context)

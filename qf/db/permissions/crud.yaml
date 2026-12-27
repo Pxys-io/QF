@@ -27,6 +27,12 @@ tables:
     update: []
     delete: []
 
+  background_jobs:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   beds:
     read:
       - Admin
@@ -275,6 +281,12 @@ tables:
     update: [Admin, Doctor]
     delete: [Admin]
 
+  export_jobs:
+    read: [Admin, Doctor, Nurse, Receptionist, Lab Technician, Pharmacist, Blood Bank Doctor]
+    create: [Admin, Doctor, Nurse, Receptionist, Lab Technician, Pharmacist, Blood Bank Doctor]
+    update: [Admin]
+    delete: [Admin]
+
   file_uploads:
     read:
       - Admin
@@ -447,6 +459,12 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  notification_deliveries:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   nursing_order_logs:
     read: [Admin, Doctor, Nurse]
     create: [Admin, Nurse]
@@ -580,6 +598,24 @@ tables:
     create: [Admin, Doctor]
     update: [Admin, Doctor]
     delete: []
+
+  report_cache:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  report_runs:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  report_schedules:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
 
   result_views:
     read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
@@ -732,4 +768,3 @@ tables:
     create: [Admin, Doctor, Nurse, Receptionist]
     update: [Admin, Doctor, Nurse, Receptionist]
     delete: [Admin]
-

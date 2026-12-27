@@ -6,7 +6,84 @@
 {% set v = view or {} %}
 {% set field = current if field_mode else none %}
 
-{% if field_mode %}
+{% if field_mode and list_key == 'sections' %}
+{% set sec = field or {} %}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">{{ 'Edit report section' if edit_index is not none else 'New report section' }} · <code>{{ view_key }}</code></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='view_field') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="view_key" value="{{ view_key }}">
+      <input type="hidden" name="list_key" value="sections">
+      <input type="hidden" name="index" value="{{ edit_index if edit_index is not none else '' }}">
+      <div class="row g-2">
+        <div class="col-md-3"><label class="form-label">Key</label><input class="form-control font-monospace" name="key" value="{{ sec.get('key', '') }}" required placeholder="summary"></div>
+        <div class="col-md-2"><label class="form-label">Type</label><select class="form-select" name="type">{% for t in ['kpi','table','chart','note'] %}<option value="{{ t }}" {{ 'selected' if (sec.get('type') or 'table') == t }}>{{ t }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label">Title</label><input class="form-control" name="title" value="{{ sec.get('title', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Query</label><select class="form-select" name="query"><option value="">— data from main query/key —</option>{% for q in query_names %}<option value="{{ q }}" {{ 'selected' if sec.get('query') == q }}>{{ q }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ sec.get('permission', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Group by</label><input class="form-control" name="group_by" value="{{ sec.get('group_by', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Limit</label><input class="form-control" type="number" name="limit" value="{{ sec.get('limit', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Cache TTL (s)</label><input class="form-control" type="number" name="cache_ttl" value="{{ sec.get('cache_ttl', '') }}"></div>
+        <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="totals" id="sec-totals" {{ 'checked' if sec.get('totals') }}><label class="form-check-label" for="sec-totals">Totals</label></div></div>
+      </div>
+      <hr>
+      <div class="row g-2">
+        <div class="col-md-4"><label class="form-label">Chart type</label><select class="form-select" name="chart_type">{% for t in ['bar','line','pie','doughnut'] %}<option value="{{ t }}" {{ 'selected' if (sec.get('chart_type') or 'bar') == t }}>{{ t }}</option>{% endfor %}</select></div>
+        <div class="col-md-2"><label class="form-label">Label / X key</label><input class="form-control" name="label_key" value="{{ sec.get('label_key') or sec.get('x') or '' }}" placeholder="label"></div>
+        <div class="col-md-2"><label class="form-label">Value / Y key</label><input class="form-control" name="value_key" value="{{ sec.get('value_key') or sec.get('y') or '' }}" placeholder="value"></div>
+        <div class="col-md-2"><label class="form-label">Chart colour</label><input class="form-control" name="color" value="{{ sec.get('color', '') }}" placeholder="#4e79a7"></div>
+        <div class="col-md-2"><label class="form-label">Data key</label><input class="form-control" name="data_key" value="{{ sec.get('data_key', '') }}"></div>
+        <div class="col-md-12"><label class="form-label">Note text</label><textarea class="form-control" name="text" rows="2">{{ sec.get('text', '') }}</textarea></div>
+        <div class="col-md-6"><label class="form-label">KPI/metrics (YAML list)</label><textarea class="form-control font-monospace" name="metrics_yaml" rows="4" placeholder="- {key: total, label: Total, agg: count}">{{ sec.get('metrics')|tojson(indent=2) if sec.get('metrics') else '' }}</textarea></div>
+        <div class="col-md-6"><label class="form-label">Columns (YAML list)</label><textarea class="form-control font-monospace" name="columns_yaml" rows="4" placeholder="- {key: name, label: Name, format: title, total: true}">{{ sec.get('columns')|tojson(indent=2) if sec.get('columns') else '' }}</textarea></div>
+        <div class="col-md-6"><label class="form-label">Params mapping (YAML)</label><textarea class="form-control font-monospace" name="params_yaml" rows="3" placeholder="{status: $status}">{{ sec.get('params')|tojson(indent=2) if sec.get('params') else '' }}</textarea></div>
+      </div>
+      {{ ui.yaml_mode(current_yaml) }}
+      {{ ui.extra_yaml() }}
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary"><i class="fas fa-save me-1"></i>Save section</button>
+        <a class="btn btn-outline-secondary" href="{{ studio }}&edit={{ view_key|urlencode }}">Back to view</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% elif field_mode and list_key == 'filters' %}
+{% set flt = field or {} %}
+<div class="card mb-4">
+  <div class="card-header fw-semibold">{{ 'Edit report filter' if edit_index is not none else 'New report filter' }} · <code>{{ view_key }}</code></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='view_field') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="view_key" value="{{ view_key }}">
+      <input type="hidden" name="list_key" value="filters">
+      <input type="hidden" name="index" value="{{ edit_index if edit_index is not none else '' }}">
+      <div class="row g-2">
+        <div class="col-md-3"><label class="form-label">Label</label><input class="form-control" name="label" value="{{ flt.get('label', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Parameter</label><input class="form-control font-monospace" name="param" value="{{ flt.get('param', '') }}" required placeholder="start_date"></div>
+        <div class="col-md-2"><label class="form-label">Type</label><select class="form-select" name="type">{% for t in ['text','date','datetime-local','select','number','hidden'] %}<option value="{{ t }}" {{ 'selected' if (flt.get('type') or 'text') == t }}>{{ t }}</option>{% endfor %}</select></div>
+        <div class="col-md-1"><label class="form-label">Col</label><input class="form-control" type="number" min="1" max="12" name="col" value="{{ flt.get('col', 2) }}"></div>
+        <div class="col-md-2"><label class="form-label">Default</label><input class="form-control" name="default" value="{{ flt.get('default', '') }}"></div>
+        <div class="col-md-1 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="required" id="flt-req" {{ 'checked' if flt.get('required') }}><label class="form-check-label" for="flt-req">Req</label></div></div>
+        <div class="col-md-3"><label class="form-label">Placeholder</label><input class="form-control" name="placeholder" value="{{ flt.get('placeholder', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Options query</label><input class="form-control" name="options_query" value="{{ flt.get('options_query', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Value field</label><input class="form-control" name="options_value" value="{{ flt.get('options_value', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Label field</label><input class="form-control" name="options_label" value="{{ flt.get('options_label', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">All label</label><input class="form-control" name="all_label" value="{{ flt.get('all_label', '') }}"></div>
+        <div class="col-md-6"><label class="form-label">Static options (YAML list)</label><textarea class="form-control font-monospace" name="options_yaml" rows="3">{{ flt.get('options')|tojson(indent=2) if flt.get('options') and flt.get('options') is not string else '' }}</textarea></div>
+      </div>
+      {{ ui.yaml_mode(current_yaml) }}
+      {{ ui.extra_yaml() }}
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-primary"><i class="fas fa-save me-1"></i>Save filter</button>
+        <a class="btn btn-outline-secondary" href="{{ studio }}&edit={{ view_key|urlencode }}">Back to view</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% elif field_mode %}
 <div class="card mb-4">
   <div class="card-header fw-semibold">{{ 'Edit field' if edit_index is not none else 'New field' }} · <code>{{ view_key }}</code> · <code>{{ list_key }}</code></div>
   <div class="card-body">
@@ -33,13 +110,24 @@
         <div class="col-md-1"><label class="form-label">Col</label><input class="form-control" type="number" min="1" max="12" name="col" value="{{ field.get('col', '') }}"></div>
         <div class="col-md-2"><label class="form-label">Section</label><input class="form-control" name="section" value="{{ field.get('section', '') }}"></div>
         <div class="col-md-2"><label class="form-label">Icon</label><input class="form-control" name="icon" value="{{ field.get('icon', '') }}"></div>
-        <div class="col-md-6"><label class="form-label">Help</label><input class="form-control" name="help" value="{{ field.get('help', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Help</label><input class="form-control" name="help" value="{{ field.get('help', '') }}"></div>
         <div class="col-md-3"><label class="form-label">Placeholder</label><input class="form-control" name="placeholder" value="{{ field.get('placeholder', '') }}"></div>
-        <div class="col-md-3"><label class="form-label">Default value</label><input class="form-control" name="value" value="{{ field.get('value', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Default value</label><input class="form-control" name="value" value="{{ field.get('value', '') }}"></div>
+        <div class="col-md-1"><label class="form-label">Format</label><select class="form-select" name="format"><option value="">—</option>{% for fmt in ['money','number','integer','percent','date','datetime','title','badge','bool','upper','lower'] %}<option value="{{ fmt }}" {{ 'selected' if field.get('format') == fmt }}>{{ fmt }}</option>{% endfor %}</select></div>
+        <div class="col-md-1"><label class="form-label">Align</label><input class="form-control" name="align" value="{{ field.get('align', '') }}" placeholder="left"></div>
+        <div class="col-md-1"><label class="form-label">Width</label><input class="form-control" name="width" value="{{ field.get('width', '') }}"></div>
         <div class="col-md-2 d-flex align-items-end gap-2">
           <div class="form-check"><input class="form-check-input" type="checkbox" name="required" id="f-req" {{ 'checked' if field.get('required') }}><label class="form-check-label" for="f-req">Required</label></div>
           <div class="form-check"><input class="form-check-input" type="checkbox" name="readonly" id="f-ro" {{ 'checked' if field.get('readonly') }}><label class="form-check-label" for="f-ro">Read only</label></div>
         </div>
+        {% if list_key == 'columns' %}
+        <div class="col-md-2 d-flex align-items-end gap-3">
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="total" id="f-total" {{ 'checked' if field.get('total') }}><label class="form-check-label" for="f-total">Total</label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="money" id="f-money" {{ 'checked' if field.get('money') }}><label class="form-check-label" for="f-money">Money</label></div>
+        </div>
+        <div class="col-md-3"><label class="form-label">Suffix</label><input class="form-control" name="suffix" value="{{ field.get('suffix', '') }}"></div>
+        <div class="col-md-7"><label class="form-label">Drill-down link (YAML)</label><textarea class="form-control font-monospace" name="drilldown_yaml" rows="2" placeholder="{page: patient.workspace, param: patient_id, params: {patient_id: $id}}">{{ field.get('drilldown')|tojson(indent=2) if field.get('drilldown') else '' }}</textarea></div>
+        {% endif %}
       </div>
       <hr>
       <div class="row g-2">
@@ -93,7 +181,11 @@
         <div class="col-md-3"><label class="form-label">Action</label><select class="form-select" name="action"><option value="">— none —</option>{% for key in actions.keys() %}<option value="{{ key }}" {{ 'selected' if v.action == key }}>{{ key }}</option>{% endfor %}</select></div>
         <div class="col-md-3"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ v.permission or '' }}"></div>
         <div class="col-md-3"><label class="form-label">Title</label><input class="form-control" name="title" value="{{ v.title or '' }}"></div>
+        <div class="col-md-3"><label class="form-label">Subtitle</label><input class="form-control" name="subtitle" value="{{ v.subtitle or '' }}"></div>
         <div class="col-md-3"><label class="form-label">Layout</label><input class="form-control" name="layout" value="{{ v.layout or '' }}" placeholder="table / cards"></div>
+        <div class="col-md-3"><label class="form-label">Report export key</label><select class="form-select" name="export_key"><option value="">— none —</option>{% for key in (page.get('exports') or {}) %}<option value="{{ key }}" {{ 'selected' if v.get('export_key') == key }}>{{ key }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label">Default export format</label><select class="form-select" name="default_export_format">{% for fmt in ['csv','xlsx','pdf','print'] %}<option value="{{ fmt }}" {{ 'selected' if v.get('default_export_format') == fmt }}>{{ fmt }}</option>{% endfor %}</select></div>
+        <div class="col-md-2"><label class="form-label">Cache TTL (s)</label><input class="form-control" type="number" name="cache_ttl" value="{{ v.get('cache_ttl', '') }}"></div>
         <div class="col-md-3"><label class="form-label">Group by</label><input class="form-control" name="group_by" value="{{ v.group_by or '' }}"></div>
         <div class="col-md-3"><label class="form-label">Summary query</label><select class="form-select" name="summary_query"><option value="">— none —</option>{% for key in query_names %}<option value="{{ key }}" {{ 'selected' if v.summary_query == key }}>{{ key }}</option>{% endfor %}</select></div>
         <div class="col-md-2"><label class="form-label">Submit label</label><input class="form-control" name="submit" value="{{ v.submit or '' }}"></div>
@@ -153,6 +245,65 @@
 </div>
 
 {% if editing_view and view %}
+{% if view.type == 'report' %}
+{% set report_sections = v.get('sections') or [] %}
+{% set report_filters = v.get('filters') or v.get('parameters') or [] %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div class="fw-semibold">Report builder · <code>{{ edit_key }}</code></div>
+  <a class="btn btn-sm btn-outline-primary" target="_blank"
+     href="{{ url_for('builder.page_designer_preview', slug=project.slug, filename=filename, view=edit_key) }}">
+    <i class="fas fa-eye me-1"></i>Preview report
+  </a>
+</div>
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Report sections <span class="text-muted small">({{ report_sections|length }})</span></span>
+    <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&view={{ edit_key|urlencode }}&new=1&list_key=sections"><i class="fas fa-plus me-1"></i>Add section</a>
+  </div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Key</th><th>Type</th><th>Title</th><th>Query</th><th>Group / chart</th><th></th></tr></thead>
+    <tbody>
+    {% for item in report_sections %}
+    <tr>
+      <td><code>{{ item.get('key') }}</code></td>
+      <td><span class="badge text-bg-secondary">{{ item.get('type', 'table') }}</span></td>
+      <td>{{ item.get('title', '') }}</td>
+      <td><code>{{ item.get('query', '—') }}</code></td>
+      <td class="small text-muted">{{ item.get('group_by', '') }}{% if item.get('type') == 'chart' %} · {{ item.get('chart_type', 'bar') }}{% endif %}</td>
+      <td class="text-end text-nowrap">
+        <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&view={{ edit_key|urlencode }}&index={{ loop.index0 }}&list_key=sections">Edit</a>
+        {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='view_field'), {'view_key': edit_key, 'index': loop.index0, 'list_key': 'sections'}) }}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="text-muted p-3">No report sections yet. Add KPI, table, chart or note sections.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Report parameters &amp; filters <span class="text-muted small">({{ report_filters|length }})</span></span>
+    <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&view={{ edit_key|urlencode }}&new=1&list_key=filters"><i class="fas fa-plus me-1"></i>Add parameter</a>
+  </div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Param</th><th>Label</th><th>Type</th><th>Default</th><th>Options</th><th></th></tr></thead>
+    <tbody>
+    {% for item in report_filters %}
+    <tr>
+      <td><code>{{ item.get('param') }}</code></td>
+      <td>{{ item.get('label', '') }}</td>
+      <td>{{ item.get('type', 'text') }}</td>
+      <td>{{ item.get('default', '') }}</td>
+      <td class="small text-muted">{{ item.get('options_query') or ('static' if item.get('options') else '—') }}</td>
+      <td class="text-end text-nowrap">
+        <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&view={{ edit_key|urlencode }}&index={{ loop.index0 }}&list_key=filters">Edit</a>
+        {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='view_field'), {'view_key': edit_key, 'index': loop.index0, 'list_key': 'filters'}) }}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="text-muted p-3">No report parameters yet. Add a filter parameter.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
 {% for list_name in ['fields', 'columns'] %}
 {% set items = v.get(list_name) or [] %}
 {% if items or list_name == ('columns' if v.type in ['list','report','board'] else 'fields') %}
@@ -210,7 +361,7 @@
         </div>
         <div class="small text-muted mt-2">
           <div>Query: <code>{{ item.get('query', '—') }}</code>{% if item.get('action') %} · Action: <code>{{ item.action }}</code>{% endif %}</div>
-          <div>Fields: {{ (item.get('fields') or [])|length }} · Columns: {{ (item.get('columns') or [])|length }}{% if item.get('permission') %} · <span class="badge text-bg-warning-subtle text-warning-emphasis">{{ item.permission }}</span>{% endif %}</div>
+          <div>Fields: {{ (item.get('fields') or [])|length }} · Columns: {{ (item.get('columns') or [])|length }}{% if item.get('type') == 'report' %} · Sections: {{ (item.get('sections') or [])|length }} · Filters: {{ (item.get('filters') or item.get('parameters') or [])|length }}{% endif %}{% if item.get('permission') %} · <span class="badge text-bg-warning-subtle text-warning-emphasis">{{ item.permission }}</span>{% endif %}</div>
         </div>
       </div>
       <div class="card-footer bg-transparent d-flex gap-2">

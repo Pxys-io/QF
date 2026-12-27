@@ -22,6 +22,11 @@ page:
       icon: fas fa-chart-line
       view: reports.kpis
       permission: view_reports
+    - key: analytics
+      label: Patient analytics
+      icon: fas fa-chart-column
+      view: reports.analytics
+      permission: view_reports
     - key: financial
       label: Financial
       icon: fas fa-file-invoice-dollar
@@ -91,6 +96,55 @@ views:
       - {key: bed_occupancy, label: Bed occupancy}
       - {key: average_length_of_stay_days, label: Average length of stay, previous: average_length_of_stay_days, direction: down, suffix: ' days'}
     empty: No KPI data for this period.
+  reports.analytics:
+    type: report
+    title: Patient analytics
+    query: reports.analytics.patients
+    export_key: patients
+    default_export_format: csv
+    cache_ttl: 60
+    filters:
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+      - {label: Search, param: q, type: text, col: 3, placeholder: Name or patient number}
+    sections:
+      - key: overview
+        type: kpi
+        title: Summary
+        metrics:
+          - {key: total_patients, label: Patients, expr: "len(rows)", format: integer}
+          - {key: female_patients, label: Female, expr: "count_where(rows, 'gender', 'F')", format: integer}
+          - {key: male_patients, label: Male, expr: "count_where(rows, 'gender', 'M')", format: integer}
+      - key: gender_chart
+        type: chart
+        title: Patients by gender
+        query: reports.analytics.by_gender
+        chart_type: bar
+        label_key: label
+        value_key: value
+        permission: view_reports
+      - key: patients
+        type: table
+        title: Patients
+        columns:
+          - key: patient_number
+            label: Patient No.
+            drilldown: {page: patient.workspace, params: {patient_id: $id}}
+          - {key: first_name, label: First name}
+          - {key: last_name, label: Last name}
+          - {key: gender, label: Gender, format: title}
+          - {key: registration_date, label: Registered, format: datetime}
+      - key: gender_summary
+        type: table
+        title: Gender breakdown
+        query: reports.analytics.by_gender
+        columns:
+          - {key: label, label: Gender, format: title}
+          - {key: value, label: Patients, format: integer, total: true}
+        totals: true
+      - key: note
+        type: note
+        text: "Drill down on a patient number to open the chart; report filters are preserved."
   reports.financial:
     type: report
     query: financial.report
@@ -177,6 +231,11 @@ exports:
     query: reports.patients_export
     permission: export_data
     filename: patients_report.csv
+    title: Patient register
+    subtitle: Filtered patient register
+    cache_ttl: 60
+    pdf: {orientation: landscape, footer: Patient register}
+    print: {footer: Patient register}
     columns:
       - {key: patient_number, label: Patient Number}
       - {key: first_name, label: First Name}
@@ -298,6 +357,39 @@ queries:
       - {param: user, field: user_id, op: eq, default: all, skip: [all]}
     order: [{field: timestamp, dir: desc}]
     paginate: {page_param: page, size: 50}
+
+  reports.analytics.patients:
+    permission: view_reports
+    model: Patient
+    rows:
+      id: id
+      patient_number: patient_number
+      first_name: first_name
+      last_name: last_name
+      gender: {field: gender, default: ''}
+      phone: {field: phone, default: ''}
+      registration_date: {field: registration_date, format: datetime}
+    filters:
+      - {param: start_date, field: registration_date, op: gte}
+      - {param: end_date, field: registration_date, op: lte}
+    search: [patient_number, first_name, last_name]
+    search_param: q
+    order: [{field: registration_date, dir: desc}]
+    paginate: false
+    cache: {ttl: 60}
+
+  reports.analytics.by_gender:
+    permission: view_reports
+    aggregate:
+      model: Patient
+      group_by: gender
+      filters:
+        - {param: start_date, field: registration_date, op: gte}
+        - {param: end_date, field: registration_date, op: lte}
+      rows:
+        label: {expr: "str(group) if group else 'Unassigned'"}
+        value: count
+      order: [{field: value, dir: desc}]
 
   reports.patients_export:
     all_permissions: [export_data, view_reports]

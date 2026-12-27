@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -594,6 +595,19 @@ def _scalar(text, default=None):
     return default if value is None else value
 
 
+def _string_list(text):
+    raw = (text or '').strip()
+    if not raw:
+        return []
+    try:
+        parsed = _load(raw, None)
+    except Exception:
+        parsed = None
+    if isinstance(parsed, list):
+        return [str(item).strip() for item in parsed if str(item).strip()]
+    return _csv(raw)
+
+
 def _mapping(text, label: str, default=None):
     value = _load(text or '', default)
     if value is not None and not isinstance(value, dict):
@@ -684,8 +698,15 @@ def _build_view(form):
     for name in ('query', 'action', 'start_action', 'permission', 'title',
                  'layout', 'group_by', 'summary_query', 'summary_layout',
                  'row_page', 'row_tab', 'row_param', 'row_key', 'row_label',
-                 'empty', 'submit', 'cancel_page', 'permission_message'):
+                 'empty', 'submit', 'cancel_page', 'permission_message',
+                 'export_key', 'default_export_format', 'subtitle'):
         _set_if(view, form, name, (form.get(name) or '').strip())
+    cache_ttl = (form.get('cache_ttl') or '').strip()
+    if cache_ttl:
+        try:
+            view['cache_ttl'] = int(cache_ttl)
+        except ValueError as exc:
+            raise QFBuilderError('cache_ttl must be an integer') from exc
     search = _build_search(form)
     if search:
         view['search'] = search
@@ -701,6 +722,65 @@ def _build_view(form):
         if (form.get(field) or '').strip():
             view[name] = _load(form.get(field), None)
     return view
+
+
+def _build_report_filter(form):
+    param = (form.get('param') or form.get('key') or '').strip()
+    if not param:
+        raise QFBuilderError('report filter needs a param name')
+    spec = {
+        'label': (form.get('label') or param.replace('_', ' ').title()).strip(),
+        'param': param,
+        'type': (form.get('type') or 'text').strip(),
+        'col': _optional_int(form, 'col') or 2,
+    }
+    for name in ('default', 'placeholder', 'help'):
+        _set_if(spec, form, name, (form.get(name) or '').strip())
+    _set_if(spec, form, 'all_label', (form.get('all_label') or '').strip())
+    if _flag(form, 'required'):
+        spec['required'] = True
+    if (form.get('options_yaml') or '').strip():
+        spec['options'] = _load(form.get('options_yaml'), None)
+    for name in ('options_query', 'options_value', 'options_label'):
+        _set_if(spec, form, name, (form.get(name) or '').strip())
+    return spec
+
+
+def _build_report_section(form):
+    section_type = (form.get('type') or 'table').strip().lower()
+    if section_type not in ('kpi', 'metrics', 'summary', 'table', 'chart', 'note'):
+        raise QFBuilderError('report section type must be kpi, table, chart or note')
+    key = (form.get('key') or '').strip()
+    if not key:
+        raise QFBuilderError('report section needs a key')
+    section = {'key': key, 'type': section_type}
+    for name in ('title', 'query', 'permission', 'group_by', 'label_key',
+                 'value_key', 'x', 'y', 'chart_type', 'color', 'text',
+                 'data_key', 'empty', 'all_permissions'):
+        value = (form.get(name) or '').strip()
+        if name == 'permission' and value:
+            section['permission'] = value
+        elif name == 'all_permissions' and value:
+            section['all_permissions'] = _string_list(value)
+        else:
+            _set_if(section, form, name, value)
+    for name in ('cache_ttl', 'limit'):
+        value = _optional_int(form, name)
+        if value is not None:
+            section[name] = value
+    if _flag(form, 'totals'):
+        section['totals'] = True
+    if (form.get('params_yaml') or '').strip():
+        section['params'] = _mapping(form.get('params_yaml'), 'section params')
+    if (form.get('metrics_yaml') or '').strip():
+        metrics = _sequence(form.get('metrics_yaml'), 'section metrics')
+        if metrics is not None:
+            section['metrics'] = metrics
+    if (form.get('columns_yaml') or '').strip():
+        columns = _sequence(form.get('columns_yaml'), 'section columns')
+        if columns is not None:
+            section['columns'] = columns
+    return section
 
 
 def _build_field(form):
@@ -720,16 +800,18 @@ def _build_field(form):
     _set_if(field, form, 'label', (form.get('label') or '').strip())
     for name in ('section', 'icon', 'help', 'placeholder', 'value', 'name',
                  'name_prefix', 'label_column', 'search_placeholder',
-                 'format', 'align', 'width'):
+                 'format', 'align', 'width', 'suffix'):
         _set_if(field, form, name, (form.get(name) or '').strip())
     for name in ('col', 'rows', 'size'):
         value = _optional_int(form, name)
         if value is not None:
             field[name] = value
     for name in ('required', 'readonly', 'hidden', 'free_text', 'live',
-                 'multiple', 'sortable'):
+                 'multiple', 'sortable', 'total', 'money'):
         if _flag(form, name):
             field[name] = True
+    if (form.get('drilldown_yaml') or '').strip():
+        field['drilldown'] = _mapping(form.get('drilldown_yaml'), 'drilldown')
     if (form.get('options_catalog') or '').strip():
         options = {'catalog': form['options_catalog'].strip()}
         if _flag(form, 'options_use_code'):
@@ -962,11 +1044,29 @@ def _build_export(form):
     query = (form.get('query') or '').strip()
     if not query:
         raise QFBuilderError('export needs a query')
-    export = {'query': query, 'format': form.get('format') or 'csv'}
-    for name in ('filename', 'title', 'permission'):
+    fmt = (form.get('format') or 'csv').strip().lower()
+    if fmt not in ('csv', 'xlsx', 'pdf', 'print', 'json'):
+        raise QFBuilderError('export format must be csv, xlsx, pdf, print or json')
+    export = {'query': query, 'format': fmt}
+    for name in ('filename', 'title', 'permission', 'rows_key'):
         _set_if(export, form, name, (form.get(name) or '').strip())
+    if (form.get('all_permissions_yaml') or '').strip():
+        export['all_permissions'] = _string_list(form.get('all_permissions_yaml'))
     if (form.get('columns_yaml') or '').strip():
         export['columns'] = _sequence(form.get('columns_yaml'), 'columns')
+    for name in ('cache_ttl', 'max_rows'):
+        raw = (form.get(name) or '').strip()
+        if raw:
+            try:
+                export[name] = int(raw)
+            except ValueError as exc:
+                raise QFBuilderError(f'{name} must be an integer') from exc
+    if _flag(form, 'async_only') or _flag(form, 'async'):
+        export['async'] = True
+    _set_if(export, form, 'subtitle', (form.get('subtitle') or '').strip())
+    for name in ('pdf', 'print'):
+        if (form.get(f'{name}_yaml') or '').strip():
+            export[name] = _mapping(form.get(f'{name}_yaml'), f'{name} options')
     return export
 
 
@@ -1134,6 +1234,123 @@ def page_designer_validate(slug, filename):
                             filename=filename, section='overview'))
 
 
+
+def _preview_rows_for_query(slug, spec, limit=20):
+    """Best-effort sample rows for a builder report preview."""
+    if not isinstance(spec, dict):
+        return []
+    model_name = spec.get('model')
+    if not isinstance(model_name, str) or not model_name:
+        return []
+    tables = qf_builder.table_names(slug) if hasattr(qf_builder, 'table_names') else []
+    candidates = []
+    snake = re.sub(r'(?<!^)(?=[A-Z])', '_', model_name).lower()
+    candidates.extend([snake, snake + 's', model_name.lower()])
+    # table names from CamelCase class names
+    for table in tables:
+        camel = ''.join(part.capitalize() for part in table.split('_'))
+        if camel in (model_name, model_name + 's'):
+            candidates.insert(0, table)
+    table = next((name for name in candidates if name in tables), None)
+    if not table:
+        return []
+    try:
+        result = qf_builder.list_rows(slug, table, limit=limit)
+        return result.get('rows') or []
+    except Exception:
+        return []
+
+
+def _preview_section_rows(section, rows):
+    if section.get('type') in ('table', 'chart'):
+        return rows
+    return rows
+
+
+@builder_bp.route('/<slug>/pages/<filename>/designer/preview')
+def page_designer_preview(slug, filename):
+    """Server-rendered report preview for Page Studio's Report builder."""
+    page = qf_builder.load_page(slug, filename)
+    view_key = request.args.get('view', '')
+    view = (page.get('views') or {}).get(view_key)
+    if not isinstance(view, dict):
+        flash('Choose a saved view to preview.', 'error')
+        return redirect(url_for('builder.page_designer', slug=slug,
+                                filename=filename, section='views'))
+    global_queries, _ = qf_builder.global_runtime(slug)
+    queries = {**global_queries, **(page.get('queries') or {})}
+    sample_rows = _preview_rows_for_query(slug, queries.get(view.get('query')))
+    sections = []
+    for index, raw in enumerate(view.get('sections') or []):
+        if not isinstance(raw, dict):
+            continue
+        section = dict(raw)
+        section.setdefault('key', f'section_{index + 1}')
+        section.setdefault('type', 'table')
+        query_spec = queries.get(section.get('query')) if section.get('query') else None
+        rows = (_preview_rows_for_query(slug, query_spec)
+                if query_spec is not None else sample_rows)
+        columns = section.get('columns') or []
+        if not columns and rows:
+            columns = [{'key': key, 'label': str(key).replace('_', ' ').title()}
+                       for key in rows[0].keys() if not str(key).startswith('_')]
+        section['preview_columns'] = [
+            (col if isinstance(col, dict) else {'key': str(col), 'label': str(col)})
+            for col in columns
+            if not (isinstance(col, dict) and col.get('hidden'))]
+        section['preview_rows'] = rows[:10]
+        if section.get('type') == 'chart':
+            label_key = section.get('label_key') or section.get('x') or 'label'
+            value_key = section.get('value_key') or section.get('y') or 'value'
+            section['preview_labels'] = [row.get(label_key) for row in rows[:10]]
+            values = []
+            for row in rows[:10]:
+                try:
+                    values.append(float(row.get(value_key) or 0))
+                except (TypeError, ValueError):
+                    values.append(0)
+            section['preview_values'] = values
+        if section.get('type') in ('kpi', 'metrics', 'summary'):
+            metrics = []
+            first = rows[0] if rows else {}
+            for metric in section.get('metrics') or []:
+                if not isinstance(metric, dict):
+                    continue
+                key = metric.get('key') or metric.get('field') or 'value'
+                agg = str(metric.get('agg') or '').lower()
+                value = first.get(key) if isinstance(first, dict) else None
+                if agg == 'count' or (metric.get('expr') == 'len(rows)'):
+                    value = len(rows)
+                elif metric.get('field') and rows:
+                    field = metric.get('field')
+                    numbers = []
+                    for row in rows:
+                        try:
+                            numbers.append(float(row.get(field) or 0))
+                        except (TypeError, ValueError):
+                            continue
+                    if agg == 'sum':
+                        value = sum(numbers)
+                    elif agg == 'avg' and numbers:
+                        value = sum(numbers) / len(numbers)
+                    elif agg == 'min' and numbers:
+                        value = min(numbers)
+                    elif agg == 'max' and numbers:
+                        value = max(numbers)
+                elif value is None and key == 'count':
+                    value = len(rows)
+                metrics.append({**metric, 'key': key,
+                                'label': metric.get('label') or str(key).replace('_', ' ').title(),
+                                'preview_value': value if value is not None else '—'})
+            section['preview_metrics'] = metrics
+        sections.append(section)
+    return render_template('builder/report_preview.html', project=_project(slug),
+                           filename=filename, page=page, view_key=view_key,
+                           view=view, sections=sections,
+                           filters=view.get('filters') or view.get('parameters') or [],
+                           sample_rows=sample_rows[:10], has_sample=bool(sample_rows))
+
+
 @builder_bp.route('/<slug>/pages/<filename>/designer/<section>/save',
                   methods=['POST'])
 def page_designer_save(slug, filename, section):
@@ -1183,12 +1400,24 @@ def page_designer_save(slug, filename, section):
                 items = view.get(list_key) or []
                 if 0 <= index < len(items):
                     existing = items[index]
-            spec = _preserve_unknown(
-                existing, _element(form, lambda: _build_field(form)),
-                qf_builder.FIELD_MANAGED_KEYS)
+            if list_key == 'sections':
+                spec = _preserve_unknown(
+                    existing, _element(form, lambda: _build_report_section(form)),
+                    qf_builder.REPORT_SECTION_KEYS)
+                label = 'Report section'
+            elif list_key == 'filters':
+                spec = _preserve_unknown(
+                    existing, _element(form, lambda: _build_report_filter(form)),
+                    qf_builder.REPORT_FILTER_KEYS)
+                label = 'Report filter'
+            else:
+                spec = _preserve_unknown(
+                    existing, _element(form, lambda: _build_field(form)),
+                    qf_builder.FIELD_MANAGED_KEYS)
+                label = 'Field'
             qf_builder.save_view_field(slug, filename, view_key, spec, index,
                                        list_key)
-            flash('Field saved.', 'success')
+            flash(f'{label} saved.', 'success')
             return redirect(url_for('builder.page_designer', slug=slug,
                                     filename=filename, section='views',
                                     edit=view_key))

@@ -1,7 +1,10 @@
 {% set data = view_data if view_data is mapping else {} %}
-{% set filters = view.get('filters', []) %}
+{% set filters = view.get('filters', view.get('parameters', [])) %}
 {% if filters %}
 <form method="get" class="row g-2 mb-3 align-items-end">
+  {% for key, value in request.args.items() if key not in (filters|map(attribute='param')|list) %}
+  <input type="hidden" name="{{ key }}" value="{{ value }}">
+  {% endfor %}
   {% for filter in filters %}
   <div class="col-md-{{ filter.get('col', 2) }}">
     <label class="form-label small text-muted mb-1">{{ filter.label }}</label>
@@ -20,81 +23,297 @@
   </div>
   {% endfor %}
   <div class="col-auto"><button class="btn btn-primary" type="submit">Apply</button></div>
+  {% if request.query_string %}
+  <div class="col-auto"><a class="btn btn-outline-secondary" href="{{ request.path }}">Reset</a></div>
+  {% endif %}
 </form>
 {% endif %}
+
 {% if data %}
-<div class="d-flex justify-content-end mb-2 no-print">
+<div class="d-flex justify-content-end mb-2 no-print gap-2 flex-wrap" id="report-toolbar">
+  {% set exports_cfg = view.get('exports') %}
+  {% if view.get('export_key') %}
+    {% set export_key = view.get('export_key') %}
+  {% elif exports_cfg is mapping and exports_cfg %}
+    {% set export_key = exports_cfg.keys()|list|first %}
+  {% elif exports_cfg is sequence and exports_cfg is not string and exports_cfg %}
+    {% set export_key = exports_cfg[0] %}
+  {% else %}
+    {% set export_key = none %}
+  {% endif %}
+  {% set export_base = '/q/' ~ page.key ~ '/export/' ~ export_key if export_key else none %}
+  {% if export_base %}
+    {% set qs = request.query_string.decode() %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ export_base }}?format=csv{% if qs %}&{{ qs }}{% endif %}">CSV</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ export_base }}?format=xlsx{% if qs %}&{{ qs }}{% endif %}">XLSX</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ export_base }}?format=pdf{% if qs %}&{{ qs }}{% endif %}">PDF</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ export_base }}?format=print{% if qs %}&{{ qs }}{% endif %}" target="_blank">Print</a>
+    <button class="btn btn-sm btn-outline-primary" type="button" id="report-async-btn"
+      data-export-url="{{ export_base }}?format={{ view.get('default_export_format','csv') }}&async=1{% if qs %}&{{ qs }}{% endif %}">Run async</button>
+    <span class="small text-muted align-self-center" id="report-async-status"></span>
+  {% endif %}
   <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">
     <i class="fas fa-print me-1"></i>Print / PDF
   </button>
 </div>
-{% set metrics = view.get('metrics', []) %}
-{% if metrics %}
-{% set metric_keys = metrics|map(attribute='key')|list %}
-<div class="row g-3 mb-4">
-  {% for metric in metrics %}
-  {% set value = data.get(metric.key) %}
-  {% set previous = (data.get('previous') or {}).get(metric.get('previous'))
-                    if metric.get('previous') else none %}
-  {% set delta = none %}
-  {% if value is number and previous is number and previous != 0 %}
-    {% set delta = ((value - previous) / previous) * 100 %}
+<script>
+(function () {
+  var button = document.getElementById('report-async-btn');
+  var status = document.getElementById('report-async-status');
+  if (!button || !status) return;
+  function poll(job) {
+    if (!job) { status.textContent = 'Export failed.'; return; }
+    if (job.status === 'completed') {
+      status.innerHTML = '';
+      status.appendChild(document.createTextNode('Ready: '));
+      var link = document.createElement('a');
+      link.href = job.download_url || ('/q/export-jobs/' + job.id + '/download');
+      link.textContent = job.filename || 'Download';
+      link.className = 'ms-1';
+      status.appendChild(link);
+      return;
+    }
+    if (job.status === 'failed' || job.status === 'dead_letter' || job.status === 'expired') {
+      status.textContent = job.error || 'Export failed.';
+      return;
+    }
+    status.textContent = 'Export ' + job.status + ' (' + (job.progress || 0) + '%)…';
+    setTimeout(function () {
+      fetch('/q/api/query/reports.export_job?job_id=' + encodeURIComponent(job.id), {headers: {'Accept': 'application/json'}})
+        .then(function (r) { return r.json(); })
+        .then(function (data) { poll(data.job || data); })
+        .catch(function () { status.textContent = 'Could not check export status.'; });
+    }, 500);
+  }
+  button.addEventListener('click', function () {
+    button.disabled = true;
+    status.textContent = 'Queuing export…';
+    fetch(button.dataset.exportUrl, {headers: {'Accept': 'application/json'}})
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.ok) { status.textContent = data.error || 'Export failed.'; button.disabled = false; return; }
+        poll(data.job);
+      })
+      .catch(function () { status.textContent = 'Export failed.'; button.disabled = false; });
+  });
+})();
+</script>
+
+{% macro render_cell(row, col) %}
+  {% set key = col.key if col is mapping else col %}
+  {% set fmt = col.format if col is mapping else none %}
+  {% set value = row.get(key) if row is mapping else '' %}
+  {% if value is mapping or (value is sequence and value is not string) %}
+    {% set shown = value|tojson %}
+  {% elif fmt == 'money' or fmt == 'currency' %}
+    {% set shown = value|money if value not in (none, '') else '' %}
+  {% elif fmt == 'datetime' %}
+    {% set shown = value %}
+  {% elif fmt == 'date' %}
+    {% set shown = value %}
+  {% elif fmt == 'title' %}
+    {% set shown = (value|string)|replace('_',' ')|title if value not in (none,'') else '' %}
+  {% elif fmt == 'badge' %}
+    {% set shown = value %}
+  {% elif fmt == 'bool' %}
+    {% set shown = 'Yes' if value else 'No' %}
+  {% elif fmt == 'integer' %}
+    {% set shown = '{:,}'.format(value|int) if value not in (none, '') else '' %}
+  {% elif fmt == 'percent' %}
+    {% set shown = '%.1f%%'|format((value|float) * 100) if value not in (none, '') else '' %}
+  {% elif fmt == 'upper' %}
+    {% set shown = (value|string)|upper if value not in (none,'') else '' %}
+  {% elif fmt == 'lower' %}
+    {% set shown = (value|string)|lower if value not in (none,'') else '' %}
+  {% else %}
+    {% set shown = value if value not in (none,'') else '' %}
   {% endif %}
-  <div class="col-sm-6 col-xl-3">
-    <div class="card h-100">
-      <div class="card-body">
-        <div class="text-muted small text-uppercase">{{ metric.label }}</div>
-        <div class="fs-3 fw-semibold">
-          {% if value in (none, '') %}—{% elif metric.get('money') %}{{ value|money }}{% else %}{{ value }}{{ metric.get('suffix', '') }}{% endif %}
-        </div>
-        {% if delta is not none %}
-        {% set better = (delta <= 0) if metric.get('direction') == 'down' else (delta >= 0) %}
-        <div class="mt-1">
-          <span class="badge text-bg-{{ 'success' if better else 'danger' }}">
-            <i class="fas fa-arrow-{{ 'down' if delta < 0 else 'up' }} me-1"></i>{{ '%.1f'|format(delta|abs) }}%
-          </span>
-          <span class="small text-muted">
-            vs {{ previous }}{{ metric.get('suffix', '') }} previous period
-          </span>
-        </div>
-        {% elif previous is number %}
-        <div class="small text-muted mt-1">Previous period: {{ previous }}{{ metric.get('suffix', '') }}</div>
+  {% set drill = col.drilldown if col is mapping else none %}
+  {% if drill %}
+    {% set href = drill.url if drill is mapping else none %}
+    {% if not href and drill is mapping and drill.page %}
+      {% set ns = namespace(value='/q/' ~ drill.page ~ (('/' ~ drill.tab) if drill.tab else '') ~ '?', sep='') %}
+      {% for pk, pv in (drill.params or {}).items() %}
+        {% set pv_resolved = (row.get(pv[1:]) if pv[1:] in row else none) if pv is string and pv.startswith('$') else (request.args.get(pv[1:]) if pv is string and pv.startswith('=') else pv) %}
+        {% if pv_resolved not in (none, '') %}
+          {% set ns.value = ns.value ~ ns.sep ~ pk ~ '=' ~ (pv_resolved|string|urlencode) %}
+          {% set ns.sep = '&' %}
         {% endif %}
-      </div>
-    </div>
-  </div>
-  {% endfor %}
-</div>
-{% else %}
-{% set metric_keys = [] %}
-<div class="row g-3 mb-3">
-  {% for key, value in data.items() if value is not mapping and (value is not sequence or value is string) %}
-  <div class="col-sm-6 col-xl-3">
-    <div class="card card-body">
-      <div class="text-muted small text-uppercase">{{ key|replace('_', ' ') }}</div>
-      <div class="fs-4 fw-semibold">{{ value }}</div>
-    </div>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-{% for key, rows in data.items() if rows is sequence and rows is not string and key != 'previous' %}
-  {% if rows and rows[0] is mapping %}
+      {% endfor %}
+      {# preserve current report filters and context #}
+      {% for fk, fv in request.args.items() %}
+        {% if fk not in (drill.params or {}) and fv not in (none, '') %}
+          {% set ns.value = ns.value ~ ns.sep ~ fk ~ '=' ~ (fv|string|urlencode) %}
+          {% set ns.sep = '&' %}
+        {% endif %}
+      {% endfor %}
+      {% set href = ns.value %}
+    {% endif %}
+    {% if href %}<a href="{{ href }}">{{ shown }}</a>{% else %}{{ shown }}{% endif %}
+  {% elif fmt == 'badge' %}
+    <span class="badge text-bg-secondary">{{ shown }}</span>
+  {% else %}
+    {{ shown }}
+  {% endif %}
+{% endmacro %}
+
+{% macro render_table(rows, columns, title=none, totals=none) %}
+  {% if rows and (rows[0] is mapping) %}
   <div class="card mb-3">
-    <div class="card-header text-capitalize"><strong>{{ key|replace('_', ' ') }}</strong></div>
+    {% if title %}<div class="card-header"><strong>{{ title }}</strong></div>{% endif %}
     <div class="table-responsive">
       <table class="table table-sm table-striped mb-0">
-        <thead><tr>{% for column in rows[0].keys() %}<th class="text-capitalize">{{ column|replace('_', ' ') }}</th>{% endfor %}</tr></thead>
+        <thead><tr>
+          {% for col in columns %}
+            {% set label = col.label if col is mapping else (col|replace('_',' ')|title) %}
+            <th class="text-capitalize">{{ label }}</th>
+          {% endfor %}
+        </tr></thead>
         <tbody>
           {% for row in rows %}
-          <tr>{% for column in row.keys() %}<td>{{ row[column] }}</td>{% endfor %}</tr>
+          <tr>
+            {% for col in columns %}
+              <td>{{ render_cell(row, col) }}</td>
+            {% endfor %}
+          </tr>
           {% endfor %}
         </tbody>
+        {% if totals %}
+        <tfoot>
+          <tr class="fw-semibold">
+            {% for col in columns %}
+              {% set key = col.key if col is mapping else col %}
+              {% set t = totals.get(key) if totals is mapping else none %}
+              <td>{% if t is not none %}{{ t }}{% endif %}</td>
+            {% endfor %}
+          </tr>
+        </tfoot>
+        {% endif %}
       </table>
     </div>
   </div>
   {% endif %}
-{% endfor %}
+{% endmacro %}
+
+{% set sections = view.get('sections') %}
+{% if sections %}
+  {% for section in sections %}
+    {% set section_data = data.get(section.key) if section.get('key') else data %}
+    {% if section.get('type') in ['kpi', 'metrics', 'summary'] %}
+      {% set metrics = section.get('metrics', []) %}
+      {% if section.get('title') %}<div class="fw-semibold mb-2">{{ section.get('title') }}</div>{% endif %}
+      <div class="row g-3 mb-4">
+        {% for metric in metrics %}
+          {% set value = metric.get('display') if metric.get('display') is not none else ((section_data or {}).get(metric.key) if section_data is mapping else none) %}
+          <div class="col-sm-6 col-xl-3">
+            <div class="card h-100"><div class="card-body">
+              <div class="text-muted small text-uppercase">{{ metric.label }}</div>
+              <div class="fs-3 fw-semibold">{% if value in (none, '') %}—{% else %}{{ value }}{{ metric.get('suffix','') if not metric.get('format') and not metric.get('money') else '' }}{% endif %}</div>
+              {% if metric.get('previous_value') is not none and metric.get('previous_value') is number and metric.get('previous_value') != 0 and metric.get('value') is number %}
+              {% set delta = ((metric.get('value') - metric.get('previous_value')) / metric.get('previous_value')) * 100 %}
+              <div class="mt-1"><span class="badge text-bg-{{ 'success' if (delta <= 0 if metric.get('direction') == 'down' else delta >= 0) else 'danger' }}">{{ '%.1f'|format(delta|abs) }}%</span>
+              <span class="small text-muted">vs {{ metric.get('previous_value') }} previous</span></div>
+              {% endif %}
+            </div></div>
+          </div>
+        {% else %}
+          <div class="col-12 text-muted">No metrics defined.</div>
+        {% endfor %}
+      </div>
+    {% elif section.get('type') == 'chart' %}
+      {% set labels = section.get('_labels') or ((section_data or {}).get('labels') if section_data is mapping else []) or [] %}
+      {% set values = section.get('_values') or ((section_data or {}).get('values') if section_data is mapping else []) or [] %}
+      <div class="card mb-3">
+        <div class="card-header"><strong>{{ section.get('title', section.get('key','Chart')|replace('_',' ')|title) }}</strong></div>
+        <div class="card-body">
+          {% if values %}
+          <canvas height="120" data-qf-chart="1" data-chart-type="{{ section.get('chart_type','bar') }}"
+                  data-chart-color="{{ section.get('color','#4e79a7') }}"
+                  data-labels='{{ labels|tojson }}' data-values='{{ values|tojson }}'></canvas>
+          <script>
+          (function(){
+            const c=document.currentScript.previousElementSibling;
+            if(!c||!window.Chart||c.dataset.rendered) return; c.dataset.rendered='1';
+            new Chart(c,{type:c.dataset.chartType||'bar',data:{labels:JSON.parse(c.dataset.labels||'[]'),datasets:[{label:{{ (section.get('title') or section.get('key') or 'Value')|tojson }},data:JSON.parse(c.dataset.values||'[]'),backgroundColor:c.dataset.chartColor||'#4e79a7'}]},options:{responsive:true,plugins:{legend:{display:false}}}});
+          })();
+          </script>
+          {% else %}
+          <div class="text-muted">No chart data.</div>
+          {% endif %}
+        </div>
+      </div>
+    {% elif section.get('type') == 'table' %}
+      {% set rows = section_data.get('rows') if section_data is mapping and section_data.get('rows') is not none else (section_data if section_data is sequence and section_data is not string else []) %}
+      {% set columns = section.get('columns') or (section_data.get('columns') if section_data is mapping else none) or (rows[0].keys()|list if rows and rows[0] is mapping else []) %}
+      {% set totals = section_data.get('totals') if section_data is mapping else none %}
+      {% set groups = section_data.get('groups') if section_data is mapping else none %}
+      {% if groups %}
+        {% for group in groups %}
+          {{ render_table(group.get('rows') or [], columns, (section.get('title', section.get('key','')|replace('_',' ')|title) ~ ' — ' ~ group.get('label','')), group.get('totals')) }}
+        {% endfor %}
+        {% if totals %}{{ render_table([], columns, (section.get('title', 'Total') ~ ' — Total'), totals) }}{% endif %}
+      {% else %}
+        {{ render_table(rows, columns, section.get('title', section.get('key','')|replace('_',' ')|title), totals) }}
+      {% endif %}
+    {% elif section.get('type') == 'note' %}
+      <div class="alert alert-secondary">{{ section.get('text', '') }}</div>
+    {% endif %}
+  {% endfor %}
+{% else %}
+  {# Backward-compatible default report rendering #}
+  {% set metrics = view.get('metrics', []) %}
+  {% if metrics %}
+  {% set metric_keys = metrics|map(attribute='key')|list %}
+  <div class="row g-3 mb-4">
+    {% for metric in metrics %}
+    {% set value = data.get(metric.key) %}
+    {% set previous = (data.get('previous') or {}).get(metric.get('previous')) if metric.get('previous') else none %}
+    {% set delta = none %}
+    {% if value is number and previous is number and previous != 0 %}
+      {% set delta = ((value - previous) / previous) * 100 %}
+    {% endif %}
+    <div class="col-sm-6 col-xl-3">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase">{{ metric.label }}</div>
+          <div class="fs-3 fw-semibold">
+            {% if value in (none, '') %}—{% elif metric.get('money') %}{{ value|money }}{% else %}{{ value }}{{ metric.get('suffix', '') }}{% endif %}
+          </div>
+          {% if delta is not none %}
+          {% set better = (delta <= 0) if metric.get('direction') == 'down' else (delta >= 0) %}
+          <div class="mt-1">
+            <span class="badge text-bg-{{ 'success' if better else 'danger' }}">
+              <i class="fas fa-arrow-{{ 'down' if delta < 0 else 'up' }} me-1"></i>{{ '%.1f'|format(delta|abs) }}%
+            </span>
+            <span class="small text-muted">vs {{ previous }}{{ metric.get('suffix', '') }} previous period</span>
+          </div>
+          {% elif previous is number %}
+          <div class="small text-muted mt-1">Previous period: {{ previous }}{{ metric.get('suffix', '') }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="row g-3 mb-3">
+    {% for key, value in data.items() if value is not mapping and (value is not sequence or value is string) %}
+    <div class="col-sm-6 col-xl-3">
+      <div class="card card-body">
+        <div class="text-muted small text-uppercase">{{ key|replace('_', ' ') }}</div>
+        <div class="fs-4 fw-semibold">{{ value }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% for key, rows in data.items() if rows is sequence and rows is not string and key != 'previous' %}
+    {% if rows and rows[0] is mapping %}
+    {% set columns = rows[0].keys()|list %}
+    {{ render_table(rows, columns, key|replace('_', ' ')|title) }}
+    {% endif %}
+  {% endfor %}
+{% endif %}
 {% else %}
 <div class="alert alert-secondary mb-0">{{ view.get('empty', 'No report data.') }}</div>
 {% endif %}

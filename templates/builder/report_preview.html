@@ -1,0 +1,96 @@
+{% extends "builder/base.html" %}
+{% block title %}Report preview · {{ page.name }}{% endblock %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h2 class="h5 mb-1">{{ view.get('title') or view_key }} <span class="badge text-bg-secondary">report preview</span></h2>
+    <div class="text-muted small">{{ page.name }} · <code>{{ view_key }}</code>{% if not has_sample %} · no sample rows in the project database yet{% endif %}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" target="_blank"
+       href="{{ url_for('builder.page_designer', slug=project.slug, filename=filename, section='views', edit=view_key) }}">
+      <i class="fas fa-arrow-left me-1"></i>Back to report builder
+    </a>
+  </div>
+</div>
+
+{% if filters %}
+<div class="card mb-3">
+  <div class="card-header"><strong>Report parameters</strong></div>
+  <div class="card-body row g-2">
+    {% for filter in filters %}
+    <div class="col-md-{{ filter.get('col', 2) }}">
+      <label class="form-label small mb-1">{{ filter.get('label') or filter.get('param') }}</label>
+      {% if filter.get('type') == 'select' %}
+      <select class="form-select form-select-sm" disabled>
+        {% for option in filter.get('options') or [] %}
+        <option>{{ option.label if option is mapping else option }}</option>
+        {% endfor %}
+      </select>
+      {% else %}
+      <input class="form-control form-control-sm" disabled value="{{ filter.get('default', '') }}">
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% for section in sections %}
+  {% if section.get('type') in ['kpi', 'metrics', 'summary'] %}
+  <div class="mb-2 fw-semibold">{{ section.get('title') or section.get('key')|replace('_',' ')|title }}</div>
+  <div class="row g-3 mb-4">
+    {% for metric in section.get('preview_metrics') or [] %}
+    <div class="col-sm-6 col-xl-3">
+      <div class="card h-100"><div class="card-body">
+        <div class="text-muted small text-uppercase">{{ metric.get('label') }}</div>
+        <div class="fs-4 fw-semibold">{{ metric.get('preview_value') }}</div>
+      </div></div>
+    </div>
+    {% else %}<div class="col-12 text-muted">No metrics configured.</div>{% endfor %}
+  </div>
+  {% elif section.get('type') == 'chart' %}
+  <div class="card mb-3">
+    <div class="card-header"><strong>{{ section.get('title') or section.get('key')|replace('_',' ')|title }}</strong>
+      <span class="badge text-bg-light border ms-2">{{ section.get('chart_type', 'bar') }}</span></div>
+    <div class="card-body">
+      {% if section.get('preview_values') %}
+      <div class="d-flex align-items-end gap-3" style="height:120px">
+        {% for value in section.preview_values %}
+        <div class="flex-fill text-center">
+          <div class="bg-primary rounded-top" style="height: {{ [8, (value / ([section.preview_values]|max or 1) * 85)|round|int]|max }}px"></div>
+          <div class="small text-muted mt-1">{{ section.preview_labels[loop.index0] }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<div class="text-muted">No chart data in project database.</div>{% endif %}
+    </div>
+  </div>
+  {% elif section.get('type') == 'table' %}
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between">
+      <strong>{{ section.get('title') or section.get('key')|replace('_',' ')|title }}</strong>
+      {% if section.get('group_by') %}<span class="badge text-bg-light border">group by {{ section.get('group_by') }}</span>{% endif %}
+      {% if section.get('totals') %}<span class="badge text-bg-light border">totals</span>{% endif %}
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped mb-0">
+        <thead><tr>{% for col in section.get('preview_columns') or [] %}<th>{{ col.get('label') or col.get('key') }}{% if col.get('drilldown') %} <span class="badge text-bg-light border ms-1">drill-down</span>{% endif %}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in section.get('preview_rows') or [] %}
+          <tr>{% for col in section.get('preview_columns') or [] %}
+            <td>{{ row.get(col.get('key'), '') }}
+              {% if col.get('drilldown') %}<span class="badge text-bg-light border ms-1">drill-down</span>{% endif %}</td>
+          {% endfor %}</tr>
+          {% else %}<tr><td colspan="9" class="text-muted p-3">No rows to preview.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% elif section.get('type') == 'note' %}
+  <div class="alert alert-secondary">{{ section.get('text', '') }}</div>
+  {% endif %}
+{% else %}
+<div class="alert alert-secondary">This report view has no sections yet. Add a KPI, table, chart or note section in the Report builder.</div>
+{% endfor %}
+{% endblock %}

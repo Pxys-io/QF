@@ -1,0 +1,174 @@
+key: reports.exports
+version: 1
+status: published
+name: Report Jobs
+description: Export jobs, scheduled report digests, notification deliveries and run history.
+page:
+  title: Report Jobs
+  actions:
+    - {type: command, label: Run due schedules, icon: 'fas fa-play', action: report.run_due, permission: manage_system}
+    - {type: command, label: Invalidate report cache, icon: 'fas fa-broom', action: report.cache.invalidate, permission: manage_system}
+  tabs:
+    - key: jobs
+      label: Export jobs
+      icon: fas fa-file-export
+      view: reports.exports.jobs
+      permission: view_reports
+      default: true
+    - key: schedules
+      label: Schedules
+      icon: fas fa-clock
+      view: reports.exports.schedules
+      permission: manage_system
+    - key: schedule-new
+      label: New schedule
+      icon: fas fa-plus
+      view: reports.exports.schedule_new
+      permission: manage_system
+      hidden: true
+    - key: runs
+      label: Run history
+      icon: fas fa-history
+      view: reports.exports.runs
+      permission: manage_system
+    - key: deliveries
+      label: Deliveries
+      icon: fas fa-envelope
+      view: reports.exports.deliveries
+      permission: manage_system
+
+views:
+  reports.exports.jobs:
+    type: list
+    query: reports.export_jobs
+    columns:
+      - {key: id, label: Job}
+      - {key: page_key, label: Page}
+      - {key: export_key, label: Export}
+      - {key: format, label: Format}
+      - {key: status, label: Status, type: badge}
+      - {key: progress, label: Progress}
+      - {key: row_count, label: Rows}
+      - {key: created_at, label: Created}
+      - {key: completed_at, label: Completed}
+      - {key: expires_at, label: Expires}
+      - {key: error, label: Error}
+    row_links:
+      - {label: Download, endpoint: pages.export_job_download, field: id, param: job_id, variant: outline-primary, permission: export_data}
+    empty: No export jobs yet.
+  reports.exports.schedules:
+    type: list
+    query: reports.schedules
+    columns:
+      - {key: id, label: ID}
+      - {key: name, label: Name}
+      - {key: page_key, label: Page}
+      - {key: export_key, label: Export}
+      - {key: format, label: Format}
+      - {key: cron, label: Cron}
+      - {key: enabled, label: Enabled}
+      - {key: last_run_at, label: Last run}
+      - {key: next_run_at, label: Next run}
+    actions:
+      - {type: link, label: New schedule, icon: 'fas fa-plus', page: reports.exports, tab: schedule-new, variant: primary, permission: manage_system}
+    empty: No schedules configured.
+  reports.exports.schedule_new:
+    type: form
+    action: schedule.create
+    submit: Create schedule
+    cancel_page: reports.exports
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Schedule}
+      - {key: page_key, label: Page key, type: text, required: true, col: 4, section: Schedule, placeholder: reports.overview}
+      - {key: export_key, label: Export key, type: text, required: true, col: 4, section: Schedule, placeholder: patients}
+      - {key: format, label: Format, type: select, col: 3, section: Schedule, options: [{value: csv, label: CSV}, {value: xlsx, label: XLSX}, {value: pdf, label: PDF}, {value: print, label: Print}]}
+      - {key: cron, label: Cron, type: text, required: true, col: 3, section: Schedule, value: '0 6 * * *'}
+      - {key: recipients, label: Recipients (comma separated), type: text, required: true, col: 6, section: Schedule}
+      - {key: params, label: Report filters (JSON object), type: textarea, rows: 2, col: 9, section: Schedule, placeholder: '{"start_date": "2026-01-01", "end_date": "2026-01-31"}'}
+      - {key: enabled, label: Enabled, type: checkbox, col: 3, section: Schedule, value: true}
+  reports.exports.runs:
+    type: list
+    query: reports.runs
+    columns:
+      - {key: id, label: ID}
+      - {key: schedule_id, label: Schedule}
+      - {key: job_id, label: Job}
+      - {key: status, label: Status, type: badge}
+      - {key: delivery_status, label: Delivery}
+      - {key: adapter, label: Adapter}
+      - {key: recipient, label: Recipient}
+      - {key: notification_id, label: Notification}
+      - {key: message, label: Message}
+      - {key: created_at, label: Created}
+    empty: No report runs yet.
+  reports.exports.deliveries:
+    type: list
+    query: reports.notifications
+    columns:
+      - {key: id, label: ID}
+      - {key: adapter, label: Adapter}
+      - {key: recipient, label: Recipient}
+      - {key: subject, label: Subject}
+      - {key: status, label: Status, type: badge}
+      - {key: related_id, label: Schedule}
+      - {key: created_at, label: Created}
+      - {key: sent_at, label: Sent}
+    empty: No notification deliveries yet.
+
+queries:
+  reports.export_jobs:
+    permission: view_reports
+    service: domain.system
+    service_name: report.export.jobs
+  reports.export_job:
+    permission: export_data
+    service: domain.system
+    service_name: report.export.job
+  reports.schedules:
+    permission: manage_system
+    service: domain.system
+    service_name: report.schedules
+  reports.runs:
+    permission: manage_system
+    service: domain.system
+    service_name: report.runs
+  reports.notifications:
+    permission: manage_system
+    service: domain.system
+    service_name: report.notifications
+
+commands:
+  report.schedule.create:
+    permission: manage_system
+    service: domain.system
+    service_name: report.schedule.create
+  report.schedule.run_due:
+    permission: manage_system
+    service: domain.system
+    service_name: report.schedule.run_due
+  report.cache.invalidate:
+    permission: manage_system
+    service: domain.system
+    service_name: report.cache.invalidate
+  report.export.create_job:
+    permission: export_data
+    service: domain.system
+    service_name: report.export.create_job
+
+actions:
+  schedule.create:
+    command: report.schedule.create
+    permission: manage_system
+    required: [name, page_key, export_key, cron]
+    message: Schedule created.
+    redirect: {page: reports.exports, tab: schedules}
+  report.run_due:
+    command: report.schedule.run_due
+    permission: manage_system
+    message: Due schedules processed.
+    redirect: {page: reports.exports, tab: runs}
+  report.cache.invalidate:
+    command: report.cache.invalidate
+    permission: manage_system
+    message: Report cache invalidated.
+    redirect: {page: reports.exports, tab: jobs}

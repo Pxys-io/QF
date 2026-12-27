@@ -16,3 +16,6 @@ packs:
   healthcare:
     tables: [healthcare.yaml, surgery.yaml, dialysis.yaml, equipment.yaml, housekeeping.yaml, care.yaml, lab.yaml, radiology_reports.yaml, blood.yaml]
     relations: [healthcare.yaml, surgery.yaml, dialysis.yaml, equipment.yaml, housekeeping.yaml, care.yaml, lab.yaml, radiology_reports.yaml, blood.yaml]
+  reporting:
+    tables: [reporting.yaml]
+    relations: [reporting.yaml]

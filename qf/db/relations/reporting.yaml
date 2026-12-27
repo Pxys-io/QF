@@ -1,0 +1,33 @@
+version: 1
+
+relations:
+  background_jobs_created_by:
+    type: belongs_to
+    from: background_jobs
+    to: users
+    foreign_key: created_by
+  export_jobs_requested_by:
+    type: belongs_to
+    from: export_jobs
+    to: users
+    foreign_key: requested_by
+  notification_deliveries_created_by:
+    type: belongs_to
+    from: notification_deliveries
+    to: users
+    foreign_key: created_by
+  report_schedules_created_by:
+    type: belongs_to
+    from: report_schedules
+    to: users
+    foreign_key: created_by
+  report_runs_schedule:
+    type: belongs_to
+    from: report_runs
+    to: report_schedules
+    foreign_key: schedule_id
+  report_runs_job:
+    type: belongs_to
+    from: report_runs
+    to: export_jobs
+    foreign_key: job_id

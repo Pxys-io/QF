@@ -58,8 +58,8 @@ class PageError(Exception):
 def _register_document_runtime(data: dict) -> None:
     """Register QF-native queries and commands declared by a page."""
     for name, spec in (data.get('queries') or {}).items():
-        def _query(context, params, _spec=spec):
-            return run_query_spec(_spec, context, params)
+        def _query(context, params, _spec=spec, _name=name):
+            return run_query_spec(_spec, context, params, _name=_name)
         QUERIES[name] = _query
     for name, spec in (data.get('commands') or {}).items():
         def _command(context, payload, _spec=spec):
@@ -891,6 +891,43 @@ def validate_page(data: dict, extra_queries=None,
         if view.get('widget') is not None:
             _validate_widget_ref(view.get('widget'), f'View {key!r} widget',
                                  widgets, known_queries)
+        if view_type == 'report':
+            export_key = view.get('export_key')
+            if export_key and export_key not in exports:
+                raise PageError(
+                    f'Report view {key!r} references unknown export {export_key!r}.')
+            sections = view.get('sections')
+            if sections is not None and not isinstance(sections, list):
+                raise PageError(f'Report view {key!r} sections must be a list.')
+            for section in sections or []:
+                if not isinstance(section, dict):
+                    raise PageError(f'Report view {key!r} section must be a mapping.')
+                section_type = str(section.get('type') or 'table').lower()
+                if section_type not in REPORT_SECTION_TYPES:
+                    raise PageError(
+                        f'Report view {key!r} has unsupported section type '
+                        f'{section_type!r}.')
+                section_query = section.get('query')
+                if section_query and section_query not in known_queries:
+                    raise PageError(
+                        f'Report view {key!r} section references unknown query '
+                        f'{section_query!r}.')
+                if section.get('columns') is not None and not isinstance(section.get('columns'), list):
+                    raise PageError(f'Report view {key!r} section columns must be a list.')
+                if section.get('metrics') is not None and not isinstance(section.get('metrics'), list):
+                    raise PageError(f'Report view {key!r} section metrics must be a list.')
+            filters = view.get('filters', view.get('parameters'))
+            if filters is not None and not isinstance(filters, list):
+                raise PageError(f'Report view {key!r} filters must be a list.')
+            for filter_item in filters or []:
+                if not isinstance(filter_item, dict) or not filter_item.get('param'):
+                    raise PageError(
+                        f'Report view {key!r} filter needs a param name.')
+                options_query = filter_item.get('options_query')
+                if options_query and options_query not in known_queries:
+                    raise PageError(
+                        f'Report view {key!r} filter references unknown options query '
+                        f'{options_query!r}.')
     header_refs = (page.get('header_widgets')
                    if page.get('header_widgets') is not None
                    else page.get('header_widget'))
@@ -1017,7 +1054,9 @@ def _normalise_rows(view: dict, view_data, params: dict, actor=None, action_perm
                     args[name] = row.get(source)
                 else:
                     args[name] = source
-            if link.get('tab'):
+            if link.get('endpoint'):
+                url = url_for(link['endpoint'], **args)
+            elif link.get('tab'):
                 url = url_for('pages.tab', key=link['page'], tab_key=link['tab'], **args)
             else:
                 url = url_for('pages.page', key=link['page'], **args)
@@ -1084,6 +1123,330 @@ def _page_actions(page_def: dict, actions: dict, actor, params: dict) -> list[di
     return result
 
 
+REPORT_SECTION_TYPES = {'kpi', 'metrics', 'summary', 'table', 'chart', 'note'}
+
+
+def _report_value(row: dict, key: str):
+    if not isinstance(row, dict) or not key:
+        return None
+    if key in row:
+        return row.get(key)
+    return _lookup(row, key) if '.' in str(key) else None
+
+
+def _report_rows(raw) -> list[dict]:
+    if isinstance(raw, dict):
+        if isinstance(raw.get('rows'), list):
+            raw = raw.get('rows')
+        elif isinstance(raw.get('groups'), list):
+            rows = []
+            for group in raw.get('groups') or []:
+                if isinstance(group, dict) and isinstance(group.get('rows'), list):
+                    rows.extend(group['rows'])
+            raw = rows
+        elif isinstance(raw.get('series'), list):
+            raw = raw['series']
+        else:
+            return []
+    if not isinstance(raw, list):
+        return []
+    return [row if isinstance(row, dict) else {'value': row} for row in raw]
+
+
+def _report_params(section: dict, params: dict) -> dict:
+    resolved = dict(params or {})
+    for key, source in (section.get('params') or {}).items():
+        if isinstance(source, str) and source.startswith('$'):
+            resolved[key] = params.get(source[1:])
+        elif isinstance(source, str) and source.startswith('='):
+            resolved[key] = source[1:]
+        elif isinstance(source, str) and '.' in source:
+            # section params without row context stay literal unless found
+            resolved[key] = params.get(source, source)
+        else:
+            resolved[key] = source
+    return resolved
+
+
+def _report_totals(rows: list[dict], columns: list, totals_spec, context: dict) -> dict:
+    if not totals_spec:
+        return {}
+    columns = [col if isinstance(col, dict) else {'key': str(col), 'label': str(col)}
+               for col in columns]
+    keys = []
+    if totals_spec is True:
+        keys = [col.get('key') for col in columns
+                if col.get('total') or col.get('total') == 'sum']
+    elif isinstance(totals_spec, list):
+        keys = [str(item) for item in totals_spec]
+    elif isinstance(totals_spec, dict):
+        keys = [str(key) for key in totals_spec]
+    totals = {}
+    for key in keys:
+        total = 0.0
+        found = False
+        for row in rows:
+            value = _report_value(row, key)
+            if value in (None, ''):
+                continue
+            try:
+                total += float(str(value).replace(',', ''))
+                found = True
+            except (TypeError, ValueError):
+                continue
+        if not found:
+            continue
+        col = next((item for item in columns if item.get('key') == key), {})
+        if isinstance(totals_spec, dict) and isinstance(totals_spec.get(key), dict):
+            col = {**col, **totals_spec.get(key)}
+        display = total
+        if col.get('format'):
+            display = _format_value(total, col.get('format'), col, context)
+        elif float(total).is_integer():
+            display = int(total)
+        totals[key] = display
+    return totals
+
+
+def _report_metric_value(metric: dict, data, rows: list[dict], params: dict,
+                         context: dict):
+    key = metric.get('key')
+    field = metric.get('field')
+    agg = str(metric.get('agg') or '').lower()
+    if metric.get('expr'):
+        scope = {
+            'rows': rows, 'data': data, 'params': params, 'context': context,
+            'row': rows[0] if rows else {},
+        }
+        if isinstance(data, dict):
+            scope.update({k: v for k, v in data.items() if isinstance(k, str)})
+        return safe_eval(metric.get('expr'), scope)
+    if field:
+        values = []
+        for row in rows:
+            value = _report_value(row, field)
+            if value in (None, ''):
+                continue
+            try:
+                values.append(float(str(value).replace(',', '')))
+            except (TypeError, ValueError):
+                continue
+        if agg in ('count',):
+            return len([row for row in rows
+                        if _report_value(row, field) not in (None, '')])
+        if agg == 'sum':
+            return sum(values)
+        if agg == 'avg':
+            return (sum(values) / len(values)) if values else 0
+        if agg == 'min':
+            return min(values) if values else 0
+        if agg == 'max':
+            return max(values) if values else 0
+        return _report_value(rows[0], field) if rows else None
+    if agg == 'count':
+        return len(rows)
+    if agg in ('sum', 'avg', 'min', 'max') and rows and key:
+        values = []
+        for row in rows:
+            value = _report_value(row, key)
+            if value not in (None, ''):
+                try:
+                    values.append(float(str(value).replace(',', '')))
+                except (TypeError, ValueError):
+                    continue
+        if agg == 'sum':
+            return sum(values)
+        if agg == 'avg':
+            return (sum(values) / len(values)) if values else 0
+        if agg == 'min':
+            return min(values) if values else 0
+        if agg == 'max':
+            return max(values) if values else 0
+    if isinstance(data, dict):
+        if key in data:
+            return data.get(key)
+        # allow nested dict lookup key.path
+        if isinstance(key, str) and '.' in key:
+            value = _lookup(data, key)
+            if value is not None:
+                return value
+    if key and rows:
+        return _report_value(rows[0], key)
+    return None
+
+
+def resolve_report_sections(view: dict, view_data, context: dict, params: dict,
+                            actor=None) -> tuple[dict, list]:
+    """Resolve declarative report sections into render-ready data.
+
+    Runs optional section queries with cache support, filters section/metric/
+    column permissions, computes KPIs/totals/groups, and shapes chart points.
+    Returns ``(data_by_section, resolved_sections)``.
+    """
+    from hms.services.qf_queries import QueryError, run_query
+    from hms.services.qf_language import QFLanguageError
+    sections_spec = view.get('sections') or []
+    if not sections_spec:
+        return (view_data if isinstance(view_data, dict) else {}), []
+    base_data = view_data if isinstance(view_data, dict) else {}
+    resolved_data = dict(base_data)
+    resolved_sections = []
+    for index, original in enumerate(sections_spec):
+        if not isinstance(original, dict):
+            continue
+        if not _permitted(original, actor):
+            continue
+        section = dict(original)
+        section_type = str(section.get('type') or 'table').lower()
+        key = section.get('key') or f'section_{index + 1}'
+        section['key'] = key
+        section_params = _report_params(section, params)
+        raw = None
+        if section.get('query'):
+            runner = lambda q=section['query'], p=section_params: run_query(
+                q, context, p)
+            ttl = section.get('cache_ttl') or section.get('cache')
+            try:
+                if ttl:
+                    try:
+                        ttl_seconds = max(1, int(ttl))
+                    except (TypeError, ValueError):
+                        ttl_seconds = 300
+                    raw = __import__('hms.services.reporting', fromlist=['run_cached_query']).run_cached_query(
+                        f"section:{section['query']}:{view.get('_name') or key}",
+                        runner, context=context, params=section_params,
+                        ttl_seconds=ttl_seconds,
+                        cache_key_extra=key)
+                else:
+                    raw = runner()
+            except (QueryError, QFLanguageError):
+                raw = None
+        if raw is None:
+            if key in base_data:
+                raw = base_data.get(key)
+            elif section.get('data_key') and isinstance(base_data, dict):
+                raw = base_data.get(section.get('data_key'))
+            elif 'rows' in base_data and section_type in ('table', 'chart'):
+                raw = base_data
+            elif section_type in ('table', 'chart', 'kpi', 'metrics', 'summary'):
+                raw = view_data
+            else:
+                raw = base_data
+        if section_type in ('kpi', 'metrics', 'summary'):
+            rows = _report_rows(raw)
+            data_for_metrics = raw if isinstance(raw, dict) else {}
+            source_rows = rows
+            if not source_rows and isinstance(raw, list):
+                source_rows = _report_rows(raw)
+            metrics_out = []
+            values = {}
+            for metric in section.get('metrics') or []:
+                if not isinstance(metric, dict):
+                    continue
+                if not _permitted(metric, actor):
+                    continue
+                metric_copy = dict(metric)
+                metric_copy.setdefault('key', metric.get('field') or 'value')
+                value = _report_metric_value(metric_copy, data_for_metrics,
+                                             source_rows, section_params, context)
+                metric_copy['value'] = value
+                metric_copy.setdefault('label', str(metric_copy['key']).replace('_', ' ').title())
+                previous_map = data_for_metrics.get('previous') if isinstance(data_for_metrics, dict) else {}
+                if metric_copy.get('previous') and isinstance(previous_map, dict):
+                    metric_copy['previous_value'] = previous_map.get(metric_copy.get('previous'))
+                if metric_copy.get('format') and not metric_copy.get('money'):
+                    metric_copy['display'] = _format_value(
+                        value, metric_copy.get('format'), metric_copy, context)
+                else:
+                    metric_copy['display'] = (
+                        _format_value(value, 'money', metric_copy, context)
+                        if metric_copy.get('money') else value)
+                metrics_out.append(metric_copy)
+                values[metric_copy['key']] = value
+            section['metrics'] = metrics_out
+            resolved_data[key] = values
+        elif section_type == 'table':
+            rows = _report_rows(raw)
+            if section.get('limit'):
+                try:
+                    rows = rows[:max(1, int(section['limit']))]
+                except (TypeError, ValueError):
+                    pass
+            columns = section.get('columns')
+            if not columns and rows:
+                columns = [{'key': k, 'label': str(k).replace('_', ' ').title()}
+                           for k in rows[0].keys() if not str(k).startswith('_')]
+            columns = [col if isinstance(col, dict) else
+                       {'key': str(col), 'label': str(col).replace('_', ' ').title()}
+                       for col in (columns or [])]
+            columns = [col for col in columns if _permitted(col, actor)
+                       and not col.get('hidden')]
+            section['columns'] = columns
+            totals_spec = section.get('totals')
+            totals = _report_totals(rows, columns, totals_spec, context)
+            groups = []
+            group_by = section.get('group_by')
+            if group_by:
+                field = group_by.get('field') if isinstance(group_by, dict) else group_by
+                buckets: dict[str, list] = {}
+                for row in rows:
+                    value = _report_value(row, field)
+                    label = str(value) if value not in (None, '') else 'Unassigned'
+                    buckets.setdefault(label, []).append(row)
+                for label in sorted(buckets, key=lambda item: item.lower()):
+                    group_rows = buckets[label]
+                    group_totals = _report_totals(
+                        group_rows, columns,
+                        totals_spec if totals_spec else True, context)
+                    groups.append({'label': label, 'rows': group_rows,
+                                   'totals': group_totals})
+            section_data = {'rows': rows, 'columns': columns,
+                            'totals': totals, 'groups': groups}
+            resolved_data[key] = section_data
+        elif section_type == 'chart':
+            rows = _report_rows(raw)
+            if section.get('group_by') and rows:
+                field = (section['group_by'].get('field')
+                         if isinstance(section['group_by'], dict)
+                         else section['group_by'])
+                buckets: dict[str, float] = {}
+                value_field = section.get('value_key') or section.get('y')
+                for row in rows:
+                    label = str(_report_value(row, field) or 'Unassigned')
+                    if value_field:
+                        try:
+                            amount = float(str(_report_value(row, value_field) or 0).replace(',', ''))
+                        except (TypeError, ValueError):
+                            amount = 0
+                    else:
+                        amount = 1
+                    buckets[label] = buckets.get(label, 0) + amount
+                chart_rows = [{'label': label, 'value': value}
+                              for label, value in sorted(buckets.items())]
+            else:
+                chart_rows = rows
+            label_key = section.get('label_key') or section.get('x') or 'label'
+            value_key = section.get('value_key') or section.get('y') or 'value'
+            labels = [_report_value(row, label_key) for row in chart_rows]
+            values = []
+            for row in chart_rows:
+                try:
+                    values.append(float(_report_value(row, value_key) or 0))
+                except (TypeError, ValueError):
+                    values.append(0)
+            section['chart_type'] = section.get('chart_type') or 'bar'
+            section['_labels'] = labels
+            section['_values'] = values
+            resolved_data[key] = {'rows': chart_rows, 'labels': labels,
+                                  'values': values}
+        elif section_type == 'note':
+            resolved_data[key] = {'text': section.get('text', '')}
+        else:
+            continue
+        resolved_sections.append(section)
+    return resolved_data, resolved_sections
+
+
 def build_page_context(key: str, actor, tab_key: str | None = None,
                        subtab_key: str | None = None,
                        params: dict | None = None) -> dict:
@@ -1142,6 +1505,16 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
 
     view_key = (active_subtab or active_tab).get('view')
     view = dict(views.get(view_key) or {})
+    view['_name'] = f'{key}:{view_key}'
+    if view.get('type') == 'report':
+        params = dict(params)
+        for filter_item in (view.get('filters') or view.get('parameters') or []):
+            if not isinstance(filter_item, dict):
+                continue
+            param_name = filter_item.get('param')
+            if (param_name and param_name not in params
+                    and filter_item.get('default') not in (None, '')):
+                params[param_name] = filter_item.get('default')
     # Accept simple string column names on list views as well as mappings.
     if isinstance(view.get('columns'), list):
         view['columns'] = [
@@ -1179,7 +1552,20 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         view_data = {'rows': rows, 'total': len(rows)}
     elif view.get('query'):
         try:
-            view_data = run_query(view['query'], {'actor': actor, 'session': session}, params)
+            query_context = {'actor': actor, 'session': session}
+            cache_ttl = view.get('cache_ttl') or view.get('cache')
+            if cache_ttl:
+                from hms.services.reporting import run_cached_query
+                try:
+                    ttl_seconds = max(1, int(cache_ttl))
+                except (TypeError, ValueError):
+                    ttl_seconds = 300
+                view_data = run_cached_query(
+                    view['query'], lambda: run_query(view['query'], query_context, params),
+                    context=query_context, params=params,
+                    ttl_seconds=ttl_seconds, cache_key_extra=view_key or key)
+            else:
+                view_data = run_query(view['query'], query_context, params)
         except (QueryError, QFLanguageError):
             view_data = None
 
@@ -1377,6 +1763,11 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         resolve_options(field)
 
     filter_view(view, actor)
+    if view.get('type') == 'report' and view.get('sections'):
+        view_data, resolved_sections = resolve_report_sections(
+            view, view_data, {'actor': actor, 'session': session},
+            params, actor)
+        view['sections'] = resolved_sections
     _normalise_rows(view, view_data, params, actor,
                     {key: entry.get('permission') for key, entry in actions.items()})
 

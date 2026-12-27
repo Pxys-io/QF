@@ -246,6 +246,109 @@ actions:
     redirect: {page: warehouse.items}
 ```
 
+## 4b. Report views, builder and exports
+
+A `report` view renders a multi-section report from declarative sections. Each
+section may run its own query (or read a key from the main query payload) and
+can declare `permission` (or `all_permissions`). Sections support:
+
+- `type: kpi` (alias `metrics`/`summary`) with `metrics: [{key, label, expr,
+  field, agg, format, money, suffix, previous, direction}]`; expressions can use
+  `rows`/`data` with `count_where(rows, field, value)`, `sum_values(rows, field)`
+  and `len(rows)`.
+- `type: table` with `columns` (`key`, `label`, `format`, `total`, `hidden`,
+  `permission`, `drilldown`), optional `group_by`, `totals: true` (or a list /
+  map) and `limit`.
+- `type: chart` with `chart_type` (`bar`/`line`/`pie`/`doughnut`), `label_key`
+  / `x`, `value_key` / `y`, `group_by`, `color` and `title`.
+- `type: note` with `text`.
+
+View `filters` (alias `parameters`) declare `label`, `param`, `type`, `col`,
+`default`, `required`, `options` / `options_query`, `options_value` and
+`options_label`. Filter defaults are passed to the report query and sections;
+the filter form preserves other query-string context. A column drill-down uses
+`drilldown: {page, tab?, params: {patient_id: $id, start_date: =start_date}}`
+where `$field` reads the row, `=param` reads the current request parameter and
+all remaining filters are preserved in the generated link.
+
+```yaml
+views:
+  reports.analytics:
+    type: report
+    query: reports.patients
+    export_key: patients
+    cache_ttl: 60
+    filters:
+      - {label: From, param: start_date, type: date, col: 2}
+    sections:
+      - key: summary
+        type: kpi
+        title: Summary
+        metrics:
+          - {key: total, label: Patients, expr: "len(rows)", format: integer}
+      - key: patients
+        type: table
+        title: Patients
+        columns:
+          - key: patient_number
+            label: Patient No.
+            drilldown: {page: patient.workspace, params: {patient_id: $id}}
+      - key: gender
+        type: table
+        query: reports.by_gender
+        columns:
+          - {key: label, label: Gender, format: title}
+          - {key: value, label: Patients, format: integer, total: true}
+        totals: true
+```
+
+Declare downloadable exports under a page's `exports:` map:
+
+```yaml
+exports:
+  patients:
+    query: reports.patients_export
+    permission: export_data
+    filename: patients_report.csv
+    title: Patient register
+    cache_ttl: 60
+    max_rows: 50000
+    pdf: {orientation: landscape, footer: Patient register}
+    print: {footer: Patient register}
+    columns:
+      - {key: patient_number, label: Patient Number}
+      - {key: first_name, label: First Name}
+```
+
+The export route serves `format=csv|xlsx|pdf|print|json` and `async=1` (or a
+command/action using `report.export.create_job`). Filtered data and permissions
+always apply; CSV/XLSX values are formula-safe and print/PDF output is escaped.
+Async exports create a durable `background_jobs` job (`report.export`), update
+`export_jobs.progress`, write the artifact, expose
+`/q/export-jobs/<id>/download` (ownership + export permission checked), expire
+after 24 hours and audit create/update/download. The report template shows CSV,
+XLSX, PDF, Print and a polling **Run async** control that displays the download
+link when complete.
+
+Queries can opt into materialised caching with `cache: {ttl: 60, name: ...}`;
+the cache is scoped by actor id, roles and tenant and is invalidated by QF
+writes and `report.cache.invalidate`. The **Report Jobs** page
+(`reports.exports`) lists export jobs, schedules, run history and notification
+deliveries, and exposes admin actions to run due schedules and invalidate
+cache. Scheduled reports are created under **Schedules** with a 5-field cron
+expression, format, recipients, optional JSON filter params and enabled flag;
+run due schedules with `manage.py scheduler-tick` or the page action. Digest
+emails are created through the notification framework (`notification_deliveries`
+with `test`/`smtp` adapters) and recorded in run history only after the export
+succeeds.
+
+In Page Studio, selecting a view with `type: report` opens the **Report
+builder** panel: query picker, report export key/cache settings, structured
+sections (KPI/table/chart/note with query, chart config, columns, totals,
+grouping and permissions), parameters/filters editor, column format/total/
+drill-down editor and a **Preview report** button. Full YAML mode and raw YAML
+editing round-trip the same report definition and preserve unknown keys.
+
 ## 5. Declarative tables, relations and permissions
 
 Tables are declared in `qf/db/tables/*.yaml` and listed by pack in
@@ -317,7 +420,9 @@ as an admin, and create or import a project. Then:
 4. **Pages** — create a page, then open **Page Studio**:
    - **Overview** — key, name, status, title, subtitle, refresh.
    - **Tabs & header** — tabs, subtabs, header link/action buttons.
-   - **Views & fields** — every view type and its columns/fields.
+   - **Views & fields** — every view type and its columns/fields. Report views
+     add a structured **Report builder** panel (sections, parameters/filters,
+     column format/total/drill-down editor and preview).
    - **Actions / Queries / Commands / Exports / Field sets** — structured
      editors; advanced and full-YAML modes preserve every language key.
    - **Widgets** — list, create, edit and delete display widgets. Pick a type
