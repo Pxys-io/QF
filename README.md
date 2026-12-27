@@ -71,6 +71,18 @@ See `docs/qf-erp-guide.md` and the widget-driven warehouse ERP example in
 
 ## QF Builder (standalone)
 
+Projects use a governed release workflow: the working files are the dev draft
+and become immutable, hash-verified snapshots when validated and published to
+`staging`, `prod` or named environments (optionally per tenant). Publishing
+blocks on validation, failed/unavailable migrations and uncovered schema drift;
+pending migrations require explicit approval (and environments can require
+approval even when no migration is pending). The builder **Releases** tab
+exposes diff/impact, release history, rollback, promotion and tenant targeting,
+with CLI commands under `manage.py release-*`. Runtime startup activates the
+active snapshot for `QF_ENVIRONMENT`/`QF_TENANT`, so draft edits do not affect
+staging/prod until published and rollback restores prior behavior. See
+`docs/qf-erp-guide.md` §8 and `hms/services/qf_releases.py`.
+
 The visual Qrokflow builder runs as its own Flask application, separate from the
 HMS runtime:
 

@@ -73,7 +73,11 @@ def _files_signature(paths) -> tuple:
 def _dir_signature(folder: Path, pattern: str = '*.yaml') -> tuple:
     if not folder.is_dir():
         return ()
-    return _files_signature(folder.glob(pattern))
+    if pattern == '*.yaml':
+        paths = set(folder.glob('*.yaml')) | set(folder.glob('*.yml'))
+    else:
+        paths = set(folder.glob(pattern))
+    return _files_signature(paths)
 
 
 def _cached(key, signature, builder):
@@ -131,11 +135,17 @@ def _slug(name: str) -> str:
     return value
 
 
+def _projects_dir() -> Path:
+    override = os.environ.get('QF_PROJECTS_DIR')
+    return Path(override).resolve() if override else PROJECTS_DIR
+
+
 def _project_path(slug: str) -> Path:
     if not SLUG_RE.fullmatch(slug or ''):
         raise QFBuilderError(f'invalid project slug {slug!r}')
-    path = (PROJECTS_DIR / slug).resolve()
-    if PROJECTS_DIR not in path.parents and path != PROJECTS_DIR:
+    base = _projects_dir()
+    path = (base / slug).resolve()
+    if base not in path.parents and path != base:
         raise QFBuilderError('project path escapes the projects directory')
     return path
 
@@ -161,10 +171,11 @@ def _migrations_dir(slug: str) -> Path:
 # ---------------------------------------------------------------------------
 
 def list_projects() -> list[dict]:
-    if not PROJECTS_DIR.is_dir():
+    base = _projects_dir()
+    if not base.is_dir():
         return []
     projects = []
-    for path in sorted(PROJECTS_DIR.iterdir()):
+    for path in sorted(base.iterdir()):
         if not path.is_dir() or not SLUG_RE.fullmatch(path.name):
             continue
         app = _read_yaml(path / 'app.yaml', {}) or {}
@@ -280,6 +291,9 @@ def _run_script(seed_profile: str = 'warehouse',
 set -euo pipefail
 ROOT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")/../.." && pwd)"
 PROJECT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
+export QF_PROJECT_DIR="$PROJECT"
+export QF_ENVIRONMENT="${{QF_ENVIRONMENT:-dev}}"
+export QF_TENANT="${{QF_TENANT:-}}"
 export QF_APP_DIR="$PROJECT"
 export QF_DB_DIR="$PROJECT/qf/db"
 export QF_DB_MANIFEST="$QF_DB_DIR/manifest.yaml"
@@ -332,6 +346,10 @@ def import_qf_app(source_root: str | Path, name: str | None = None,
     for filename in ('app.yaml', 'navigation.yaml'):
         if (qf_source / filename).is_file():
             shutil.copyfile(qf_source / filename, target / 'qf' / filename)
+            # Builder projects keep identity files at the project root as well
+            # so the runtime resolves the same layout as created projects.
+            if not (target / filename).is_file():
+                shutil.copyfile(qf_source / filename, target / filename)
     (target / 'pages').mkdir(parents=True, exist_ok=True)
     for path in sorted(pages_source.glob('*.yaml')):
         shutil.copyfile(path, target / 'pages' / path.name)
@@ -1701,6 +1719,7 @@ def validate_page_definition(slug: str, filename: str) -> dict:
     page_path = _pages_dir(slug) / filename
     signature = (_dir_signature(_pages_dir(slug)),
                  _files_signature([page_path]),
+                 _dir_signature(_services_dir(slug)),
                  _files_signature([_project_path(slug) / 'qf' / 'runtime.yaml']))
     return _cached(('validate_page', slug, filename), signature,
                    lambda: _validate_page_definition_uncached(slug, filename))
@@ -1730,6 +1749,7 @@ def _validate_page_definition_uncached(slug: str, filename: str) -> dict:
 
 def validate_project(slug: str) -> dict:
     signature = (_dir_signature(_pages_dir(slug)),
+                 _dir_signature(_services_dir(slug)),
                  _files_signature((_db_dir(slug)).rglob('*.yaml')),
                  _files_signature([_project_path(slug) / 'app.yaml',
                                    _project_path(slug) / 'navigation.yaml',
@@ -1907,8 +1927,14 @@ def export_project(slug: str) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
         for item in path.rglob('*'):
-            if item.is_file() and item.name != 'app.db':
-                archive.write(item, item.relative_to(path))
+            if not item.is_file() or item.name == 'app.db':
+                continue
+            rel = item.relative_to(path)
+            if rel.parts and rel.parts[0] in ('releases', '.runtime'):
+                continue
+            if '__pycache__' in rel.parts or item.name.endswith(('.tmp', '.pyc')):
+                continue
+            archive.write(item, rel)
     return buffer.getvalue()
 
 

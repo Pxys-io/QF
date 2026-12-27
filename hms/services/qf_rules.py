@@ -36,9 +36,32 @@ from hms.services.qf_language import (EXPRESSION_FUNCTIONS, QFLanguageError,
 from hms.utils import has_permission
 
 ROOT = Path(__file__).resolve().parents[2]
-DB_DIR = Path(os.environ.get('QF_DB_DIR', ROOT / 'qf' / 'db'))
-RULES_PATH = DB_DIR / 'permissions' / 'rules.yaml'
-TABLES_DIR = DB_DIR / 'tables'
+
+
+def default_db_dir() -> Path:
+    try:
+        from hms.services.qf_releases import active_runtime_paths
+        override = active_runtime_paths()
+        if override and override.get('db_dir'):
+            return Path(override['db_dir']).resolve()
+    except ImportError:
+        pass
+    if os.environ.get('QF_DB_DIR'):
+        return Path(os.environ['QF_DB_DIR']).resolve()
+    return ROOT / 'qf' / 'db'
+
+
+def default_rules_path() -> Path:
+    return default_db_dir() / 'permissions' / 'rules.yaml'
+
+
+def default_tables_dir() -> Path:
+    return default_db_dir() / 'tables'
+
+
+DB_DIR = default_db_dir()
+RULES_PATH = default_rules_path()
+TABLES_DIR = default_tables_dir()
 SCHEMA_DIR = ROOT / 'hms' / 'schema' / 'definitions'
 
 OPERATIONS = ('read', 'create', 'update', 'delete')
@@ -167,7 +190,7 @@ def table_registry(db_dir=None) -> dict[str, frozenset[str]]:
         tables_dir = base / 'tables'
         schema_dir = base / 'schema'
     else:
-        tables_dir, schema_dir = TABLES_DIR, SCHEMA_DIR
+        tables_dir, schema_dir = default_tables_dir(), SCHEMA_DIR
     tables = _yaml_tables(tables_dir) if tables_dir.is_dir() else {}
     if not tables:
         tables = _yaml_tables(schema_dir)
@@ -188,7 +211,7 @@ def _load_cached(path: str, mtime_ns: int) -> dict:
 
 def load_rules(path=None) -> dict:
     """Load and cache ``rules.yaml``. A missing file yields an empty registry."""
-    resolved = Path(path) if path is not None else RULES_PATH
+    resolved = Path(path) if path is not None else default_rules_path()
     try:
         mtime = resolved.stat().st_mtime_ns
         return _load_cached(str(resolved), mtime)
@@ -297,7 +320,9 @@ def validate(rules=None, path=None, db_dir=None) -> list[str]:
 
 def coverage(db_dir=None) -> dict:
     """Summarise what the registry covers."""
-    loaded = load_rules()
+    rules_file = (Path(db_dir) / 'permissions' / 'rules.yaml'
+                  if db_dir is not None else default_rules_path())
+    loaded = load_rules(rules_file)
     table_rules = loaded.get('rules') or {}
     field_rules = loaded.get('fields') or {}
     registry = table_registry(db_dir)

@@ -340,7 +340,76 @@ as an admin, and create or import a project. Then:
 Unknown YAML keys are preserved when editing through structured forms or
 full-YAML mode, so newer language features round-trip safely.
 
-## 8. Run the warehouse ERP example
+## 8. Environments, releases, diff and rollback
+
+The builder project on disk is the **dev draft workspace**. Publishing validates
+the draft, then writes an immutable metadata snapshot and atomically swaps the
+active pointer for the target environment (and optionally a specific tenant):
+
+```text
+projects/<slug>/releases/
+  environments.yaml                 # environment policy (e.g. requires_migration_approval)
+  snapshots/<release-id>/           # immutable copy of app/pages/qf metadata
+  records/<release-id>.json         # hash, author, time, notes, diff, approvals
+  active/<environment>/<tenant>.json
+  audit.jsonl
+```
+
+- **Draft isolation:** editing pages, tables, services or navigation never
+  changes a published environment. Runtime `dev` serves the working files;
+  `staging`, `prod` and named environments serve their active snapshot (a
+  non-dev environment with no release fails closed).
+- **Gates:** `validate_project` covers pages, DB YAML and `qf/services/*.yaml`.
+  Publishing is refused on validation errors, failed migrations, unreadable
+  migration status or schema drift not covered by a pending migration. Pending
+  migrations require explicit approval (`approve_migrations=True`); an
+  environment can additionally set `requires_migration_approval: true` to
+  require approval even when nothing is pending.
+- **Tenant targeting:** every release belongs to one tenant (`''` = global).
+  `publish(..., tenant='acme')` creates a tenant override without affecting
+  global or other tenants; listing, history, diff, rollback and promotion are
+  strictly tenant-scoped. Tenant overrides fall back to the global release only
+  when no tenant pointer exists.
+- **Rollback:** `rollback(environment, release_id=...)` atomically repoints the
+  environment/tenant to an earlier immutable snapshot and appends an audit
+  event; runtime page render/query behavior is restored exactly.
+- **Diff:** `_summarize_yaml_changes` and `build_publish_plan`/`diff_draft`
+  classify added/removed/modified YAML across pages, DB tables/relations/
+  permissions/migrations, services and navigation, and report impact lists
+  (`pages`, `queries`, `commands`, `tables`, `services`, ...).
+
+Runtime activation is automatic in `hms.create_app`: authenticate the target
+environment with `QF_ENVIRONMENT` (and optional `QF_TENANT`), with
+`QF_PROJECT_DIR` pointing at the project. Generated project `run.sh` scripts
+export these variables; `QF_ENVIRONMENT` defaults to `dev`.
+
+```bash
+# CLI (from the repository root)
+.venv/bin/python manage.py release-environments --project my_erp
+.venv/bin/python manage.py release-plan --project my_erp --environment staging
+.venv/bin/python manage.py release-publish --project my_erp --environment prod \
+  --approve-migrations --notes "Release 1"
+.venv/bin/python manage.py release-list --project my_erp --environment prod --tenant acme
+.venv/bin/python manage.py release-history --project my_erp --tenant acme
+.venv/bin/python manage.py release-diff --project my_erp --release <id> --tenant acme
+.venv/bin/python manage.py release-promote --project my_erp --environment staging \
+  --tenant acme --source prod/<release-id>
+.venv/bin/python manage.py release-rollback --project my_erp --environment prod \
+  --tenant acme --release <release-id>
+
+# Serve a published environment (project run.sh also exports QF_PROJECT_DIR)
+QF_ENVIRONMENT=staging QF_TENANT=acme ./projects/my_erp/run.sh reset-db
+```
+
+The builder **Releases** tab exposes environment/tenant selection, draft diff
+and impact preview, gate blockers, publish with explicit migration approval,
+release history, diff detail, rollback and promotion, and environment policy
+editing. Python APIs live in `hms/services/qf_releases.py` (`environments`,
+`build_publish_plan`, `publish`, `rollback`, `promote_release`,
+`list_releases`, `release_history`, `diff_draft`, `diff_release`,
+`read_active_snapshot_page`, `activate_runtime`).
+
+## 9. Run the warehouse ERP example
 
 ```bash
 # create/seed the isolated warehouse database

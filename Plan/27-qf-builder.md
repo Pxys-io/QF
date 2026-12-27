@@ -67,6 +67,7 @@ projects/<slug>/
 | Migrations | status, schema diff, migration create/edit/delete, baseline generation, apply schema + migrations |
 | Data | browse, insert, edit and delete project rows |
 | Validate | tables, relations, permissions/rules, pages, fragments and migrations |
+| Releases | environments/policy, draft diff + impact, validation/migration gates, approval, immutable publish, release history, rollback, promotion, tenant targeting and audit |
 | QF language | vocabulary + builder coverage matrix and parity gaps |
 
 ## Page Studio
@@ -172,11 +173,24 @@ migration apply/status, data explorer and ZIP import/export. It also exposes
 `language_manifest()`, which cross-checks the builder vocabulary against the
 runtime (`VIEW_TYPES`, `TYPE_NAMES`, column keys) and reports parity gaps.
 
+`hms/services/qf_releases.py` is the governed release engine: named
+environments and policy (`releases/environments.yaml`), immutable snapshots
+with SHA-256 content hashes, atomic active pointers per environment/tenant,
+diff/impact analysis, validation + migration gates (failed migrations and
+uncovered schema drift block; pending migrations and environment policy require
+explicit approval), append-only audit, rollback/promotion, and runtime
+activation. `hms.create_app` activates the active snapshot when
+`QF_ENVIRONMENT`/`QF_PROJECT_DIR` select a published environment, so draft edits
+and rollbacks never serve stale working files for staging/prod. Tenant
+ownership is enforced on publish/list/history/diff/rollback/promote. Concurrent
+publishes are serialized with an in-process + advisory file lock.
+
 ## Gates
 
 ```text
 tests/builder_standalone.py          standalone app, isolated session, no HMS routes
 tests/qf_builder.py                  project lifecycle, schema apply, data, export
+tests/qf_releases.py                 environments, publish gates, diff, rollback runtime contract, tenant isolation, concurrent lock, UI/CLI
 tests/qf_builder_parity.py           every view/query/command/field variant
 tests/qf_builder_battle.py           every documented language key round-trips
 tests/qf_services.py                 declarative service execution + builder build/run + zero-internal gate

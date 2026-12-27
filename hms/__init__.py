@@ -46,6 +46,11 @@ def create_app(config_name=None, auto_migrate=True):
     login_manager.login_message = 'Please log in to access this page.'
     login_manager.login_message_category = 'info'
 
+    # Serve the active published snapshot when QF_ENVIRONMENT selects a
+    # governed environment; the working files remain the dev draft workspace.
+    from hms.services.qf_releases import activate_runtime_if_configured
+    activate_runtime_if_configured()
+
     _register_filters(app)
     _register_blueprints(app)
     _register_system_routes(app)

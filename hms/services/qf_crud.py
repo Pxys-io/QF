@@ -40,7 +40,22 @@ OPERATIONS = ('read', 'create', 'update', 'delete')
 WRITE_OPERATIONS = ('create', 'update', 'delete')
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DB_DIR = Path(os.environ.get('QF_DB_DIR', PROJECT_ROOT / 'qf' / 'db'))
+
+
+def default_db_dir() -> Path:
+    try:
+        from hms.services.qf_releases import active_runtime_paths
+        override = active_runtime_paths()
+        if override and override.get('db_dir'):
+            return Path(override['db_dir']).resolve()
+    except ImportError:
+        pass
+    if os.environ.get('QF_DB_DIR'):
+        return Path(os.environ['QF_DB_DIR']).resolve()
+    return PROJECT_ROOT / 'qf' / 'db'
+
+
+DEFAULT_DB_DIR = default_db_dir()
 
 
 class QFCrudError(Exception):
@@ -72,7 +87,7 @@ _UniqueKeyLoader.add_constructor(
 
 
 def _db_dir(db_dir: str | Path | None = None) -> Path:
-    return Path(db_dir).resolve() if db_dir else DEFAULT_DB_DIR
+    return Path(db_dir).resolve() if db_dir else default_db_dir()
 
 
 def load_manifest(db_dir: str | Path | None = None) -> dict:

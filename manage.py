@@ -458,18 +458,194 @@ def schema_migration_status():
         return 1
 
 
+def _release_cli(args):
+    """Run governed environment/release commands for a builder project."""
+    import json as _json
+    from hms.services import qf_releases
+
+    slug = args.project
+    if not slug:
+        print('release commands require --project <slug>', file=sys.stderr)
+        return 2
+    action = args.action
+    if args.command != 'release':
+        action = args.command.removeprefix('release-')
+    tenant = args.tenant or ''
+    try:
+        if action == 'environments':
+            result = qf_releases.list_environments(slug)
+            if args.json:
+                print(_json.dumps(result, indent=2, default=str))
+            else:
+                for env in result:
+                    policy = ('approval required'
+                              if env.get('requires_migration_approval')
+                              else 'standard')
+                    print(f"{env['name']:<16} {policy:<18} {env.get('label', '')}")
+            return 0
+        if action in ('list', 'releases'):
+            result = qf_releases.list_releases(
+                slug, args.environment, tenant,
+                all_tenants=args.all_tenants, limit=args.limit)
+            if args.json:
+                print(_json.dumps(result, indent=2, default=str))
+            else:
+                for rec in result:
+                    active = '*' if rec.get('active') else ' '
+                    print(f"{active} {rec['id']}  {rec['environment']:<8} "
+                          f"{rec.get('tenant') or 'global':<12} "
+                          f"{rec['content_hash'][:12]}  {rec.get('author')}  "
+                          f"{rec.get('notes') or ''}")
+                if not result:
+                    print('No releases found.')
+            return 0
+        if action == 'history':
+            result = qf_releases.release_history(
+                slug, args.environment, tenant,
+                all_tenants=args.all_tenants, limit=args.limit)
+            if args.json:
+                print(_json.dumps(result, indent=2, default=str))
+            else:
+                for event in result:
+                    print(f"{event.get('timestamp')}  {event.get('action'):<8} "
+                          f"{event.get('environment'):<8} "
+                          f"{event.get('tenant') or 'global':<12} "
+                          f"{event.get('release_id')}  "
+                          f"{event.get('author') or ''}")
+                if not result:
+                    print('No audit events found.')
+            return 0
+        if action == 'plan':
+            environment = args.environment or args.target_environment or 'staging'
+            result = qf_releases.build_publish_plan(slug, environment, tenant)
+            if args.json:
+                print(_json.dumps(result, indent=2, default=str))
+            else:
+                print(f"environment: {environment} tenant: {tenant or 'global'}")
+                print(f"ok: {result['ok']}  requires_approval: {result['requires_approval']}")
+                print(f"content_hash: {result['content_hash']}")
+                if result['blockers']:
+                    print('blockers:')
+                    for blocker in result['blockers']:
+                        print(f'  - {blocker}')
+                if result['approval_reasons']:
+                    print('approval:')
+                    for reason in result['approval_reasons']:
+                        print(f'  - {reason}')
+                if result['changes']:
+                    print('changes:')
+                    for change in result['changes']:
+                        print(f'  - {change}')
+                if result['impact']:
+                    print('impact:')
+                    for category, items in result['impact'].items():
+                        print(f"  {category}: {', '.join(items)}")
+            return 0 if result['ok'] else 1
+        if action == 'diff':
+            result = qf_releases.diff_release(
+                slug, release_id=args.release_id,
+                environment=args.environment, tenant=tenant,
+                base_release_id=args.base)
+            if args.json:
+                print(_json.dumps(result, indent=2, default=str))
+            else:
+                for change in result.get('changes') or []:
+                    print(f'- {change}')
+                if result.get('impact'):
+                    print('impact:')
+                    for category, items in result['impact'].items():
+                        print(f"  {category}: {', '.join(items)}")
+            return 0
+        if action == 'publish':
+            environment = args.environment or args.target_environment or 'staging'
+            result = qf_releases.publish(
+                slug, environment, tenant,
+                approve_migrations=bool(args.approve_migrations),
+                notes=args.notes or '', actor=args.author or 'cli')
+            if args.json:
+                print(_json.dumps(result, indent=2, default=str))
+            else:
+                print(f"Published {result['id']} to {environment} "
+                      f"(tenant {result.get('tenant') or 'global'}) "
+                      f"hash {result['content_hash']}")
+            return 0
+        if action == 'promote':
+            target = (args.environment or args.target_environment
+                      or args.to_environment)
+            result = qf_releases.promote_release(
+                slug, environment=target, tenant=tenant,
+                source=args.source, from_environment=args.from_environment,
+                release_id=args.release_id, notes=args.notes or '',
+                actor=args.author or 'cli')
+            if args.json:
+                print(_json.dumps(result, indent=2, default=str))
+            else:
+                print(f"Promoted {result['id']} to {result['environment']} "
+                      f"from {result.get('promoted_from')} "
+                      f"(tenant {result.get('tenant') or 'global'})")
+            return 0
+        if action == 'rollback':
+            environment = (args.environment or args.target_environment
+                           or 'prod')
+            result = qf_releases.rollback(
+                slug, environment=environment, tenant=tenant,
+                release_id=args.release_id, notes=args.notes or '',
+                actor=args.author or 'cli')
+            if args.json:
+                print(_json.dumps(result, indent=2, default=str))
+            else:
+                print(f"Rolled back {environment} to {result['id']} "
+                      f"(tenant {result.get('tenant') or 'global'})")
+            return 0
+        print(f'unknown release action {action!r}', file=sys.stderr)
+        return 2
+    except qf_releases.QFReleaseError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 1
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'create-admin', 'shell',
+        'release', 'release-environments', 'release-list', 'release-history',
+        'release-plan', 'release-diff', 'release-publish', 'release-promote',
+        'release-rollback',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
+    parser.add_argument('--projects-dir', dest='projects_dir',
+                        help='override QF_PROJECTS_DIR for release commands')
+    parser.add_argument('--project', '--slug', dest='project',
+                        help='builder project slug')
+    parser.add_argument('--action', dest='action',
+                        help='release action: list|history|plan|diff|publish|'
+                             'promote|rollback|environments')
+    parser.add_argument('--environment', '--env', dest='environment')
+    parser.add_argument('--target-environment', '--to',
+                        dest='target_environment')
+    parser.add_argument('--to-environment', dest='to_environment')
+    parser.add_argument('--from-environment', '--from',
+                        dest='from_environment')
+    parser.add_argument('--tenant', default='')
+    parser.add_argument('--release', '--release-id', dest='release_id')
+    parser.add_argument('--base', dest='base')
+    parser.add_argument('--source', dest='source')
+    parser.add_argument('--notes', '--release-notes', dest='notes', default='')
+    parser.add_argument('--author', '--actor', dest='author')
+    parser.add_argument('--approve-migrations', action='store_true')
+    parser.add_argument('--all-tenants', action='store_true')
+    parser.add_argument('--limit', type=int)
+    parser.add_argument('--json', action='store_true')
     args = parser.parse_args()
+    if args.projects_dir:
+        os.environ['QF_PROJECTS_DIR'] = args.projects_dir
 
+    if args.command.startswith('release'):
+        return _release_cli(args)
     if args.command == 'init-db':
         init_db(reset=False)
     elif args.command == 'reset-db':

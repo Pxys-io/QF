@@ -1,0 +1,67 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <div class="text-muted small">{{ environment }} · {{ tenant or 'global' }} · release diff</div>
+    <h2 class="h5 mb-0 font-monospace">{{ release.id }}</h2>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.releases', slug=project.slug, environment=environment, tenant=tenant) }}"><i class="fas fa-arrow-left me-1"></i>Releases</a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header fw-semibold">Release metadata</div><div class="card-body small">
+      <div><strong>Environment:</strong> {{ release.environment }}</div>
+      <div><strong>Tenant:</strong> {{ release.tenant or 'global' }}</div>
+      <div><strong>Content hash:</strong> <code>{{ release.content_hash }}</code></div>
+      <div><strong>Author:</strong> {{ release.author }}</div>
+      <div><strong>Created:</strong> {{ release.created_at }}</div>
+      <div><strong>Previous release:</strong> {{ release.previous_release or 'none' }}</div>
+      {% if release.promoted_from %}<div><strong>Promoted from:</strong> {{ release.promoted_from }}</div>{% endif %}
+      {% if release.notes %}<div class="mt-2"><strong>Notes:</strong> {{ release.notes }}</div>{% endif %}
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-header fw-semibold">Snapshot integrity</div><div class="card-body small">
+      <div><span class="badge {{ 'text-bg-success' if verification.ok else 'text-bg-danger' }}">{{ 'Verified' if verification.ok else 'Failed' }}</span></div>
+      <div class="mt-1">Stored hash <code>{{ verification.expected }}</code></div>
+      <div>Snapshot hash <code>{{ verification.actual or 'missing' }}</code></div>
+      {% if verification.errors %}<ul class="text-danger mt-1 mb-0 ps-3">{% for error in verification.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+      <form method="post" action="{{ url_for('builder.release_rollback', slug=project.slug, release_id=release.id) }}" class="mt-2" onsubmit="return confirm('Roll back {{ environment }} to {{ release.id }}?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="environment" value="{{ environment }}">
+        <input type="hidden" name="tenant" value="{{ tenant }}">
+        <input class="form-control form-control-sm mb-2" name="notes" placeholder="Rollback note (optional)">
+        <button class="btn btn-sm btn-outline-warning" type="submit">Rollback to this release</button>
+      </form>
+    </div></div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Diff vs previous release</div>
+  <div class="card-body">
+    {% if diff.changes %}
+    <div class="mb-2">
+      {% for file, info in diff.file_changes.items() %}
+      <div class="mb-1">
+        <span class="badge {{ 'text-bg-success' if info.status == 'added' else 'text-bg-danger' if info.status == 'removed' else 'text-bg-warning text-dark' }}">{{ info.status }}</span>
+        <code>{{ file }}</code>
+        <ul class="small mb-0 ps-3">{% for change in info.changes %}<li>{{ change }}</li>{% endfor %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">No changes recorded against the previous snapshot.</p>
+    {% endif %}
+    {% if diff.impact %}
+    <div class="mt-2">
+      <div class="fw-semibold small">Impact analysis</div>
+      {% for category, items in diff.impact.items() %}
+      <div class="small"><span class="badge text-bg-light border">{{ category }}</span> {{ items|join(', ') }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

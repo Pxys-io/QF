@@ -28,17 +28,38 @@ _DEFAULT_PAGE_DIR = os.path.join(
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
+
+
+def page_dirs() -> list[str]:
+    """Resolve page directories at call time (active release or draft)."""
+    try:
+        from hms.services.qf_releases import active_runtime_paths
+        override = active_runtime_paths()
+        if override and override.get('pages_dir'):
+            return [override['pages_dir']]
+    except ImportError:
+        pass
+    values = [
+        part for part in os.environ.get('QF_PAGES_DIR', '').replace(
+            os.pathsep, ',').split(',') if part.strip()
+    ]
+    return values or [_DEFAULT_PAGE_DIR]
+
+
+PAGE_DIRS = page_dirs()
 PAGE_DIR = PAGE_DIRS[0]
+
+
+def _refresh_page_dirs() -> None:
+    global PAGE_DIRS, PAGE_DIR
+    PAGE_DIRS = page_dirs()
+    PAGE_DIR = PAGE_DIRS[0] if PAGE_DIRS else _DEFAULT_PAGE_DIR
 
 
 def _merged_library() -> LibraryDefinitions:
     definitions = {}
     widgets = {}
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         library = load_library_definitions(directory)
         definitions.update(library)
         widgets.update(getattr(library, 'widgets', None) or {})
@@ -79,7 +100,7 @@ def load_page_file(path: str) -> dict:
 
 def page_files() -> list[str]:
     files = []
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -92,7 +113,7 @@ def page_files() -> list[str]:
 def global_runtime_files() -> list[str]:
     """Shared ``_*.yaml`` files that may declare global queries/commands."""
     files = []
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -140,7 +161,7 @@ def _declared_page_queries() -> set:
     widget) uses a query declared in another page or global file.
     """
     names = set()
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         if not os.path.isdir(directory):
             continue
         try:
@@ -924,7 +945,77 @@ def sync_pages(actor_id: int | None = None):
     return pages
 
 
+def _runtime_file_pages() -> list:
+    """Published page records resolved from the active snapshot/draft files."""
+    from types import SimpleNamespace
+    try:
+        documents = register_page_runtime()
+    except Exception:
+        return []
+    by_key: dict[str, dict] = {}
+    for document in documents:
+        if document.get('status', 'published') != 'published':
+            continue
+        key = str(document.get('key') or '')
+        if not key:
+            continue
+        current = by_key.get(key)
+        if current is None or int(document.get('version') or 1) > int(
+                current.get('version') or 1):
+            by_key[key] = document
+    return [
+        SimpleNamespace(
+            key=document.get('key'),
+            version=int(document.get('version') or 1),
+            name=document.get('name') or key,
+            description=document.get('description') or '',
+            status=document.get('status', 'published'),
+            definition=document,
+        )
+        for key, document in sorted(by_key.items())
+    ]
+
+
+def _file_page_record(key: str):
+    """Page record from the active runtime files (snapshot or dev draft)."""
+    for record in _runtime_file_pages():
+        if str(record.key) == str(key):
+            return record
+    return None
+
+
+def _runtime_file_mode() -> bool:
+    if os.environ.get('QF_SERVE_DRAFT') == '1':
+        return True
+    try:
+        from hms.services.qf_releases import active_runtime_paths
+        return bool(active_runtime_paths())
+    except ImportError:
+        return False
+
+
+def _snapshot_page_record(key: str):
+    """Served page definition from the active release snapshot, if any.
+
+    Published environments must render the immutable snapshot, not stale
+    ``qrokflow_pages`` rows left over from a previous publish/rollback.
+    """
+    try:
+        from hms.services.qf_releases import active_runtime_paths
+        override = active_runtime_paths()
+    except ImportError:
+        override = None
+    if not override:
+        return None
+    return _file_page_record(key)
+
+
 def published_page(key: str):
+    # Published environments and explicit dev workspaces are file-authoritative:
+    # never fall back to shared qrokflow_pages rows (which may contain draft or
+    # rolled-back pages from another environment). Normal HMS uses DB rows.
+    if _runtime_file_mode():
+        return _file_page_record(key)
     from hms.services.qf_models import get_model
     QrokflowPage = get_model('QrokflowPage')
     if QrokflowPage is None:
@@ -1157,7 +1248,24 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         QrokflowPage = get_model('QrokflowPage')
         rows = []
         seen = set()
-        if QrokflowPage is not None:
+        if _runtime_file_mode():
+            for item in _runtime_file_pages():
+                if item.key in seen:
+                    continue
+                seen.add(item.key)
+                definition = item.definition or {}
+                page_part = definition.get('page') or {}
+                rows.append({
+                    'key': item.key,
+                    'name': item.name,
+                    'description': item.description or '',
+                    'status': item.status,
+                    'version': item.version,
+                    'tabs': len(page_part.get('tabs') or []),
+                    'views': len(definition.get('views') or {}),
+                    '_url': url_for('pages.page', key=item.key),
+                })
+        elif QrokflowPage is not None:
             for item in (QrokflowPage.query
                          .filter_by(status='published')
                          .order_by(QrokflowPage.name).all()):

@@ -1,0 +1,250 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <div class="text-muted small">Draft workspace edits stay in dev until validated and published to an immutable snapshot.</div>
+    <div class="d-flex flex-wrap gap-2 mt-1">
+      <span class="badge text-bg-light border">Environment: <strong>{{ environment }}</strong></span>
+      <span class="badge text-bg-light border">Tenant: <strong>{{ tenant or 'global' }}</strong></span>
+      <span class="badge {{ 'text-bg-success' if plan.validation_ok else 'text-bg-danger' }}">Validation {{ 'OK' if plan.validation_ok else 'failed' }}</span>
+      <span class="badge {{ 'text-bg-success' if plan.ok else 'text-bg-danger' }}">{{ 'Ready' if plan.ok else 'Blocked' }}</span>
+      {% if plan.requires_approval %}<span class="badge text-bg-warning text-dark">Approval required</span>{% endif %}
+    </div>
+  </div>
+  <form method="get" class="d-flex flex-wrap align-items-end gap-2" action="{{ url_for('builder.releases', slug=project.slug) }}">
+    <div>
+      <label class="form-label small mb-1" for="release-env">Environment</label>
+      <select class="form-select form-select-sm" id="release-env" name="environment">
+        {% for env in environments %}
+        <option value="{{ env.name }}" {{ 'selected' if env.name == environment }}>{{ env.label or env.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-1" for="release-tenant">Tenant</label>
+      <input class="form-control form-control-sm" id="release-tenant" name="tenant"
+             value="{{ tenant }}" placeholder="global" list="tenant-options" style="width:180px">
+      <datalist id="tenant-options">
+        {% for option in tenant_options %}<option value="{{ option }}">{% endfor %}
+      </datalist>
+    </div>
+    <button class="btn btn-sm btn-outline-primary" type="submit">Open workspace</button>
+  </form>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Publish draft to {{ environment }}{% if tenant %} · tenant {{ tenant }}{% endif %}</div>
+      <div class="card-body">
+        {% if plan.blockers %}
+        <div class="alert alert-danger py-2 small">
+          <div class="fw-semibold">Publish blocked</div>
+          <ul class="mb-0 ps-3">
+            {% for blocker in plan.blockers %}<li>{{ blocker }}</li>{% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+        {% if plan.requires_approval %}
+        <div class="alert alert-warning py-2 small">
+          <div class="fw-semibold">Migration approval required</div>
+          <ul class="mb-0 ps-3">
+            {% for reason in plan.approval_reasons %}<li>{{ reason }}</li>{% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+        {% if plan.validation.errors %}
+        <div class="small text-danger mb-2">
+          <div class="fw-semibold">Validation errors</div>
+          <ul class="mb-0 ps-3">{% for error in plan.validation.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        {% if plan.migration.pending or plan.migration.failed %}
+        <div class="small mb-2">
+          {% if plan.migration.pending %}<div>Pending migrations: <code>{{ plan.migration.pending|join(', ') }}</code></div>{% endif %}
+          {% if plan.migration.failed %}<div class="text-danger">Failed migrations: <code>{{ plan.migration.failed|join(', ') }}</code></div>{% endif %}
+        </div>
+        {% endif %}
+        {% if plan.migration.schema_diff and (plan.migration.schema_diff.missing_tables or plan.migration.schema_diff.missing_columns) %}
+        <div class="small text-muted mb-2">
+          Schema drift:
+          {% if plan.migration.schema_diff.missing_tables %}missing tables {{ plan.migration.schema_diff.missing_tables|join(', ') }}{% endif %}
+          {% if plan.migration.schema_diff.missing_columns %}missing columns {{ plan.migration.schema_diff.missing_columns|tojson }}{% endif %}
+        </div>
+        {% endif %}
+        <form method="post" action="{{ url_for('builder.release_publish', slug=project.slug) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="environment" value="{{ environment }}">
+          <div class="row g-2 mb-2">
+            <div class="col-md-4">
+              <label class="form-label small mb-1" for="publish-tenant">Publish tenant override</label>
+              <input class="form-control form-control-sm" id="publish-tenant" name="tenant"
+                     value="{{ tenant }}" placeholder="blank = global" list="tenant-options">
+            </div>
+            <div class="col-md-8">
+              <label class="form-label small mb-1" for="publish-notes">Release notes / changelog</label>
+              <input class="form-control form-control-sm" id="publish-notes" name="release_notes"
+                     placeholder="What changed in this release?" value="">
+            </div>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="approve_migrations" value="1" id="approve-migrations">
+            <label class="form-check-label small" for="approve-migrations">
+              Approve pending migrations and environment migration policy for this publish
+            </label>
+          </div>
+          <button class="btn btn-primary btn-sm" id="publish-release"
+                  type="submit" {{ 'disabled' if not plan.ok or plan.blockers }}>
+            <i class="fas fa-cloud-arrow-up me-1"></i>Publish release
+          </button>
+          <span class="small text-muted ms-2">Content hash <code>{{ plan.content_hash[:12] }}</code></span>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Active snapshot</div>
+      <div class="card-body small">
+        {% if active %}
+        <div><span class="badge text-bg-success">Active</span> <code>{{ active.id }}</code></div>
+        <div class="mt-1">Hash <code>{{ active.content_hash }}</code></div>
+        <div>Author {{ active.author }} · {{ active.created_at }}</div>
+        {% if active.notes %}<div class="mt-1">{{ active.notes }}</div>{% endif %}
+        <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('builder.release_detail', slug=project.slug, release_id=active.id, tenant=tenant) }}">View active diff</a>
+        {% else %}
+        <p class="text-muted mb-0">No release is active for this environment and tenant yet. Runtime requests for this environment fail closed until one is published.</p>
+        {% endif %}
+        {% if plan.diff.changes %}
+        <hr>
+        <div class="fw-semibold">Changes vs previous draft</div>
+        <ul class="mb-1 ps-3">{% for change in plan.diff.changes[:15] %}<li>{{ change }}</li>{% endfor %}</ul>
+        {% if plan.diff.changes|length > 15 %}<div class="text-muted">+{{ plan.diff.changes|length - 15 }} more changes</div>{% endif %}
+        {% if plan.impact %}
+        <div class="mt-2">
+          {% for category, items in plan.impact.items() %}
+          <div><span class="badge text-bg-light border">{{ category }}</span> <span>{{ items|join(', ') }}</span></div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% else %}
+        <hr><div class="text-muted">Draft matches the previous snapshot.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Release history · {{ environment }} · {{ tenant or 'global' }}</span>
+        <span class="badge text-bg-light border">{{ releases|length }} release(s)</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Release</th><th>Created</th><th>Author</th><th>Hash</th><th>Notes</th><th></th></tr></thead>
+          <tbody>
+          {% for release in releases|reverse %}
+          <tr>
+            <td>
+              <a href="{{ url_for('builder.release_detail', slug=project.slug, release_id=release.id, tenant=tenant) }}" class="font-monospace">{{ release.id }}</a>
+              {% if release.active %}<span class="badge text-bg-success">active</span>{% endif %}
+            </td>
+            <td class="small">{{ release.created_at }}</td>
+            <td class="small">{{ release.author }}</td>
+            <td class="small"><code>{{ release.content_hash[:10] }}</code></td>
+            <td class="small">{{ release.notes or (release.diff.changes|join('; '))[:90] }}</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.release_detail', slug=project.slug, release_id=release.id, tenant=tenant) }}">Diff</a>
+              <form method="post" action="{{ url_for('builder.release_rollback', slug=project.slug, release_id=release.id) }}" class="d-inline" onsubmit="return confirm('Roll back {{ environment }} to {{ release.id }}?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="environment" value="{{ environment }}">
+                <input type="hidden" name="tenant" value="{{ tenant }}">
+                <button class="btn btn-sm btn-outline-warning" type="submit">Rollback</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-muted p-3">No releases for this environment and tenant yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Promote a release</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.release_promote', slug=project.slug) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="tenant" value="{{ tenant }}">
+          <label class="form-label small mb-1" for="promote-source">Source release (same tenant only)</label>
+          <select class="form-select form-select-sm mb-2" id="promote-source" name="source" required>
+            {% for release in tenant_releases|reverse %}
+            <option value="{{ release.environment }}/{{ release.id }}">{{ release.environment }} · {{ release.id }}</option>
+            {% else %}
+            <option value="">No releases for this tenant</option>
+            {% endfor %}
+          </select>
+          <label class="form-label small mb-1" for="promote-target">Target environment</label>
+          <select class="form-select form-select-sm mb-2" id="promote-target" name="environment">
+            {% for env in environments %}
+            <option value="{{ env.name }}" {{ 'selected' if env.name != environment and loop.first }}>{{ env.label or env.name }}</option>
+            {% endfor %}
+          </select>
+          <label class="form-label small mb-1" for="promote-notes">Promotion notes</label>
+          <input class="form-control form-control-sm mb-2" id="promote-notes" name="notes" placeholder="Optional">
+          <button class="btn btn-sm btn-outline-primary" type="submit" {{ 'disabled' if not tenant_releases }}>Promote release</button>
+        </form>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Environment policy</div>
+      <div class="card-body">
+        <div class="small mb-2">
+          {% for env in environments %}
+          <div class="d-flex justify-content-between border-bottom py-1">
+            <span>{{ env.label or env.name }} <code>{{ env.name }}</code></span>
+            <span class="badge {{ 'text-bg-warning text-dark' if env.requires_migration_approval else 'text-bg-light border' }}">{{ 'approval required' if env.requires_migration_approval else 'standard' }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        <form method="post" action="{{ url_for('builder.release_environment_save', slug=project.slug) }}" class="row g-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="return_environment" value="{{ environment }}">
+          <input type="hidden" name="tenant" value="{{ tenant }}">
+          <div class="col-5"><input class="form-control form-control-sm" name="name" placeholder="qa" required></div>
+          <div class="col-7"><input class="form-control form-control-sm" name="label" placeholder="QA environment"></div>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="requires_migration_approval" value="1" id="env-approval"><label class="form-check-label small" for="env-approval">Require migration approval</label></div></div>
+          <div class="col-12"><button class="btn btn-sm btn-outline-secondary" type="submit">Save environment</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header fw-semibold">Audit trail · {{ environment }} · {{ tenant or 'global' }}</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>When</th><th>Action</th><th>Release</th><th>Author</th><th>Notes</th></tr></thead>
+      <tbody>
+      {% for event in history|reverse %}
+      <tr>
+        <td class="small">{{ event.timestamp }}</td>
+        <td><span class="badge text-bg-secondary">{{ event.action }}</span></td>
+        <td class="small font-monospace">{{ event.release_id }}</td>
+        <td class="small">{{ event.author or event.actor }}</td>
+        <td class="small">{{ event.notes or '' }}{% if event.previous_release_id and event.previous_release_id != event.release_id %}<div class="text-muted">from {{ event.previous_release_id }}</div>{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="text-muted p-3">No audit events for this environment and tenant.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

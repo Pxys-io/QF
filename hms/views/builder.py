@@ -18,8 +18,9 @@ from flask import (Blueprint, abort, flash, jsonify, redirect, render_template,
 from flask_login import current_user, login_required
 from io import BytesIO
 
-from hms.services import qf_builder
+from hms.services import qf_builder, qf_releases
 from hms.services.qf_builder import QFBuilderError
+from hms.services.qf_releases import QFReleaseError
 from hms.utils import has_permission
 
 builder_bp = Blueprint('builder', __name__, url_prefix='/builder')
@@ -1682,3 +1683,171 @@ def api_validate(slug):
 @builder_bp.route('/api/<slug>/diff')
 def api_diff(slug):
     return jsonify(safe_diff(slug))
+
+
+# ---------------------------------------------------------------------------
+# Environments, releases, promotion, diff and rollback
+# ---------------------------------------------------------------------------
+
+def _release_environment(value: str | None) -> str:
+    try:
+        return qf_releases._normalise_environment(value or 'staging')
+    except QFReleaseError:
+        return 'staging'
+
+
+def _release_tenant(value: str | None) -> str:
+    try:
+        return qf_releases._normalise_tenant(value or '')
+    except QFReleaseError:
+        return ''
+
+
+@builder_bp.route('/<slug>/releases')
+def releases(slug):
+    project = _project(slug)
+    environment = _release_environment(request.args.get('environment')
+                                       or request.args.get('env'))
+    tenant = _release_tenant(request.args.get('tenant'))
+    plan = qf_releases.build_publish_plan(slug, environment, tenant)
+    active = qf_releases.active_release(slug, environment, tenant)
+    environments = qf_releases.list_environments(slug)
+    records = qf_releases.list_releases(slug, environment, tenant)
+    tenant_releases = qf_releases.list_releases(slug, None, tenant)
+    history = qf_releases.release_history(slug, environment, tenant,
+                                          limit=50)
+    tenant_options = sorted({
+        str(name) for config in environments
+        for name in (config.get('tenants') or [])
+        if str(name).strip()
+    })
+    return render_template(
+        'builder/releases.html', project=project,
+        environment=environment, tenant=tenant,
+        environments=environments, plan=plan, active=active,
+        releases=records, tenant_releases=tenant_releases,
+        history=history, tenant_options=tenant_options,
+        release_history=history)
+
+
+@builder_bp.route('/<slug>/releases/environments', methods=['POST'])
+def release_environment_save(slug):
+    name = request.form.get('name', '').strip()
+    try:
+        config = qf_releases.save_environment(
+            slug, name,
+            label=(request.form.get('label') or '').strip() or None,
+            description=(request.form.get('description') or '').strip(),
+            requires_migration_approval=bool(
+                request.form.get('requires_migration_approval')))
+        flash(f"Environment {config['name']} saved.", 'success')
+    except (QFReleaseError, QFBuilderError) as exc:
+        flash(str(exc), 'error')
+    environment = _release_environment(
+        request.form.get('return_environment') or name or 'staging')
+    tenant = _release_tenant(request.form.get('tenant'))
+    return redirect(url_for('builder.releases', slug=slug,
+                            environment=environment, tenant=tenant))
+
+
+@builder_bp.route('/<slug>/releases/publish', methods=['POST'])
+def release_publish(slug):
+    environment = _release_environment(
+        request.form.get('environment') or request.form.get('env')
+        or 'staging')
+    tenant = _release_tenant(request.form.get('tenant'))
+    tenants_raw = request.form.getlist('tenants')
+    tenants = None
+    if tenants_raw:
+        tenants = [_release_tenant(item) for item in tenants_raw if item.strip()]
+    try:
+        result = qf_releases.publish(
+            slug, environment, tenant, tenants=tenants,
+            approve_migrations=bool(request.form.get('approve_migrations')),
+            notes=(request.form.get('release_notes')
+                   or request.form.get('notes') or '').strip(),
+            actor=current_user)
+        if isinstance(result, list):
+            ids = ', '.join(item['id'] for item in result)
+            flash(f'Published {len(result)} release(s) to {environment}: {ids}.',
+                  'success')
+        else:
+            flash(f"Published {result['id']} to {environment}"
+                  f"{' for tenant ' + tenant if tenant else ''} "
+                  f"(sha256 {result['content_hash'][:12]}).", 'success')
+    except (QFReleaseError, QFBuilderError) as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug,
+                            environment=environment, tenant=tenant))
+
+
+@builder_bp.route('/<slug>/releases/promote', methods=['POST'])
+def release_promote(slug):
+    environment = _release_environment(
+        request.form.get('environment') or request.form.get('env')
+        or request.form.get('target_environment') or 'staging')
+    tenant = _release_tenant(request.form.get('tenant'))
+    source = (request.form.get('source') or '').strip()
+    from_environment = (request.form.get('from_environment') or '').strip() \
+        or None
+    try:
+        result = qf_releases.promote_release(
+            slug, environment=environment, tenant=tenant, source=source,
+            from_environment=from_environment,
+            notes=(request.form.get('notes') or '').strip(),
+            actor=current_user)
+        flash(f"Promoted {result['id']} to {environment}"
+              f"{' for tenant ' + tenant if tenant else ''}.", 'success')
+    except (QFReleaseError, QFBuilderError) as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug,
+                            environment=environment, tenant=tenant))
+
+
+@builder_bp.route('/<slug>/releases/rollback', methods=['POST'])
+def release_rollback_form(slug):
+    return release_rollback(slug, request.form.get('release_id', ''))
+
+
+@builder_bp.route('/<slug>/releases/<release_id>/rollback', methods=['POST'])
+def release_rollback(slug, release_id):
+    environment = _release_environment(
+        request.form.get('environment') or request.form.get('env') or 'prod')
+    tenant = _release_tenant(request.form.get('tenant'))
+    try:
+        result = qf_releases.rollback(
+            slug, environment=environment, tenant=tenant,
+            release_id=release_id,
+            notes=(request.form.get('notes') or '').strip(),
+            actor=current_user)
+        flash(f"Rolled back {environment}"
+              f"{' for tenant ' + tenant if tenant else ''} to "
+              f"{result['id']} (sha256 {result['content_hash'][:12]}).",
+              'success')
+    except (QFReleaseError, QFBuilderError) as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug,
+                            environment=environment, tenant=tenant))
+
+
+@builder_bp.route('/<slug>/releases/<release_id>')
+def release_detail(slug, release_id):
+    project = _project(slug)
+    tenant = _release_tenant(request.args.get('tenant'))
+    record = qf_releases.get_release(slug, release_id, tenant)
+    if record is None:
+        abort(404)
+    environment = record.get('environment') or _release_environment(
+        request.args.get('environment'))
+    try:
+        diff_data = qf_releases.diff_release(slug, release_id,
+                                             environment=environment,
+                                             tenant=tenant)
+    except QFReleaseError:
+        diff_data = {'changes': [], 'impact': {}, 'added': [],
+                     'removed': [], 'modified': [], 'status': {}}
+    verification = qf_releases.verify_release(slug, release_id, tenant=tenant)
+    return render_template(
+        'builder/release_detail.html', project=project, release=record,
+        environment=environment, tenant=tenant, diff=diff_data,
+        verification=verification)

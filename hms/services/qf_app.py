@@ -32,6 +32,13 @@ DEFAULT_APP = {
 
 
 def qf_dir() -> Path:
+    try:
+        from hms.services.qf_releases import active_runtime_paths
+        override = active_runtime_paths()
+        if override and override.get('app_dir'):
+            return Path(override['app_dir']).resolve()
+    except ImportError:
+        pass
     if os.environ.get('QF_APP_DIR'):
         return Path(os.environ['QF_APP_DIR']).resolve()
     if os.environ.get('QF_DB_DIR'):
@@ -51,6 +58,10 @@ def _read(path: Path) -> dict:
 
 def load_app_config() -> dict:
     path = Path(os.environ.get('QF_APP_CONFIG') or qf_dir() / 'app.yaml')
+    if not path.is_file():
+        alternate = qf_dir() / 'qf' / 'app.yaml'
+        if alternate.is_file():
+            path = alternate
     data = _read(path)
     app = data.get('app') or data
     config = dict(DEFAULT_APP)
@@ -62,6 +73,10 @@ def load_app_config() -> dict:
 
 def load_navigation() -> dict:
     path = Path(os.environ.get('QF_NAVIGATION') or qf_dir() / 'navigation.yaml')
+    if not path.is_file():
+        alternate = qf_dir() / 'qf' / 'navigation.yaml'
+        if alternate.is_file():
+            path = alternate
     data = _read(path)
     nav = data.get('navigation') or data
     if not isinstance(nav, dict):

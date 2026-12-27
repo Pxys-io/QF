@@ -62,8 +62,28 @@ class QFSchemaError(Exception):
 
 
 DEFAULT_SCHEMA_DIR = Path(__file__).resolve().parents[1] / 'schema' / 'definitions'
-DEFAULT_DB_DIR = Path(os.environ.get(
-    'QF_DB_DIR', Path(__file__).resolve().parents[2] / 'qf' / 'db'))
+
+
+def default_db_dir() -> Path:
+    try:
+        from hms.services.qf_releases import active_runtime_paths
+        override = active_runtime_paths()
+        if override and override.get('db_dir'):
+            return Path(override['db_dir']).resolve()
+    except ImportError:
+        pass
+    if os.environ.get('QF_DB_DIR'):
+        return Path(os.environ['QF_DB_DIR']).resolve()
+    if os.environ.get('QF_APP_DIR'):
+        base = Path(os.environ['QF_APP_DIR']).resolve()
+        if (base / 'qf' / 'db').is_dir():
+            return base / 'qf' / 'db'
+        if (base / 'db').is_dir():
+            return base / 'db'
+    return Path(__file__).resolve().parents[2] / 'qf' / 'db'
+
+
+DEFAULT_DB_DIR = default_db_dir()
 
 # Tables owned by machinery, not by the application schema. They are excluded
 # from ``extra_tables`` so a healthy database reports a clean diff.
@@ -506,7 +526,10 @@ def load_schema(directory: str | Path | None = None) -> dict[str, TableSpec]:
     file path is accepted too.
     """
     if directory is None:
-        manifest = DEFAULT_DB_DIR / 'manifest.yaml'
+        manifest = default_db_dir() / 'manifest.yaml'
+        env_manifest = os.environ.get('QF_DB_MANIFEST')
+        if not manifest.is_file() and env_manifest and Path(env_manifest).is_file():
+            manifest = Path(env_manifest)
         if manifest.is_file():
             return _load_registry(manifest)
         return _load_definition_directory(DEFAULT_SCHEMA_DIR)
