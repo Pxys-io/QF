@@ -17,6 +17,7 @@ from flask import Flask, redirect, url_for
 from hms.config import (DevelopmentConfig, ProductionConfig, TestingConfig,
                         config as config_map)
 from hms.extensions import csrf, db, login_manager
+from hms.services.qf_i18n import init_app as init_i18n, register_jinja
 
 
 def create_builder_app(config_name: str | None = None) -> Flask:
@@ -56,6 +57,9 @@ def create_builder_app(config_name: str | None = None) -> Flask:
     login_manager.login_view = 'builder_auth.login'
     login_manager.login_message = 'Please sign in to use the QF Builder.'
     login_manager.login_message_category = 'info'
+
+    init_i18n(app)
+    register_jinja(app)
 
     from qf_builder_app.auth import builder_auth_bp
     from hms.views.builder import builder_bp

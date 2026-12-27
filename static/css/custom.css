@@ -57,13 +57,13 @@
 }
 
 .btn-group .btn:first-child {
-    border-top-left-radius: 0.375rem;
-    border-bottom-left-radius: 0.375rem;
+    border-start-start-radius: 0.375rem;
+    border-end-start-radius: 0.375rem;
 }
 
 .btn-group .btn:last-child {
-    border-top-right-radius: 0.375rem;
-    border-bottom-right-radius: 0.375rem;
+    border-start-end-radius: 0.375rem;
+    border-end-end-radius: 0.375rem;
 }
 
 .form-floating > label {
@@ -127,7 +127,7 @@
 .json-field-item .field-controls {
     position: absolute;
     top: 8px;
-    right: 8px;
+    inset-inline-end: 8px;
 }
 
 .json-field-item .btn-sm {
@@ -256,7 +256,7 @@
 
 .code-combobox .code-system {
     font-size: 0.65rem;
-    margin-left: 0.25rem;
+    margin-inline-start: 0.25rem;
 }
 
 /* Active patient context */
@@ -296,11 +296,65 @@
 .chat-bubble-other {
     background: var(--bs-body-bg);
     border: 1px solid var(--bs-border-color);
-    border-bottom-left-radius: .2rem;
+    border-end-start-radius: .2rem;
 }
 .chat-bubble-own {
     background: var(--bs-primary);
     color: #fff;
-    border-bottom-right-radius: .2rem;
+    border-end-end-radius: .2rem;
 }
 .chat-bubble-own .text-muted { color: rgba(255,255,255,.75) !important; }
+
+
+/* ------------------------------------------------------------------
+   RTL (Arabic/Hebrew/Persian) layout fixes using logical properties.
+   The RTL locale loads Bootstrap's RTL stylesheet; these rules keep the
+   HealthOS shell, comboboxes, tables and chat mirrored and usable.
+   ------------------------------------------------------------------ */
+[dir="rtl"] body {
+    text-align: right;
+}
+
+[dir="rtl"] .app-sidebar {
+    border-inline-end: 0 !important;
+    border-inline-start: var(--bs-border-width) solid var(--bs-border-color);
+}
+
+[dir="rtl"] .app-nav-link,
+[dir="rtl"] .app-content,
+[dir="rtl"] .patient-context-link {
+    text-align: right;
+}
+
+[dir="rtl"] .dropdown-menu-end {
+    right: auto;
+    left: 0;
+}
+
+[dir="rtl"] .select2-container--bootstrap-5,
+[dir="rtl"] .select2-container--bootstrap-5 .select2-selection,
+[dir="rtl"] .select2-container--bootstrap-5 .select2-search--dropdown .select2-search__field {
+    direction: rtl;
+    text-align: right;
+}
+
+[dir="rtl"] .table th,
+[dir="rtl"] .table td,
+[dir="rtl"] .qf-combobox-item {
+    text-align: right;
+}
+
+[dir="rtl"] .mobile-bottom-nav {
+    direction: rtl;
+}
+
+[dir="rtl"] .form-check {
+    padding-inline-start: 0;
+    padding-inline-end: 1.5em;
+}
+
+[dir="rtl"] .form-check .form-check-input {
+    float: right;
+    margin-inline-start: 0;
+    margin-inline-end: -1.5em;
+}

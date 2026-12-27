@@ -159,6 +159,20 @@ def identity(slug):
                                 'login_title', 'login_subtitle')})
         app['show_patient_context'] = bool(request.form.get('show_patient_context'))
         app['show_default_credentials'] = bool(request.form.get('show_default_credentials'))
+        if 'default_locale' in request.form:
+            from hms.services.qf_i18n import normalize_locale
+            code = normalize_locale(request.form.get('default_locale'))
+            if code:
+                app['default_locale'] = code
+        if 'locales' in request.form:
+            from hms.services.qf_i18n import normalize_locale
+            codes = []
+            for part in (request.form.get('locales') or '').replace(' ', ',').split(','):
+                code = normalize_locale(part)
+                if code and code not in codes:
+                    codes.append(code)
+            if codes:
+                app['locales'] = codes
         qf_builder.save_app(slug, app)
         flash('Identity saved.', 'success')
         return redirect(url_for('builder.identity', slug=slug))
@@ -938,7 +952,7 @@ def _build_command(form):
         spec['fields'] = fields
     for name in ('defaults', 'set', 'validate', 'key', 'unique', 'audit',
                  'related', 'children', 'events', 'session', 'result',
-                 'settings', 'lookup'):
+                 'settings', 'lookup', 'recipient', 'context', 'params'):
         field = f'{name}_yaml'
         if (form.get(field) or '').strip():
             value = _load(form.get(field), None)
@@ -946,13 +960,16 @@ def _build_command(form):
                     and value is not None and not isinstance(value, list):
                 raise QFBuilderError(f'{name} must be a list')
             if name in ('defaults', 'set', 'key', 'unique', 'audit',
-                        'related', 'session', 'result', 'lookup') \
+                        'related', 'session', 'result', 'lookup', 'context',
+                        'params') \
                     and value is not None and not isinstance(value, dict):
                 raise QFBuilderError(f'{name} must be a mapping')
             if name == 'settings' and value is not None \
                     and not isinstance(value, list):
                 raise QFBuilderError('settings must be a list')
             spec[name] = value
+    for name in ('template', 'channel', 'locale'):
+        _set_if(spec, form, name, (form.get(name) or '').strip())
     if _flag(form, 'upsert'):
         spec['upsert'] = True
     return spec
@@ -1380,6 +1397,166 @@ def fragment_delete(slug, filename):
 def language():
     return render_template('builder/language.html',
                            manifest=qf_builder.language_manifest())
+
+
+@builder_bp.route('/<slug>/languages')
+def languages(slug):
+    project = _project(slug)
+    from hms.services.qf_i18n import catalog_metadata, load_catalog_raw
+    app_data = qf_builder.load_project(slug)['app']
+    app = (app_data.get('app') if isinstance(app_data, dict) else {}) or {}
+    default_locale = app.get('default_locale') or 'en'
+    enabled = app.get('locales') or [default_locale]
+    if isinstance(enabled, str):
+        enabled = [part.strip() for part in enabled.split(',') if part.strip()]
+    folder = qf_builder._locales_dir(slug)
+    return render_template(
+        'builder/languages.html', project=project,
+        catalogs=qf_builder.list_translation_catalogs(slug),
+        default_locale=default_locale, enabled_locales=enabled,
+        source_locale=default_locale,
+        source_meta=catalog_metadata(default_locale, folder),
+        has_source=load_catalog_raw(default_locale, folder) is not None,
+        manifest=qf_builder.language_manifest())
+
+
+@builder_bp.route('/<slug>/languages/new', methods=['POST'])
+def language_new(slug):
+    try:
+        data = qf_builder.create_translation_catalog(
+            slug, request.form.get('locale', ''),
+            name=request.form.get('name') or None,
+            native_name=request.form.get('native_name') or None,
+            direction=request.form.get('direction') or None,
+            fallback=request.form.get('fallback') or None)
+        flash(f"Locale catalog {data['locale']} created.", 'success')
+        return redirect(url_for('builder.language_edit', slug=slug,
+                                locale=data['locale']))
+    except Exception as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('builder.languages', slug=slug))
+
+
+@builder_bp.route('/<slug>/languages/import', methods=['POST'])
+def language_import(slug):
+    upload = request.files.get('file')
+    if not upload:
+        flash('Choose a YAML catalog file to import.', 'error')
+        return redirect(url_for('builder.languages', slug=slug))
+    try:
+        data = qf_builder.import_translation_catalog(
+            slug, upload.read(),
+            locale=(request.form.get('locale') or '').strip() or None,
+            overwrite=bool(request.form.get('overwrite')))
+        flash(f"Imported locale catalog {data['locale']}.", 'success')
+        return redirect(url_for('builder.language_edit', slug=slug,
+                                locale=data['locale']))
+    except Exception as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('builder.languages', slug=slug))
+
+
+@builder_bp.route('/<slug>/languages/<locale>')
+def language_edit(slug, locale):
+    from hms.services.qf_i18n import missing_key_report
+    project = _project(slug)
+    try:
+        catalog = qf_builder.load_translation_catalog(slug, locale)
+    except Exception:
+        abort(404)
+    source_locale = qf_builder._project_default_locale(slug)
+    try:
+        source_catalog = qf_builder.load_translation_catalog(slug, source_locale)
+    except Exception:
+        source_catalog = {}
+    source_messages = source_catalog.get('messages') or {}
+    current_messages = catalog.get('messages') or {}
+    keys = sorted(set(source_messages) | set(current_messages))
+    rows = [{
+        'key': key,
+        'source': source_messages.get(key, current_messages.get(key, '')),
+        'value': current_messages.get(key, ''),
+    } for key in keys]
+    report = missing_key_report(locale, source_locale=source_locale,
+                                directory=qf_builder._locales_dir(slug))
+    return render_template(
+        'builder/language_edit.html', project=project, locale=locale,
+        catalog=catalog, catalog_text=_dump(catalog), rows=rows,
+        report=report, source_locale=source_locale,
+        is_default=(locale == source_locale))
+
+
+@builder_bp.route('/<slug>/languages/<locale>/save', methods=['POST'])
+def language_save(slug, locale):
+    keys = request.form.getlist('message_key[]')
+    values = request.form.getlist('message_value[]')
+    messages = {}
+    for index, key in enumerate(keys):
+        key = (key or '').strip()
+        if not key:
+            continue
+        value = values[index] if index < len(values) else ''
+        if value.strip():
+            messages[key] = value
+    try:
+        qf_builder.save_translation_messages(
+            slug, locale, messages,
+            name=request.form.get('name'),
+            native_name=request.form.get('native_name'),
+            direction=request.form.get('direction'),
+            fallback=request.form.get('fallback'))
+        flash('Translations saved.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.language_edit', slug=slug, locale=locale))
+
+
+@builder_bp.route('/<slug>/languages/<locale>/yaml', methods=['POST'])
+def language_save_yaml(slug, locale):
+    submitted = request.form.get('catalog_yaml', '')
+    try:
+        data = _load(submitted, {})
+        qf_builder.save_translation_catalog(slug, locale, data)
+        flash('Translation catalog saved.', 'success')
+        return redirect(url_for('builder.language_edit', slug=slug,
+                                locale=locale))
+    except Exception as exc:
+        flash(str(exc), 'error')
+        try:
+            return render_template(
+                'builder/language_edit.html', project=_project(slug),
+                locale=locale, catalog=_load(submitted, {}) or {},
+                catalog_text=submitted, rows=[],
+                report={'missing_count': 0, 'missing': [],
+                        'missing_emails': [], 'missing_notifications': [],
+                        'complete': False, 'available': True},
+                source_locale=qf_builder._project_default_locale(slug),
+                is_default=False)
+        except Exception:
+            return redirect(url_for('builder.language_edit', slug=slug,
+                                    locale=locale))
+
+
+@builder_bp.route('/<slug>/languages/<locale>/delete', methods=['POST'])
+def language_delete(slug, locale):
+    try:
+        qf_builder.delete_translation_catalog(slug, locale)
+        flash(f'Locale catalog {locale} deleted.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.languages', slug=slug))
+
+
+@builder_bp.route('/<slug>/languages/<locale>/export')
+def language_export(slug, locale):
+    try:
+        data = qf_builder.export_translation_catalog(slug, locale)
+    except Exception as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('builder.languages', slug=slug))
+    return send_file(BytesIO(data), as_attachment=True,
+                     download_name=f'{locale}.yaml',
+                     mimetype='application/x-yaml')
 
 
 # ---------------------------------------------------------------------------

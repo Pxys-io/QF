@@ -7,3 +7,5 @@ app:
   login_subtitle: Please sign in to your account
   show_patient_context: true
   show_default_credentials: true
+  default_locale: en
+  locales: [en, ar]

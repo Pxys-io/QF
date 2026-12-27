@@ -4,7 +4,7 @@
 <form method="get" class="row g-2 mb-3 align-items-end">
   {% for filter in filters %}
   <div class="col-md-{{ filter.get('col', 2) }}">
-    <label class="form-label small text-muted mb-1">{{ filter.label }}</label>
+    <label class="form-label small text-muted mb-1">{{ t(filter.label) }}</label>
     {% if filter.get('type') == 'select' %}
     <select class="form-select" name="{{ filter.param }}">
       {% for option in filter.get('options', []) %}
@@ -19,13 +19,13 @@
     {% endif %}
   </div>
   {% endfor %}
-  <div class="col-auto"><button class="btn btn-primary" type="submit">Apply</button></div>
+  <div class="col-auto"><button class="btn btn-primary" type="submit">{{ t('Apply') }}</button></div>
 </form>
 {% endif %}
 {% if data %}
 <div class="d-flex justify-content-end mb-2 no-print">
   <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">
-    <i class="fas fa-print me-1"></i>Print / PDF
+    <i class="fas fa-print me-1"></i>{{ t('Print / PDF') }}
   </button>
 </div>
 {% set metrics = view.get('metrics', []) %}
@@ -43,7 +43,7 @@
   <div class="col-sm-6 col-xl-3">
     <div class="card h-100">
       <div class="card-body">
-        <div class="text-muted small text-uppercase">{{ metric.label }}</div>
+        <div class="text-muted small text-uppercase">{{ t(metric.label) }}</div>
         <div class="fs-3 fw-semibold">
           {% if value in (none, '') %}—{% elif metric.get('money') %}{{ value|money }}{% else %}{{ value }}{{ metric.get('suffix', '') }}{% endif %}
         </div>
@@ -54,11 +54,11 @@
             <i class="fas fa-arrow-{{ 'down' if delta < 0 else 'up' }} me-1"></i>{{ '%.1f'|format(delta|abs) }}%
           </span>
           <span class="small text-muted">
-            vs {{ previous }}{{ metric.get('suffix', '') }} previous period
+            {{ t('vs {previous}{suffix} previous period', previous=previous, suffix=metric.get('suffix', '')) }}
           </span>
         </div>
         {% elif previous is number %}
-        <div class="small text-muted mt-1">Previous period: {{ previous }}{{ metric.get('suffix', '') }}</div>
+        <div class="small text-muted mt-1">{{ t('Previous period: {value}', value=previous ~ metric.get('suffix', '')) }}</div>
         {% endif %}
       </div>
     </div>
@@ -96,7 +96,7 @@
   {% endif %}
 {% endfor %}
 {% else %}
-<div class="alert alert-secondary mb-0">{{ view.get('empty', 'No report data.') }}</div>
+<div class="alert alert-secondary mb-0">{{ t(view.get('empty', 'No report data.')) }}</div>
 {% endif %}
 <style>
 @media print {

@@ -63,6 +63,17 @@ assert safe_eval(
     "chips([{'name': 'Penicillin', 'category': 'allergy'}], 'name',"
     " {'allergy': 'danger'}, 'category')") == [
         {'label': 'Penicillin', 'variant': 'danger'}]
+assert safe_eval("t('Dashboard')") == 'Dashboard'
+assert safe_eval("translate('Dashboard')") == 'Dashboard'
+assert safe_eval("t('Missing required fields: {fields}.', fields='name')") == (
+    'Missing required fields: name.')
+assert safe_eval("pluralize('apple', 'apples', 2)") == 'apples'
+assert safe_eval("ngettext('apple', 'apples', 1)") == 'apple'
+assert safe_eval("format_number(1234.5)") == '1,234.5'
+assert safe_eval("format_money(1234.5)") == '1,234.50'
+assert safe_eval("format_date('2026-01-02')") == '2026-01-02'
+assert safe_eval("format_datetime('2026-01-02T09:30:00')") == (
+    '2026-01-02 09:30')
 with app.test_request_context('/q/patient.workspace'):
     assert safe_eval(
         "page_url('patient.workspace', {'patient_id': 1})").startswith(

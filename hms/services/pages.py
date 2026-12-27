@@ -22,6 +22,7 @@ from hms.services.qf_permissions import (
 )
 from hms.extensions import db
 from hms.utils import has_permission
+from hms.services.qf_i18n import localize_definition, t
 
 _DEFAULT_PAGE_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -1091,7 +1092,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     if page is None:
         raise PageError(f'Qrokflow page {key!r} is not published.')
 
-    definition = page.definition or {}
+    definition = localize_definition(page.definition or {})
     page_def = definition.get('page') or {}
     views = definition.get('views') or {}
     actions = definition.get('actions') or {}
@@ -1256,14 +1257,14 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                     view['fields'] = []
                 hidden['task_id'] = task.id
                 hidden['_instance'] = instance.id
-                view['submit'] = 'Complete task'
+                view['submit'] = t('Complete task')
             else:
                 view['fields'] = []
             view['hidden'] = hidden
         else:
             view['fields'] = []
             view['hidden'] = hidden
-            view['submit'] = 'Start workflow'
+            view['submit'] = t('Start workflow')
             view['action_url'] = url_for('pages.workflow_start', key=key)
 
     if view.get('fields_query'):
@@ -1512,8 +1513,8 @@ def run_page_action(key: str, action_key: str, actor, data: dict) -> tuple[dict,
     if action.get('required'):
         missing = [field for field in action['required'] if not data.get(field)]
         if missing:
-            raise WorkflowError(
-                'Missing required fields: ' + ', '.join(missing) + '.')
+            raise WorkflowError(t('Missing required fields: {fields}.',
+                                  fields=', '.join(missing)))
     from flask import request
     context = {'actor': actor, 'files': request.files if has_request_context() else {}}
     if action.get('command_spec'):

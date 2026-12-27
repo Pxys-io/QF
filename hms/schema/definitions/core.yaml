@@ -259,5 +259,6 @@ tables:
       last_login: {type: "timestamp"}
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
+      locale: {type: "string(16)"}
     foreign_keys:
       - {columns: ["role_id"], target: "roles.id"}

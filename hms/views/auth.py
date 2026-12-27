@@ -5,6 +5,7 @@ from hms.models import User
 from hms.webforms import LoginForm, UserForm
 from hms.extensions import db
 from hms.utils import log_audit_event
+from hms.services.qf_i18n import t
 from datetime import datetime
 
 auth_bp = Blueprint('auth', __name__)
@@ -33,7 +34,7 @@ def login():
                 return redirect(next_page)
             return redirect(url_for('pages.page', key='home.dashboard'))
         else:
-            flash('Invalid username or password', 'error')
+            flash(t('Invalid username or password'), 'error')
             log_audit_event('users', user.id if user else None, 'LOGIN_FAILED', 
                           new_values={'username': form.username.data})
     
@@ -45,7 +46,7 @@ def logout():
     """User logout"""
     log_audit_event('users', current_user.id, 'LOGOUT', user_id=current_user.id)
     logout_user()
-    flash('You have been logged out successfully', 'info')
+    flash(t('You have been logged out successfully'), 'info')
     return redirect(url_for('auth.login'))
 
 @auth_bp.route('/register', methods=['GET', 'POST'])
@@ -55,7 +56,7 @@ def register():
     from hms.utils import has_permission
     
     if not has_permission(current_user, 'manage_users'):
-        flash('You do not have permission to register new users', 'error')
+        flash(t('You do not have permission to register new users'), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
     
     form = UserForm()
@@ -68,7 +69,7 @@ def register():
         ).first()
         
         if existing_user:
-            flash('Username or email already exists', 'error')
+            flash(t('Username or email already exists'), 'error')
             return render_template('auth/register.html', form=form)
         
         # Create new user
@@ -94,7 +95,7 @@ def register():
                           'last_name': user.last_name
                       }, user_id=current_user.id)
         
-        flash(f'User {user.username} created successfully. Default password: password123', 'success')
+        flash(t('User {username} created successfully. Default password: password123', username=user.username), 'success')
         return redirect(url_for('pages.page', key='staff.directory'))
     
     return render_template('auth/register.html', form=form)
@@ -114,19 +115,19 @@ def change_password():
     confirm_password = request.form.get('confirm_password')
     
     if not all([current_password, new_password, confirm_password]):
-        flash('All password fields are required', 'error')
+        flash(t('All password fields are required'), 'error')
         return redirect(url_for('auth.profile'))
     
     if not check_password_hash(current_user.password_hash, current_password):
-        flash('Current password is incorrect', 'error')
+        flash(t('Current password is incorrect'), 'error')
         return redirect(url_for('auth.profile'))
     
     if new_password != confirm_password:
-        flash('New passwords do not match', 'error')
+        flash(t('New passwords do not match'), 'error')
         return redirect(url_for('auth.profile'))
     
     if len(new_password) < 6:
-        flash('Password must be at least 6 characters long', 'error')
+        flash(t('Password must be at least 6 characters long'), 'error')
         return redirect(url_for('auth.profile'))
     
     current_user.password_hash = generate_password_hash(new_password)
@@ -134,5 +135,5 @@ def change_password():
     
     log_audit_event('users', current_user.id, 'PASSWORD_CHANGE', user_id=current_user.id)
     
-    flash('Password changed successfully', 'success')
+    flash(t('Password changed successfully'), 'success')
     return redirect(url_for('auth.profile'))

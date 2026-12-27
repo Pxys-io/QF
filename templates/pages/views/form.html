@@ -23,7 +23,7 @@
 {% elif sub.get('type') == 'select' %}
 <select class="form-select form-select-sm" data-row-field="{{ sub.key }}"
         name="{{ sub.get('name', field.key ~ '_' ~ sub.key ~ '[]') }}">
-  <option value="">{{ sub.get('placeholder', 'Select…') }}</option>
+  <option value="">{{ t(sub.get('placeholder', 'Select…')) }}</option>
   {% for option in sub.get('options', []) %}
     {% set opt_value = option.value if option is mapping else option %}
     {% set opt_label = option.label if option is mapping else option %}
@@ -40,7 +40,7 @@
 <style>
 .qf-autocomplete-status { min-height: 1.15rem; max-height: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qf-combobox-menu { position: fixed; z-index: 2000; display: none; overflow-y: auto; padding: .25rem 0; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .375rem; box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); }
-.qf-combobox-item { display: block; width: 100%; padding: .45rem .75rem; border: 0; background: transparent; color: var(--bs-body-color); text-align: left; font-size: .9rem; }
+.qf-combobox-item { display: block; width: 100%; padding: .45rem .75rem; border: 0; background: transparent; color: var(--bs-body-color); text-align: start; font-size: .9rem; }
 .qf-combobox-item:hover, .qf-combobox-item.active { background: var(--bs-tertiary-bg); }
 .qf-combobox-empty { padding: .5rem .75rem; color: var(--bs-secondary-color); font-size: .85rem; }
 .selection-row { cursor: pointer; }
@@ -54,9 +54,9 @@
     {% if view.get('description') %}<p class="text-muted">{{ view.description }}</p>{% endif %}
     {% if view.get('preview') %}
     <div class="card mb-3" data-qf-preview='{{ view.preview|tojson }}'>
-      <div class="card-header"><strong>{{ view.preview.get('title', 'Preview') }}</strong></div>
+      <div class="card-header"><strong>{{ t(view.preview.get('title', 'Preview')) }}</strong></div>
       <div class="card-body p-0" data-qf-preview-body>
-        <div class="p-3 text-muted small">Select a regimen and enter height/weight to preview calculated doses.</div>
+        <div class="p-3 text-muted small">{{ t('Select a regimen and enter height/weight to preview calculated doses.') }}</div>
       </div>
     </div>
     {% endif %}
@@ -64,7 +64,7 @@
     <div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
       <i class="fas fa-triangle-exclamation mt-1"></i>
       <div>
-        <strong>Recorded allergies</strong> — check before prescribing:
+        <strong>{{ t('Recorded allergies') }}</strong> — {{ t('check before prescribing:') }}
         {% for item in view.banner %}
         <span class="badge text-bg-danger ms-1">{{ item.name }}{% if item.severity %} · {{ item.severity }}{% endif %}</span>
         {% endfor %}
@@ -76,7 +76,7 @@
       <input type="hidden" name="_next" value="{{ request.form.get('_next') or request.args.get('next', '') }}">
       <div data-form-error hidden>{{ form_error or '' }}</div>
       <div class="small text-warning d-none mb-2" data-dirty-indicator>
-        <i class="fas fa-circle-exclamation me-1"></i>Unsaved changes
+        <i class="fas fa-circle-exclamation me-1"></i>{{ t('Unsaved changes') }}
       </div>
       {% for field in fields if field.get('type') == 'hidden' %}
       <input type="hidden" name="{{ field.key }}" value="{{ record.get(field.key, request.form.get(field.key, request.args.get(field.key, (view.get('context_values') or {}).get(field.key, field.get('value', ''))))) }}">
@@ -94,7 +94,7 @@
           {% if ns.section %}</div></div>{% endif %}
           <div class="card bg-body-tertiary border-0 mb-3">
             <div class="card-body">
-              <h5 class="mb-3"><i class="{{ field.get('icon', 'fas fa-circle-info') }} me-2"></i>{{ section }}</h5>
+              <h5 class="mb-3"><i class="{{ field.get('icon', 'fas fa-circle-info') }} me-2"></i>{{ t(section) }}</h5>
           {% set ns.section = section %}
         {% elif not section and ns.section %}
           </div></div>
@@ -104,7 +104,7 @@
         <div class="row">
           <div class="col-md-{{ field.get('col', 6) }} mb-3">
             <label class="form-label" for="field-{{ field.key }}">
-              {{ field.label }}{% if field.get('required') %}<span class="text-danger"> *</span>{% endif %}
+              {{ t(field.label) }}{% if field.get('required') %}<span class="text-danger"> *</span>{% endif %}
             </label>
             {% if field.get('type') == 'static' %}
             <div class="form-control-plaintext border rounded px-2 py-2 bg-body-tertiary"
@@ -118,7 +118,7 @@
             <input class="form-control" type="text" id="field-{{ field.key }}-label"
                    data-options-list="field-{{ field.key }}-options"
                    value="{{ current.label }}"
-                   placeholder="{{ field.get('placeholder', 'Type to search…') }}"
+                   placeholder="{{ t(field.get('placeholder', 'Type to search…')) }}"
                    autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
                    {{ 'required' if field.get('required') else '' }}
                    data-autocomplete="field-{{ field.key }}"
@@ -145,14 +145,14 @@
             <div class="form-text qf-autocomplete-status" data-autocomplete-status="field-{{ field.key }}"></div>
             {% elif field.get('type') == 'selection_rows' %}
             <input type="search" class="form-control form-control-sm mb-2"
-                   placeholder="{{ field.get('search_placeholder', 'Search…') }}"
+                   placeholder="{{ t(field.get('search_placeholder', 'Search…')) }}"
                    data-selection-filter="{{ field.key }}">
             <div class="table-responsive border rounded">
               <table class="table table-sm align-middle mb-0">
                 <thead>
                   <tr>
                     <th style="width:2.5rem;"></th>
-                    <th>{{ field.get('label_column', 'Item') }}</th>
+                    <th>{{ t(field.get('label_column', 'Item')) }}</th>
                     {% for column in field.get('row_inputs', []) %}<th>{{ column.label }}</th>{% endfor %}
                   </tr>
                 </thead>
@@ -164,7 +164,7 @@
                     <td class="selection-check">
                       <input class="form-check-input" type="checkbox"
                              id="{{ field.key }}-select-{{ row }}"
-                             aria-label="Select {{ option.label }}"
+                             aria-label="{{ t('Select {label}', label=option.label) }}"
                              name="{{ field.key }}__selected[]" value="{{ row }}">
                     </td>
                     <td>
@@ -202,7 +202,7 @@
                     {% if field.get('options_query') %}data-options-query="{{ field.options_query }}" data-options-params='{{ (field.get('options_params') or {})|tojson }}' data-options-value="{{ field.get('options_value', 'id') }}" data-options-label="{{ field.get('options_label', 'name') }}"{% endif %}
                     {% if field.get('fills') %}data-fill-targets='{{ field.fills|tojson }}'{% endif %}
                     {% if field.get('depends_on') %}data-depends="{{ field.depends_on|join(',') }}"{% endif %}>
-              <option value="">{{ field.get('placeholder', 'Select…') }}</option>
+              <option value="">{{ t(field.get('placeholder', 'Select…')) }}</option>
               {% for option in field.get('options', []) %}
                 {% set opt_value = option.value if option is mapping else option %}
                 {% set opt_label = option.label if option is mapping else option %}
@@ -214,7 +214,7 @@
             </select>
             {% elif field.get('type') == 'file' %}
             <input class="form-control" type="file" id="field-{{ field.key }}" name="{{ field.key }}" {{ 'multiple' if field.get('multiple') else '' }}>
-            {% if record.get(field.key) %}<div class="form-text">Current: {{ record.get(field.key) }}</div>{% endif %}
+            {% if record.get(field.key) %}<div class="form-text">{{ t('Current:') }} {{ record.get(field.key) }}</div>{% endif %}
             {% elif field.get('type') == 'textarea' %}
             <textarea class="form-control" id="field-{{ field.key }}" name="{{ field.key }}" rows="{{ field.get('rows', 3) }}" {{ 'required' if field.get('required') else '' }} {{ 'readonly' if field.get('readonly') else '' }}>{{ value or '' }}</textarea>
             {% elif field.get('type') == 'checkbox_group' %}
@@ -241,7 +241,7 @@
             {% elif field.get('type') == 'checkbox' %}
             <div class="form-check mt-2">
               <input class="form-check-input" type="checkbox" id="field-{{ field.key }}" name="{{ field.key }}" value="{{ field.get('value', 'y') }}" {{ 'checked' if value else '' }} {{ 'disabled' if field.get('readonly') else '' }}>
-              <label class="form-check-label" for="field-{{ field.key }}">{{ field.get('help', 'Enabled') }}</label>
+              <label class="form-check-label" for="field-{{ field.key }}">{{ t(field.get('help', 'Enabled')) }}</label>
             </div>
             {% elif field.get('type') == 'repeater' %}
             {% set existing = record.get(field.key) if record.get(field.key) is sequence and record.get(field.key) is not string and record.get(field.key) is not mapping else [] %}
@@ -276,7 +276,7 @@
                   <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-danger" data-remove-row><i class="fas fa-minus"></i></button></div>
                 </div>
               </template>
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-add-row><i class="fas fa-plus me-1"></i>Add row</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-add-row><i class="fas fa-plus me-1"></i>{{ t('Add row') }}</button>
             </div>
             {% else %}
             <input class="form-control" type="{{ field.get('type', 'text') }}" id="field-{{ field.key }}"
@@ -285,7 +285,7 @@
                    {{ 'required' if field.get('required') else '' }}
                    {{ 'readonly' if field.get('readonly') else '' }}>
             {% endif %}
-            {% if field.get('help') and field.get('type') != 'checkbox' %}<div class="form-text">{{ field.help }}</div>{% endif %}
+            {% if field.get('help') and field.get('type') != 'checkbox' %}<div class="form-text">{{ t(field.help) }}</div>{% endif %}
           </div>
         </div>
       {% endfor %}
@@ -293,10 +293,10 @@
 
       <div class="d-flex gap-2 align-items-center">
         <button class="btn btn-primary" type="submit">
-          <i class="fas fa-floppy-disk me-1"></i>{{ view.get('submit', 'Save') }}
+          <i class="fas fa-floppy-disk me-1"></i>{{ t(view.get('submit', 'Save')) }}
         </button>
         {% if view.get('cancel_page') %}
-        <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.cancel_page) }}">Cancel</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.cancel_page) }}">{{ t('Cancel') }}</a>
         {% endif %}
       </div>
     </form>

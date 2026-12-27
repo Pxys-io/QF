@@ -42,14 +42,14 @@
   {% endif %}
 {% endmacro %}
 <div class="d-flex justify-content-end gap-2 mb-3 no-print">
-  <button class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print me-1"></i>Print</button>
+  <button class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print me-1"></i>{{ t('Print') }}</button>
   {% if view.get('back_page') %}
-  <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.back_page, **request.args) }}">Back</a>
+  <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.back_page, **request.args) }}">{{ t('Back') }}</a>
   {% endif %}
 </div>
 <div class="card">
   <div class="card-body">
-    {% if view.get('title') %}<h3 class="mb-3">{{ view.title }}</h3>{% endif %}
+    {% if view.get('title') %}<h3 class="mb-3">{{ t(view.title) }}</h3>{% endif %}
     {% if record %}
     <dl class="row mb-0">
       {% for key, value in record.items() %}
@@ -58,7 +58,7 @@
       {% endfor %}
     </dl>
     {% else %}
-    <p class="text-muted mb-0">{{ view.get('empty', 'No data.') }}</p>
+    <p class="text-muted mb-0">{{ t(view.get('empty', 'No data.')) }}</p>
     {% endif %}
   </div>
 </div>

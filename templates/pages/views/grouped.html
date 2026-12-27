@@ -17,7 +17,7 @@
         <thead>
           <tr>
             {% for column in columns %}<th>{{ column.label }}</th>{% endfor %}
-            {% if view.get('row_page') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">Actions</th>{% endif %}
+            {% if view.get('row_page') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">{{ t('Actions') }}</th>{% endif %}
           </tr>
         </thead>
         <tbody>
@@ -40,7 +40,7 @@
             {% if view.get('row_page') or view.get('row_actions') or view.get('row_links') %}
             <td class="text-end">
               {% if row.get('_url') %}
-              <a class="btn btn-sm btn-primary" href="{{ row._url }}{{ '&' if '?' in row._url else '?' }}next={{ request.full_path|urlencode }}">{{ view.get('row_label', 'Open') }}</a>
+              <a class="btn btn-sm btn-primary" href="{{ row._url }}{{ '&' if '?' in row._url else '?' }}next={{ request.full_path|urlencode }}">{{ t(view.get('row_label', 'Open')) }}</a>
               {% endif %}
               {% for link in row.get('_links', []) %}
               <a class="btn btn-sm btn-{{ link.variant }}" href="{{ link.url }}{{ '&' if '?' in link.url else '?' }}next={{ request.full_path|urlencode }}">{{ link.label }}</a>
@@ -64,5 +64,5 @@
   </div>
 </details>
 {% else %}
-<div class="text-muted py-3">{{ view.get('empty', 'Nothing here.') }}</div>
+<div class="text-muted py-3">{{ t(view.get('empty', 'Nothing here.')) }}</div>
 {% endfor %}

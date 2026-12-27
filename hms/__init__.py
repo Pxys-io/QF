@@ -10,12 +10,13 @@ except ImportError:  # optional in minimal deployments
     pass
 
 from flask import (Flask, jsonify, redirect, render_template, request,
-                   send_from_directory)
+                   send_from_directory, url_for)
 from flask_login import current_user
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from hms.config import DevelopmentConfig, ProductionConfig, TestingConfig, config as config_map
 from hms.extensions import csrf, db, login_manager, migrate
+from hms.services.qf_i18n import init_app as init_i18n, register_jinja
 
 
 def create_app(config_name=None, auto_migrate=True):
@@ -45,6 +46,16 @@ def create_app(config_name=None, auto_migrate=True):
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Please log in to access this page.'
     login_manager.login_message_category = 'info'
+
+    init_i18n(app)
+    register_jinja(app)
+
+    @login_manager.unauthorized_handler
+    def unauthorized():
+        from flask import flash
+        from hms.services.qf_i18n import t
+        flash(t('Please log in to access this page.'), 'info')
+        return redirect(url_for('auth.login', next=request.url))
 
     _register_filters(app)
     _register_blueprints(app)
@@ -106,9 +117,12 @@ def _register_filters(app):
 
     @app.template_filter('short_datetime')
     def short_datetime_filter(value):
-        if (isinstance(value, str) and len(value) >= 16
-                and value[4:5] == '-' and value[10:11] == 'T'):
-            return value.replace('T', ' ')[:16]
+        from hms.services.qf_i18n import format_datetime
+        if isinstance(value, str) and len(value) >= 16 \
+                and value[4:5] == '-' and value[10:11] == 'T':
+            return format_datetime(value)
+        if hasattr(value, 'isoformat') and not isinstance(value, str):
+            return format_datetime(value)
         return value
 
     @app.template_filter('from_json')
@@ -136,8 +150,11 @@ def _register_filters(app):
 
     @app.template_filter('money')
     def money_filter(value):
+        from hms.services.qf_i18n import format_money
+        if value in (None, ''):
+            return value
         try:
-            return f'{float(value):,.2f}'
+            return format_money(value)
         except (TypeError, ValueError):
             return value
 

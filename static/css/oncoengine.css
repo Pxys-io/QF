@@ -29,7 +29,7 @@ body.pulsonics .app-shell { min-height: calc(100vh - 120px); }
 body.pulsonics .app-sidebar {
   background: #ffffff;
   width: 252px;
-  border-right: 1px solid #e5e9f0;
+  border-inline-end: 1px solid #e5e9f0;
 }
 body.pulsonics .app-sidebar-inner { padding: 16px 12px !important; }
 body.pulsonics .app-nav-link {
@@ -258,7 +258,7 @@ body.pulsonics .area-head::-webkit-details-marker { display: none; }
 body.pulsonics .area-chevron { color: #6b7280; transition: transform .15s ease; }
 body.pulsonics details[open] .area-chevron { transform: rotate(90deg); }
 body.pulsonics .area-title { font-weight: 650; }
-body.pulsonics .area-sub { color: #6b7280; font-size: 12px; margin-left: 8px; }
+body.pulsonics .area-sub { color: #6b7280; font-size: 12px; margin-inline-start: 8px; }
 body.pulsonics .area-body { border-top: 1px solid #eef1f5; }
 
 /* Pulsonics bottom nav */
@@ -286,3 +286,8 @@ body.pulsonics tr[id^="details-"] .bg-body-secondary {
 }
 body.pulsonics tr[id^="details-"] .text-muted { color: #6b7280 !important; }
 body.pulsonics tr[id^="details-"] .fw-semibold { color: #0f172a !important; }
+
+
+/* RTL mirror for Pulsonics theme */
+[dir="rtl"] body.pulsonics .area-chevron { transform: rotate(180deg); }
+[dir="rtl"] body.pulsonics details[open] .area-chevron { transform: rotate(90deg); }

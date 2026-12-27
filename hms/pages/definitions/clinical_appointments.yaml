@@ -61,6 +61,7 @@ views:
     row_label: Edit
     row_actions:
       - {label: Check in, action: appointment.checkin, params: {appointment_id: id}, variant: outline-success, all_permissions: [edit_appointment, view_medical_records]}
+      - {label: Send reminder, action: appointment.remind, params: {appointment_id: id}, variant: outline-primary, permission: view_appointments}
     empty: No appointments match these filters.
   appointment.new:
     type: form
@@ -111,6 +112,12 @@ actions:
     all_permissions: [edit_appointment, view_medical_records]
     required: [appointment_id]
     message: Appointment checked in.
+    redirect: {page: clinical.appointments}
+  appointment.remind:
+    command: appointment.remind
+    permission: view_appointments
+    required: [appointment_id]
+    message: Appointment reminder sent.
     redirect: {page: clinical.appointments}
 
 
@@ -192,3 +199,18 @@ commands:
     service_name: appointment.update
     permission: edit_appointment
     required: [appointment_id, appointment_date, appointment_time]
+
+  # Localized appointment reminder email/notification through the generic
+  # notification primitive. The template lives in qf/locales/<locale>.yaml.
+  appointment.remind:
+    operation: notify
+    model: Appointment
+    lookup: {param: appointment_id, field: id}
+    permission: view_appointments
+    template: appointment_reminder
+    channel: email
+    recipient: {expr: "record.patient.email if record and record.patient else ''"}
+    context:
+      patient_name: {expr: "((record.patient.first_name or '') + ' ' + (record.patient.last_name or '')).strip() if record and record.patient else ''"}
+      date: {expr: "record.appointment_date.strftime('%Y-%m-%d %H:%M') if record and record.appointment_date else ''"}
+    not_found: Appointment not found.

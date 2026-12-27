@@ -1,0 +1,119 @@
+{% extends "builder/base.html" %}
+{% block title %}{{ locale }} translations · {{ project.name }}{% endblock %}
+{% block builder %}
+<div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
+  <div>
+    <span class="h5"><i class="fas fa-language me-2 text-primary"></i><code>{{ locale }}</code> · {{ catalog.get('native_name') or catalog.get('name') }}</span>
+    <div class="small text-muted">
+      Direction <span class="badge {{ 'text-bg-warning' if catalog.get('direction', 'ltr') == 'rtl' else 'text-bg-light border' }}">{{ (catalog.get('direction') or 'ltr')|upper }}</span>
+      · fallback <code>{{ catalog.get('fallback') or '—' }}</code>
+      · source <code>{{ source_locale }}</code>
+      {% if is_default %} · <span class="badge text-bg-primary">default locale</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.languages', slug=project.slug) }}"><i class="fas fa-arrow-left me-1"></i>Languages</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.language_export', slug=project.slug, locale=locale) }}"><i class="fas fa-download me-1"></i>Export YAML</a>
+    {% if not is_default %}
+    <form method="post" action="{{ url_for('builder.language_delete', slug=project.slug, locale=locale) }}" class="d-inline" onsubmit="return confirm('Delete locale catalog {{ locale }}?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline-danger" type="submit"><i class="fas fa-trash me-1"></i>Delete</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if report and not report.get('complete') %}
+<div class="alert alert-warning py-2">
+  <strong>{{ report.get('missing_count', 0) }} missing string(s)</strong>
+  relative to <code>{{ source_locale }}</code>.
+  {% if report.get('missing') %}
+  <div class="small mt-1">Messages: {% for key in report.get('missing')[:30] %}<code>{{ key }}</code>{% if not loop.last %} · {% endif %}{% endfor %}{% if report.get('missing')|length > 30 %} · …{% endif %}</div>
+  {% endif %}
+  {% if report.get('missing_emails') %}
+  <div class="small mt-1">Emails: {% for key in report.get('missing_emails') %}<code>{{ key }}</code>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  {% endif %}
+  {% if report.get('missing_notifications') %}
+  <div class="small mt-1">Notifications: {% for key in report.get('missing_notifications') %}<code>{{ key }}</code>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  {% endif %}
+</div>
+{% elif report and report.get('complete') %}
+<div class="alert alert-success py-2">All source strings are translated in <code>{{ locale }}</code>.</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-header fw-semibold">Side-by-side strings</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.language_save', slug=project.slug, locale=locale) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-2 mb-3">
+        <div class="col-md-3">
+          <label class="form-label" for="cat-name">Name</label>
+          <input class="form-control" id="cat-name" name="name" value="{{ catalog.get('name', '') }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="cat-native">Native name</label>
+          <input class="form-control" id="cat-native" name="native_name" value="{{ catalog.get('native_name', '') }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="cat-direction">Direction</label>
+          <select class="form-select" id="cat-direction" name="direction">
+            <option value="ltr" {{ 'selected' if catalog.get('direction', 'ltr') == 'ltr' }}>LTR</option>
+            <option value="rtl" {{ 'selected' if catalog.get('direction') == 'rtl' }}>RTL</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="cat-fallback">Fallback locale</label>
+          <input class="form-control" id="cat-fallback" name="fallback" value="{{ catalog.get('fallback') or '' }}" placeholder="en">
+        </div>
+      </div>
+      <div class="table-responsive border rounded">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr><th style="width:34%">Key / source ({{ source_locale }})</th><th>Translation ({{ locale }})</th></tr>
+          </thead>
+          <tbody>
+          {% for row in rows %}
+            <tr>
+              <td>
+                <input type="hidden" name="message_key[]" value="{{ row.key }}">
+                <code class="small">{{ row.key }}</code>
+                <div class="small text-muted">{{ row.source if row.source is string else row.source|tojson }}</div>
+              </td>
+              <td>
+                {% if row.value is mapping %}
+                <input class="form-control form-control-sm font-monospace" name="message_value[]" value="" placeholder="Edit plural mapping in YAML below">
+                <div class="form-text">{{ row.value|tojson }}</div>
+                {% else %}
+                <input class="form-control form-control-sm" name="message_value[]" value="{{ row.value }}" dir="{{ 'rtl' if catalog.get('direction') == 'rtl' else 'ltr' }}">
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="2" class="text-muted p-3">No source strings in the default catalog yet. Add a key below or edit the YAML.</td></tr>
+          {% endfor %}
+            <tr>
+              <td><input class="form-control form-control-sm" name="message_key[]" placeholder="New key or English source string"></td>
+              <td><input class="form-control form-control-sm" name="message_value[]" placeholder="Translation"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="form-text mt-2">Empty translation cells are omitted from the catalog so the runtime falls back to <code>{{ source_locale }}</code> and missing-key reports stay accurate.</div>
+      <button class="btn btn-primary mt-3" type="submit"><i class="fas fa-save me-1"></i>Save translations</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header fw-semibold">Full catalog YAML (metadata, plural forms, email &amp; notification templates)</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.language_save_yaml', slug=project.slug, locale=locale) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea class="form-control font-monospace" name="catalog_yaml" rows="22">{{ catalog_text }}</textarea>
+      <div class="form-text">Saving validates the catalog: locale code, direction, fallback, message values/plural forms, and <code>emails</code>/<code>notifications</code> templates.</div>
+      <button class="btn btn-primary mt-2" type="submit"><i class="fas fa-save me-1"></i>Save YAML catalog</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

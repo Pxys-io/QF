@@ -39,7 +39,7 @@ from scripts.permission_report import (  # noqa: E402
 FRAMEWORK_ENDPOINTS = {
     'auth.login', 'auth.logout', 'auth.profile', 'auth.register',
     'auth.change_password', 'health', 'favicon', 'uploaded_file',
-    'pages.theme', 'pages.upload', 'pages.download_attachment',
+    'pages.theme', 'pages.locale', 'pages.upload', 'pages.download_attachment',
     'pages.download_file',
 }
 QF_ENDPOINTS = {
@@ -63,7 +63,11 @@ BUILDER_ENDPOINTS = {
         'builder.page_designer_save', 'builder.page_designer_delete',
         'builder.fragments', 'builder.fragment_new', 'builder.fragment_edit',
         'builder.fragment_delete',
-        'builder.language', 'builder.migrations', 'builder.migration_new',
+        'builder.language', 'builder.languages', 'builder.language_new',
+        'builder.language_import', 'builder.language_edit',
+        'builder.language_save', 'builder.language_save_yaml',
+        'builder.language_delete', 'builder.language_export',
+        'builder.migrations', 'builder.migration_new',
         'builder.migration_edit', 'builder.migration_delete',
         'builder.migration_baseline', 'builder.migration_apply',
         'builder.validate', 'builder.data_table',

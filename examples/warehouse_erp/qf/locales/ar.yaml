@@ -1,0 +1,53 @@
+locale: ar
+name: Arabic
+native_name: العربية
+direction: rtl
+rtl: true
+fallback: en
+digits: arabic
+currency_symbol: ر.س
+currency_position: after
+date_format: DD/MM/YYYY
+messages:
+  Inventory: المخزون
+  Overview: نظرة عامة
+  Items: الأصناف
+  Warehouses: المستودعات
+  Stock: المخزون المتاح
+  Partners: الشركاء
+  Suppliers: الموردون
+  Customers: العملاء
+  Operations: العمليات
+  Purchase orders: أوامر الشراء
+  Sales orders: أوامر البيع
+  Shipments: الشحنات
+  SKU: رمز الصنف
+  Item: الصنف
+  Category: الفئة
+  UOM: الوحدة
+  Cost: التكلفة
+  Price: السعر
+  Reorder: حد إعادة الطلب
+  Active: نشط
+  New item: صنف جديد
+  Edit item: تعديل الصنف
+  Item master and catalogue.: دليل الأصناف وقائمة المنتجات.
+  No items yet.: لا توجد أصناف بعد.
+  Create item: إنشاء صنف
+  Save item: حفظ الصنف
+  Item name: اسم الصنف
+  Unit of measure: وحدة القياس
+  Unit cost: تكلفة الوحدة
+  Sale price: سعر البيع
+  Reorder level: مستوى إعادة الطلب
+  Uncategorised: غير مصنف
+  Pricing: التسعير
+  Edit: تعديل
+  Search: بحث
+  Apply: تطبيق
+  Reset: إعادة تعيين
+  Actions: الإجراءات
+  Save: حفظ
+  Cancel: إلغاء
+emails: {}
+notifications: {}

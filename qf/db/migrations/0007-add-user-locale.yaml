@@ -1,0 +1,5 @@
+# Preferred UI locale per user (nullable; falls back to app default).
+id: 0007-add-user-locale
+description: Add preferred locale to users
+operations:
+  - {type: add_column, table: users, column: {name: locale, type: string(16)}}

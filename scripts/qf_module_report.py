@@ -48,6 +48,7 @@ ALLOWED_CORE = {
     'hms/services/qf_db.py': ('engine', 'qf/db tables/relations loader'),
     'hms/services/qf_domain.py': ('engine', 'domain-service registry'),
     'hms/services/qf_language.py': ('engine', 'QF language interpreter'),
+    'hms/services/qf_i18n.py': ('engine', 'localization runtime (catalogs, negotiation, RTL, formatting)'),
     'hms/services/qf_migrations.py': ('engine', 'migration engine'),
     'hms/services/qf_models.py': ('engine', 'core/pack model registry'),
     'hms/services/qf_permissions.py': ('engine', 'permission engine'),

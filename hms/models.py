@@ -28,6 +28,7 @@ class User(UserMixin, db.Model):
     last_login = Column(TIMESTAMP)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
+    locale = Column(String(16))
     
     # Relationships
     role = db.relationship('Role', backref='users')

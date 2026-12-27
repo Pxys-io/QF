@@ -9,12 +9,12 @@
   <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
     <div>
       <h2 class="mb-1">{{ page_def.get('title', page.name) }}{% if view.get('title') %} <span class="text-muted fs-5">· {{ view.title }}</span>{% endif %}</h2>
-      {% if page.description %}<p class="text-muted mb-0">{{ page.description }}</p>{% endif %}
+      {% if page_def.get('description') or page.description %}<p class="text-muted mb-0">{{ t(page_def.get('description') or page.description) }}</p>{% endif %}
     </div>
     {% if page_actions %}
     <div class="dropdown">
       <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-        <i class="fas fa-bolt me-1"></i>Actions
+        <i class="fas fa-bolt me-1"></i>{{ t('Actions') }}
       </button>
       <ul class="dropdown-menu dropdown-menu-end">
         {% for action in page_actions %}
@@ -57,7 +57,7 @@
     {% endif %}
     <a class="btn btn-sm btn-outline-secondary ms-auto"
        href="{{ patient_context.get('url') or url_for('pages.page', key='patient.workspace', patient_id=patient_context.id) }}">
-      <i class="fas fa-folder-open me-1"></i>Open chart
+      <i class="fas fa-folder-open me-1"></i>{{ t('Open chart') }}
     </a>
   </div>
   {% endif %}
@@ -65,7 +65,7 @@
   {% if selection_context %}
   <div class="selection-context-bar d-flex align-items-center flex-wrap gap-2 mb-3 px-3 py-2 border rounded bg-body-tertiary">
     <i class="fas fa-crosshairs text-primary"></i>
-    <span class="badge text-bg-dark">{{ selection_context.get('label', 'Selected') }}</span>
+    <span class="badge text-bg-dark">{{ t(selection_context.get('label', 'Selected')) }}</span>
     <strong>{{ selection_context.get('value', '') }}</strong>
     {% for item in selection_context.get('meta', []) %}
     <span class="text-muted small">{{ item.get('label') }}:</span>
@@ -73,7 +73,7 @@
     {% endfor %}
     <a class="btn btn-sm btn-outline-secondary ms-auto"
        href="{{ url_for('pages.tab', key=page.key, tab_key=active_tab.key) }}">
-      <i class="fas fa-xmark me-1"></i>Clear
+      <i class="fas fa-xmark me-1"></i>{{ t('Clear') }}
     </a>
   </div>
   {% endif %}
@@ -182,7 +182,7 @@
   {% set item_path = (item.get('href') or '').split('?')[0] %}
   {% set active = (page and item.get('page') and page.key == item.get('page')) or (item_path and request.path == item_path) %}
   <a class="{{ 'active' if active else '' }}" href="{{ item.href }}">
-    <i class="{{ item.get('icon') or 'fas fa-circle' }}"></i><span>{{ item.get('label') or item.get('page') or 'Open' }}</span>
+    <i class="{{ item.get('icon') or 'fas fa-circle' }}"></i><span>{{ item.get('label') or item.get('page') or t('Open') }}</span>
   </a>
   {% endfor %}
 </nav>
