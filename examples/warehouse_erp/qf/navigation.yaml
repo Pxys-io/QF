@@ -7,14 +7,19 @@ navigation:
         - {label: Items, icon: 'fas fa-box', page: warehouse.items, permission: view_dashboard}
         - {label: Warehouses, icon: 'fas fa-warehouse', page: warehouse.warehouses, permission: view_dashboard}
         - {label: Stock, icon: 'fas fa-layer-group', page: warehouse.stock, permission: view_dashboard}
+        - {label: Batches & traceability, icon: 'fas fa-barcode', page: warehouse.batches, permission: view_dashboard}
+        - {label: Reorder, icon: 'fas fa-cart-plus', page: warehouse.reorder, permission: view_dashboard}
+    - label: Operations
+      icon: fas fa-arrows-rotate
+      items:
+        - {label: Transfers, icon: 'fas fa-truck-arrow-right', page: warehouse.transfers, permission: view_dashboard}
+        - {label: Stocktakes, icon: 'fas fa-clipboard-check', page: warehouse.stocktakes, permission: view_dashboard}
+        - {label: Returns, icon: 'fas fa-rotate-left', page: warehouse.returns, permission: view_dashboard}
+        - {label: Purchase orders, icon: 'fas fa-file-invoice', page: warehouse.purchase_orders, permission: view_dashboard}
+        - {label: Sales orders, icon: 'fas fa-file-export', page: warehouse.sales_orders, permission: view_dashboard}
+        - {label: Shipments, icon: 'fas fa-shipping-fast', page: warehouse.shipments, permission: view_dashboard}
     - label: Partners
       icon: fas fa-handshake
       items:
         - {label: Suppliers, icon: 'fas fa-truck', page: warehouse.partners, tab: suppliers, permission: view_dashboard}
         - {label: Customers, icon: 'fas fa-users', page: warehouse.partners, tab: customers, permission: view_dashboard}
-    - label: Operations
-      icon: fas fa-arrows-rotate
-      items:
-        - {label: Purchase orders, icon: 'fas fa-file-invoice', page: warehouse.purchase_orders, permission: view_dashboard}
-        - {label: Sales orders, icon: 'fas fa-file-export', page: warehouse.sales_orders, permission: view_dashboard}
-        - {label: Shipments, icon: 'fas fa-shipping-fast', page: warehouse.shipments, permission: view_dashboard}

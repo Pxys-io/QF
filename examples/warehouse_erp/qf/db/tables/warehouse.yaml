@@ -52,6 +52,14 @@ tables:
       unit_cost: {type: "float", default: 0}
       sale_price: {type: "float", default: 0}
       reorder_level: {type: "float", default: 0}
+      costing_method: {type: "string(20)", default: "fifo"}
+      track_batch: {type: "boolean", default: false}
+      track_serial: {type: "boolean", default: false}
+      track_expiry: {type: "boolean", default: false}
+      reorder_policy: {type: "string(20)", default: "reorder_point"}
+      reorder_quantity: {type: "float", default: 0}
+      safety_stock: {type: "float", default: 0}
+      lead_time_days: {type: "integer", default: 0}
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
@@ -110,14 +118,25 @@ tables:
       location_id: {type: "integer", nullable: false}
       movement_type: {type: "string(30)", nullable: false}
       quantity: {type: "float", nullable: false}
+      unit_cost: {type: "float", default: 0}
+      value_amount: {type: "float", default: 0}
+      batch_id: {type: "integer"}
+      serial_id: {type: "integer"}
+      source_type: {type: "string(30)"}
+      source_id: {type: "integer"}
       reference: {type: "string(80)"}
       notes: {type: "text"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
       - {name: "ix_stock_movements_item", columns: ["item_id"]}
+      - {name: "ix_stock_movements_location", columns: ["location_id"]}
+      - {name: "ix_stock_movements_type", columns: ["movement_type"]}
+      - {name: "ix_stock_movements_batch", columns: ["batch_id"]}
     foreign_keys:
       - {columns: ["item_id"], target: "items.id"}
       - {columns: ["location_id"], target: "locations.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}
+      - {columns: ["serial_id"], target: "stock_serials.id"}
 
   purchase_orders:
     columns:
@@ -182,3 +201,229 @@ tables:
     foreign_keys:
       - {columns: ["sales_order_id"], target: "sales_orders.id"}
       - {columns: ["warehouse_id"], target: "warehouses.id"}
+
+  item_uom_conversions:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      from_uom: {type: "string(20)", nullable: false}
+      to_uom: {type: "string(20)", nullable: false}
+      factor: {type: "float", nullable: false, default: 1}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_item_uom_conversions", columns: ["item_id", "from_uom", "to_uom"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+
+  stock_batches:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      batch_number: {type: "string(80)", nullable: false}
+      lot_number: {type: "string(80)"}
+      expiry_date: {type: "date"}
+      quantity_received: {type: "float", default: 0}
+      quantity_remaining: {type: "float", default: 0}
+      unit_cost: {type: "float", default: 0}
+      status: {type: "string(20)", default: "active"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_batches_item", columns: ["item_id"]}
+      - {name: "ix_stock_batches_expiry", columns: ["expiry_date"]}
+    unique_constraints:
+      - {name: "uq_stock_batches_item_location_batch", columns: ["item_id", "location_id", "batch_number"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+
+  stock_serials:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      batch_id: {type: "integer"}
+      serial_number: {type: "string(120)", nullable: false}
+      status: {type: "string(20)", default: "in_stock"}
+      received_at: {type: "timestamp", default: "current_timestamp"}
+      issued_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_stock_serials_item", columns: ["item_id"]}
+      - {name: "ix_stock_serials_batch", columns: ["batch_id"]}
+    unique_constraints:
+      - {name: "uq_stock_serials_number", columns: ["serial_number"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}
+
+  valuation_layers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      movement_id: {type: "integer"}
+      batch_id: {type: "integer"}
+      quantity_in: {type: "float", default: 0}
+      quantity_remaining: {type: "float", default: 0}
+      unit_cost: {type: "float", default: 0}
+      value_in: {type: "float", default: 0}
+      value_remaining: {type: "float", default: 0}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_valuation_layers_item_location", columns: ["item_id", "location_id"]}
+      - {name: "ix_valuation_layers_movement", columns: ["movement_id"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+      - {columns: ["movement_id"], target: "stock_movements.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}
+
+  stock_reservations:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      quantity: {type: "float", nullable: false}
+      status: {type: "string(20)", default: "active"}
+      reference: {type: "string(80)"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_reservations_item_location", columns: ["item_id", "location_id"]}
+      - {name: "ix_stock_reservations_status", columns: ["status"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+
+  stock_transfers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      transfer_number: {type: "string(80)", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      from_location_id: {type: "integer", nullable: false}
+      to_location_id: {type: "integer", nullable: false}
+      quantity: {type: "float", nullable: false}
+      status: {type: "string(20)", default: "draft"}
+      unit_cost: {type: "float", default: 0}
+      value_amount: {type: "float", default: 0}
+      batch_number: {type: "string(80)"}
+      lot_number: {type: "string(80)"}
+      expiry_date: {type: "date"}
+      serial_number: {type: "string(120)"}
+      transfer_date: {type: "date"}
+      received_date: {type: "date"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_transfers_status", columns: ["status"]}
+      - {name: "ix_stock_transfers_item", columns: ["item_id"]}
+    unique_constraints:
+      - {name: "uq_stock_transfers_number", columns: ["transfer_number"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["from_location_id"], target: "locations.id"}
+      - {columns: ["to_location_id"], target: "locations.id"}
+
+  stocktakes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      stocktake_number: {type: "string(80)", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      status: {type: "string(20)", default: "draft"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      approved_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_stocktakes_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_stocktakes_number", columns: ["stocktake_number"]}
+    foreign_keys:
+      - {columns: ["location_id"], target: "locations.id"}
+
+  stocktake_lines:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      stocktake_id: {type: "integer", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      system_quantity: {type: "float", default: 0}
+      counted_quantity: {type: "float"}
+      variance_quantity: {type: "float", default: 0}
+      status: {type: "string(20)", default: "pending"}
+      counted_at: {type: "timestamp"}
+      approved_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_stocktake_lines_stocktake", columns: ["stocktake_id"]}
+      - {name: "ix_stocktake_lines_item", columns: ["item_id"]}
+    unique_constraints:
+      - {name: "uq_stocktake_lines_stocktake_item", columns: ["stocktake_id", "item_id"]}
+    foreign_keys:
+      - {columns: ["stocktake_id"], target: "stocktakes.id"}
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+
+  stock_returns:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      return_number: {type: "string(80)", nullable: false}
+      return_type: {type: "string(20)", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      quantity: {type: "float", nullable: false}
+      unit_cost: {type: "float", default: 0}
+      value_amount: {type: "float", default: 0}
+      status: {type: "string(20)", default: "received"}
+      reference: {type: "string(80)"}
+      reason: {type: "text"}
+      batch_id: {type: "integer"}
+      movement_id: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_returns_item", columns: ["item_id"]}
+      - {name: "ix_stock_returns_type", columns: ["return_type"]}
+    unique_constraints:
+      - {name: "uq_stock_returns_number", columns: ["return_number"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}
+      - {columns: ["movement_id"], target: "stock_movements.id"}
+
+  purchase_requisitions:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      requisition_number: {type: "string(80)", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      warehouse_id: {type: "integer"}
+      quantity: {type: "float", nullable: false}
+      status: {type: "string(20)", default: "draft"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_purchase_requisitions_item", columns: ["item_id"]}
+      - {name: "ix_purchase_requisitions_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_purchase_requisitions_number", columns: ["requisition_number"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+      - {columns: ["warehouse_id"], target: "warehouses.id"}
+
+  inventory_postings:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      movement_id: {type: "integer"}
+      posting_type: {type: "string(30)", nullable: false}
+      account_dr: {type: "string(30)"}
+      account_cr: {type: "string(30)"}
+      amount: {type: "float", default: 0}
+      status: {type: "string(20)", default: "posted"}
+      reference: {type: "string(80)"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_inventory_postings_movement", columns: ["movement_id"]}
+      - {name: "ix_inventory_postings_type", columns: ["posting_type"]}
+    foreign_keys:
+      - {columns: ["movement_id"], target: "stock_movements.id"}

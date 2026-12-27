@@ -22,6 +22,19 @@ views:
   po.list:
     type: list
     query: warehouse.purchase_orders
+    details:
+      summary:
+        - {label: 'PO', field: po_number}
+        - {label: 'Supplier', field: supplier_name}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Quantity', field: quantity}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Total', field: total_amount}
+        - {label: 'Status', field: status}
+        - {label: 'Ordered', field: order_date}
+        - {label: 'Expected', field: expected_date}
+        - {label: 'Notes', field: notes}
     columns:
       - {key: po_number, label: PO}
       - {key: supplier_name, label: Supplier}

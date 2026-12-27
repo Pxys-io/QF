@@ -1,0 +1,154 @@
+key: warehouse.batches
+version: 1
+status: published
+name: Batches & traceability
+description: Expiring batches, serials, batch traceability and quarantine control.
+page:
+  title: Batches & traceability
+  actions:
+    - {type: link, label: Update batch status, icon: 'fas fa-shield-halved', page: warehouse.batches, tab: status, variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: expiring
+      label: Expiring
+      view: batches.expiring
+      permission: view_dashboard
+      default: true
+    - key: batches
+      label: All batches
+      view: batches.list
+      permission: view_dashboard
+    - key: serials
+      label: Serials
+      view: batches.serials
+      permission: view_dashboard
+    - key: trace
+      label: Traceability
+      view: batches.trace
+      permission: view_dashboard
+    - key: status
+      label: Update status
+      view: batches.status
+      permission: manage_data
+      hidden: true
+views:
+  batches.expiring:
+    type: list
+    query: warehouse.expiring_batches
+    details:
+      summary:
+        - {label: 'Batch', field: batch_number}
+        - {label: 'Lot', field: lot_number}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Expiry', field: expiry_date}
+        - {label: 'Days left', field: days_to_expiry}
+        - {label: 'Received', field: quantity_received}
+        - {label: 'Remaining', field: quantity_remaining}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Status', field: status}
+    columns:
+      - {key: batch_number, label: Batch}
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: location_name, label: Location}
+      - {key: expiry_date, label: Expiry}
+      - {key: days_to_expiry, label: Days left}
+      - {key: quantity_remaining, label: Remaining}
+      - {key: status, label: Status}
+    empty: No batches expiring in the selected window.
+  batches.list:
+    type: list
+    query: warehouse.batches
+    details:
+      summary:
+        - {label: 'Batch', field: batch_number}
+        - {label: 'Lot', field: lot_number}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Expiry', field: expiry_date}
+        - {label: 'Received', field: quantity_received}
+        - {label: 'Remaining', field: quantity_remaining}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Status', field: status}
+        - {label: 'Created', field: created_at}
+    columns:
+      - {key: batch_number, label: Batch}
+      - {key: lot_number, label: Lot}
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: expiry_date, label: Expiry}
+      - {key: quantity_remaining, label: Remaining}
+      - {key: status, label: Status}
+    row_page: warehouse.batches
+    row_tab: trace
+    row_param: batch_id
+    row_key: id
+    row_label: Trace
+    empty: No batches recorded.
+  batches.serials:
+    type: list
+    query: warehouse.serials
+    details:
+      summary:
+        - {label: 'Serial', field: serial_number}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Batch', field: batch_number}
+        - {label: 'Status', field: status}
+        - {label: 'Received', field: received_at}
+        - {label: 'Issued', field: issued_at}
+    columns:
+      - {key: serial_number, label: Serial}
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: batch_number, label: Batch}
+      - {key: status, label: Status}
+      - {key: received_at, label: Received}
+      - {key: issued_at, label: Issued}
+    empty: No serials recorded.
+  batches.trace:
+    type: list
+    query: warehouse.batch_trace
+    details:
+      summary:
+        - {label: 'When', field: created_at}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Batch', field: batch_number}
+        - {label: 'Serial', field: serial_number}
+        - {label: 'Movement', field: movement_type}
+        - {label: 'Quantity', field: quantity}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Value', field: value_amount}
+        - {label: 'Reference', field: reference}
+        - {label: 'Source', field: source_type}
+    columns:
+      - {key: created_at, label: When}
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: batch_number, label: Batch}
+      - {key: serial_number, label: Serial}
+      - {key: movement_type, label: Movement}
+      - {key: quantity, label: Qty}
+      - {key: unit_cost, label: Unit cost}
+      - {key: value_amount, label: Value}
+      - {key: reference, label: Reference}
+    empty: No batch movements yet.
+  batches.status:
+    type: form
+    action: warehouse.batch.status
+    submit: Update batch status
+    cancel_page: warehouse.batches
+    fields:
+      - {key: batch_id, label: Batch, type: select, required: true, col: 8, section: Batch, icon: 'fas fa-boxes-packing', options_query: warehouse.batch_options, options_value: id, options_label: label}
+      - {key: status, label: Status, type: select, required: true, col: 4, section: Batch, icon: 'fas fa-circle-check', options: [{value: active, label: Active}, {value: quarantined, label: Quarantined}, {value: expired, label: Expired}]}
+actions:
+  warehouse.batch.status:
+    command: warehouse.batch.status
+    permission: manage_data
+    required: [batch_id]
+    redirect: {page: warehouse.batches}

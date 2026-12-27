@@ -2,34 +2,284 @@ key: warehouse.stock
 version: 1
 status: published
 name: Stock
-description: Stock on hand and adjustments.
+description: Stock on hand, ledger, valuation, reservations, receipts and issues.
 page:
   title: Stock
   actions:
-    - {type: link, label: Adjust stock, icon: 'fas fa-sliders', page: warehouse.stock, tab: adjust, variant: primary, permission: manage_data}
+    - {type: link, label: Receive stock, icon: 'fas fa-arrow-down', page: warehouse.stock, tab: receive, variant: primary, permission: manage_data}
+    - {type: link, label: Issue stock, icon: 'fas fa-arrow-up', page: warehouse.stock, tab: issue, variant: outline-primary, permission: manage_data}
+    - {type: link, label: Reserve stock, icon: 'fas fa-lock', page: warehouse.stock, tab: reserve, variant: outline-primary, permission: manage_data}
+    - {type: link, label: Adjust stock, icon: 'fas fa-sliders', page: warehouse.stock, tab: adjust, variant: outline-secondary, permission: manage_data}
   tabs:
     - key: list
       label: Stock on hand
       view: stock.list
       permission: view_dashboard
       default: true
+    - key: by_item
+      label: By item
+      view: stock.by_item
+      permission: view_dashboard
+    - key: low_stock
+      label: Low stock
+      view: stock.low_stock
+      permission: view_dashboard
+    - key: valuation
+      label: Valuation
+      view: stock.valuation
+      permission: view_dashboard
+    - key: ledger
+      label: Ledger
+      view: stock.ledger
+      permission: view_dashboard
+    - key: postings
+      label: Postings
+      view: stock.postings
+      permission: view_dashboard
+    - key: reservations
+      label: Reservations
+      view: stock.reservations
+      permission: view_dashboard
+    - key: receive
+      label: Receive stock
+      view: stock.receive
+      permission: manage_data
+      hidden: true
+    - key: issue
+      label: Issue stock
+      view: stock.issue
+      permission: manage_data
+      hidden: true
     - key: adjust
       label: Adjust stock
       view: stock.adjust
+      permission: manage_data
+      hidden: true
+    - key: reserve
+      label: Reserve stock
+      view: stock.reserve
+      permission: manage_data
+      hidden: true
+    - key: release
+      label: Release reservation
+      view: stock.release
       permission: manage_data
       hidden: true
 views:
   stock.list:
     type: list
     query: warehouse.stock
+    details:
+      summary:
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Bin', field: bin}
+        - {label: 'On hand', field: quantity}
+        - {label: 'Reserved', field: reserved_quantity}
+        - {label: 'Available', field: available}
+        - {label: 'Updated', field: updated_at}
+    columns:
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: location_code, label: Location}
+      - {key: location_name, label: Bin / location}
+      - {key: quantity, label: On hand}
+      - {key: reserved_quantity, label: Reserved}
+      - {key: available, label: Available}
+      - {key: updated_at, label: Updated}
+    empty: No stock levels yet.
+  stock.by_item:
+    type: list
+    query: warehouse.stock_by_item_report
+    details:
+      summary:
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'UOM', field: uom}
+        - {label: 'Location', field: location_name}
+        - {label: 'Zone', field: zone}
+        - {label: 'Bin', field: bin}
+        - {label: 'On hand', field: quantity}
+        - {label: 'Reserved', field: reserved_quantity}
+        - {label: 'Available', field: available}
+    columns:
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: uom, label: UOM}
+      - {key: location_code, label: Location}
+      - {key: zone, label: Zone}
+      - {key: bin, label: Bin}
+      - {key: quantity, label: On hand}
+      - {key: reserved_quantity, label: Reserved}
+      - {key: available, label: Available}
+    empty: No stock on hand yet.
+  stock.low_stock:
+    type: list
+    query: warehouse.low_stock
+    details:
+      summary:
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'On hand', field: quantity}
+        - {label: 'Reserved', field: reserved_quantity}
+        - {label: 'Available', field: available}
+        - {label: 'Reorder point', field: reorder_point}
+        - {label: 'Suggested order', field: suggested_quantity}
+        - {label: 'Status', field: stock_state}
+    columns:
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: location_name, label: Location}
+      - {key: available, label: Available}
+      - {key: reorder_point, label: Reorder point}
+      - {key: suggested_quantity, label: Suggested order}
+      - {key: stock_state, label: Status}
+    empty: No low-stock items.
+  stock.valuation:
+    type: list
+    query: warehouse.valuation_layers
+    details:
+      summary:
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Batch', field: batch_number}
+        - {label: 'Received', field: quantity_in}
+        - {label: 'Remaining', field: quantity_remaining}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Value in', field: value_in}
+        - {label: 'Remaining value', field: value_remaining}
+        - {label: 'Created', field: created_at}
+    summary_query: warehouse.valuation_summary
+    columns:
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: location_name, label: Location}
+      - {key: batch_number, label: Batch}
+      - {key: quantity_in, label: Received}
+      - {key: quantity_remaining, label: Remaining}
+      - {key: unit_cost, label: Unit cost}
+      - {key: value_in, label: Value in}
+      - {key: value_remaining, label: Remaining value}
+      - {key: created_at, label: Created}
+    empty: No valuation layers yet.
+  stock.ledger:
+    type: list
+    query: warehouse.stock_ledger
+    details:
+      summary:
+        - {label: 'When', field: created_at}
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Zone', field: zone}
+        - {label: 'Bin', field: bin}
+        - {label: 'Batch', field: batch_number}
+        - {label: 'Serial', field: serial_number}
+        - {label: 'Movement', field: movement_type}
+        - {label: 'Quantity', field: quantity}
+        - {label: 'Unit cost', field: unit_cost}
+        - {label: 'Value', field: value_amount}
+        - {label: 'Reference', field: reference}
+        - {label: 'Source', field: source_type}
+    filters:
+      - {label: Movement, param: movement_type, type: select, default: all, options: [{value: all, label: All movements}, {value: receive, label: Receipt}, {value: issue, label: Issue}, {value: transfer_out, label: Transfer out}, {value: transfer_in, label: Transfer in}, {value: return_in, label: Customer return}, {value: return_out, label: Supplier return}, {value: adjustment, label: Adjustment}]}
+    columns:
+      - {key: created_at, label: When}
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: location_name, label: Location}
+      - {key: zone, label: Zone}
+      - {key: bin, label: Bin}
+      - {key: batch_number, label: Batch}
+      - {key: serial_number, label: Serial}
+      - {key: movement_type, label: Movement}
+      - {key: quantity, label: Quantity}
+      - {key: unit_cost, label: Unit cost}
+      - {key: value_amount, label: Value}
+      - {key: reference, label: Reference}
+      - {key: source_type, label: Source}
+    empty: No stock movements yet.
+  stock.postings:
+    type: list
+    query: warehouse.postings
+    details:
+      summary:
+        - {label: 'When', field: created_at}
+        - {label: 'Type', field: posting_type}
+        - {label: 'Debit', field: account_dr}
+        - {label: 'Credit', field: account_cr}
+        - {label: 'Amount', field: amount}
+        - {label: 'Status', field: status}
+        - {label: 'Reference', field: reference}
+    columns:
+      - {key: created_at, label: When}
+      - {key: posting_type, label: Type}
+      - {key: account_dr, label: Debit}
+      - {key: account_cr, label: Credit}
+      - {key: amount, label: Amount}
+      - {key: status, label: Status}
+      - {key: reference, label: Reference}
+    empty: No accounting postings yet.
+  stock.reservations:
+    type: list
+    query: warehouse.reservations
+    details:
+      summary:
+        - {label: 'Item', field: item_name}
+        - {label: 'SKU', field: sku}
+        - {label: 'Location', field: location_name}
+        - {label: 'Quantity', field: quantity}
+        - {label: 'Status', field: status}
+        - {label: 'Reference', field: reference}
+        - {label: 'Notes', field: notes}
+        - {label: 'Created', field: created_at}
     columns:
       - {key: item_name, label: Item}
       - {key: sku, label: SKU}
       - {key: location_name, label: Location}
       - {key: quantity, label: Quantity}
-      - {key: reserved_quantity, label: Reserved}
-      - {key: updated_at, label: Updated}
-    empty: No stock levels yet.
+      - {key: status, label: Status}
+      - {key: reference, label: Reference}
+      - {key: created_at, label: Created}
+    row_page: warehouse.stock
+    row_tab: release
+    row_param: reservation_id
+    row_key: id
+    row_label: Release
+    empty: No reservations yet.
+  stock.receive:
+    type: form
+    action: warehouse.stock.receive
+    submit: Receive stock
+    cancel_page: warehouse.stock
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Receipt, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 6, section: Receipt, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Receipt, icon: 'fas fa-layer-group'}
+      - {key: unit_cost, label: Unit cost (blank = item cost), type: number, col: 3, section: Receipt, icon: 'fas fa-tag'}
+      - {key: reference, label: Reference, type: text, col: 3, section: Receipt, icon: 'fas fa-hashtag'}
+      - {key: batch_number, label: Batch number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-boxes-packing'}
+      - {key: lot_number, label: Lot number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-hashtag'}
+      - {key: expiry_date, label: Expiry date, type: date, col: 3, section: Batch / serial, icon: 'fas fa-calendar'}
+      - {key: serial_number, label: Serial number, type: text, col: 3, section: Batch / serial, icon: 'fas fa-barcode'}
+      - {key: quarantine, label: Receive into quarantine, type: checkbox, section: Batch / serial, icon: 'fas fa-ban'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Receipt, icon: 'fas fa-note-sticky'}
+  stock.issue:
+    type: form
+    action: warehouse.stock.issue
+    submit: Issue stock
+    cancel_page: warehouse.stock
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Issue, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 6, section: Issue, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Issue, icon: 'fas fa-layer-group'}
+      - {key: batch_number, label: Batch number (if tracked), type: text, col: 3, section: Issue, icon: 'fas fa-boxes-packing'}
+      - {key: serial_number, label: Serial number (if tracked), type: text, col: 3, section: Issue, icon: 'fas fa-barcode'}
+      - {key: reference, label: Reference, type: text, col: 3, section: Issue, icon: 'fas fa-hashtag'}
+      - {key: reason, label: Reason / notes, type: textarea, rows: 2, col: 12, section: Issue, icon: 'fas fa-note-sticky'}
   stock.adjust:
     type: form
     action: warehouse.stock.adjust
@@ -39,11 +289,49 @@ views:
       - {key: item_id, label: Item, type: select, required: true, col: 6, section: Stock, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
       - {key: location_id, label: Location, type: select, required: true, col: 6, section: Stock, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
       - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Stock, icon: 'fas fa-layer-group'}
-      - {key: movement_type, label: Movement, type: select, col: 3, value: adjustment, section: Movement, icon: 'fas fa-arrows-up-down', options: [{value: receipt, label: Receipt}, {value: issue, label: Issue}, {value: adjustment, label: Adjustment}]}
-      - {key: reference, label: Reference, type: text, col: 6, section: Movement, icon: 'fas fa-hashtag'}
+      - {key: movement_type, label: Movement, type: select, col: 3, value: adjustment, section: Movement, icon: 'fas fa-arrows-up-down', options: [{value: receipt, label: Receipt}, {value: issue, label: Issue}, {value: adjustment, label: Adjustment (set quantity > 0)}]}
+      - {key: unit_cost, label: Unit cost (for receipt / adjustment gain), type: number, col: 3, section: Movement, icon: 'fas fa-tag'}
+      - {key: reference, label: Reference, type: text, col: 3, section: Movement, icon: 'fas fa-hashtag'}
       - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Movement, icon: 'fas fa-note-sticky'}
+  stock.reserve:
+    type: form
+    action: warehouse.stock.reserve
+    submit: Reserve stock
+    cancel_page: warehouse.stock
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Reservation, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 6, section: Reservation, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Reservation, icon: 'fas fa-layer-group'}
+      - {key: reference, label: Reference, type: text, col: 3, section: Reservation, icon: 'fas fa-hashtag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Reservation, icon: 'fas fa-note-sticky'}
+  stock.release:
+    type: form
+    query: warehouse.reservation
+    action: warehouse.stock.release
+    submit: Release reservation
+    cancel_page: warehouse.stock
+    hidden: {reservation_id: reservation_id}
+    description: Release the selected reservation and return its quantity to available stock.
+    fields: []
 actions:
   warehouse.stock.adjust:
     command: warehouse.stock.adjust
     permission: manage_data
     redirect: {page: warehouse.stock}
+  warehouse.stock.receive:
+    command: warehouse.stock.receive
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.issue:
+    command: warehouse.stock.issue
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.reserve:
+    command: warehouse.stock.reserve
+    permission: manage_data
+    redirect: {page: warehouse.stock, tab: reservations}
+  warehouse.stock.release:
+    command: warehouse.stock.release
+    permission: manage_data
+    required: [reservation_id]
+    redirect: {page: warehouse.stock, tab: reservations}

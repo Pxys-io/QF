@@ -12,6 +12,10 @@ queries:
       purchase_orders: {model: PurchaseOrders}
       sales_orders: {model: SalesOrders}
       shipments: {model: Shipments}
+      inventory_value: {model: ValuationLayers, sum: value_remaining}
+      batches: {model: StockBatches}
+      transfers: {model: StockTransfers}
+      open_stocktakes: {model: Stocktakes, filters: [{field: status, op: in, value: [draft, counting]}]}
 
   warehouse.categories:
     permission: view_dashboard
@@ -33,12 +37,20 @@ queries:
       unit_cost: {field: unit_cost, format: money}
       sale_price: {field: sale_price, format: money}
       reorder_level: reorder_level
+      costing_method: {field: costing_method, format: choices, choices: {fifo: FIFO, weighted_average: Weighted average}}
+      track_batch: {field: track_batch, format: bool}
+      track_serial: {field: track_serial, format: bool}
+      track_expiry: {field: track_expiry, format: bool}
+      reorder_policy: {field: reorder_policy, format: choices, choices: {reorder_point: Reorder point, min_max: Min/max}}
+      reorder_quantity: reorder_quantity
+      safety_stock: safety_stock
+      lead_time_days: lead_time_days
       active: {field: is_active, format: bool}
     lookups:
       category:
         model: ItemCategories
         match: {id: category_id}
-        fields: {name: category_name}
+        fields: {category_name: name}
     filters:
       - {param: q, field: sku, op: ilike}
       - {param: category_id, field: category_id, op: eq, skip: ['', 0, all]}
@@ -137,17 +149,669 @@ queries:
       location_id: location_id
       quantity: quantity
       reserved_quantity: reserved_quantity
+      available: {expr: "float(record.quantity or 0) - float(record.reserved_quantity or 0)"}
       updated_at: {field: updated_at, format: datetime}
     lookups:
       item:
         model: Items
         match: {id: item_id}
-        fields: {name: item_name, sku: sku}
+        fields: {item_name: name, sku: sku, costing_method: costing_method}
       location:
         model: Locations
         match: {id: location_id}
-        fields: {name: location_name}
+        fields: {location_name: name, location_code: code, warehouse_id: warehouse_id, zone: zone, aisle: aisle, bin: bin}
+    filters:
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+      - {param: location_id, field: location_id, op: eq, skip: ['', 0]}
     order: [{field: updated_at, dir: desc}]
+    paginate: false
+
+  warehouse.stock_by_item_report:
+    permission: view_dashboard
+    model: StockLevels
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      quantity: quantity
+      reserved_quantity: reserved_quantity
+      available: {expr: "float(record.quantity or 0) - float(record.reserved_quantity or 0)"}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku, uom: uom}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code, zone: zone, aisle: aisle, bin: bin}
+    filters:
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    order: [{field: item_id}, {field: location_id}]
+    paginate: false
+
+  warehouse.low_stock:
+    permission: view_dashboard
+    model: StockLevels
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      quantity: quantity
+      reserved_quantity: reserved_quantity
+      available: {expr: "float(record.quantity or 0) - float(record.reserved_quantity or 0)"}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku, uom: uom, reorder_level: reorder_level, safety_stock: safety_stock, reorder_quantity: reorder_quantity, reorder_policy: reorder_policy, lead_time_days: lead_time_days}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code, warehouse_id: warehouse_id}
+    filters:
+      - {param: location_id, field: location_id, op: eq, skip: ['', 0]}
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    computed:
+      reorder_point: {expr: "max(float(row.get('reorder_level') or 0), float(row.get('safety_stock') or 0))"}
+      suggested_quantity: {expr: "max(float(row.get('reorder_quantity') or 0), max((float(row.get('reorder_point') or 0) * 2 if row.get('reorder_policy') == 'min_max' else float(row.get('reorder_point') or 0)) - float(row.get('available') or 0), 1.0))"}
+      stock_state: {expr: "'Low' if float(row.get('reorder_point') or 0) > 0 and float(row.get('available') or 0) <= float(row.get('reorder_point') or 0) else 'OK'"}
+      needs_reorder: {expr: "float(row.get('reorder_point') or 0) > 0 and float(row.get('available') or 0) <= float(row.get('reorder_point') or 0)"}
+    post_filters:
+      - {param: low_only, default: '1', skip: ['', '0', 0, all], expr: "needs_reorder"}
+    order: [{field: quantity}]
+    paginate: false
+
+  warehouse.reorder_suggestions:
+    permission: view_dashboard
+    model: StockLevels
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      quantity: quantity
+      reserved_quantity: reserved_quantity
+      available: {expr: "float(record.quantity or 0) - float(record.reserved_quantity or 0)"}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku, uom: uom, reorder_level: reorder_level, safety_stock: safety_stock, reorder_quantity: reorder_quantity, reorder_policy: reorder_policy, lead_time_days: lead_time_days}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code, warehouse_id: warehouse_id}
+    filters:
+      - {param: location_id, field: location_id, op: eq, skip: ['', 0]}
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    computed:
+      reorder_point: {expr: "max(float(row.get('reorder_level') or 0), float(row.get('safety_stock') or 0))"}
+      suggested_quantity: {expr: "max(float(row.get('reorder_quantity') or 0), max((float(row.get('reorder_point') or 0) * 2 if row.get('reorder_policy') == 'min_max' else float(row.get('reorder_point') or 0)) - float(row.get('available') or 0), 1.0))"}
+      needs_reorder: {expr: "float(row.get('reorder_point') or 0) > 0 and float(row.get('available') or 0) <= float(row.get('reorder_point') or 0)"}
+    post_filters:
+      - {expr: "needs_reorder"}
+    order: [{field: quantity}]
+    paginate: false
+
+  warehouse.expiring_batches:
+    permission: view_dashboard
+    model: StockBatches
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      batch_number: batch_number
+      lot_number: lot_number
+      expiry_date: {field: expiry_date, format: date}
+      quantity_received: quantity_received
+      quantity_remaining: quantity_remaining
+      unit_cost: {field: unit_cost, format: money}
+      status: status
+      days_to_expiry: {expr: "(record.expiry_date - today()).days if record.expiry_date else None"}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+    computed:
+      expires_within: {expr: "record.expiry_date is not None and float(record.quantity_remaining or 0) > 0 and record.expiry_date <= today() + timedelta(days=int(params.get('days') or 30))"}
+    filters:
+      - {param: status, field: status, op: eq, skip: ['', all]}
+    post_filters:
+      - {param: days, default: '30', skip: ['', 'all', all], expr: "expires_within"}
+    order: [{field: expiry_date, dir: asc}]
+    paginate: false
+
+  warehouse.batches:
+    permission: view_dashboard
+    model: StockBatches
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      batch_number: batch_number
+      lot_number: lot_number
+      expiry_date: {field: expiry_date, format: date}
+      quantity_received: quantity_received
+      quantity_remaining: quantity_remaining
+      unit_cost: {field: unit_cost, format: money}
+      status: status
+      created_at: {field: created_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+    filters:
+      - {param: status, field: status, op: eq, skip: ['', all]}
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    search: [batch_number, lot_number]
+    order: [{field: expiry_date, dir: asc}, {field: id, dir: desc}]
+    paginate: false
+
+  warehouse.batch:
+    permission: view_dashboard
+    single:
+      model: StockBatches
+      lookup: {param: batch_id, field: id}
+
+  warehouse.serials:
+    permission: view_dashboard
+    model: StockSerials
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      batch_id: batch_id
+      serial_number: serial_number
+      status: status
+      received_at: {field: received_at, format: datetime}
+      issued_at: {field: issued_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+      batch:
+        model: StockBatches
+        match: {id: batch_id}
+        fields: {batch_number: batch_number}
+    filters:
+      - {param: status, field: status, op: eq, skip: ['', all]}
+    search: [serial_number]
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  warehouse.batch_trace:
+    permission: view_dashboard
+    model: StockMovements
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      batch_id: batch_id
+      serial_id: serial_id
+      movement_type: movement_type
+      quantity: quantity
+      unit_cost: {field: unit_cost, format: money}
+      value_amount: {field: value_amount, format: money}
+      reference: reference
+      source_type: source_type
+      created_at: {field: created_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+      batch:
+        model: StockBatches
+        match: {id: batch_id}
+        fields: {batch_number: batch_number}
+      serial:
+        model: StockSerials
+        match: {id: serial_id}
+        fields: {serial_number: serial_number}
+    filters:
+      - {param: batch_id, field: batch_id, op: eq, skip: ['', 0]}
+      - {param: serial_id, field: serial_id, op: eq, skip: ['', 0]}
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.valuation_layers:
+    permission: view_dashboard
+    model: ValuationLayers
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      batch_id: batch_id
+      movement_id: movement_id
+      quantity_in: quantity_in
+      quantity_remaining: quantity_remaining
+      unit_cost: {field: unit_cost, format: money}
+      value_in: {field: value_in, format: money}
+      value_remaining: {field: value_remaining, format: money}
+      created_at: {field: created_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku, costing_method: costing_method}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+      batch:
+        model: StockBatches
+        match: {id: batch_id}
+        fields: {batch_number: batch_number}
+    filters:
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+      - {param: location_id, field: location_id, op: eq, skip: ['', 0]}
+      - {param: batch_id, field: batch_id, op: eq, skip: ['', 0]}
+    order: [{field: created_at, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+
+  warehouse.valuation_summary:
+    permission: view_dashboard
+    summary:
+      inventory_value: {model: ValuationLayers, sum: value_remaining}
+      remaining_units: {model: ValuationLayers, sum: quantity_remaining}
+      valuation_layers: {model: ValuationLayers}
+      stock_units: {model: StockLevels, sum: quantity}
+      in_transit_transfers: {model: StockTransfers, where: {status: in_transit}}
+      in_transit_value: {model: StockTransfers, where: {status: in_transit}, sum: value_amount}
+
+  warehouse.stock_ledger:
+    permission: view_dashboard
+    model: StockMovements
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      movement_type: movement_type
+      quantity: quantity
+      unit_cost: {field: unit_cost, format: money}
+      value_amount: {field: value_amount, format: money}
+      reference: reference
+      source_type: source_type
+      batch_id: batch_id
+      serial_id: serial_id
+      created_at: {field: created_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code, zone: zone, aisle: aisle, bin: bin}
+      batch:
+        model: StockBatches
+        match: {id: batch_id}
+        fields: {batch_number: batch_number, lot_number: lot_number}
+      serial:
+        model: StockSerials
+        match: {id: serial_id}
+        fields: {serial_number: serial_number}
+    filters:
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+      - {param: location_id, field: location_id, op: eq, skip: ['', 0]}
+      - {param: batch_id, field: batch_id, op: eq, skip: ['', 0]}
+      - {param: serial_id, field: serial_id, op: eq, skip: ['', 0]}
+      - {param: source_type, field: source_type, op: eq, skip: ['', all]}
+      - {param: movement_type, field: movement_type, op: eq, skip: ['', all]}
+    search: [reference]
+    order: [{field: created_at, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+
+  warehouse.postings:
+    permission: view_dashboard
+    model: InventoryPostings
+    rows:
+      id: id
+      movement_id: movement_id
+      posting_type: posting_type
+      account_dr: account_dr
+      account_cr: account_cr
+      amount: {field: amount, format: money}
+      status: status
+      reference: reference
+      created_at: {field: created_at, format: datetime}
+    filters:
+      - {param: posting_type, field: posting_type, op: eq, skip: ['', all]}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.reservations:
+    permission: view_dashboard
+    model: StockReservations
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      quantity: quantity
+      status: status
+      reference: reference
+      notes: notes
+      created_at: {field: created_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+    filters:
+      - {param: status, field: status, op: eq, skip: ['', all]}
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.reservation:
+    permission: view_dashboard
+    single:
+      model: StockReservations
+      lookup: {param: reservation_id, field: id}
+
+  warehouse.transfers:
+    permission: view_dashboard
+    model: StockTransfers
+    rows:
+      id: id
+      transfer_number: transfer_number
+      item_id: item_id
+      from_location_id: from_location_id
+      to_location_id: to_location_id
+      quantity: quantity
+      status: status
+      unit_cost: {field: unit_cost, format: money}
+      value_amount: {field: value_amount, format: money}
+      batch_number: batch_number
+      expiry_date: {field: expiry_date, format: date}
+      transfer_date: {field: transfer_date, format: date}
+      received_date: {field: received_date, format: date}
+      notes: notes
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      from_location:
+        model: Locations
+        match: {id: from_location_id}
+        fields: {from_location_name: name, from_location_code: code}
+      to_location:
+        model: Locations
+        match: {id: to_location_id}
+        fields: {to_location_name: name, to_location_code: code}
+    filters:
+      - {param: status, field: status, op: eq, skip: ['', all]}
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    search: [transfer_number]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.transfer:
+    permission: view_dashboard
+    single:
+      model: StockTransfers
+      lookup: {param: transfer_id, field: id}
+
+  warehouse.transfers_board:
+    permission: view_dashboard
+    board:
+      model: StockTransfers
+      group_by: status
+      lanes:
+        - {value: draft, label: Draft, color: secondary, empty: No draft transfers}
+        - {value: in_transit, label: In transit, color: warning, empty: Nothing in transit}
+        - {value: received, label: Received, color: success, empty: No received transfers}
+        - {value: cancelled, label: Cancelled, color: danger, empty: No cancelled transfers}
+      item:
+        id: id
+        title: {expr: "record.transfer_number"}
+        subtitle: {expr: "str(record.quantity) + ' units' + (' · ' + str(record.transfer_date) if record.transfer_date else '')"}
+        meta: {expr: "record.notes or 'No notes'"}
+        badge: {expr: "str(record.status).replace('_', ' ').title()"}
+        badge_color: {expr: "'info' if record.status == 'in_transit' else ('success' if record.status == 'received' else ('danger' if record.status == 'cancelled' else 'secondary'))"}
+      stats:
+        draft: {model: StockTransfers, filters: [{field: status, op: eq, value: draft}]}
+        in_transit: {model: StockTransfers, filters: [{field: status, op: eq, value: in_transit}]}
+        received: {model: StockTransfers, filters: [{field: status, op: eq, value: received}]}
+
+  warehouse.stocktakes:
+    permission: view_dashboard
+    model: Stocktakes
+    rows:
+      id: id
+      stocktake_number: stocktake_number
+      location_id: location_id
+      status: status
+      notes: notes
+      created_at: {field: created_at, format: datetime}
+      approved_at: {field: approved_at, format: datetime}
+    lookups:
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+    filters:
+      - {param: status, field: status, op: eq, skip: ['', all]}
+    search: [stocktake_number]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.stocktake:
+    permission: view_dashboard
+    single:
+      model: Stocktakes
+      lookup: {param: stocktake_id, field: id}
+
+  warehouse.stocktake_lines:
+    permission: view_dashboard
+    model: StocktakeLines
+    rows:
+      id: id
+      stocktake_id: stocktake_id
+      item_id: item_id
+      location_id: location_id
+      system_quantity: system_quantity
+      counted_quantity: counted_quantity
+      variance_quantity: variance_quantity
+      status: status
+      counted_at: {field: counted_at, format: datetime}
+      approved_at: {field: approved_at, format: datetime}
+    lookups:
+      stocktake:
+        model: Stocktakes
+        match: {id: stocktake_id}
+        fields: {stocktake_number: stocktake_number}
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+    filters:
+      - {param: stocktake_id, field: stocktake_id, op: eq, skip: ['', 0]}
+      - {param: status, field: status, op: eq, skip: ['', all]}
+    order: [{field: id}]
+    paginate: false
+
+  warehouse.returns:
+    permission: view_dashboard
+    model: StockReturns
+    rows:
+      id: id
+      return_number: return_number
+      return_type: return_type
+      item_id: item_id
+      location_id: location_id
+      quantity: quantity
+      unit_cost: {field: unit_cost, format: money}
+      value_amount: {field: value_amount, format: money}
+      status: status
+      reference: reference
+      reason: reason
+      created_at: {field: created_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+      batch:
+        model: StockBatches
+        match: {id: batch_id}
+        fields: {batch_number: batch_number}
+    filters:
+      - {param: return_type, field: return_type, op: eq, skip: ['', all]}
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    search: [return_number, reference]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.purchase_requisitions:
+    permission: view_dashboard
+    model: PurchaseRequisitions
+    rows:
+      id: id
+      requisition_number: requisition_number
+      item_id: item_id
+      location_id: location_id
+      warehouse_id: warehouse_id
+      quantity: quantity
+      status: status
+      notes: notes
+      created_at: {field: created_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+      location:
+        model: Locations
+        match: {id: location_id}
+        fields: {location_name: name, location_code: code}
+      warehouse:
+        model: Warehouses
+        match: {id: warehouse_id}
+        fields: {warehouse_name: name}
+    filters:
+      - {param: status, field: status, op: eq, skip: ['', all]}
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    search: [requisition_number]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.uom_conversions:
+    permission: view_dashboard
+    model: ItemUomConversions
+    rows:
+      id: id
+      item_id: item_id
+      from_uom: from_uom
+      to_uom: to_uom
+      factor: factor
+      created_at: {field: created_at, format: datetime}
+    lookups:
+      item:
+        model: Items
+        match: {id: item_id}
+        fields: {item_name: name, sku: sku}
+    filters:
+      - {param: item_id, field: item_id, op: eq, skip: ['', 0]}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  warehouse.location_stock_options:
+    permission: view_dashboard
+    model: Locations
+    rows:
+      id: id
+      label: {expr: "record.code + ' — ' + record.name"}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: code}]
+    paginate: false
+
+  warehouse.open_stocktake_options:
+    permission: view_dashboard
+    model: Stocktakes
+    rows:
+      id: id
+      label: {expr: "record.stocktake_number + ' — ' + str(record.status).title()"}
+    filters:
+      - {field: status, op: in, value: [draft, counting]}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  warehouse.counting_stocktake_options:
+    permission: view_dashboard
+    model: Stocktakes
+    rows:
+      id: id
+      label: {expr: "record.stocktake_number + ' — ' + str(record.status).title()"}
+    filters:
+      - {field: status, op: eq, value: counting}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  warehouse.draft_transfer_options:
+    permission: view_dashboard
+    model: StockTransfers
+    rows:
+      id: id
+      label: {expr: "record.transfer_number + ' — ' + str(record.quantity) + ' units'"}
+    filters:
+      - {field: status, op: eq, value: draft}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  warehouse.in_transit_transfer_options:
+    permission: view_dashboard
+    model: StockTransfers
+    rows:
+      id: id
+      label: {expr: "record.transfer_number + ' — ' + str(record.quantity) + ' units'"}
+    filters:
+      - {field: status, op: eq, value: in_transit}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  warehouse.batch_options:
+    permission: view_dashboard
+    model: StockBatches
+    rows:
+      id: id
+      label: {expr: "record.batch_number + ' — ' + str(record.status) + (' · ' + str(record.expiry_date) if record.expiry_date else '')"}
+    order: [{field: batch_number}]
     paginate: false
 
   warehouse.purchase_orders:
@@ -168,11 +832,11 @@ queries:
       supplier:
         model: Suppliers
         match: {id: supplier_id}
-        fields: {name: supplier_name}
+        fields: {supplier_name: name}
       item:
         model: Items
         match: {id: item_id}
-        fields: {name: item_name, sku: sku}
+        fields: {item_name: name, sku: sku}
     order: [{field: created_at, dir: desc}]
     paginate: false
 
@@ -194,11 +858,11 @@ queries:
       customer:
         model: Customers
         match: {id: customer_id}
-        fields: {name: customer_name}
+        fields: {customer_name: name}
       item:
         model: Items
         match: {id: item_id}
-        fields: {name: item_name, sku: sku}
+        fields: {item_name: name, sku: sku}
     order: [{field: created_at, dir: desc}]
     paginate: false
 
@@ -243,6 +907,8 @@ commands:
     model: Items
     permission: manage_data
     required: [sku, name]
+    unique: {sku: {field: sku, transform: strip}}
+    unique_error: An item with that SKU already exists.
     law: warehouse_item_ok
     law_args:
       - {type: u32, value: {expr: "len(str(data.get('sku') or '').strip())"}}
@@ -250,15 +916,34 @@ commands:
       - {type: u32, value: {expr: "int(round(float(data.get('unit_cost') or 0) * 100))"}}
       - {type: u32, value: {expr: "int(round(float(data.get('sale_price') or 0) * 100))"}}
       - {type: u32, value: {expr: "int(round(float(data.get('reorder_level') or 0) * 100))"}}
-    law_message: An item needs a SKU, a name and valid prices within the allowed limits.
+      - {type: u32, value: {expr: "{'fifo': 0, 'weighted_average': 1}.get(str(data.get('costing_method') or 'fifo').strip().lower(), 2)"}}
+      - {type: u32, value: {expr: "{'reorder_point': 0, 'min_max': 1}.get(str(data.get('reorder_policy') or 'reorder_point').strip().lower(), 2)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('reorder_quantity') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('safety_stock') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(data.get('lead_time_days') or 0)"}}
+    law_message: An item needs a SKU, a name, valid prices, costing/tracking policy and reorder limits.
+    validate:
+      - {expr: "decimal(data.get('unit_cost') or 0) >= 0 and decimal(data.get('sale_price') or 0) >= 0 and decimal(data.get('reorder_level') or 0) >= 0", message: Prices and reorder level cannot be negative.}
+      - {expr: "decimal(data.get('reorder_quantity') or 0) >= 0 and decimal(data.get('safety_stock') or 0) >= 0 and decimal(data.get('lead_time_days') or 0) >= 0", message: Reorder quantity, safety stock and lead time cannot be negative.}
+      - {expr: "str(data.get('costing_method') or 'fifo').strip().lower() in ('fifo', 'weighted_average')", message: Costing method must be FIFO or weighted average.}
+      - {expr: "str(data.get('reorder_policy') or 'reorder_point').strip().lower() in ('reorder_point', 'min_max')", message: Reorder policy must be reorder point or min/max.}
+      - {expr: "str(data.get('track_expiry') or '').strip().lower() not in ('1', 'true', 'yes', 'on', 'y') or str(data.get('track_batch') or '').strip().lower() in ('1', 'true', 'yes', 'on', 'y')", message: Expiry tracking requires batch tracking.}
     fields:
       sku: {field: sku, transform: strip}
       name: {field: name, transform: strip}
       category_id: {field: category_id, transform: int_or_none}
-      uom: {field: uom}
+      uom: {field: uom, transform: strip}
       unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
       sale_price: {expr: "float(data.get('sale_price') or 0)"}
       reorder_level: {expr: "float(data.get('reorder_level') or 0)"}
+      costing_method: {expr: "str(data.get('costing_method') or 'fifo').strip().lower()"}
+      track_batch: {field: track_batch, transform: bool}
+      track_serial: {field: track_serial, transform: bool}
+      track_expiry: {field: track_expiry, transform: bool}
+      reorder_policy: {expr: "str(data.get('reorder_policy') or 'reorder_point').strip().lower()"}
+      reorder_quantity: {expr: "float(data.get('reorder_quantity') or 0)"}
+      safety_stock: {expr: "float(data.get('safety_stock') or 0)"}
+      lead_time_days: {expr: "int(data.get('lead_time_days') or 0)"}
       is_active: {field: is_active, transform: bool}
     result: {item_id: row.id}
 
@@ -268,6 +953,8 @@ commands:
     lookup: {param: item_id, field: id}
     permission: manage_data
     required: [sku, name]
+    unique: {sku: {field: sku, transform: strip}}
+    unique_error: An item with that SKU already exists.
     law: warehouse_item_ok
     law_args:
       - {type: u32, value: {expr: "len(str(data.get('sku') or '').strip())"}}
@@ -275,15 +962,34 @@ commands:
       - {type: u32, value: {expr: "int(round(float(data.get('unit_cost') or 0) * 100))"}}
       - {type: u32, value: {expr: "int(round(float(data.get('sale_price') or 0) * 100))"}}
       - {type: u32, value: {expr: "int(round(float(data.get('reorder_level') or 0) * 100))"}}
-    law_message: An item needs a SKU, a name and valid prices within the allowed limits.
+      - {type: u32, value: {expr: "{'fifo': 0, 'weighted_average': 1}.get(str(data.get('costing_method') or 'fifo').strip().lower(), 2)"}}
+      - {type: u32, value: {expr: "{'reorder_point': 0, 'min_max': 1}.get(str(data.get('reorder_policy') or 'reorder_point').strip().lower(), 2)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('reorder_quantity') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('safety_stock') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(data.get('lead_time_days') or 0)"}}
+    law_message: An item needs a SKU, a name, valid prices, costing/tracking policy and reorder limits.
+    validate:
+      - {expr: "decimal(data.get('unit_cost') or 0) >= 0 and decimal(data.get('sale_price') or 0) >= 0 and decimal(data.get('reorder_level') or 0) >= 0", message: Prices and reorder level cannot be negative.}
+      - {expr: "decimal(data.get('reorder_quantity') or 0) >= 0 and decimal(data.get('safety_stock') or 0) >= 0 and decimal(data.get('lead_time_days') or 0) >= 0", message: Reorder quantity, safety stock and lead time cannot be negative.}
+      - {expr: "str(data.get('costing_method') or 'fifo').strip().lower() in ('fifo', 'weighted_average')", message: Costing method must be FIFO or weighted average.}
+      - {expr: "str(data.get('reorder_policy') or 'reorder_point').strip().lower() in ('reorder_point', 'min_max')", message: Reorder policy must be reorder point or min/max.}
+      - {expr: "str(data.get('track_expiry') or '').strip().lower() not in ('1', 'true', 'yes', 'on', 'y') or str(data.get('track_batch') or '').strip().lower() in ('1', 'true', 'yes', 'on', 'y')", message: Expiry tracking requires batch tracking.}
     fields:
       sku: {field: sku, transform: strip}
       name: {field: name, transform: strip}
       category_id: {field: category_id, transform: int_or_none}
-      uom: {field: uom}
+      uom: {field: uom, transform: strip}
       unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
       sale_price: {expr: "float(data.get('sale_price') or 0)"}
       reorder_level: {expr: "float(data.get('reorder_level') or 0)"}
+      costing_method: {expr: "str(data.get('costing_method') or 'fifo').strip().lower()"}
+      track_batch: {field: track_batch, transform: bool}
+      track_serial: {field: track_serial, transform: bool}
+      track_expiry: {field: track_expiry, transform: bool}
+      reorder_policy: {expr: "str(data.get('reorder_policy') or 'reorder_point').strip().lower()"}
+      reorder_quantity: {expr: "float(data.get('reorder_quantity') or 0)"}
+      safety_stock: {expr: "float(data.get('safety_stock') or 0)"}
+      lead_time_days: {expr: "int(data.get('lead_time_days') or 0)"}
       is_active: {field: is_active, transform: bool}
 
   warehouse.create:
@@ -359,31 +1065,269 @@ commands:
       is_active: {field: is_active, transform: bool}
 
   warehouse.stock.adjust:
-    model: StockLevels
     permission: manage_data
-    operation: create
-    upsert: true
-    upsert_key: [item_id, location_id]
-    required: [item_id, location_id, quantity]
+    required: [item_id, location_id, quantity, movement_type]
     law: warehouse_stock_ok
     law_args:
       - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
       - {type: u32, value: {expr: "{'receipt': 0, 'receive': 0, 'issue': 1, 'dispense': 1, 'adjust': 2, 'adjustment': 2, 'transfer': 3}.get(str(data.get('movement_type') or '').strip().lower(), 4)"}}
     law_message: Stock quantity must be positive and the movement type must be receipt, issue, adjustment or transfer.
-    fields:
-      item_id: {field: item_id, transform: int}
-      location_id: {field: location_id, transform: int}
-      quantity: {expr: "float(data.get('quantity') or 0)"}
-    children:
-      - model: StockMovements
-        fields:
-          item_id: {field: item_id, transform: int}
-          location_id: {field: location_id, transform: int}
-          movement_type: {field: movement_type}
-          quantity: {expr: "float(data.get('quantity') or 0)"}
-          reference: {field: reference}
-          notes: {field: notes}
-    result: {stock_id: row.id}
+    validate:
+      - {expr: "decimal(data.get('quantity') or 0) > 0", message: Stock quantity must be positive.}
+      - {expr: "str(data.get('movement_type') or '').strip().lower() in ('receipt', 'receive', 'issue', 'dispense', 'adjust', 'adjustment', 'transfer')", message: Movement type must be receipt, issue or adjustment.}
+      - {expr: "decimal(data.get('unit_cost') or 0) >= 0", message: Unit cost cannot be negative.}
+    steps:
+      - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(data.get('item_id') or 0)"}}], as: item}
+      - assert: {expr: "bool(steps.item)", message: Item not found.}
+      - assert: {expr: "not steps.item.track_batch and not steps.item.track_serial", message: "Batch- or serial-tracked items must be adjusted through receipt, issue, transfer or return commands."}
+      - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(data.get('location_id') or 0)"}}], as: location}
+      - assert: {expr: "bool(steps.location)", message: Location not found.}
+      - set:
+          qty: {expr: "float(data.get('quantity') or 0)"}
+          move_type: {expr: "{'receipt': 'receive', 'receive': 'receive', 'issue': 'issue', 'dispense': 'issue', 'adjust': 'adjustment', 'adjustment': 'adjustment', 'transfer': 'transfer'}.get(str(data.get('movement_type') or '').strip().lower(), '')"}
+          unit_cost: {expr: "float(data.get('unit_cost') if data.get('unit_cost') not in (None, '') else (steps.item.unit_cost or 0))"}
+          item_id: {expr: "int(data.get('item_id') or 0)"}
+          location_id: {expr: "int(data.get('location_id') or 0)"}
+          reference: {expr: "data.get('reference') or 'STOCK-ADJ'"}
+      - with_lock:
+          key: {expr: "'stock:' + str(vars.item_id) + ':' + str(vars.location_id)"}
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                  - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                as: stock
+            - if:
+                expr: "vars.move_type in ('receipt', 'receive', 'transfer')"
+                then:
+                  - set:
+                      value_amount: {expr: "round(vars.qty * vars.unit_cost, 2)"}
+                  - primitive:
+                      name: bend_law
+                      law: warehouse_valuation_ok
+                      args:
+                        - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                        - {type: u32, value: {expr: "int(round(vars.unit_cost * 100))"}}
+                        - {type: u32, value: {expr: "int(round(vars.value_amount * 100))"}}
+                      message: The stock value must balance quantity × unit cost.
+                  - if:
+                      expr: "bool(steps.stock)"
+                      then:
+                        - update:
+                            model: StockLevels
+                            lookup: {id: '@stock.id'}
+                            fields:
+                              quantity: {expr: "float(steps.stock.quantity or 0) + vars.qty"}
+                              updated_at: {expr: "now()"}
+                            as: stock
+                      else:
+                        - create:
+                            model: StockLevels
+                            fields: {item_id: {expr: "vars.item_id"}, location_id: {expr: "vars.location_id"}, quantity: {expr: "vars.qty"}, reserved_quantity: 0, updated_at: {expr: "now()"}}
+                            as: stock
+                  - create:
+                      model: StockMovements
+                      fields:
+                        item_id: {expr: "vars.item_id"}
+                        location_id: {expr: "vars.location_id"}
+                        movement_type: {expr: "vars.move_type"}
+                        quantity: {expr: "vars.qty"}
+                        unit_cost: {expr: "vars.unit_cost"}
+                        value_amount: {expr: "vars.value_amount"}
+                        reference: {expr: "vars.reference"}
+                        notes: {expr: "data.get('notes')"}
+                        source_type: adjustment
+                      as: movement
+                  - create:
+                      model: ValuationLayers
+                      fields:
+                        item_id: {expr: "vars.item_id"}
+                        location_id: {expr: "vars.location_id"}
+                        movement_id: '@movement.id'
+                        quantity_in: {expr: "vars.qty"}
+                        quantity_remaining: {expr: "vars.qty"}
+                        unit_cost: {expr: "vars.unit_cost"}
+                        value_in: {expr: "vars.value_amount"}
+                        value_remaining: {expr: "vars.value_amount"}
+                      as: layer
+                else:
+                  - if:
+                      expr: "vars.move_type in ('issue', 'dispense')"
+                      then:
+                        - assert: {expr: "bool(steps.stock)", message: No stock on hand for this item and location.}
+                        - primitive:
+                            name: bend_law
+                            law: warehouse_issue_ok
+                            args:
+                              - {type: u32, value: {expr: "vars.item_id"}}
+                              - {type: u32, value: {expr: "vars.location_id"}}
+                              - {type: u32, value: {expr: "int(round(float(steps.stock.quantity or 0) * 100))"}}
+                              - {type: u32, value: {expr: "int(round(float(steps.stock.reserved_quantity or 0) * 100))"}}
+                              - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                            message: Issue quantity exceeds available stock.
+                        - primitive:
+                            name: valuation_consume
+                            item_id: {expr: "vars.item_id"}
+                            location_id: {expr: "vars.location_id"}
+                            quantity: {expr: "vars.qty"}
+                            costing_method: {expr: "steps.item.costing_method or 'fifo'"}
+                            as: valuation
+                        - primitive:
+                            name: bend_law
+                            law: warehouse_valuation_ok
+                            args:
+                              - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                              - {type: u32, value: {expr: "int(round(steps.valuation.unit_cost * 100))"}}
+                              - {type: u32, value: {expr: "int(round(steps.valuation.value_amount * 100))"}}
+                            message: The issue value does not balance quantity × unit cost.
+                        - update:
+                            model: StockLevels
+                            lookup: {id: '@stock.id'}
+                            fields:
+                              quantity: {expr: "float(steps.stock.quantity or 0) - vars.qty"}
+                              updated_at: {expr: "now()"}
+                            as: stock
+                        - create:
+                            model: StockMovements
+                            fields:
+                              item_id: {expr: "vars.item_id"}
+                              location_id: {expr: "vars.location_id"}
+                              movement_type: {expr: "vars.move_type"}
+                              quantity: {expr: "-vars.qty"}
+                              unit_cost: {expr: "steps.valuation.unit_cost"}
+                              value_amount: {expr: "-steps.valuation.value_amount"}
+                              reference: {expr: "vars.reference"}
+                              notes: {expr: "data.get('notes')"}
+                              source_type: adjustment
+                            as: movement
+                        - create:
+                            model: InventoryPostings
+                            fields:
+                              movement_id: '@movement.id'
+                              posting_type: cogs
+                              account_dr: COGS
+                              account_cr: Inventory
+                              amount: {expr: "steps.valuation.value_amount"}
+                              status: posted
+                              reference: {expr: "vars.reference"}
+                      else:
+                        - set:
+                            current: {expr: "float(steps.stock.quantity or 0) if steps.stock else 0.0"}
+                            reserved: {expr: "float(steps.stock.reserved_quantity or 0) if steps.stock else 0.0"}
+                            delta: {expr: "round(vars.qty - (float(steps.stock.quantity or 0) if steps.stock else 0.0), 6)"}
+                        - assert: {expr: "vars.reserved <= vars.qty + 0.000001", message: Counted quantity cannot be less than reserved stock.}
+                        - primitive:
+                            name: bend_law
+                            law: warehouse_stocktake_approve_ok
+                            args:
+                              - {type: u32, value: {expr: "int(round(vars.current * 100))"}}
+                              - {type: u32, value: {expr: "int(round(vars.reserved * 100))"}}
+                              - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                            message: The adjustment would put stock below reserved quantity.
+                        - if:
+                            expr: "bool(steps.stock)"
+                            then:
+                              - update:
+                                  model: StockLevels
+                                  lookup: {id: '@stock.id'}
+                                  fields:
+                                    quantity: {expr: "vars.qty"}
+                                    updated_at: {expr: "now()"}
+                                  as: stock
+                            else:
+                              - create:
+                                  model: StockLevels
+                                  fields: {item_id: {expr: "vars.item_id"}, location_id: {expr: "vars.location_id"}, quantity: {expr: "vars.qty"}, reserved_quantity: 0, updated_at: {expr: "now()"}}
+                                  as: stock
+                        - if:
+                            expr: "vars.delta > 0"
+                            then:
+                              - set:
+                                  value_amount: {expr: "round(vars.delta * vars.unit_cost, 2)"}
+                              - primitive:
+                                  name: bend_law
+                                  law: warehouse_valuation_ok
+                                  args:
+                                    - {type: u32, value: {expr: "int(round(vars.delta * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(vars.unit_cost * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(vars.value_amount * 100))"}}
+                                  message: The adjustment value must balance quantity × unit cost.
+                              - create:
+                                  model: StockMovements
+                                  fields:
+                                    item_id: {expr: "vars.item_id"}
+                                    location_id: {expr: "vars.location_id"}
+                                    movement_type: adjustment
+                                    quantity: {expr: "vars.delta"}
+                                    unit_cost: {expr: "vars.unit_cost"}
+                                    value_amount: {expr: "vars.value_amount"}
+                                    reference: {expr: "vars.reference"}
+                                    notes: {expr: "data.get('notes')"}
+                                    source_type: adjustment
+                                  as: movement
+                              - create:
+                                  model: ValuationLayers
+                                  fields:
+                                    item_id: {expr: "vars.item_id"}
+                                    location_id: {expr: "vars.location_id"}
+                                    movement_id: '@movement.id'
+                                    quantity_in: {expr: "vars.delta"}
+                                    quantity_remaining: {expr: "vars.delta"}
+                                    unit_cost: {expr: "vars.unit_cost"}
+                                    value_in: {expr: "vars.value_amount"}
+                                    value_remaining: {expr: "vars.value_amount"}
+                                  as: layer
+                        - if:
+                            expr: "vars.delta < 0"
+                            then:
+                              - set:
+                                  out_qty: {expr: "-vars.delta"}
+                              - primitive:
+                                  name: valuation_consume
+                                  item_id: {expr: "vars.item_id"}
+                                  location_id: {expr: "vars.location_id"}
+                                  quantity: {expr: "vars.out_qty"}
+                                  costing_method: {expr: "steps.item.costing_method or 'fifo'"}
+                                  as: valuation
+                              - primitive:
+                                  name: bend_law
+                                  law: warehouse_valuation_ok
+                                  args:
+                                    - {type: u32, value: {expr: "int(round(vars.out_qty * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(steps.valuation.unit_cost * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(steps.valuation.value_amount * 100))"}}
+                                  message: The adjustment value must balance quantity × unit cost.
+                              - create:
+                                  model: StockMovements
+                                  fields:
+                                    item_id: {expr: "vars.item_id"}
+                                    location_id: {expr: "vars.location_id"}
+                                    movement_type: adjustment
+                                    quantity: {expr: "vars.delta"}
+                                    unit_cost: {expr: "steps.valuation.unit_cost"}
+                                    value_amount: {expr: "-steps.valuation.value_amount"}
+                                    reference: {expr: "vars.reference"}
+                                    notes: {expr: "data.get('notes')"}
+                                    source_type: adjustment
+                                  as: movement
+                              - if:
+                                  expr: "steps.valuation.value_amount > 0"
+                                  then:
+                                    - create:
+                                        model: InventoryPostings
+                                        fields:
+                                          movement_id: '@movement.id'
+                                          posting_type: adjustment
+                                          account_dr: Inventory adjustment
+                                          account_cr: Inventory
+                                          amount: {expr: "steps.valuation.value_amount"}
+                                          status: posted
+                                          reference: {expr: "vars.reference"}
+      - return:
+          stock_id: '@stock.id'
+          movement_id: '@movement.id'
+          quantity: '@stock.quantity'
 
   warehouse.purchase_order.create:
     model: PurchaseOrders
@@ -475,3 +1419,1786 @@ commands:
       ship_date: {field: ship_date, transform: date}
       carrier: {field: carrier}
       tracking_number: {field: tracking_number}
+
+  warehouse.stock.receive:
+    permission: manage_data
+    required: [item_id, location_id, quantity]
+    law: warehouse_receipt_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('unit_cost') or 0) * 100))"}}
+    law_message: A receipt needs a real item and location, positive quantity and a non-negative unit cost.
+    validate:
+      - {expr: "decimal(data.get('quantity') if data.get('quantity') not in (None, '') else 'x') > 0", message: Receipt quantity must be greater than zero.}
+      - {expr: "decimal(data.get('unit_cost') if data.get('unit_cost') not in (None, '') else 0) >= 0", message: Unit cost cannot be negative.}
+    steps:
+      - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(data.get('item_id') or 0)"}}], as: item}
+      - assert: {expr: "bool(steps.item)", message: Item not found.}
+      - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(data.get('location_id') or 0)"}}], as: location}
+      - assert: {expr: "bool(steps.location)", message: Location not found.}
+      - set:
+          item_id: {expr: "int(data.get('item_id') or 0)"}
+          location_id: {expr: "int(data.get('location_id') or 0)"}
+          qty: {expr: "float(data.get('quantity') or 0)"}
+          unit_cost: {expr: "float(data.get('unit_cost') if data.get('unit_cost') not in (None, '') else (steps.item.unit_cost or 0))"}
+          reference: {expr: "data.get('reference') or 'RECEIPT'"}
+          batch_number: {expr: "str(data.get('batch_number') or '').strip() or None"}
+          lot_number: {expr: "str(data.get('lot_number') or '').strip() or None"}
+          serial: {expr: "str(data.get('serial_number') or '').strip() or None"}
+          expiry_date: {expr: "date(data.get('expiry_date')) if data.get('expiry_date') else None"}
+      - assert: {expr: "not steps.item.track_batch or bool(vars.batch_number)", message: This item tracks batches; enter a batch number.}
+      - assert: {expr: "not steps.item.track_serial or bool(vars.serial)", message: This item tracks serials; enter a serial number.}
+      - assert: {expr: "not steps.item.track_expiry or bool(vars.expiry_date)", message: This item tracks expiry; enter an expiry date.}
+      - assert: {expr: "not (steps.item.track_serial and abs(vars.qty - 1) > 0.000001)", message: A serial-tracked receipt must be exactly one unit.}
+      - assert: {expr: "not vars.expiry_date or vars.expiry_date >= today() or str(data.get('quarantine') or '').lower() in ('1', 'true', 'yes', 'on', 'y')", message: An expired batch can only be received into quarantine.}
+      - with_lock:
+          key: {expr: "'stock:' + str(vars.item_id) + ':' + str(vars.location_id)"}
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                  - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                as: stock
+            - if:
+                expr: "bool(vars.batch_number)"
+                then:
+                  - find:
+                      model: StockBatches
+                      where:
+                        - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                        - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                        - {field: batch_number, op: eq, value: {expr: "vars.batch_number"}}
+                      as: batch
+                  - if:
+                      expr: "bool(steps.batch)"
+                      then:
+                        - update:
+                            model: StockBatches
+                            lookup: {id: '@batch.id'}
+                            fields:
+                              lot_number: {expr: "vars.lot_number or steps.batch.lot_number"}
+                              expiry_date: {expr: "vars.expiry_date or steps.batch.expiry_date"}
+                              quantity_received: {expr: "float(steps.batch.quantity_received or 0) + vars.qty"}
+                              quantity_remaining: {expr: "float(steps.batch.quantity_remaining or 0) + vars.qty"}
+                              unit_cost: {expr: "vars.unit_cost"}
+                              status: {expr: "'quarantined' if str(data.get('quarantine') or '').lower() in ('1', 'true', 'yes', 'on', 'y') else ('active' if steps.batch.status in ('depleted', 'expired') and ((vars.expiry_date or steps.batch.expiry_date) is None or (vars.expiry_date or steps.batch.expiry_date) >= today()) else steps.batch.status)"}
+                            as: batch
+                      else:
+                        - create:
+                            model: StockBatches
+                            fields:
+                              item_id: {expr: "vars.item_id"}
+                              location_id: {expr: "vars.location_id"}
+                              batch_number: {expr: "vars.batch_number"}
+                              lot_number: {expr: "vars.lot_number"}
+                              expiry_date: {expr: "vars.expiry_date"}
+                              quantity_received: {expr: "vars.qty"}
+                              quantity_remaining: {expr: "vars.qty"}
+                              unit_cost: {expr: "vars.unit_cost"}
+                              status: {expr: "'quarantined' if str(data.get('quarantine') or '').lower() in ('1', 'true', 'yes', 'on', 'y') else 'active'"}
+                            as: batch
+            - if:
+                expr: "bool(vars.serial)"
+                then:
+                  - find: {model: StockSerials, where: [{field: serial_number, op: eq, value: {expr: "vars.serial"}}], as: existing_serial}
+                  - assert: {expr: "not steps.existing_serial", message: That serial number already exists.}
+                  - create:
+                      model: StockSerials
+                      fields:
+                        item_id: {expr: "vars.item_id"}
+                        location_id: {expr: "vars.location_id"}
+                        batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                        serial_number: {expr: "vars.serial"}
+                        status: {expr: "'quarantined' if str(data.get('quarantine') or '').lower() in ('1', 'true', 'yes', 'on', 'y') else 'in_stock'"}
+                        received_at: {expr: "now()"}
+                      as: serial_rec
+            - set:
+                value_amount: {expr: "round(vars.qty * vars.unit_cost, 2)"}
+            - primitive:
+                name: bend_law
+                law: warehouse_valuation_ok
+                args:
+                  - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                  - {type: u32, value: {expr: "int(round(vars.unit_cost * 100))"}}
+                  - {type: u32, value: {expr: "int(round(vars.value_amount * 100))"}}
+                message: The receipt value must balance quantity × unit cost.
+            - if:
+                expr: "bool(steps.stock)"
+                then:
+                  - update:
+                      model: StockLevels
+                      lookup: {id: '@stock.id'}
+                      fields:
+                        quantity: {expr: "float(steps.stock.quantity or 0) + vars.qty"}
+                        updated_at: {expr: "now()"}
+                      as: stock
+                else:
+                  - create:
+                      model: StockLevels
+                      fields:
+                        item_id: {expr: "vars.item_id"}
+                        location_id: {expr: "vars.location_id"}
+                        quantity: {expr: "vars.qty"}
+                        reserved_quantity: 0
+                        updated_at: {expr: "now()"}
+                      as: stock
+            - create:
+                model: StockMovements
+                fields:
+                  item_id: {expr: "vars.item_id"}
+                  location_id: {expr: "vars.location_id"}
+                  movement_type: receive
+                  quantity: {expr: "vars.qty"}
+                  unit_cost: {expr: "vars.unit_cost"}
+                  value_amount: {expr: "vars.value_amount"}
+                  reference: {expr: "vars.reference"}
+                  notes: {expr: "data.get('notes')"}
+                  source_type: receive
+                  batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                  serial_id: {expr: "steps.serial_rec.id if steps.serial_rec else None"}
+                as: movement
+            - create:
+                model: ValuationLayers
+                fields:
+                  item_id: {expr: "vars.item_id"}
+                  location_id: {expr: "vars.location_id"}
+                  movement_id: '@movement.id'
+                  batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                  quantity_in: {expr: "vars.qty"}
+                  quantity_remaining: {expr: "vars.qty"}
+                  unit_cost: {expr: "vars.unit_cost"}
+                  value_in: {expr: "vars.value_amount"}
+                  value_remaining: {expr: "vars.value_amount"}
+                as: layer
+            - primitive:
+                name: audit
+                table: stock_movements
+                record_id: '@movement.id'
+                action: CREATE
+                values:
+                  movement_type: receive
+                  item_id: {expr: "vars.item_id"}
+                  location_id: {expr: "vars.location_id"}
+                  quantity: {expr: "vars.qty"}
+                  value_amount: {expr: "vars.value_amount"}
+      - return:
+          stock_id: '@stock.id'
+          movement_id: '@movement.id'
+          valuation_layer_id: '@layer.id'
+          batch_id: {expr: "steps.batch.id if steps.batch else None"}
+          serial_id: {expr: "steps.serial_rec.id if steps.serial_rec else None"}
+          quantity: {expr: "float(steps.stock.quantity or 0)"}
+          unit_cost: {expr: "vars.unit_cost"}
+          value_amount: {expr: "vars.value_amount"}
+
+  warehouse.stock.issue:
+    permission: manage_data
+    required: [item_id, location_id, quantity]
+    law: warehouse_move_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+    law_message: An issue needs a real item and location and a positive quantity.
+    validate:
+      - {expr: "decimal(data.get('quantity') if data.get('quantity') not in (None, '') else 'x') > 0", message: Issue quantity must be greater than zero.}
+    steps:
+      - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(data.get('item_id') or 0)"}}], as: item}
+      - assert: {expr: "bool(steps.item)", message: Item not found.}
+      - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(data.get('location_id') or 0)"}}], as: location}
+      - assert: {expr: "bool(steps.location)", message: Location not found.}
+      - set:
+          item_id: {expr: "int(data.get('item_id') or 0)"}
+          location_id: {expr: "int(data.get('location_id') or 0)"}
+          qty: {expr: "float(data.get('quantity') or 0)"}
+          reference: {expr: "data.get('reference') or 'ISSUE'"}
+      - with_lock:
+          key: {expr: "'stock:' + str(vars.item_id) + ':' + str(vars.location_id)"}
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                  - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                as: stock
+            - assert: {expr: "bool(steps.stock)", message: No stock on hand for this item and location.}
+            - primitive:
+                name: bend_law
+                law: warehouse_issue_ok
+                args:
+                  - {type: u32, value: {expr: "vars.item_id"}}
+                  - {type: u32, value: {expr: "vars.location_id"}}
+                  - {type: u32, value: {expr: "int(round(float(steps.stock.quantity or 0) * 100))"}}
+                  - {type: u32, value: {expr: "int(round(float(steps.stock.reserved_quantity or 0) * 100))"}}
+                  - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                message: Issue quantity exceeds unreserved stock on hand.
+            - if:
+                expr: "bool(steps.item.track_batch)"
+                then:
+                  - if:
+                      expr: "bool(data.get('batch_id'))"
+                      then:
+                        - find: {model: StockBatches, where: [{field: id, op: eq, value: {expr: "int(data.get('batch_id') or 0)"}}], as: batch}
+                      else:
+                        - assert: {expr: "bool((data.get('batch_number') or '').strip())", message: Select a batch for this batch-tracked item.}
+                        - find:
+                            model: StockBatches
+                            where:
+                              - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                              - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                              - {field: batch_number, op: eq, value: {expr: "str(data.get('batch_number') or '').strip()"}}
+                            as: batch
+                  - assert: {expr: "bool(steps.batch) and steps.batch.status == 'active'", message: The selected batch is missing or not active.}
+                  - assert: {expr: "steps.batch.item_id == vars.item_id and steps.batch.location_id == vars.location_id", message: The selected batch belongs to another item or location.}
+                  - assert: {expr: "not steps.batch.expiry_date or steps.batch.expiry_date >= today()", message: Expired batches cannot be issued.}
+                  - primitive:
+                      name: bend_law
+                      law: warehouse_batch_ok
+                      args:
+                        - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                        - {type: u32, value: {expr: "int(round(float(steps.batch.quantity_remaining or 0) * 100))"}}
+                      message: Issue quantity exceeds the selected batch remaining quantity.
+                  - update:
+                      model: StockBatches
+                      lookup: {id: '@batch.id'}
+                      fields:
+                        quantity_remaining: {expr: "float(steps.batch.quantity_remaining or 0) - vars.qty"}
+                        status: {expr: "'depleted' if float(steps.batch.quantity_remaining or 0) - vars.qty <= 0.000001 else steps.batch.status"}
+                      as: batch
+            - if:
+                expr: "bool(steps.item.track_serial)"
+                then:
+                  - assert: {expr: "bool((data.get('serial_number') or '').strip())", message: Serial number is required for this serial-tracked item.}
+                  - find: {model: StockSerials, where: [{field: serial_number, op: eq, value: {expr: "str(data.get('serial_number') or '').strip()"}}], as: serial_item}
+                  - assert: {expr: "bool(steps.serial_item) and steps.serial_item.status == 'in_stock' and steps.serial_item.item_id == vars.item_id and steps.serial_item.location_id == vars.location_id", message: The serial is missing or not in stock here.}
+                  - assert: {expr: "not steps.batch or not steps.serial_item.batch_id or steps.serial_item.batch_id == steps.batch.id", message: The selected serial belongs to another batch.}
+                  - assert: {expr: "abs(vars.qty - 1) < 0.000001", message: A serial-tracked issue must be exactly one unit.}
+                  - update:
+                      model: StockSerials
+                      lookup: {id: '@serial_item.id'}
+                      fields:
+                        status: issued
+                        issued_at: {expr: "now()"}
+                      as: serial_rec
+            - primitive:
+                name: valuation_consume
+                item_id: {expr: "vars.item_id"}
+                location_id: {expr: "vars.location_id"}
+                batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                quantity: {expr: "vars.qty"}
+                costing_method: {expr: "steps.item.costing_method or 'fifo'"}
+                reference: {expr: "vars.reference"}
+                as: valuation
+            - primitive:
+                name: bend_law
+                law: warehouse_valuation_ok
+                args:
+                  - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                  - {type: u32, value: {expr: "int(round(steps.valuation.unit_cost * 100))"}}
+                  - {type: u32, value: {expr: "int(round(steps.valuation.value_amount * 100))"}}
+                message: The issue value does not balance quantity × unit cost.
+            - update:
+                model: StockLevels
+                lookup: {id: '@stock.id'}
+                fields:
+                  quantity: {expr: "float(steps.stock.quantity or 0) - vars.qty"}
+                  updated_at: {expr: "now()"}
+                as: stock
+            - create:
+                model: StockMovements
+                fields:
+                  item_id: {expr: "vars.item_id"}
+                  location_id: {expr: "vars.location_id"}
+                  movement_type: issue
+                  quantity: {expr: "-vars.qty"}
+                  unit_cost: {expr: "steps.valuation.unit_cost"}
+                  value_amount: {expr: "-steps.valuation.value_amount"}
+                  reference: {expr: "vars.reference"}
+                  notes: {expr: "data.get('notes') or data.get('reason')"}
+                  source_type: issue
+                  batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                  serial_id: {expr: "steps.serial_rec.id if steps.serial_rec else None"}
+                as: movement
+            - if:
+                expr: "steps.valuation.value_amount > 0"
+                then:
+                  - create:
+                      model: InventoryPostings
+                      fields:
+                        movement_id: '@movement.id'
+                        posting_type: cogs
+                        account_dr: COGS
+                        account_cr: Inventory
+                        amount: {expr: "steps.valuation.value_amount"}
+                        status: posted
+                        reference: {expr: "vars.reference"}
+            - primitive:
+                name: audit
+                table: stock_movements
+                record_id: '@movement.id'
+                action: CREATE
+                values:
+                  movement_type: issue
+                  item_id: {expr: "vars.item_id"}
+                  location_id: {expr: "vars.location_id"}
+                  quantity: {expr: "vars.qty"}
+                  value_amount: {expr: "steps.valuation.value_amount"}
+      - return:
+          stock_id: '@stock.id'
+          movement_id: '@movement.id'
+          quantity: {expr: "float(steps.stock.quantity or 0)"}
+          unit_cost: {expr: "steps.valuation.unit_cost"}
+          value_amount: {expr: "steps.valuation.value_amount"}
+
+  warehouse.stock.reserve:
+    permission: manage_data
+    required: [item_id, location_id, quantity]
+    law: warehouse_move_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+    law_message: A reservation needs a real item and location and a positive quantity.
+    validate:
+      - {expr: "decimal(data.get('quantity') if data.get('quantity') not in (None, '') else 'x') > 0", message: Reservation quantity must be greater than zero.}
+    steps:
+      - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(data.get('item_id') or 0)"}}], as: item}
+      - assert: {expr: "bool(steps.item)", message: Item not found.}
+      - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(data.get('location_id') or 0)"}}], as: location}
+      - assert: {expr: "bool(steps.location)", message: Location not found.}
+      - set:
+          item_id: {expr: "int(data.get('item_id') or 0)"}
+          location_id: {expr: "int(data.get('location_id') or 0)"}
+          qty: {expr: "float(data.get('quantity') or 0)"}
+          reference: {expr: "data.get('reference') or 'RESERVE'"}
+      - with_lock:
+          key: {expr: "'stock:' + str(vars.item_id) + ':' + str(vars.location_id)"}
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                  - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                as: stock
+            - assert: {expr: "bool(steps.stock)", message: No stock on hand for this item and location.}
+            - primitive:
+                name: bend_law
+                law: warehouse_reserve_ok
+                args:
+                  - {type: u32, value: {expr: "vars.item_id"}}
+                  - {type: u32, value: {expr: "vars.location_id"}}
+                  - {type: u32, value: {expr: "int(round(float(steps.stock.quantity or 0) * 100))"}}
+                  - {type: u32, value: {expr: "int(round(float(steps.stock.reserved_quantity or 0) * 100))"}}
+                  - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                message: Reservation quantity exceeds available stock.
+            - update:
+                model: StockLevels
+                lookup: {id: '@stock.id'}
+                fields:
+                  reserved_quantity: {expr: "float(steps.stock.reserved_quantity or 0) + vars.qty"}
+                  updated_at: {expr: "now()"}
+                as: stock
+            - create:
+                model: StockReservations
+                fields:
+                  item_id: {expr: "vars.item_id"}
+                  location_id: {expr: "vars.location_id"}
+                  quantity: {expr: "vars.qty"}
+                  status: active
+                  reference: {expr: "vars.reference"}
+                  notes: {expr: "data.get('notes')"}
+                as: reservation
+            - primitive:
+                name: audit
+                table: stock_reservations
+                record_id: '@reservation.id'
+                action: CREATE
+                values:
+                  item_id: {expr: "vars.item_id"}
+                  location_id: {expr: "vars.location_id"}
+                  quantity: {expr: "vars.qty"}
+      - return:
+          reservation_id: '@reservation.id'
+          reserved_quantity: {expr: "float(steps.stock.reserved_quantity or 0)"}
+
+  warehouse.stock.release:
+    permission: manage_data
+    required: [reservation_id]
+    law: warehouse_reference_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('reservation_id') or 0)"}}
+    law_message: Select a valid reservation to release.
+    validate:
+      - {expr: "int(data.get('reservation_id') or 0) > 0", message: Select a valid reservation to release.}
+    steps:
+      - find: {model: StockReservations, where: [{field: id, op: eq, value: {expr: "int(data.get('reservation_id') or 0)"}}], as: initial_reservation}
+      - assert: {expr: "bool(steps.initial_reservation)", message: Reservation not found.}
+      - set:
+          item_id: {expr: "int(steps.initial_reservation.item_id)"}
+          location_id: {expr: "int(steps.initial_reservation.location_id)"}
+      - with_lock:
+          key: {expr: "'stock:' + str(vars.item_id) + ':' + str(vars.location_id)"}
+          steps:
+            - find: {model: StockReservations, where: [{field: id, op: eq, value: {expr: "int(data.get('reservation_id') or 0)"}}], as: reservation}
+            - assert: {expr: "bool(steps.reservation) and steps.reservation.status == 'active'", message: Only an active reservation can be released.}
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                  - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                as: stock
+            - assert: {expr: "bool(steps.stock)", message: Stock line for this reservation is missing.}
+            - primitive:
+                name: bend_law
+                law: warehouse_release_ok
+                args:
+                  - {type: bool, value: {expr: "steps.reservation.status == 'active'"}}
+                  - {type: u32, value: {expr: "int(round(float(steps.reservation.quantity or 0) * 100))"}}
+                  - {type: u32, value: {expr: "int(round(float(steps.stock.reserved_quantity or 0) * 100))"}}
+                message: Reservation release exceeds the reserved quantity.
+            - update:
+                model: StockReservations
+                lookup: {id: '@reservation.id'}
+                fields: {status: released}
+                as: reservation
+            - update:
+                model: StockLevels
+                lookup: {id: '@stock.id'}
+                fields:
+                  reserved_quantity: {expr: "max(float(steps.stock.reserved_quantity or 0) - float(steps.reservation.quantity or 0), 0.0)"}
+                  updated_at: {expr: "now()"}
+                as: stock
+            - primitive:
+                name: audit
+                table: stock_reservations
+                record_id: '@reservation.id'
+                action: UPDATE
+                values: {status: released}
+      - return:
+          reservation_id: '@reservation.id'
+          status: released
+          reserved_quantity: {expr: "float(steps.stock.reserved_quantity or 0)"}
+
+  warehouse.transfer.create:
+    permission: manage_data
+    required: [transfer_number, item_id, from_location_id, to_location_id, quantity]
+    law: warehouse_transfer_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('from_location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('to_location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+    law_message: A transfer needs two different locations and a positive quantity.
+    validate:
+      - {expr: "bool(str(data.get('transfer_number') or '').strip())", message: Transfer number is required.}
+      - {expr: "decimal(data.get('quantity') if data.get('quantity') not in (None, '') else 'x') > 0", message: Transfer quantity must be greater than zero.}
+      - {expr: "str(data.get('from_location_id') or '') != str(data.get('to_location_id') or '')", message: Source and destination locations must differ.}
+    steps:
+      - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(data.get('item_id') or 0)"}}], as: item}
+      - assert: {expr: "bool(steps.item)", message: Item not found.}
+      - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(data.get('from_location_id') or 0)"}}], as: from_location}
+      - assert: {expr: "bool(steps.from_location)", message: Source location not found.}
+      - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(data.get('to_location_id') or 0)"}}], as: to_location}
+      - assert: {expr: "bool(steps.to_location)", message: Destination location not found.}
+      - set:
+          number: {expr: "str(data.get('transfer_number') or '').strip()"}
+          item_id: {expr: "int(data.get('item_id') or 0)"}
+          from_location_id: {expr: "int(data.get('from_location_id') or 0)"}
+          to_location_id: {expr: "int(data.get('to_location_id') or 0)"}
+          qty: {expr: "float(data.get('quantity') or 0)"}
+          batch_number: {expr: "str(data.get('batch_number') or '').strip() or None"}
+          lot_number: {expr: "str(data.get('lot_number') or '').strip() or None"}
+          serial: {expr: "str(data.get('serial_number') or '').strip() or None"}
+          expiry_date: {expr: "date(data.get('expiry_date')) if data.get('expiry_date') else None"}
+      - assert: {expr: "not steps.item.track_batch or bool(vars.batch_number)", message: This item tracks batches; enter a batch number.}
+      - assert: {expr: "not steps.item.track_serial or bool(vars.serial)", message: This item tracks serials; enter a serial number.}
+      - assert: {expr: "not steps.item.track_expiry or bool(vars.expiry_date)", message: This item tracks expiry; enter an expiry date.}
+      - assert: {expr: "not (steps.item.track_serial and abs(vars.qty - 1) > 0.000001)", message: A serial-tracked transfer must be exactly one unit.}
+      - if:
+          expr: "bool(steps.item.track_serial)"
+          then:
+            - find: {model: StockSerials, where: [{field: serial_number, op: eq, value: {expr: "vars.serial"}}], as: serial_check}
+            - assert: {expr: "bool(steps.serial_check) and steps.serial_check.item_id == vars.item_id and steps.serial_check.location_id == vars.from_location_id and steps.serial_check.status == 'in_stock'", message: The serial is missing or not in stock for this item at the source location."}
+      - with_lock:
+          key: {expr: "'transfer-number:' + vars.number"}
+          steps:
+            - find: {model: StockTransfers, where: [{field: transfer_number, op: eq, value: {expr: "vars.number"}}], as: duplicate}
+            - assert: {expr: "not steps.duplicate", message: A transfer with that number already exists.}
+            - create:
+                model: StockTransfers
+                fields:
+                  transfer_number: {expr: "vars.number"}
+                  item_id: {expr: "vars.item_id"}
+                  from_location_id: {expr: "vars.from_location_id"}
+                  to_location_id: {expr: "vars.to_location_id"}
+                  quantity: {expr: "vars.qty"}
+                  status: draft
+                  unit_cost: 0
+                  value_amount: 0
+                  batch_number: {expr: "vars.batch_number"}
+                  lot_number: {expr: "vars.lot_number"}
+                  expiry_date: {expr: "vars.expiry_date"}
+                  serial_number: {expr: "vars.serial"}
+                  transfer_date: {expr: "date(data.get('transfer_date')) if data.get('transfer_date') else None"}
+                  notes: {expr: "data.get('notes')"}
+                as: transfer
+            - primitive:
+                name: audit
+                table: stock_transfers
+                record_id: '@transfer.id'
+                action: CREATE
+                values:
+                  transfer_number: {expr: "vars.number"}
+                  quantity: {expr: "vars.qty"}
+      - return:
+          transfer_id: '@transfer.id'
+          status: draft
+          transfer_number: {expr: "steps.transfer.transfer_number"}
+
+  warehouse.transfer.ship:
+    permission: manage_data
+    required: [transfer_id]
+    law: warehouse_reference_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('transfer_id') or 0)"}}
+    law_message: Select a valid transfer to ship.
+    validate:
+      - {expr: "int(data.get('transfer_id') or 0) > 0", message: Select a valid transfer to ship.}
+    steps:
+      - find: {model: StockTransfers, where: [{field: id, op: eq, value: {expr: "int(data.get('transfer_id') or 0)"}}], as: initial_transfer}
+      - assert: {expr: "bool(steps.initial_transfer)", message: Transfer not found.}
+      - set:
+          item_id: {expr: "int(steps.initial_transfer.item_id)"}
+          from_location_id: {expr: "int(steps.initial_transfer.from_location_id)"}
+      - with_lock:
+          key: {expr: "'transfer:' + str(int(data.get('transfer_id') or 0))"}
+          steps:
+            - find: {model: StockTransfers, where: [{field: id, op: eq, value: {expr: "int(data.get('transfer_id') or 0)"}}], as: transfer}
+            - assert: {expr: "bool(steps.transfer)", message: Transfer not found.}
+            - primitive:
+                name: bend_law
+                law: warehouse_transfer_transition_ok
+                args:
+                  - {type: u32, value: {expr: "{'draft': 0, 'in_transit': 1, 'received': 2, 'cancelled': 3}.get(str(steps.transfer.status or '').lower(), 9)"}}
+                  - {type: u32, value: 1}
+                message: Only a draft transfer can be shipped.
+            - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(steps.transfer.item_id)"}}], as: item}
+            - assert: {expr: "bool(steps.item)", message: Transfer item not found."}
+            - with_lock:
+                key: {expr: "'stock:' + str(int(steps.transfer.item_id)) + ':' + str(int(steps.transfer.from_location_id))"}
+                commit: false
+                steps:
+                  - find:
+                      model: StockLevels
+                      where:
+                        - {field: item_id, op: eq, value: {expr: "int(steps.transfer.item_id)"}}
+                        - {field: location_id, op: eq, value: {expr: "int(steps.transfer.from_location_id)"}}
+                      as: stock
+                  - assert: {expr: "bool(steps.stock)", message: No stock on hand at the source location."}
+                  - primitive:
+                      name: bend_law
+                      law: warehouse_issue_ok
+                      args:
+                        - {type: u32, value: {expr: "int(steps.transfer.item_id)"}}
+                        - {type: u32, value: {expr: "int(steps.transfer.from_location_id)"}}
+                        - {type: u32, value: {expr: "int(round(float(steps.stock.quantity or 0) * 100))"}}
+                        - {type: u32, value: {expr: "int(round(float(steps.stock.reserved_quantity or 0) * 100))"}}
+                        - {type: u32, value: {expr: "int(round(float(steps.transfer.quantity or 0) * 100))"}}
+                      message: Transfer quantity exceeds unreserved stock at the source location.
+                  - if:
+                      expr: "bool(steps.item.track_batch)"
+                      then:
+                        - find:
+                            model: StockBatches
+                            where:
+                              - {field: item_id, op: eq, value: {expr: "int(steps.transfer.item_id)"}}
+                              - {field: location_id, op: eq, value: {expr: "int(steps.transfer.from_location_id)"}}
+                              - {field: batch_number, op: eq, value: {expr: "steps.transfer.batch_number"}}
+                            as: batch
+                        - assert: {expr: "bool(steps.batch) and steps.batch.status == 'active'", message: The transfer batch is missing or not active at the source location."}
+                        - assert: {expr: "not steps.batch.expiry_date or steps.batch.expiry_date >= today()", message: Expired batches cannot be transferred."}
+                        - primitive:
+                            name: bend_law
+                            law: warehouse_batch_ok
+                            args:
+                              - {type: u32, value: {expr: "int(round(float(steps.transfer.quantity or 0) * 100))"}}
+                              - {type: u32, value: {expr: "int(round(float(steps.batch.quantity_remaining or 0) * 100))"}}
+                            message: Transfer quantity exceeds the batch remaining quantity.
+                        - update:
+                            model: StockBatches
+                            lookup: {id: '@batch.id'}
+                            fields:
+                              quantity_remaining: {expr: "float(steps.batch.quantity_remaining or 0) - float(steps.transfer.quantity or 0)"}
+                              status: {expr: "'depleted' if float(steps.batch.quantity_remaining or 0) - float(steps.transfer.quantity or 0) <= 0.000001 else steps.batch.status"}
+                            as: batch
+                  - if:
+                      expr: "bool(steps.item.track_serial)"
+                      then:
+                        - find: {model: StockSerials, where: [{field: serial_number, op: eq, value: {expr: "steps.transfer.serial_number"}}], as: serial_item}
+                        - assert: {expr: "bool(steps.serial_item) and steps.serial_item.item_id == int(steps.transfer.item_id) and steps.serial_item.status == 'in_stock' and steps.serial_item.location_id == int(steps.transfer.from_location_id)", message: The transfer serial is missing or not in stock for this item at the source location."}
+                        - assert: {expr: "not steps.batch or not steps.serial_item.batch_id or steps.serial_item.batch_id == steps.batch.id", message: The transfer serial belongs to another batch."}
+                        - update:
+                            model: StockSerials
+                            lookup: {id: '@serial_item.id'}
+                            fields: {status: in_transit}
+                            as: serial_rec
+                  - primitive:
+                      name: valuation_consume
+                      item_id: {expr: "int(steps.transfer.item_id)"}
+                      location_id: {expr: "int(steps.transfer.from_location_id)"}
+                      batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                      quantity: {expr: "float(steps.transfer.quantity or 0)"}
+                      costing_method: {expr: "steps.item.costing_method or 'fifo'"}
+                      reference: {expr: "steps.transfer.transfer_number"}
+                      as: valuation
+                  - primitive:
+                      name: bend_law
+                      law: warehouse_valuation_ok
+                      args:
+                        - {type: u32, value: {expr: "int(round(float(steps.transfer.quantity or 0) * 100))"}}
+                        - {type: u32, value: {expr: "int(round(steps.valuation.unit_cost * 100))"}}
+                        - {type: u32, value: {expr: "int(round(steps.valuation.value_amount * 100))"}}
+                      message: The transfer value does not balance quantity × unit cost.
+                  - update:
+                      model: StockLevels
+                      lookup: {id: '@stock.id'}
+                      fields:
+                        quantity: {expr: "float(steps.stock.quantity or 0) - float(steps.transfer.quantity or 0)"}
+                        updated_at: {expr: "now()"}
+                      as: stock
+                  - create:
+                      model: StockMovements
+                      fields:
+                        item_id: {expr: "int(steps.transfer.item_id)"}
+                        location_id: {expr: "int(steps.transfer.from_location_id)"}
+                        movement_type: transfer_out
+                        quantity: {expr: "-float(steps.transfer.quantity or 0)"}
+                        unit_cost: {expr: "steps.valuation.unit_cost"}
+                        value_amount: {expr: "-steps.valuation.value_amount"}
+                        reference: {expr: "steps.transfer.transfer_number"}
+                        notes: {expr: "steps.transfer.notes"}
+                        source_type: transfer
+                        source_id: {expr: "steps.transfer.id"}
+                        batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                        serial_id: {expr: "steps.serial_rec.id if steps.serial_rec else None"}
+                      as: movement
+                  - update:
+                      model: StockTransfers
+                      lookup: {id: '@transfer.id'}
+                      fields:
+                        status: in_transit
+                        unit_cost: {expr: "steps.valuation.unit_cost"}
+                        value_amount: {expr: "steps.valuation.value_amount"}
+                        transfer_date: {expr: "steps.transfer.transfer_date or today()"}
+                      as: transfer
+                  - primitive:
+                      name: audit
+                      table: stock_transfers
+                      record_id: '@transfer.id'
+                      action: UPDATE
+                      values: {status: in_transit}
+      - return:
+          transfer_id: '@transfer.id'
+          status: {expr: "steps.transfer.status"}
+          movement_id: '@movement.id'
+          unit_cost: {expr: "steps.valuation.unit_cost"}
+          value_amount: {expr: "steps.valuation.value_amount"}
+
+  warehouse.transfer.receive:
+    permission: manage_data
+    required: [transfer_id]
+    law: warehouse_reference_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('transfer_id') or 0)"}}
+    law_message: Select a valid transfer to receive.
+    validate:
+      - {expr: "int(data.get('transfer_id') or 0) > 0", message: Select a valid transfer to receive.}
+    steps:
+      - find: {model: StockTransfers, where: [{field: id, op: eq, value: {expr: "int(data.get('transfer_id') or 0)"}}], as: initial_transfer}
+      - assert: {expr: "bool(steps.initial_transfer)", message: Transfer not found.}
+      - with_lock:
+          key: {expr: "'transfer:' + str(int(data.get('transfer_id') or 0))"}
+          steps:
+            - find: {model: StockTransfers, where: [{field: id, op: eq, value: {expr: "int(data.get('transfer_id') or 0)"}}], as: transfer}
+            - assert: {expr: "bool(steps.transfer)", message: Transfer not found.}
+            - primitive:
+                name: bend_law
+                law: warehouse_transfer_transition_ok
+                args:
+                  - {type: u32, value: {expr: "{'draft': 0, 'in_transit': 1, 'received': 2, 'cancelled': 3}.get(str(steps.transfer.status or '').lower(), 9)"}}
+                  - {type: u32, value: 2}
+                message: Only an in-transit transfer can be received.
+            - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(steps.transfer.item_id)"}}], as: item}
+            - assert: {expr: "bool(steps.item)", message: Transfer item not found."}
+            - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(steps.transfer.to_location_id)"}}], as: destination}
+            - assert: {expr: "bool(steps.destination)", message: Destination location not found."}
+            - with_lock:
+                key: {expr: "'stock:' + str(int(steps.transfer.item_id)) + ':' + str(int(steps.transfer.to_location_id))"}
+                commit: false
+                steps:
+                  - find:
+                      model: StockLevels
+                      where:
+                        - {field: item_id, op: eq, value: {expr: "int(steps.transfer.item_id)"}}
+                        - {field: location_id, op: eq, value: {expr: "int(steps.transfer.to_location_id)"}}
+                      as: stock
+                  - if:
+                      expr: "bool(steps.stock)"
+                      then:
+                        - update:
+                            model: StockLevels
+                            lookup: {id: '@stock.id'}
+                            fields:
+                              quantity: {expr: "float(steps.stock.quantity or 0) + float(steps.transfer.quantity or 0)"}
+                              updated_at: {expr: "now()"}
+                            as: stock
+                      else:
+                        - create:
+                            model: StockLevels
+                            fields:
+                              item_id: {expr: "int(steps.transfer.item_id)"}
+                              location_id: {expr: "int(steps.transfer.to_location_id)"}
+                              quantity: {expr: "float(steps.transfer.quantity or 0)"}
+                              reserved_quantity: 0
+                              updated_at: {expr: "now()"}
+                            as: stock
+                  - if:
+                      expr: "bool(steps.item.track_batch)"
+                      then:
+                        - find:
+                            model: StockBatches
+                            where:
+                              - {field: item_id, op: eq, value: {expr: "int(steps.transfer.item_id)"}}
+                              - {field: location_id, op: eq, value: {expr: "int(steps.transfer.to_location_id)"}}
+                              - {field: batch_number, op: eq, value: {expr: "steps.transfer.batch_number"}}
+                            as: batch
+                        - if:
+                            expr: "bool(steps.batch)"
+                            then:
+                              - update:
+                                  model: StockBatches
+                                  lookup: {id: '@batch.id'}
+                                  fields:
+                                    lot_number: {expr: "steps.transfer.lot_number or steps.batch.lot_number"}
+                                    expiry_date: {expr: "steps.transfer.expiry_date or steps.batch.expiry_date"}
+                                    quantity_received: {expr: "float(steps.batch.quantity_received or 0) + float(steps.transfer.quantity or 0)"}
+                                    quantity_remaining: {expr: "float(steps.batch.quantity_remaining or 0) + float(steps.transfer.quantity or 0)"}
+                                    unit_cost: {expr: "float(steps.transfer.unit_cost or 0)"}
+                                    status: {expr: "'active' if steps.batch.status == 'depleted' else steps.batch.status"}
+                                  as: batch
+                            else:
+                              - create:
+                                  model: StockBatches
+                                  fields:
+                                    item_id: {expr: "int(steps.transfer.item_id)"}
+                                    location_id: {expr: "int(steps.transfer.to_location_id)"}
+                                    batch_number: {expr: "steps.transfer.batch_number"}
+                                    lot_number: {expr: "steps.transfer.lot_number"}
+                                    expiry_date: {expr: "steps.transfer.expiry_date"}
+                                    quantity_received: {expr: "float(steps.transfer.quantity or 0)"}
+                                    quantity_remaining: {expr: "float(steps.transfer.quantity or 0)"}
+                                    unit_cost: {expr: "float(steps.transfer.unit_cost or 0)"}
+                                    status: active
+                                  as: batch
+                  - if:
+                      expr: "bool(steps.item.track_serial)"
+                      then:
+                        - find: {model: StockSerials, where: [{field: serial_number, op: eq, value: {expr: "steps.transfer.serial_number"}}], as: serial_item}
+                        - assert: {expr: "bool(steps.serial_item) and steps.serial_item.item_id == int(steps.transfer.item_id) and steps.serial_item.status == 'in_transit'", message: The transfer serial is not in transit for this item."}
+                        - update:
+                            model: StockSerials
+                            lookup: {id: '@serial_item.id'}
+                            fields:
+                              location_id: {expr: "int(steps.transfer.to_location_id)"}
+                              batch_id: {expr: "steps.batch.id if steps.batch else steps.serial_item.batch_id"}
+                              status: in_stock
+                            as: serial_rec
+                  - create:
+                      model: StockMovements
+                      fields:
+                        item_id: {expr: "int(steps.transfer.item_id)"}
+                        location_id: {expr: "int(steps.transfer.to_location_id)"}
+                        movement_type: transfer_in
+                        quantity: {expr: "float(steps.transfer.quantity or 0)"}
+                        unit_cost: {expr: "float(steps.transfer.unit_cost or 0)"}
+                        value_amount: {expr: "float(steps.transfer.value_amount or 0)"}
+                        reference: {expr: "steps.transfer.transfer_number"}
+                        notes: {expr: "steps.transfer.notes"}
+                        source_type: transfer
+                        source_id: {expr: "steps.transfer.id"}
+                        batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                        serial_id: {expr: "steps.serial_rec.id if steps.serial_rec else None"}
+                      as: movement
+                  - create:
+                      model: ValuationLayers
+                      fields:
+                        item_id: {expr: "int(steps.transfer.item_id)"}
+                        location_id: {expr: "int(steps.transfer.to_location_id)"}
+                        movement_id: '@movement.id'
+                        batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                        quantity_in: {expr: "float(steps.transfer.quantity or 0)"}
+                        quantity_remaining: {expr: "float(steps.transfer.quantity or 0)"}
+                        unit_cost: {expr: "float(steps.transfer.unit_cost or 0)"}
+                        value_in: {expr: "float(steps.transfer.value_amount or 0)"}
+                        value_remaining: {expr: "float(steps.transfer.value_amount or 0)"}
+                      as: layer
+                  - update:
+                      model: StockTransfers
+                      lookup: {id: '@transfer.id'}
+                      fields:
+                        status: received
+                        received_date: {expr: "date(data.get('received_date')) if data.get('received_date') else today()"}
+                      as: transfer
+                  - primitive:
+                      name: audit
+                      table: stock_transfers
+                      record_id: '@transfer.id'
+                      action: UPDATE
+                      values: {status: received}
+      - return:
+          transfer_id: '@transfer.id'
+          status: {expr: "steps.transfer.status"}
+          movement_id: '@movement.id'
+          quantity: {expr: "float(steps.stock.quantity or 0)"}
+
+  warehouse.stocktake.create:
+    permission: manage_data
+    required: [stocktake_number, location_id]
+    law: warehouse_stocktake_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+      - {type: u32, value: {expr: "len(str(data.get('stocktake_number') or '').strip())"}}
+    law_message: A stocktake needs a location and a non-empty stocktake number.
+    validate:
+      - {expr: "bool(str(data.get('stocktake_number') or '').strip())", message: Stocktake number is required.}
+      - {expr: "int(data.get('location_id') or 0) > 0", message: Choose a location for the stocktake.}
+    steps:
+      - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(data.get('location_id') or 0)"}}], as: location}
+      - assert: {expr: "bool(steps.location)", message: Location not found.}
+      - set:
+          number: {expr: "str(data.get('stocktake_number') or '').strip()"}
+          location_id: {expr: "int(data.get('location_id') or 0)"}
+      - with_lock:
+          key: {expr: "'stocktake-number:' + vars.number"}
+          steps:
+            - find: {model: Stocktakes, where: [{field: stocktake_number, op: eq, value: {expr: "vars.number"}}], as: duplicate}
+            - assert: {expr: "not steps.duplicate", message: A stocktake with that number already exists.}
+            - create:
+                model: Stocktakes
+                fields:
+                  stocktake_number: {expr: "vars.number"}
+                  location_id: {expr: "vars.location_id"}
+                  status: draft
+                  notes: {expr: "data.get('notes')"}
+                as: stocktake
+            - primitive:
+                name: audit
+                table: stocktakes
+                record_id: '@stocktake.id'
+                action: CREATE
+                values:
+                  stocktake_number: {expr: "vars.number"}
+                  location_id: {expr: "vars.location_id"}
+      - return:
+          stocktake_id: '@stocktake.id'
+          status: draft
+
+  warehouse.stocktake.count:
+    permission: manage_data
+    required: [stocktake_id, item_id, counted_quantity]
+    law: warehouse_stocktake_line_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('counted_quantity') or 0) * 100))"}}
+    law_message: A count needs a real item and a non-negative counted quantity.
+    validate:
+      - {expr: "int(data.get('stocktake_id') or 0) > 0 and int(data.get('item_id') or 0) > 0", message: Choose a stocktake and an item to count.}
+      - {expr: "decimal(data.get('counted_quantity') if data.get('counted_quantity') not in (None, '') else 'x') >= 0", message: Counted quantity cannot be negative.}
+    steps:
+      - find: {model: Stocktakes, where: [{field: id, op: eq, value: {expr: "int(data.get('stocktake_id') or 0)"}}], as: initial_stocktake}
+      - assert: {expr: "bool(steps.initial_stocktake)", message: Stocktake not found.}
+      - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(data.get('item_id') or 0)"}}], as: item}
+      - assert: {expr: "bool(steps.item)", message: Item not found.}
+      - assert: {expr: "not steps.item.track_batch and not steps.item.track_serial", message: "Batch- or serial-tracked items cannot be counted here; use batch/serial issue or return commands."}
+      - set:
+          stocktake_id: {expr: "int(data.get('stocktake_id') or 0)"}
+          item_id: {expr: "int(data.get('item_id') or 0)"}
+          counted: {expr: "float(data.get('counted_quantity') or 0)"}
+      - with_lock:
+          key: {expr: "'stocktake:' + str(vars.stocktake_id)"}
+          steps:
+            - find: {model: Stocktakes, where: [{field: id, op: eq, value: {expr: "vars.stocktake_id"}}], as: stocktake}
+            - assert: {expr: "bool(steps.stocktake)", message: Stocktake not found.}
+            - primitive:
+                name: bend_law
+                law: warehouse_stocktake_transition_ok
+                args:
+                  - {type: u32, value: {expr: "{'draft': 0, 'counting': 1, 'approved': 2}.get(str(steps.stocktake.status or '').lower(), 9)"}}
+                  - {type: u32, value: 1}
+                message: Counts cannot be recorded after a stocktake is approved.
+            - with_lock:
+                key: {expr: "'stock:' + str(vars.item_id) + ':' + str(int(steps.stocktake.location_id))"}
+                commit: false
+                steps:
+                  - find:
+                      model: StockLevels
+                      where:
+                        - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                        - {field: location_id, op: eq, value: {expr: "int(steps.stocktake.location_id)"}}
+                      as: stock
+                  - find:
+                      model: StocktakeLines
+                      where:
+                        - {field: stocktake_id, op: eq, value: {expr: "vars.stocktake_id"}}
+                        - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                      as: line
+                  - set:
+                      system_qty: {expr: "float(steps.stock.quantity or 0) if steps.stock else 0.0"}
+                      location_id: {expr: "int(steps.stocktake.location_id)"}
+                      line_existed: {expr: "bool(steps.line)"}
+                  - if:
+                      expr: "bool(steps.line)"
+                      then:
+                        - update:
+                            model: StocktakeLines
+                            lookup: {id: '@line.id'}
+                            fields:
+                              location_id: {expr: "vars.location_id"}
+                              system_quantity: {expr: "vars.system_qty"}
+                              counted_quantity: {expr: "vars.counted"}
+                              variance_quantity: {expr: "round(vars.counted - vars.system_qty, 6)"}
+                              status: counted
+                              counted_at: {expr: "now()"}
+                              approved_at: null
+                            as: line
+                      else:
+                        - create:
+                            model: StocktakeLines
+                            fields:
+                              stocktake_id: {expr: "vars.stocktake_id"}
+                              item_id: {expr: "vars.item_id"}
+                              location_id: {expr: "vars.location_id"}
+                              system_quantity: {expr: "vars.system_qty"}
+                              counted_quantity: {expr: "vars.counted"}
+                              variance_quantity: {expr: "round(vars.counted - vars.system_qty, 6)"}
+                              status: counted
+                              counted_at: {expr: "now()"}
+                            as: line
+                  - update:
+                      model: Stocktakes
+                      lookup: {id: '@stocktake.id'}
+                      fields: {status: counting}
+                      as: stocktake
+                  - primitive:
+                      name: audit
+                      table: stocktake_lines
+                      record_id: '@line.id'
+                      action: {expr: "'UPDATE' if vars.line_existed else 'CREATE'"}
+                      values:
+                        item_id: {expr: "vars.item_id"}
+                        system_quantity: {expr: "vars.system_qty"}
+                        counted_quantity: {expr: "vars.counted"}
+      - return:
+          line_id: '@line.id'
+          stocktake_id: {expr: "vars.stocktake_id"}
+          status: counting
+          system_quantity: {expr: "vars.system_qty"}
+          counted_quantity: {expr: "vars.counted"}
+          variance_quantity: {expr: "round(vars.counted - vars.system_qty, 6)"}
+
+  warehouse.stocktake.approve:
+    permission: manage_data
+    required: [stocktake_id]
+    law: warehouse_reference_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('stocktake_id') or 0)"}}
+    law_message: Select a valid stocktake to approve.
+    validate:
+      - {expr: "int(data.get('stocktake_id') or 0) > 0", message: Select a valid stocktake to approve.}
+    steps:
+      - find: {model: Stocktakes, where: [{field: id, op: eq, value: {expr: "int(data.get('stocktake_id') or 0)"}}], as: initial_stocktake}
+      - assert: {expr: "bool(steps.initial_stocktake)", message: Stocktake not found.}
+      - with_lock:
+          key: {expr: "'stocktake:' + str(int(data.get('stocktake_id') or 0))"}
+          steps:
+            - find: {model: Stocktakes, where: [{field: id, op: eq, value: {expr: "int(data.get('stocktake_id') or 0)"}}], as: stocktake}
+            - assert: {expr: "bool(steps.stocktake)", message: Stocktake not found.}
+            - primitive:
+                name: bend_law
+                law: warehouse_stocktake_transition_ok
+                args:
+                  - {type: u32, value: {expr: "{'draft': 0, 'counting': 1, 'approved': 2}.get(str(steps.stocktake.status or '').lower(), 9)"}}
+                  - {type: u32, value: 2}
+                message: Only a counting stocktake that has not been approved can be approved.
+            - find:
+                model: StocktakeLines
+                where:
+                  - {field: stocktake_id, op: eq, value: {expr: "int(steps.stocktake.id)"}}
+                  - {field: status, op: eq, value: counted}
+                first: false
+                as: lines
+            - assert: {expr: "len(steps.lines) > 0", message: Record at least one count before approving a stocktake.}
+            - foreach:
+                items: '@lines'
+                as: line
+                steps:
+                  - with_lock:
+                      key: {expr: "'stock:' + str(int(line.item_id)) + ':' + str(int(line.location_id))"}
+                      commit: false
+                      steps:
+                        - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(line.item_id)"}}], as: line_item}
+                        - assert: {expr: "bool(steps.line_item)", message: Stocktake line item not found.}
+                        - assert: {expr: "not steps.line_item.track_batch and not steps.line_item.track_serial", message: "Batch- or serial-tracked items cannot be adjusted through a stocktake."}
+                        - find:
+                            model: StockLevels
+                            where:
+                              - {field: item_id, op: eq, value: {expr: "int(line.item_id)"}}
+                              - {field: location_id, op: eq, value: {expr: "int(line.location_id)"}}
+                            as: stock
+                        - set:
+                            current: {expr: "float(steps.stock.quantity or 0) if steps.stock else 0.0"}
+                            reserved: {expr: "float(steps.stock.reserved_quantity or 0) if steps.stock else 0.0"}
+                            counted: {expr: "float(line.counted_quantity or 0)"}
+                            line_id: {expr: "int(line.id)"}
+                        - assert: {expr: "abs(vars.current - float(line.system_quantity or 0)) <= 0.000001", message: Stock changed since this line was counted; recount before approving.}
+                        - primitive:
+                            name: bend_law
+                            law: warehouse_stocktake_approve_ok
+                            args:
+                              - {type: u32, value: {expr: "int(round(vars.current * 100))"}}
+                              - {type: u32, value: {expr: "int(round(vars.reserved * 100))"}}
+                              - {type: u32, value: {expr: "int(round(vars.counted * 100))"}}
+                            message: The counted quantity cannot be below reserved stock.
+                        - set:
+                            delta: {expr: "round(vars.counted - vars.current, 6)"}
+                        - if:
+                            expr: "bool(steps.stock)"
+                            then:
+                              - update:
+                                  model: StockLevels
+                                  lookup: {id: '@stock.id'}
+                                  fields:
+                                    quantity: {expr: "vars.counted"}
+                                    updated_at: {expr: "now()"}
+                                  as: stock
+                            else:
+                              - create:
+                                  model: StockLevels
+                                  fields:
+                                    item_id: {expr: "int(line.item_id)"}
+                                    location_id: {expr: "int(line.location_id)"}
+                                    quantity: {expr: "vars.counted"}
+                                    reserved_quantity: 0
+                                    updated_at: {expr: "now()"}
+                                  as: stock
+                        - if:
+                            expr: "vars.delta > 0"
+                            then:
+                              - set:
+                                  value_amount: {expr: "round(vars.delta * float(steps.line_item.unit_cost or 0), 2)"}
+                              - primitive:
+                                  name: bend_law
+                                  law: warehouse_valuation_ok
+                                  args:
+                                    - {type: u32, value: {expr: "int(round(vars.delta * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(float(steps.line_item.unit_cost or 0) * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(vars.value_amount * 100))"}}
+                                  message: The stocktake adjustment value does not balance quantity × unit cost.
+                              - create:
+                                  model: StockMovements
+                                  fields:
+                                    item_id: {expr: "int(line.item_id)"}
+                                    location_id: {expr: "int(line.location_id)"}
+                                    movement_type: adjustment
+                                    quantity: {expr: "vars.delta"}
+                                    unit_cost: {expr: "float(steps.line_item.unit_cost or 0)"}
+                                    value_amount: {expr: "vars.value_amount"}
+                                    reference: {expr: "steps.stocktake.stocktake_number"}
+                                    notes: Stocktake gain
+                                    source_type: stocktake
+                                    source_id: {expr: "int(steps.stocktake.id)"}
+                                  as: movement
+                              - create:
+                                  model: ValuationLayers
+                                  fields:
+                                    item_id: {expr: "int(line.item_id)"}
+                                    location_id: {expr: "int(line.location_id)"}
+                                    movement_id: '@movement.id'
+                                    quantity_in: {expr: "vars.delta"}
+                                    quantity_remaining: {expr: "vars.delta"}
+                                    unit_cost: {expr: "float(steps.line_item.unit_cost or 0)"}
+                                    value_in: {expr: "vars.value_amount"}
+                                    value_remaining: {expr: "vars.value_amount"}
+                                  as: layer
+                        - if:
+                            expr: "vars.delta < 0"
+                            then:
+                              - set:
+                                  out_qty: {expr: "-vars.delta"}
+                              - primitive:
+                                  name: valuation_consume
+                                  item_id: {expr: "int(line.item_id)"}
+                                  location_id: {expr: "int(line.location_id)"}
+                                  quantity: {expr: "vars.out_qty"}
+                                  costing_method: {expr: "steps.line_item.costing_method or 'fifo'"}
+                                  reference: {expr: "steps.stocktake.stocktake_number"}
+                                  as: valuation
+                              - primitive:
+                                  name: bend_law
+                                  law: warehouse_valuation_ok
+                                  args:
+                                    - {type: u32, value: {expr: "int(round(vars.out_qty * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(steps.valuation.unit_cost * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(steps.valuation.value_amount * 100))"}}
+                                  message: The stocktake adjustment value does not balance quantity × unit cost.
+                              - create:
+                                  model: StockMovements
+                                  fields:
+                                    item_id: {expr: "int(line.item_id)"}
+                                    location_id: {expr: "int(line.location_id)"}
+                                    movement_type: adjustment
+                                    quantity: {expr: "vars.delta"}
+                                    unit_cost: {expr: "steps.valuation.unit_cost"}
+                                    value_amount: {expr: "-steps.valuation.value_amount"}
+                                    reference: {expr: "steps.stocktake.stocktake_number"}
+                                    notes: Stocktake shrinkage
+                                    source_type: stocktake
+                                    source_id: {expr: "int(steps.stocktake.id)"}
+                                  as: movement
+                              - if:
+                                  expr: "steps.valuation.value_amount > 0"
+                                  then:
+                                    - create:
+                                        model: InventoryPostings
+                                        fields:
+                                          movement_id: '@movement.id'
+                                          posting_type: stocktake_adjustment
+                                          account_dr: Inventory adjustment
+                                          account_cr: Inventory
+                                          amount: {expr: "steps.valuation.value_amount"}
+                                          status: posted
+                                          reference: {expr: "steps.stocktake.stocktake_number"}
+                        - update:
+                            model: StocktakeLines
+                            lookup: {id: {expr: "vars.line_id"}}
+                            fields:
+                              status: approved
+                              approved_at: {expr: "now()"}
+                              system_quantity: {expr: "vars.current"}
+                              variance_quantity: {expr: "vars.delta"}
+                            as: line
+            - update:
+                model: Stocktakes
+                lookup: {id: '@stocktake.id'}
+                fields:
+                  status: approved
+                  approved_at: {expr: "now()"}
+                as: stocktake
+            - primitive:
+                name: audit
+                table: stocktakes
+                record_id: '@stocktake.id'
+                action: UPDATE
+                values: {status: approved}
+      - return:
+          stocktake_id: '@stocktake.id'
+          status: approved
+          approved_lines: {expr: "len(steps.lines)"}
+
+  warehouse.return.create:
+    permission: manage_data
+    required: [return_number, return_type, item_id, location_id, quantity]
+    law: warehouse_return_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: {expr: "{'customer': 0, 'supplier': 1}.get(str(data.get('return_type') or '').strip().lower(), 2)"}}
+    law_message: A return needs a type (customer or supplier), a real item and location and a positive quantity.
+    validate:
+      - {expr: "bool(str(data.get('return_number') or '').strip())", message: Return number is required.}
+      - {expr: "str(data.get('return_type') or '').strip().lower() in ('customer', 'supplier')", message: Return type must be customer or supplier.}
+      - {expr: "decimal(data.get('quantity') if data.get('quantity') not in (None, '') else 'x') > 0", message: Return quantity must be greater than zero.}
+      - {expr: "decimal(data.get('unit_cost') if data.get('unit_cost') not in (None, '') else 0) >= 0", message: Unit cost cannot be negative.}
+    steps:
+      - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(data.get('item_id') or 0)"}}], as: item}
+      - assert: {expr: "bool(steps.item)", message: Item not found.}
+      - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "int(data.get('location_id') or 0)"}}], as: location}
+      - assert: {expr: "bool(steps.location)", message: Location not found.}
+      - set:
+          number: {expr: "str(data.get('return_number') or '').strip()"}
+          return_type: {expr: "str(data.get('return_type') or '').strip().lower()"}
+          item_id: {expr: "int(data.get('item_id') or 0)"}
+          location_id: {expr: "int(data.get('location_id') or 0)"}
+          qty: {expr: "float(data.get('quantity') or 0)"}
+          unit_cost: {expr: "float(data.get('unit_cost') if data.get('unit_cost') not in (None, '') else (steps.item.unit_cost or 0))"}
+          reference: {expr: "data.get('reference') or vars.number"}
+          batch_number: {expr: "str(data.get('batch_number') or '').strip() or None"}
+          lot_number: {expr: "str(data.get('lot_number') or '').strip() or None"}
+          serial: {expr: "str(data.get('serial_number') or '').strip() or None"}
+          expiry_date: {expr: "date(data.get('expiry_date')) if data.get('expiry_date') else None"}
+      - assert: {expr: "not steps.item.track_batch or bool(vars.batch_number)", message: This item tracks batches; enter a batch number.}
+      - assert: {expr: "not steps.item.track_serial or bool(vars.serial)", message: This item tracks serials; enter a serial number.}
+      - assert: {expr: "not (steps.item.track_serial and abs(vars.qty - 1) > 0.000001)", message: A serial-tracked return must be exactly one unit.}
+      - with_lock:
+          key: {expr: "'return-number:' + vars.number"}
+          steps:
+            - find: {model: StockReturns, where: [{field: return_number, op: eq, value: {expr: "vars.number"}}], as: duplicate}
+            - assert: {expr: "not steps.duplicate", message: A return with that number already exists.}
+            - with_lock:
+                key: {expr: "'stock:' + str(vars.item_id) + ':' + str(vars.location_id)"}
+                commit: false
+                steps:
+                  - find:
+                      model: StockLevels
+                      where:
+                        - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                        - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                      as: stock
+                  - if:
+                      expr: "vars.return_type == 'customer'"
+                      then:
+                        - assert: {expr: "not steps.item.track_expiry or bool(vars.expiry_date)", message: This item tracks expiry; enter an expiry date.}
+                        - assert: {expr: "not vars.expiry_date or vars.expiry_date >= today() or str(data.get('quarantine') or '').lower() in ('1', 'true', 'yes', 'on', 'y')", message: An expired customer return can only be received into quarantine.}
+                        - set:
+                            value_amount: {expr: "round(vars.qty * vars.unit_cost, 2)"}
+                        - primitive:
+                            name: bend_law
+                            law: warehouse_valuation_ok
+                            args:
+                              - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                              - {type: u32, value: {expr: "int(round(vars.unit_cost * 100))"}}
+                              - {type: u32, value: {expr: "int(round(vars.value_amount * 100))"}}
+                            message: The return value must balance quantity × unit cost.
+                        - if:
+                            expr: "bool(steps.stock)"
+                            then:
+                              - update:
+                                  model: StockLevels
+                                  lookup: {id: '@stock.id'}
+                                  fields:
+                                    quantity: {expr: "float(steps.stock.quantity or 0) + vars.qty"}
+                                    updated_at: {expr: "now()"}
+                                  as: stock
+                            else:
+                              - create:
+                                  model: StockLevels
+                                  fields:
+                                    item_id: {expr: "vars.item_id"}
+                                    location_id: {expr: "vars.location_id"}
+                                    quantity: {expr: "vars.qty"}
+                                    reserved_quantity: 0
+                                    updated_at: {expr: "now()"}
+                                  as: stock
+                        - if:
+                            expr: "bool(vars.batch_number)"
+                            then:
+                              - find:
+                                  model: StockBatches
+                                  where:
+                                    - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                                    - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                                    - {field: batch_number, op: eq, value: {expr: "vars.batch_number"}}
+                                  as: batch
+                              - if:
+                                  expr: "bool(steps.batch)"
+                                  then:
+                                    - update:
+                                        model: StockBatches
+                                        lookup: {id: '@batch.id'}
+                                        fields:
+                                          lot_number: {expr: "vars.lot_number or steps.batch.lot_number"}
+                                          expiry_date: {expr: "vars.expiry_date or steps.batch.expiry_date"}
+                                          quantity_received: {expr: "float(steps.batch.quantity_received or 0) + vars.qty"}
+                                          quantity_remaining: {expr: "float(steps.batch.quantity_remaining or 0) + vars.qty"}
+                                          unit_cost: {expr: "vars.unit_cost"}
+                                          status: {expr: "'quarantined' if str(data.get('quarantine') or '').lower() in ('1', 'true', 'yes', 'on', 'y') else ('active' if steps.batch.status in ('depleted', 'expired') and ((vars.expiry_date or steps.batch.expiry_date) is None or (vars.expiry_date or steps.batch.expiry_date) >= today()) else steps.batch.status)"}
+                                        as: batch
+                                  else:
+                                    - create:
+                                        model: StockBatches
+                                        fields:
+                                          item_id: {expr: "vars.item_id"}
+                                          location_id: {expr: "vars.location_id"}
+                                          batch_number: {expr: "vars.batch_number"}
+                                          lot_number: {expr: "vars.lot_number"}
+                                          expiry_date: {expr: "vars.expiry_date"}
+                                          quantity_received: {expr: "vars.qty"}
+                                          quantity_remaining: {expr: "vars.qty"}
+                                          unit_cost: {expr: "vars.unit_cost"}
+                                          status: {expr: "'quarantined' if str(data.get('quarantine') or '').lower() in ('1', 'true', 'yes', 'on', 'y') else 'active'"}
+                                        as: batch
+                        - if:
+                            expr: "bool(vars.serial)"
+                            then:
+                              - find: {model: StockSerials, where: [{field: serial_number, op: eq, value: {expr: "vars.serial"}}], as: serial_item}
+                              - assert: {expr: "bool(steps.serial_item) and steps.serial_item.item_id == vars.item_id and steps.serial_item.status == 'issued'", message: The serial must exist for this item and have been issued to a customer before it can be returned."}
+                              - find: {model: StockBatches, where: [{field: id, op: eq, value: {expr: "int(steps.serial_item.batch_id or 0)"}}], as: serial_batch}
+                              - assert: {expr: "not steps.batch or not steps.serial_item.batch_id or (bool(steps.serial_batch) and str(steps.serial_batch.batch_number) == str(steps.batch.batch_number))", message: The selected serial belongs to another batch."}
+                              - update:
+                                  model: StockSerials
+                                  lookup: {id: '@serial_item.id'}
+                                  fields:
+                                    location_id: {expr: "vars.location_id"}
+                                    batch_id: {expr: "steps.batch.id if steps.batch else steps.serial_item.batch_id"}
+                                    status: in_stock
+                                    issued_at: null
+                                  as: serial_rec
+                        - create:
+                            model: StockMovements
+                            fields:
+                              item_id: {expr: "vars.item_id"}
+                              location_id: {expr: "vars.location_id"}
+                              movement_type: return_in
+                              quantity: {expr: "vars.qty"}
+                              unit_cost: {expr: "vars.unit_cost"}
+                              value_amount: {expr: "vars.value_amount"}
+                              reference: {expr: "vars.reference"}
+                              notes: {expr: "data.get('reason') or data.get('notes')"}
+                              source_type: return
+                              batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                              serial_id: {expr: "steps.serial_rec.id if steps.serial_rec else None"}
+                            as: movement
+                        - create:
+                            model: ValuationLayers
+                            fields:
+                              item_id: {expr: "vars.item_id"}
+                              location_id: {expr: "vars.location_id"}
+                              movement_id: '@movement.id'
+                              batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                              quantity_in: {expr: "vars.qty"}
+                              quantity_remaining: {expr: "vars.qty"}
+                              unit_cost: {expr: "vars.unit_cost"}
+                              value_in: {expr: "vars.value_amount"}
+                              value_remaining: {expr: "vars.value_amount"}
+                            as: layer
+                        - create:
+                            model: StockReturns
+                            fields:
+                              return_number: {expr: "vars.number"}
+                              return_type: customer
+                              item_id: {expr: "vars.item_id"}
+                              location_id: {expr: "vars.location_id"}
+                              quantity: {expr: "vars.qty"}
+                              unit_cost: {expr: "vars.unit_cost"}
+                              value_amount: {expr: "vars.value_amount"}
+                              status: received
+                              reference: {expr: "vars.reference"}
+                              reason: {expr: "data.get('reason') or data.get('notes')"}
+                              batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                              movement_id: '@movement.id'
+                            as: return_row
+                      else:
+                        - assert: {expr: "bool(steps.stock)", message: No stock on hand for this supplier return."}
+                        - primitive:
+                            name: bend_law
+                            law: warehouse_issue_ok
+                            args:
+                              - {type: u32, value: {expr: "vars.item_id"}}
+                              - {type: u32, value: {expr: "vars.location_id"}}
+                              - {type: u32, value: {expr: "int(round(float(steps.stock.quantity or 0) * 100))"}}
+                              - {type: u32, value: {expr: "int(round(float(steps.stock.reserved_quantity or 0) * 100))"}}
+                              - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                            message: Return quantity exceeds unreserved stock on hand.
+                        - if:
+                            expr: "bool(steps.item.track_batch)"
+                            then:
+                              - find:
+                                  model: StockBatches
+                                  where:
+                                    - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+                                    - {field: location_id, op: eq, value: {expr: "vars.location_id"}}
+                                    - {field: batch_number, op: eq, value: {expr: "vars.batch_number"}}
+                                  as: batch
+                              - assert: {expr: "bool(steps.batch) and steps.batch.status == 'active'", message: The return batch is missing or not active."}
+                              - primitive:
+                                  name: bend_law
+                                  law: warehouse_batch_ok
+                                  args:
+                                    - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                                    - {type: u32, value: {expr: "int(round(float(steps.batch.quantity_remaining or 0) * 100))"}}
+                                  message: Return quantity exceeds the selected batch remaining quantity.
+                              - update:
+                                  model: StockBatches
+                                  lookup: {id: '@batch.id'}
+                                  fields:
+                                    quantity_remaining: {expr: "float(steps.batch.quantity_remaining or 0) - vars.qty"}
+                                    status: {expr: "'depleted' if float(steps.batch.quantity_remaining or 0) - vars.qty <= 0.000001 else steps.batch.status"}
+                                  as: batch
+                        - if:
+                            expr: "bool(steps.item.track_serial)"
+                            then:
+                              - find: {model: StockSerials, where: [{field: serial_number, op: eq, value: {expr: "vars.serial"}}], as: serial_item}
+                              - assert: {expr: "bool(steps.serial_item) and steps.serial_item.item_id == vars.item_id and steps.serial_item.status == 'in_stock' and steps.serial_item.location_id == vars.location_id", message: The serial is not in stock for this item at this location."}
+                              - assert: {expr: "not steps.batch or not steps.serial_item.batch_id or steps.serial_item.batch_id == steps.batch.id", message: The selected serial belongs to another batch."}
+                              - update:
+                                  model: StockSerials
+                                  lookup: {id: '@serial_item.id'}
+                                  fields: {status: returned, issued_at: {expr: "now()"}}
+                                  as: serial_rec
+                        - primitive:
+                            name: valuation_consume
+                            item_id: {expr: "vars.item_id"}
+                            location_id: {expr: "vars.location_id"}
+                            batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                            quantity: {expr: "vars.qty"}
+                            costing_method: {expr: "steps.item.costing_method or 'fifo'"}
+                            reference: {expr: "vars.number"}
+                            as: valuation
+                        - primitive:
+                            name: bend_law
+                            law: warehouse_valuation_ok
+                            args:
+                              - {type: u32, value: {expr: "int(round(vars.qty * 100))"}}
+                              - {type: u32, value: {expr: "int(round(steps.valuation.unit_cost * 100))"}}
+                              - {type: u32, value: {expr: "int(round(steps.valuation.value_amount * 100))"}}
+                            message: The return value does not balance quantity × unit cost.
+                        - update:
+                            model: StockLevels
+                            lookup: {id: '@stock.id'}
+                            fields:
+                              quantity: {expr: "float(steps.stock.quantity or 0) - vars.qty"}
+                              updated_at: {expr: "now()"}
+                            as: stock
+                        - create:
+                            model: StockMovements
+                            fields:
+                              item_id: {expr: "vars.item_id"}
+                              location_id: {expr: "vars.location_id"}
+                              movement_type: return_out
+                              quantity: {expr: "-vars.qty"}
+                              unit_cost: {expr: "steps.valuation.unit_cost"}
+                              value_amount: {expr: "-steps.valuation.value_amount"}
+                              reference: {expr: "vars.reference"}
+                              notes: {expr: "data.get('reason') or data.get('notes')"}
+                              source_type: return
+                              batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                              serial_id: {expr: "steps.serial_rec.id if steps.serial_rec else None"}
+                            as: movement
+                        - if:
+                            expr: "steps.valuation.value_amount > 0"
+                            then:
+                              - create:
+                                  model: InventoryPostings
+                                  fields:
+                                    movement_id: '@movement.id'
+                                    posting_type: return_out
+                                    account_dr: COGS reversal
+                                    account_cr: Inventory
+                                    amount: {expr: "steps.valuation.value_amount"}
+                                    status: posted
+                                    reference: {expr: "vars.number"}
+                        - create:
+                            model: StockReturns
+                            fields:
+                              return_number: {expr: "vars.number"}
+                              return_type: supplier
+                              item_id: {expr: "vars.item_id"}
+                              location_id: {expr: "vars.location_id"}
+                              quantity: {expr: "vars.qty"}
+                              unit_cost: {expr: "steps.valuation.unit_cost"}
+                              value_amount: {expr: "steps.valuation.value_amount"}
+                              status: completed
+                              reference: {expr: "vars.reference"}
+                              reason: {expr: "data.get('reason') or data.get('notes')"}
+                              batch_id: {expr: "steps.batch.id if steps.batch else None"}
+                              movement_id: '@movement.id'
+                            as: return_row
+                  - update:
+                      model: StockMovements
+                      lookup: {id: '@movement.id'}
+                      fields: {source_id: {expr: "steps.return_row.id"}}
+                      as: movement
+                  - primitive:
+                      name: audit
+                      table: stock_returns
+                      record_id: '@return_row.id'
+                      action: CREATE
+                      values:
+                        return_number: {expr: "vars.number"}
+                        return_type: {expr: "vars.return_type"}
+                        quantity: {expr: "vars.qty"}
+                        value_amount: {expr: "steps.return_row.value_amount"}
+      - return:
+          return_id: '@return_row.id'
+          movement_id: '@movement.id'
+          status: {expr: "steps.return_row.status"}
+          unit_cost: {expr: "steps.return_row.unit_cost"}
+          value_amount: {expr: "steps.return_row.value_amount"}
+
+  warehouse.batch.status:
+    permission: manage_data
+    required: [batch_id, status]
+    law: warehouse_batch_status_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('batch_id') or 0)"}}
+      - {type: u32, value: {expr: "{'active': 0, 'quarantined': 1, 'expired': 2}.get(str(data.get('status') or '').strip().lower(), 3)"}}
+    law_message: A batch status needs a real batch and status active, quarantined or expired.
+    validate:
+      - {expr: "int(data.get('batch_id') or 0) > 0", message: Select a batch.}
+      - {expr: "str(data.get('status') or '').strip().lower() in ('active', 'quarantined', 'expired')", message: Batch status must be active, quarantined or expired.}
+    steps:
+      - find: {model: StockBatches, where: [{field: id, op: eq, value: {expr: "int(data.get('batch_id') or 0)"}}], as: initial_batch}
+      - assert: {expr: "bool(steps.initial_batch)", message: Batch not found.}
+      - set:
+          batch_id: {expr: "int(data.get('batch_id') or 0)"}
+          status: {expr: "str(data.get('status') or '').strip().lower()"}
+      - with_lock:
+          key: {expr: "'stock:' + str(int(steps.initial_batch.item_id)) + ':' + str(int(steps.initial_batch.location_id))"}
+          steps:
+            - find: {model: StockBatches, where: [{field: id, op: eq, value: {expr: "vars.batch_id"}}], as: batch}
+            - assert: {expr: "bool(steps.batch)", message: Batch not found.}
+            - primitive:
+                name: bend_law
+                law: warehouse_batch_status_ok
+                args:
+                  - {type: u32, value: {expr: "vars.batch_id"}}
+                  - {type: u32, value: {expr: "{'active': 0, 'quarantined': 1, 'expired': 2}.get(vars.status, 3)"}}
+                message: Invalid batch status.
+            - assert: {expr: "not (vars.status == 'active' and steps.batch.expiry_date and steps.batch.expiry_date < today())", message: An expired batch cannot be marked active.}
+            - update:
+                model: StockBatches
+                lookup: {id: '@batch.id'}
+                fields: {status: {expr: "vars.status"}}
+                as: batch
+            - primitive:
+                name: audit
+                table: stock_batches
+                record_id: '@batch.id'
+                action: UPDATE
+                values: {status: {expr: "vars.status"}}
+      - return:
+          batch_id: '@batch.id'
+          status: {expr: "steps.batch.status"}
+
+  warehouse.reorder.generate:
+    permission: manage_data
+    required: []
+    law: warehouse_optional_id_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+    law_message: Choose a valid location or leave blank for all locations.
+    validate:
+      - {expr: "decimal(data.get('location_id') if data.get('location_id') not in (None, '') else 0) >= 0", message: Location filter must be a valid location.}
+    steps:
+      - set:
+          location_filter: {expr: "int(data.get('location_id') or 0)"}
+          created: 0
+      - with_lock:
+          key: reorder-generate
+          steps:
+            - if:
+                expr: "vars.location_filter > 0"
+                then:
+                  - find: {model: Locations, where: [{field: id, op: eq, value: {expr: "vars.location_filter"}}], as: location_filter_row}
+                  - assert: {expr: "bool(steps.location_filter_row)", message: Location not found.}
+            - query:
+                spec:
+                  model: StockLevels
+                  rows:
+                    id: id
+                    item_id: item_id
+                    location_id: location_id
+                    quantity: quantity
+                    reserved_quantity: reserved_quantity
+                    available: {expr: "float(record.quantity or 0) - float(record.reserved_quantity or 0)"}
+                  lookups:
+                    item:
+                      model: Items
+                      match: {id: item_id}
+                      fields: {item_name: name, reorder_level: reorder_level, safety_stock: safety_stock, reorder_quantity: reorder_quantity, reorder_policy: reorder_policy}
+                    location:
+                      model: Locations
+                      match: {id: location_id}
+                      fields: {location_name: name, warehouse_id: warehouse_id}
+                  filters:
+                    - {param: location_id, field: location_id, op: eq, skip: ['', 0]}
+                  paginate: false
+                params:
+                  location_id: {expr: "vars.location_filter"}
+                as: stock_rows
+            - foreach:
+                items: '@stock_rows'
+                as: row
+                steps:
+                  - set:
+                      reorder_point: {expr: "max(float(row.get('reorder_level') or 0), float(row.get('safety_stock') or 0))"}
+                      available: {expr: "float(row.get('available') or 0)"}
+                  - if:
+                      expr: "vars.reorder_point > 0 and vars.available <= vars.reorder_point"
+                      then:
+                        - find:
+                            model: PurchaseRequisitions
+                            where:
+                              - {field: item_id, op: eq, value: {expr: "int(row.get('item_id') or 0)"}}
+                              - {field: location_id, op: eq, value: {expr: "int(row.get('location_id') or 0)"}}
+                              - {field: status, op: eq, value: draft}
+                            as: existing_requisition
+                        - if:
+                            expr: "not steps.existing_requisition"
+                            then:
+                              - set:
+                                  suggested: {expr: "max(float(row.get('reorder_quantity') or 0), max((vars.reorder_point * 2 if row.get('reorder_policy') == 'min_max' else vars.reorder_point) - vars.available, 1.0))"}
+                              - create:
+                                  model: PurchaseRequisitions
+                                  fields:
+                                    requisition_number: {expr: "number_series('PR', 'PurchaseRequisitions', 'requisition_number')"}
+                                    item_id: {expr: "int(row.get('item_id') or 0)"}
+                                    location_id: {expr: "int(row.get('location_id') or 0)"}
+                                    warehouse_id: {expr: "row.get('warehouse_id')"}
+                                    quantity: {expr: "vars.suggested"}
+                                    status: draft
+                                    notes: {expr: "'Reorder suggested for ' + str(row.get('item_name') or 'item') + ' at ' + str(row.get('location_name') or 'location')"}
+                                  as: requisition
+                              - set:
+                                  created: {expr: "vars.created + 1"}
+                              - primitive:
+                                  name: audit
+                                  table: purchase_requisitions
+                                  record_id: '@requisition.id'
+                                  action: CREATE
+                                  values:
+                                    quantity: {expr: "vars.suggested"}
+                                    item_id: {expr: "int(row.get('item_id') or 0)"}
+            - query:
+                spec:
+                  model: Items
+                  rows:
+                    id: id
+                    item_id: id
+                    item_name: name
+                    reorder_level: reorder_level
+                    safety_stock: safety_stock
+                    reorder_quantity: reorder_quantity
+                    reorder_policy: reorder_policy
+                  filters:
+                    - {field: is_active, op: eq, value: true}
+                  paginate: false
+                as: tracked_items
+            - query:
+                spec:
+                  model: Locations
+                  rows:
+                    id: id
+                    location_id: id
+                    location_name: name
+                    warehouse_id: warehouse_id
+                  filters:
+                    - {field: is_active, op: eq, value: true}
+                    - {param: location_id, field: id, op: eq, skip: ['', 0]}
+                  paginate: false
+                params:
+                  location_id: {expr: "vars.location_filter"}
+                as: active_locations
+            - foreach:
+                items: '@tracked_items'
+                as: item_row
+                steps:
+                  - foreach:
+                      items: '@active_locations'
+                      as: loc_row
+                      steps:
+                        - set:
+                            reorder_point: {expr: "max(float(item_row.get('reorder_level') or 0), float(item_row.get('safety_stock') or 0))"}
+                        - if:
+                            expr: "vars.reorder_point > 0"
+                            then:
+                              - find:
+                                  model: StockLevels
+                                  where:
+                                    - {field: item_id, op: eq, value: {expr: "int(item_row.get('item_id') or 0)"}}
+                                    - {field: location_id, op: eq, value: {expr: "int(loc_row.get('location_id') or 0)"}}
+                                  as: existing_stock
+                              - if:
+                                  expr: "not steps.existing_stock"
+                                  then:
+                                    - set:
+                                        available: 0.0
+                                        suggested: {expr: "max(float(item_row.get('reorder_quantity') or 0), max((vars.reorder_point * 2 if item_row.get('reorder_policy') == 'min_max' else vars.reorder_point) - 0.0, 1.0))"}
+                                    - find:
+                                        model: PurchaseRequisitions
+                                        where:
+                                          - {field: item_id, op: eq, value: {expr: "int(item_row.get('item_id') or 0)"}}
+                                          - {field: location_id, op: eq, value: {expr: "int(loc_row.get('location_id') or 0)"}}
+                                          - {field: status, op: eq, value: draft}
+                                        as: existing_requisition
+                                    - if:
+                                        expr: "not steps.existing_requisition"
+                                        then:
+                                          - create:
+                                              model: PurchaseRequisitions
+                                              fields:
+                                                requisition_number: {expr: "number_series('PR', 'PurchaseRequisitions', 'requisition_number')"}
+                                                item_id: {expr: "int(item_row.get('item_id') or 0)"}
+                                                location_id: {expr: "int(loc_row.get('location_id') or 0)"}
+                                                warehouse_id: {expr: "loc_row.get('warehouse_id')"}
+                                                quantity: {expr: "vars.suggested"}
+                                                status: draft
+                                                notes: {expr: "'Reorder suggested for ' + str(item_row.get('item_name') or 'item') + ' at ' + str(loc_row.get('location_name') or 'location')"}
+                                              as: requisition
+                                          - set:
+                                              created: {expr: "vars.created + 1"}
+                                          - primitive:
+                                              name: audit
+                                              table: purchase_requisitions
+                                              record_id: '@requisition.id'
+                                              action: CREATE
+                                              values:
+                                                quantity: {expr: "vars.suggested"}
+                                                item_id: {expr: "int(item_row.get('item_id') or 0)"}
+      - return:
+          created: {expr: "vars.created"}
+
+  warehouse.uom_conversion.create:
+    permission: manage_data
+    required: [item_id, from_uom, to_uom, factor]
+    law: warehouse_uom_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "len(str(data.get('from_uom') or '').strip())"}}
+      - {type: u32, value: {expr: "len(str(data.get('to_uom') or '').strip())"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('factor') or 0) * 1000))"}}
+    law_message: A UoM conversion needs an item, from/to units and a positive factor.
+    validate:
+      - {expr: "int(data.get('item_id') or 0) > 0", message: Choose an item for the conversion.}
+      - {expr: "bool(str(data.get('from_uom') or '').strip()) and bool(str(data.get('to_uom') or '').strip())", message: Both UoM codes are required.}
+      - {expr: "str(data.get('from_uom') or '').strip().lower() != str(data.get('to_uom') or '').strip().lower()", message: From and to UoM must differ.}
+      - {expr: "decimal(data.get('factor') if data.get('factor') not in (None, '') else 'x') > 0", message: Conversion factor must be greater than zero.}
+    steps:
+      - find: {model: Items, where: [{field: id, op: eq, value: {expr: "int(data.get('item_id') or 0)"}}], as: item}
+      - assert: {expr: "bool(steps.item)", message: Item not found.}
+      - set:
+          item_id: {expr: "int(data.get('item_id') or 0)"}
+          from_uom: {expr: "str(data.get('from_uom') or '').strip().lower()"}
+          to_uom: {expr: "str(data.get('to_uom') or '').strip().lower()"}
+          factor: {expr: "float(data.get('factor') or 0)"}
+      - find:
+          model: ItemUomConversions
+          where:
+            - {field: item_id, op: eq, value: {expr: "vars.item_id"}}
+            - {field: from_uom, op: eq, value: {expr: "vars.from_uom"}}
+            - {field: to_uom, op: eq, value: {expr: "vars.to_uom"}}
+          as: duplicate
+      - assert: {expr: "not steps.duplicate", message: This UoM conversion already exists for the item.}
+      - create:
+          model: ItemUomConversions
+          fields:
+            item_id: {expr: "vars.item_id"}
+            from_uom: {expr: "vars.from_uom"}
+            to_uom: {expr: "vars.to_uom"}
+            factor: {expr: "vars.factor"}
+          as: conversion
+      - primitive:
+          name: audit
+          table: item_uom_conversions
+          record_id: '@conversion.id'
+          action: CREATE
+          values:
+            item_id: {expr: "vars.item_id"}
+            from_uom: {expr: "vars.from_uom"}
+            to_uom: {expr: "vars.to_uom"}
+            factor: {expr: "vars.factor"}
+      - return:
+          conversion_id: '@conversion.id'

@@ -14,6 +14,10 @@ page:
     - {type: link, label: Purchase orders, icon: 'fas fa-file-invoice', page: warehouse.purchase_orders, variant: outline-secondary}
     - {type: link, label: Sales orders, icon: 'fas fa-file-export', page: warehouse.sales_orders, variant: outline-secondary}
     - {type: link, label: Shipments, icon: 'fas fa-shipping-fast', page: warehouse.shipments, variant: outline-secondary}
+    - {type: link, label: Transfers, icon: 'fas fa-truck-arrow-right', page: warehouse.transfers, variant: outline-secondary}
+    - {type: link, label: Stocktakes, icon: 'fas fa-clipboard-check', page: warehouse.stocktakes, variant: outline-secondary}
+    - {type: link, label: Batches, icon: 'fas fa-barcode', page: warehouse.batches, variant: outline-secondary}
+    - {type: link, label: Reorder, icon: 'fas fa-cart-plus', page: warehouse.reorder, variant: outline-secondary}
   tabs:
     - key: overview
       label: Overview
@@ -34,7 +38,7 @@ queries:
       item:
         model: Items
         match: {id: item_id}
-        fields: {name: item_name}
+        fields: {item_name: name}
     order: [{field: quantity, dir: desc}]
     limit: 8
     paginate: false
@@ -98,6 +102,72 @@ widgets:
     empty: No sales orders
     link: warehouse.sales_orders
 
+  kpi_inventory_value:
+    type: metric
+    title: Inventory value
+    subtitle: Value on hand across valuation layers
+    icon: fas fa-coins
+    col: 3
+    variant: success
+    permission: view_dashboard
+    query: warehouse.dashboard
+    value: inventory_value
+    format: money
+    empty: No valued stock
+    link: warehouse.stock
+
+  kpi_stocktakes:
+    type: metric
+    title: Open stocktakes
+    subtitle: Draft or counting cycle counts
+    icon: fas fa-clipboard-check
+    col: 3
+    variant: info
+    permission: view_dashboard
+    query: warehouse.dashboard
+    value: open_stocktakes
+    format: number
+    empty: No open stocktakes
+    link: warehouse.stocktakes
+
+  low_stock_widget:
+    type: list
+    title: Low stock
+    subtitle: Items at or below reorder point
+    icon: fas fa-triangle-exclamation
+    col: 6
+    permission: view_dashboard
+    query: warehouse.low_stock
+    columns:
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: available, label: Available}
+      - {key: reorder_point, label: Reorder point}
+    limit: 5
+    row_page: warehouse.reorder
+    row_key: id
+    empty: Stock levels are healthy.
+    link: warehouse.reorder
+
+  expiring_batches_widget:
+    type: list
+    title: Expiring batches
+    subtitle: Batches expiring within 30 days
+    icon: fas fa-hourglass-half
+    col: 6
+    permission: view_dashboard
+    query: warehouse.expiring_batches
+    columns:
+      - {key: batch_number, label: Batch}
+      - {key: item_name, label: Item}
+      - {key: expiry_date, label: Expiry}
+      - {key: quantity_remaining, label: Remaining}
+    limit: 5
+    row_page: warehouse.batches
+    row_key: id
+    empty: No batches expiring soon.
+    link: warehouse.batches
+
   quick_actions:
     type: quick_actions
     title: Quick actions
@@ -112,6 +182,9 @@ widgets:
       - {label: New sales order, icon: 'fas fa-file-export', page: warehouse.sales_orders, tab: new, variant: outline-primary, permission: manage_data}
       - {label: Adjust stock, icon: 'fas fa-sliders', page: warehouse.stock, tab: adjust, variant: outline-secondary, permission: manage_data}
       - {label: New shipment, icon: 'fas fa-shipping-fast', page: warehouse.shipments, tab: new, variant: outline-secondary, permission: manage_data}
+      - {label: Receive stock, icon: 'fas fa-arrow-down', page: warehouse.stock, tab: receive, variant: outline-primary, permission: manage_data}
+      - {label: New transfer, icon: 'fas fa-truck-arrow-right', page: warehouse.transfers, tab: new, variant: outline-secondary, permission: manage_data}
+      - {label: New stocktake, icon: 'fas fa-clipboard-check', page: warehouse.stocktakes, tab: new, variant: outline-secondary, permission: manage_data}
 
   recent_items:
     type: list
@@ -154,7 +227,11 @@ views:
       - kpi_stock_units
       - kpi_purchase_orders
       - kpi_sales_orders
+      - kpi_inventory_value
+      - kpi_stocktakes
       - quick_actions
+      - low_stock_widget
+      - expiring_batches_widget
       - recent_items
       - warehouse_recent_shipments
       - stock_chart
