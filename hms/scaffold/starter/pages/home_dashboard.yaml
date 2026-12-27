@@ -1,0 +1,78 @@
+key: home.dashboard
+version: 1
+status: published
+name: Dashboard
+description: Starter dashboard with KPI widgets and recent items.
+
+page:
+  title: Dashboard
+  tabs:
+    - key: overview
+      label: Overview
+      view: dashboard.overview
+      permission: view_dashboard
+      default: true
+
+views:
+  dashboard.overview:
+    type: dashboard
+    widgets:
+      - kpi_items
+      - kpi_active
+      - kpi_qty
+      - quick_actions
+      - starter_recent_items
+      - items_chart
+
+widgets:
+  kpi_items:
+    type: metric
+    title: Total items
+    icon: fas fa-box
+    col: 3
+    variant: primary
+    permission: view_dashboard
+    query: starter.dashboard
+    value: items
+    format: number
+    link: starter.items
+
+  kpi_active:
+    type: metric
+    title: Active items
+    icon: fas fa-check-circle
+    col: 3
+    variant: success
+    permission: view_dashboard
+    query: starter.dashboard
+    value: active_items
+    format: number
+    link: starter.items
+
+  kpi_qty:
+    type: metric
+    title: Total quantity
+    icon: fas fa-layer-group
+    col: 3
+    variant: info
+    permission: view_dashboard
+    query: starter.dashboard
+    value: total_quantity
+    format: number
+    link: starter.items
+
+  quick_actions:
+    type: quick_actions
+    title: Quick actions
+    col: 3
+    actions:
+      - {label: New item, icon: 'fas fa-plus', page: starter.items, tab: new, variant: primary, permission: manage_data}
+      - {label: View items, icon: 'fas fa-list', page: starter.items, variant: secondary, permission: view_dashboard}
+
+  items_chart:
+    type: chart
+    title: Items by status
+    col: 6
+    query: starter.items
+    x: status
+    y: quantity

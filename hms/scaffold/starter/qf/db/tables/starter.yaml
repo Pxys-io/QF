@@ -1,0 +1,18 @@
+version: 1
+description: "Starter CRUD tables"
+
+tables:
+  starter_items:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      sku: {type: "string(64)"}
+      description: {type: "text"}
+      status: {type: "string(32)", default: "active"}
+      unit_price: {type: "float", default: 0}
+      quantity: {type: "integer", default: 0}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_starter_items_sku", columns: ["sku"]}
+      - {name: "ix_starter_items_status", columns: ["status"]}

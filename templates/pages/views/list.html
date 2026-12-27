@@ -7,22 +7,23 @@
 {% endif %}
 {% set columns = view.get('columns', []) %}
 {% set search = view.get('search') %}
+{% if search is sameas true %}{% set search = {'param': 'q', 'label': 'Search', 'placeholder': 'Search…'} %}{% endif %}
 {% set filters = view.get('filters', []) %}
 {% set layout = view.get('layout', 'table') %}
 {% set expandable = view.get('expandable', True) %}
 {% set expanded = view.get('expanded', False) %}
 {% if search or filters %}
-{% set search_param = search.get('param', 'q') if search else 'q' %}
+{% set search_param = search.get('param', 'q') if search is mapping else 'q' %}
 <form method="get" class="row g-2 mb-3 align-items-end">
   {% for key, value in request.args.items() if key not in [search_param, 'page'] and key not in (filters|map(attribute='param')|list) %}
   <input type="hidden" name="{{ key }}" value="{{ value }}">
   {% endfor %}
   {% if search %}
   <div class="col">
-    <label class="form-label small text-muted mb-1">{{ search.get('label', 'Search') }}</label>
+    <label class="form-label small text-muted mb-1">{{ search.get('label', 'Search') if search is mapping else 'Search' }}</label>
     <input type="search" class="form-control" name="{{ search_param }}"
            value="{{ request.args.get(search_param, '') }}"
-           placeholder="{{ search.get('placeholder', 'Search…') }}">
+           placeholder="{{ search.get('placeholder', 'Search…') if search is mapping else 'Search…' }}">
   </div>
   {% endif %}
   {% for filter in filters %}

@@ -130,6 +130,17 @@ python app.py                 # http://127.0.0.1:5000
 
 Default login: `admin` / `admin123`.
 
+## QF CLI
+
+See [`docs/qf-cli.md`](docs/qf-cli.md) for the full CLI reference.
+
+```bash
+pip install -e .
+qf --help
+qf new demo --template starter
+cd demo && qf validate && qf test
+```
+
 ## Database
 
 - Default: SQLite at `instance/hms.db`.

@@ -1,0 +1,11 @@
+version: 1
+navigation:
+  groups:
+    - label: Overview
+      icon: fas fa-home
+      items:
+        - {label: Dashboard, icon: 'fas fa-gauge-high', page: home.dashboard, permission: view_dashboard}
+    - label: Master Data
+      icon: fas fa-database
+      items:
+        - {label: Items, icon: 'fas fa-box', page: starter.items, permission: view_dashboard}

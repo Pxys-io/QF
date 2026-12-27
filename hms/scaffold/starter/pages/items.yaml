@@ -1,0 +1,90 @@
+key: starter.items
+version: 1
+status: published
+name: Items
+description: CRUD list and form for starter items.
+
+page:
+  title: Items
+  actions:
+    - {type: link, label: New item, icon: 'fas fa-plus', page: starter.items, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Items
+      view: items.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New item
+      view: items.new
+      permission: manage_data
+      hidden: true
+    - key: edit
+      label: Edit item
+      view: items.edit
+      permission: manage_data
+      hidden: true
+
+views:
+  items.list:
+    type: list
+    query: starter.items
+    columns:
+      - {key: name, label: Name}
+      - {key: sku, label: SKU}
+      - {key: status, label: Status}
+      - {key: quantity, label: Qty}
+      - {key: unit_price, label: Unit price}
+      - {key: updated_at, label: Updated}
+    row_page: starter.items
+    row_tab: edit
+    row_param: item_id
+    row_label: Edit
+    search: true
+    empty: No items yet. Create the first item.
+
+  items.new:
+    type: form
+    action: starter.item.create
+    submit: Create item
+    cancel_page: starter.items
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 6, section: Item}
+      - {key: sku, label: SKU, type: text, col: 6, section: Item}
+      - {key: description, label: Description, type: textarea, col: 12, section: Item}
+      - {key: status, label: Status, type: select, col: 4, section: Details, options: [{value: active, label: Active}, {value: inactive, label: Inactive}]}
+      - {key: unit_price, label: Unit price, type: number, col: 4, section: Details}
+      - {key: quantity, label: Quantity, type: number, col: 4, section: Details}
+
+  items.edit:
+    type: form
+    action: starter.item.update
+    query: starter.item
+    submit: Save changes
+    cancel_page: starter.items
+    hidden: {item_id: item_id}
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 6, section: Item}
+      - {key: sku, label: SKU, type: text, col: 6, section: Item}
+      - {key: description, label: Description, type: textarea, col: 12, section: Item}
+      - {key: status, label: Status, type: select, col: 4, section: Details, options: [{value: active, label: Active}, {value: inactive, label: Inactive}]}
+      - {key: unit_price, label: Unit price, type: number, col: 4, section: Details}
+      - {key: quantity, label: Quantity, type: number, col: 4, section: Details}
+
+actions:
+  starter.item.create:
+    command: starter.item.create
+    permission: manage_data
+    redirect: {page: starter.items}
+    messages:
+      success: Item created.
+      error: Could not create item.
+
+  starter.item.update:
+    command: starter.item.update
+    permission: manage_data
+    required: [item_id]
+    redirect: {page: starter.items}
+    messages:
+      success: Item updated.
+      error: Could not update item.
