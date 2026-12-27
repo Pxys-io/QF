@@ -306,6 +306,19 @@ def seed_pages():
     print(f"  Qrokflow pages: {len(pages)} definitions synced")
 
 
+def _pack_enabled(name: str) -> bool:
+    raw = os.environ.get('QF_PACKS', 'core_platform,healthcare')
+    return name in [p.strip() for p in raw.split(',') if p.strip()]
+
+
+def _model_available(name: str) -> bool:
+    try:
+        from hms.services.qf_models import get_model
+        return get_model(name) is not None
+    except Exception:
+        return False
+
+
 def seed_all():
     import os
     profile = os.environ.get('QF_SEED_PROFILE', '')
@@ -320,12 +333,15 @@ def seed_all():
         seed_workflows()
         seed_pages()
         return
-    seed_clinics()
-    seed_demo_doctor()
+    # Pack-owned demo data: only seed when the owning models are present.
+    if _model_available('Clinic'):
+        seed_clinics()
+        seed_demo_doctor()
     seed_modules()
     seed_menu()
     seed_quick_actions()
-    seed_meta_tables()
+    if _model_available('MetaTable'):
+        seed_meta_tables()
     seed_workflows()
     seed_pages()
 

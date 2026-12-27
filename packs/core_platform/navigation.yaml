@@ -1,0 +1,15 @@
+navigation:
+  groups:
+    - label: System
+      icon: fas fa-cog
+      items:
+        - {label: Forms, icon: 'fas fa-file-lines', page: forms.builder, permission: manage_system}
+        - {label: QF pages, icon: 'fas fa-sitemap', page: admin.qf_pages, permission: manage_system}
+        - {label: Data tables, icon: 'fas fa-table', page: core.tables, permission: manage_data}
+        - {label: Admin, icon: 'fas fa-shield-halved', page: system.admin, permission: manage_system}
+    - label: Settings
+      icon: fas fa-sliders
+      items:
+        - {label: Organisation, icon: 'fas fa-sitemap', page: settings.organisation, permission: manage_system}
+        - {label: Catalogs, icon: 'fas fa-list', page: settings.catalogs, permission: manage_system}
+        - {label: Operations, icon: 'fas fa-gear', page: settings.operations, permission: manage_system}

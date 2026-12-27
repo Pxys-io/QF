@@ -73,7 +73,7 @@ These rules are release-blocking for any list, card, form or action:
 ## Qrokflow 1.1 language rules
 
 - **Definitions are the source of truth.** A screen, tab, field group, column set, detail panel or action is a Qrokflow definition, not a feature route/template.
-- **Reuse before repetition.** Shared field groups, filters, columns and detail blocks belong in `hms/pages/definitions/_shared.yaml` and are consumed with `use`/`with`. Do not paste the same field block into several pages.
+- **Reuse before repetition.** Shared field groups, filters, columns and detail blocks belong in pack-owned shared YAML (e.g. `packs/healthcare/pages/_shared.yaml`) and are consumed with `use`/`with`. Do not paste the same field block into several pages.
 - **Choices are catalog references.** Use `options: {catalog: key, use_code: true}` for tenant-editable choices. Do not call a Python query to list catalog items. Use `all_label` for filters.
 - **Details are declarative.** List-row expansion belongs in the view's `details` block (summary/tables/text). Python `_details` is legacy and must not be added to new queries.
 - **Queries are declarative where possible.** Use `queries:` with `model`, `rows`, `filters`, `search`, `order`, `counts`, `computed`, `single` and `summary`. Python queries are reserved for logic the language cannot express yet.

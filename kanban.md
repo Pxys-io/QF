@@ -8,7 +8,7 @@
 
 | ID | Task | Status | Notes / evidence |
 |----|------|--------|------------------|
-| P0-07 | Replace all legacy features with Qrokflow | **Done** | All feature blueprints/templates are removed. The active app surface is `auth` plus the Qrokflow page router. Every feature is defined in `hms/pages/definitions/*.yaml` with registered queries/commands. Evidence: full suite, `tests/fmoh_features.py` and the E2E/link checks. |
+| P0-07 | Replace all legacy features with Qrokflow | **Done** | All feature blueprints/templates are removed. The active app surface is `auth` plus the Qrokflow page router. Every feature is defined in pack-owned YAML under `packs/<pack>/pages/*.yaml` with registered queries/commands. Evidence: full suite, `tests/fmoh_features.py` and the E2E/link checks. |
 | P0-06 | Remove custom workflow implementations | **Done** | Removed custom WF-01/05–07 routes, templates, callbacks, referral/vital/queue models, custom definitions and tests. Kept the Qrokflow engine and AGENTS.md rule. Cleanup migration `8e40246a783c` applied. |
 | P0-05 | Appointment creation fails in regression test | **Done** | SQLite could not do TIMESTAMP interval arithmetic in the clash query; replaced with Python overlap check. Regression suite passes. |
 | P0-01 | All pages returned 500 after `users.doctor_level` model change | **Done** | Migration `d24abb8f9417` was generated but not applied. Edited migration to avoid dropping runtime audit columns, applied upgrade, restarted service. All core pages return 200. |

@@ -1,0 +1,149 @@
+version: 1
+queries:
+  core.field_form:
+    all_permissions:
+    - manage_system
+    - manage_data
+    service: domain.system
+    service_name: core.field_form
+  core.relationships:
+    all_permissions:
+    - manage_system
+    - manage_data
+    model: MetaRelationship
+    filters:
+    - any:
+      - param: table_id
+        field: source_table_id
+        op: eq
+        default: 0
+      - param: table_id
+        field: target_table_id
+        op: eq
+        default: 0
+    order:
+    - field: name
+    paginate: false
+    rows:
+      id: id
+      name: name
+      type: relationship_type
+      source_field: source_field
+      target_field: target_field
+    lookups:
+      source_row:
+        model: MetaTable
+        match:
+          id: source_table_id
+        fields:
+          display_name: display_name
+      target_row:
+        model: MetaTable
+        match:
+          id: target_table_id
+        fields:
+          display_name: display_name
+    computed:
+      source:
+        expr: source_row.get('display_name') or '—'
+      target:
+        expr: target_row.get('display_name') or '—'
+    fallback:
+      model: MetaRelationship
+      order:
+      - field: name
+      paginate: false
+      rows:
+        id: id
+        name: name
+        type: relationship_type
+        source_field: source_field
+        target_field: target_field
+      lookups:
+        source_row:
+          model: MetaTable
+          match:
+            id: source_table_id
+          fields:
+            display_name: display_name
+        target_row:
+          model: MetaTable
+          match:
+            id: target_table_id
+          fields:
+            display_name: display_name
+      computed:
+        source:
+          expr: source_row.get('display_name') or '—'
+        target:
+          expr: target_row.get('display_name') or '—'
+    fallback_when:
+      expr: not params.get('table_id')
+  forms.field_form:
+    permission: manage_forms
+    service: domain.system
+    service_name: forms.field_form
+  staff.permissions:
+    permission: manage_roles
+    service: domain.system
+    service_name: staff.permissions
+  workflow.widget_form:
+    permission: manage_workflows
+    single:
+      model: QrokflowWidget
+      lookup:
+        param: widget_id
+        field: id
+      defaults:
+        status: draft
+        height: 320
+        preview_data: '{}'
+        category: custom
+        key: ''
+        name: ''
+        description: ''
+        html_template: ''
+        css: ''
+        js: ''
+        csp: ''
+        assets: ''
+    rows:
+      widget_id: id
+      key:
+        field: key
+        default: ''
+      name:
+        field: name
+        default: ''
+      category:
+        field: category
+        default: custom
+      description:
+        field: description
+        default: ''
+      status:
+        field: status
+        default: draft
+      html_template:
+        field: html_template
+        default: ''
+      css:
+        field: css
+        default: ''
+      js:
+        field: js
+        default: ''
+      csp:
+        field: csp
+        default: ''
+      height:
+        field: height
+        default: 320
+      preview_data:
+        expr: to_json(record.preview_data or {}, 2)
+      assets:
+        expr: join_with("\n", record.assets or []) if record and record.assets else ""
+  workflow.widgets:
+    permission: manage_workflows
+    service: domain.system
+    service_name: workflow.widgets

@@ -293,21 +293,93 @@ exec .venv/bin/python manage.py "$@"
 '''
 
 
+def _source_page_dirs(source: Path) -> list[Path]:
+    """Page definition sources for import (pack-owned, then legacy)."""
+    dirs: list[Path] = []
+    packs_root = source / 'packs'
+    if packs_root.is_dir():
+        # Respect QF_PACKS order when present; else load all pack page dirs.
+        raw = os.environ.get('QF_PACKS', '')
+        names = [n.strip() for n in raw.split(',') if n.strip()] if raw else []
+        if not names:
+            names = sorted(p.name for p in packs_root.iterdir() if p.is_dir())
+        for name in names:
+            pages = packs_root / name / 'pages'
+            if pages.is_dir():
+                dirs.append(pages)
+    # Standalone project layout.
+    if (source / 'pages').is_dir():
+        dirs.append(source / 'pages')
+    # Legacy monolithic layout.
+    legacy = source / 'hms' / 'pages' / 'definitions'
+    if legacy.is_dir() and any(legacy.glob('*.yaml')):
+        dirs.append(legacy)
+    # De-duplicate while preserving order.
+    seen = set()
+    out = []
+    for d in dirs:
+        key = str(d.resolve())
+        if key not in seen:
+            seen.add(key)
+            out.append(d)
+    return out
+
+
+def _source_navigation(source: Path) -> dict:
+    """Merge pack navigation fragments for import, with project override."""
+    qf_source = source / 'qf'
+    nav_file = qf_source / 'navigation.yaml'
+    nav_data = _read_yaml(nav_file, {}) or {}
+    # If qf/navigation.yaml is a real (non-empty groups) project nav, use it.
+    nav = (nav_data.get('navigation') or nav_data) if isinstance(nav_data, dict) else {}
+    groups = nav.get('groups') if isinstance(nav, dict) else None
+    if isinstance(groups, list) and groups:
+        return {'navigation': nav}
+    # Otherwise merge pack fragments.
+    merged: list[dict] = []
+    raw = os.environ.get('QF_PACKS', '')
+    names = [n.strip() for n in raw.split(',') if n.strip()] if raw else []
+    packs_root = source / 'packs'
+    if not names and packs_root.is_dir():
+        names = sorted(p.name for p in packs_root.iterdir() if p.is_dir())
+    for name in names:
+        path = packs_root / name / 'navigation.yaml'
+        data = _read_yaml(path, {}) or {}
+        fragment = (data.get('navigation') or data) if isinstance(data, dict) else {}
+        for group in (fragment.get('groups') or []) if isinstance(fragment, dict) else []:
+            if not isinstance(group, dict):
+                continue
+            label = str(group.get('label') or '')
+            existing = next((g for g in merged if g.get('label') == label), None)
+            if existing is None:
+                merged.append({'label': label, 'icon': group.get('icon', ''),
+                               'items': [i for i in (group.get('items') or []) if isinstance(i, dict)]})
+            else:
+                existing.setdefault('items', []).extend(
+                    i for i in (group.get('items') or []) if isinstance(i, dict))
+    # Stable UX: System/Settings last.
+    tail = {'System', 'Settings'}
+    merged = [g for g in merged if g.get('label') not in tail] + [
+        g for g in merged if g.get('label') in tail]
+    if merged:
+        return {'navigation': {'groups': merged}}
+    return {'navigation': nav if isinstance(nav, dict) else {'groups': []}}
+
+
 def import_qf_app(source_root: str | Path, name: str | None = None,
                   slug: str | None = None, overwrite: bool = False) -> dict:
     """Import an existing QF application (qf/ + pages/) as a builder project.
 
-    The source is the repository root of a QF app: it must contain ``qf/db``,
-    ``qf/app.yaml``, ``qf/navigation.yaml`` and a page directory. For the HMS
-    app the page directory is ``hms/pages/definitions``.
+    The source is the repository root of a QF app: it must contain ``qf/db``
+    and a page source. Pages are discovered from pack-owned ``packs/*/pages``
+    (preferred), a project ``pages/`` dir, or legacy ``hms/pages/definitions``.
     """
     source = Path(source_root).resolve()
     qf_source = source / 'qf'
-    page_candidates = [source / 'pages', source / 'hms' / 'pages' / 'definitions']
-    pages_source = next((path for path in page_candidates if path.is_dir()), None)
+    page_dirs = _source_page_dirs(source)
     if not (qf_source / 'db').is_dir():
         raise QFBuilderError(f'{source}: qf/db is missing')
-    if pages_source is None:
+    if not page_dirs:
         raise QFBuilderError(f'{source}: no pages directory found')
     runtime = runtime_capabilities()
     app_data = _read_yaml(qf_source / 'app.yaml', {}) or {}
@@ -329,12 +401,19 @@ def import_qf_app(source_root: str | Path, name: str | None = None,
         shutil.move(saved_db, target / 'app.db')
     (target / 'qf').mkdir(parents=True, exist_ok=True)
     shutil.copytree(qf_source / 'db', target / 'qf' / 'db')
-    for filename in ('app.yaml', 'navigation.yaml'):
+    for filename in ('app.yaml',):
         if (qf_source / filename).is_file():
             shutil.copyfile(qf_source / filename, target / 'qf' / filename)
+    _write_yaml(target / 'qf' / 'navigation.yaml', _source_navigation(source))
     (target / 'pages').mkdir(parents=True, exist_ok=True)
-    for path in sorted(pages_source.glob('*.yaml')):
-        shutil.copyfile(path, target / 'pages' / path.name)
+    seen_names: set[str] = set()
+    for pages_source in page_dirs:
+        for path in sorted(pages_source.glob('*.yaml')):
+            if path.name in seen_names:
+                raise QFBuilderError(
+                    f'duplicate page definition {path.name!r} in {pages_source}')
+            shutil.copyfile(path, target / 'pages' / path.name)
+            seen_names.add(path.name)
     (target / 'qf' / 'services').mkdir(parents=True, exist_ok=True)
     if (qf_source / 'services').is_dir():
         for path in sorted((qf_source / 'services').glob('*.yaml')):
