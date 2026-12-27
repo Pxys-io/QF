@@ -102,6 +102,16 @@
         <div class="col-md-3"><label class="form-label">Empty text</label><input class="form-control" name="empty" value="{{ c.get('empty', '') }}" placeholder="No data yet."></div>
       </div>
 
+      <h6 class="mt-4">Search widget options</h6>
+      <div class="form-text mb-1">Used by <code>search</code> widgets that render a search box with autocomplete into a QF search page.</div>
+      <div class="row g-2">
+        <div class="col-md-4"><label class="form-label">Target page</label><input class="form-control font-monospace" name="page" value="{{ c.get('page', '') }}" placeholder="search.global"></div>
+        <div class="col-md-2"><label class="form-label">Query param</label><input class="form-control" name="param" value="{{ c.get('param', '') }}" placeholder="q"></div>
+        <div class="col-md-3"><label class="form-label">Placeholder</label><input class="form-control" name="placeholder" value="{{ c.get('placeholder', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Suggest query</label><input class="form-control font-monospace" name="suggest_query" value="{{ c.get('suggest_query', '') }}" placeholder="qf.search.suggest"></div>
+        <div class="col-md-3"><label class="form-label">Label</label><input class="form-control" name="label" value="{{ c.get('label', '') }}"></div>
+      </div>
+
       <div class="alert alert-light border small mt-3 mb-1">
         <span class="fw-semibold">View wiring:</span> in a view use <code>widgets: [kpi_items, recent_items]</code> or inline maps <code>widgets: [{widget: kpi_items, col: 3}, {widget: recent_items, col: 9, params: {warehouse_id: '$warehouse_id'}}]</code>; a widget view can also use a single <code>widget: kpi_items</code>. The view's <code>type</code> is usually <code>dashboard</code>. Edit views under
         <a href="{{ url_for('builder.page_designer', slug=project.slug, filename=filename, section='views') }}">Views</a> or <a href="{{ url_for('builder.page_edit', slug=project.slug, filename=filename) }}">Raw YAML</a>.

@@ -53,6 +53,7 @@ def create_app(config_name=None, auto_migrate=True):
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs
     from hms.services.pages import register_page_runtime
+    from hms.services import qf_search  # noqa: F401 (installs index hooks)
 
     load_packs()
     from hms.services.qf_models import load_schema_models
@@ -86,6 +87,16 @@ def _auto_migrate(app):
     if result['applied']:
         app.logger.info('QF schema auto-migration applied %s change(s): %s',
                         result['applied'], result['changes'])
+    from hms.services.qf_search import backfill_if_needed, ensure_search_storage
+    try:
+        ensure_search_storage(db.engine)
+        backfilled = backfill_if_needed(db.engine)
+        if backfilled.get('reindexed'):
+            app.logger.info(
+                'QF search index backfilled %s row(s) from existing data',
+                backfilled.get('total', 0))
+    except Exception:
+        app.logger.exception('QF search storage initialisation failed')
 
 
 def _register_filters(app):
@@ -174,8 +185,9 @@ def _register_system_routes(app):
 
     @app.context_processor
     def inject_navigation():
-        from hms.services.qf_app import navigation_for
-        return {'navigation': navigation_for(current_user)}
+        from hms.services.qf_app import header_search_for, navigation_for
+        return {'navigation': navigation_for(current_user),
+                'header_search': header_search_for(current_user)}
 
     @app.context_processor
     def inject_patient_context():

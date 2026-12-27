@@ -54,6 +54,12 @@
 </form>
 {% endif %}
 
+{% if view_data is mapping and view_data.get('facets') %}
+{% with facet_data = view_data.get('facets') %}
+{% include 'pages/views/_facets.html' %}
+{% endwith %}
+{% endif %}
+
 {% if view_chips %}
 <div class="row g-2 mb-3">
   {% for group in view_chips %}

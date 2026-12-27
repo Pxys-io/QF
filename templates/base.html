@@ -46,7 +46,24 @@
             </button>
 
             <div class="collapse navbar-collapse" id="navbarNav">
-                <div class="me-auto"></div>
+                <div class="me-auto">
+                    {% if header_search %}
+                    <form class="d-flex qf-header-search my-2 my-lg-0" role="search" method="get"
+                          action="{{ url_for('pages.page', key=header_search.page) }}">
+                        <div class="input-group input-group-sm position-relative" style="min-width: 20rem;">
+                            <input class="form-control" type="search" name="{{ header_search.param }}"
+                                   id="qf-global-search" placeholder="{{ header_search.placeholder }}"
+                                   aria-label="{{ header_search.label }}" autocomplete="off"
+                                   data-qf-search-input
+                                   data-qf-suggest-url="{{ url_for('pages.query_api', name=header_search.suggest_query) }}">
+                            <button class="btn btn-light" type="submit" aria-label="{{ header_search.label }}">
+                                <i class="fas fa-magnifying-glass"></i>
+                            </button>
+                            <div class="qf-suggestions list-group position-absolute top-100 start-0 end-0 d-none" data-qf-suggestions></div>
+                        </div>
+                    </form>
+                    {% endif %}
+                </div>
 
                 <ul class="navbar-nav">
                     <li class="nav-item dropdown">
@@ -135,6 +152,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.14.1/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
     <script src="{{ url_for('static', filename='js/qf-client.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/qf-search.js') }}"></script>
     <script src="{{ url_for('static', filename='js/qf-preview.js') }}"></script>
     <script src="{{ url_for('static', filename='js/qf-defaults.js') }}"></script>
     <script src="{{ url_for('static', filename='js/dynamic-forms.js') }}"></script>

@@ -350,6 +350,25 @@ tables:
       - {columns: ["table_id"], target: "meta_tables.id"}
       - {columns: ["updated_by"], target: "users.id"}
 
+  qf_search_index:
+    description: "Metadata-driven global/full-text search index rows."
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      entity: {type: "string(120)", nullable: false}
+      model: {type: "string(120)", nullable: false}
+      record_id: {type: "integer", nullable: false}
+      title: {type: "string(500)", nullable: false, default: ""}
+      subtitle: {type: "string(500)"}
+      body: {type: "text"}
+      url: {type: "string(1000)"}
+      tenant_value: {type: "string(120)"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_qf_search_index_entity", columns: ["entity"]}
+      - {name: "ix_qf_search_index_tenant", columns: ["tenant_value"]}
+    unique_constraints:
+      - {name: "uq_qf_search_entity_record", columns: ["entity", "record_id"]}
+
   qrokflow_pages:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}

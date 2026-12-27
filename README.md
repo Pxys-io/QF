@@ -69,6 +69,29 @@ in the view form, and page header widgets under **Tabs & header**.
 See `docs/qf-erp-guide.md` and the widget-driven warehouse ERP example in
 `examples/warehouse_erp/`.
 
+## QF global search and faceted search
+
+Pages declare searchable models with top-level `search:` metadata (`model`,
+`fields`, `title`, `subtitle`, deep link via `page`/`params` or `url`, required
+fail-closed `permission`, optional `tenant_scope`), and queries/boards declare
+`facets:` metadata using catalogs/options. QF indexes rows automatically on
+every command/service/ORM write and remove deactivated or deleted rows.
+
+- Generic queries `qf.search` / `qf.search.suggest` (served through
+  `/q/api/query/<name>`) return ranked, grouped, permission- and tenant-filtered
+  results with snippets, deep links and entity facet counts.
+- The `search.global` page (`type: search`) provides grouped results; the
+  `search` widget type and optional declarative header search box
+  (`qf/app.yaml` → `header_search`) provide autocomplete-driven UI.
+- List, board and report views render facet counts/filters; facet counts follow
+  the full query pipeline (search, filters, distinct, post_filters, context).
+- CLI: `manage.py search-reindex`, `search-status`, `search-health`.
+- Backend: SQLite FTS5 over the QF-schema `qf_search_index` table, portable LIKE
+  fallback, optional PostgreSQL tsvector adapter. Search/facet metadata and the
+  `search` view/widget are authorable in Page Studio.
+
+See `docs/qf-erp-guide.md` and `tests/qf_search.py`.
+
 ## QF Builder (standalone)
 
 The visual Qrokflow builder runs as its own Flask application, separate from the

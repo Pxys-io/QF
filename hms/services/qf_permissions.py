@@ -208,6 +208,8 @@ def filter_view(view: dict, actor) -> None:
     for key in ('columns', 'filters'):
         if key in view:
             view[key] = _filter_items(view.get(key) or [], actor)
+    if 'facets' in view:
+        view['facets'] = _filter_items(view.get('facets') or [], actor)
     for key in ('row_actions', 'row_links'):
         if key in view:
             view[key] = _filter_items(view.get(key) or [], actor)

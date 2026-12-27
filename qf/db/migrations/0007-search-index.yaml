@@ -1,0 +1,5 @@
+# Metadata-driven global/full-text search index.
+id: 0007-search-index
+description: Search index rows for metadata-driven global and faceted search
+operations:
+  - {type: create_table, table: qf_search_index}

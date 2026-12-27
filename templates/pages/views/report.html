@@ -22,6 +22,11 @@
   <div class="col-auto"><button class="btn btn-primary" type="submit">Apply</button></div>
 </form>
 {% endif %}
+{% if data.get('facets') %}
+{% with facet_data = data.get('facets') %}
+{% include 'pages/views/_facets.html' %}
+{% endwith %}
+{% endif %}
 {% if data %}
 <div class="d-flex justify-content-end mb-2 no-print">
   <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">
@@ -78,7 +83,7 @@
   {% endfor %}
 </div>
 {% endif %}
-{% for key, rows in data.items() if rows is sequence and rows is not string and key != 'previous' %}
+{% for key, rows in data.items() if rows is sequence and rows is not string and key not in ('previous', 'facets') %}
   {% if rows and rows[0] is mapping %}
   <div class="card mb-3">
     <div class="card-header text-capitalize"><strong>{{ key|replace('_', ' ') }}</strong></div>

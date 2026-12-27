@@ -1,4 +1,9 @@
 {% set data = view_data if view_data is mapping else {} %}
+{% if data.get('facets') %}
+{% with facet_data = data.get('facets') %}
+{% include 'pages/views/_facets.html' %}
+{% endwith %}
+{% endif %}
 {% if data.get('stats') is mapping %}
 <div class="row g-3 mb-3">
   {% for key, value in data.stats.items() %}

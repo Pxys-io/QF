@@ -141,6 +141,11 @@ rules:
     create: "actor.has('complete_workflow_task') or actor.has('manage_workflows')"
     update: "actor.id == resource.uploaded_by or actor.has('manage_workflows')"
     delete: "actor.has('manage_workflows')"
+  qf_search_index:
+    read: "actor.has('view_dashboard') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
   qrokflow_pages:
     read: "actor.has('view_dashboard') or actor.has('manage_workflows')"
     create: "actor.has('manage_workflows')"

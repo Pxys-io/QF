@@ -45,7 +45,7 @@ from hms.services import qf_builder  # noqa: E402
 # Language manifest advertises the widget vocabulary and coverage
 # ---------------------------------------------------------------------------
 widget_types = set(qf_builder.WIDGET_TYPES)
-expected_types = {'metric', 'list', 'chart', 'detail', 'quick_actions', 'custom'}
+expected_types = {'metric', 'list', 'chart', 'detail', 'quick_actions', 'custom', 'search'}
 assert widget_types == expected_types, widget_types
 manifest = qf_builder.language_manifest()
 assert set(manifest.get('widget_types') or []) == expected_types, \

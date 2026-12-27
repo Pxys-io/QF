@@ -1,0 +1,16 @@
+<form method="get" action="{{ url_for('pages.page', key=widget.page) }}" class="qf-search-widget" role="search">
+  {% if widget.title %}
+  <label class="form-label small text-muted mb-1" for="qf-widget-search-{{ widget.uid }}">{{ widget.title }}</label>
+  {% endif %}
+  <div class="input-group position-relative">
+    <input class="form-control" type="search" id="qf-widget-search-{{ widget.uid }}"
+           name="{{ widget.param }}" value="{{ widget.value or '' }}"
+           placeholder="{{ widget.placeholder }}" aria-label="{{ widget.label }}"
+           autocomplete="off" data-qf-search-input
+           data-qf-suggest-url="{{ url_for('pages.query_api', name=widget.suggest_query) }}">
+    <button class="btn btn-primary" type="submit" aria-label="{{ widget.label }}">
+      <i class="fas fa-magnifying-glass"></i>
+    </button>
+    <div class="qf-suggestions list-group position-absolute top-100 start-0 end-0 d-none" data-qf-suggestions></div>
+  </div>
+</form>
