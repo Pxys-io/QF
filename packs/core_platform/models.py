@@ -4,12 +4,12 @@ Users and roles stay in the auth core; every other generic/admin table lives
 here as an external pack so the template core contains only auth, I/O, the QF
 engine and the API surface.
 """
-from hms.extensions import db
+from hms.extensions import db, TenantOwned
 from sqlalchemy import Column, Integer, String, Boolean, Text, Date, JSON, Numeric
 from sqlalchemy.sql import func
 from sqlalchemy import TIMESTAMP
 
-class Catalog(db.Model):
+class Catalog(TenantOwned, db.Model):
     """Tenant-editable clinical reference list.
 
     Catalogs are data, not code: allergies, symptoms, risk flags, mobility
@@ -19,7 +19,7 @@ class Catalog(db.Model):
     __tablename__ = 'catalogs'
 
     id = Column(Integer, primary_key=True)
-    key = Column(String(80), unique=True, nullable=False, index=True)
+    key = Column(String(80), nullable=False)
     name = Column(String(200), nullable=False)
     description = Column(String(500))
     scope = Column(String(40), default='clinical', index=True)
@@ -32,7 +32,7 @@ class Catalog(db.Model):
         order_by='CatalogItem.sort_order, CatalogItem.name')
 
 
-class CatalogItem(db.Model):
+class CatalogItem(TenantOwned, db.Model):
     """One entry in a tenant-editable catalog."""
     __tablename__ = 'catalog_items'
 
@@ -47,15 +47,15 @@ class CatalogItem(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
     __table_args__ = (
-        db.UniqueConstraint('catalog_id', 'name', name='uq_catalog_item_name'),
+        db.UniqueConstraint('tenant_id', 'catalog_id', 'name', name='uq_catalog_item_name'),
     )
 
 
-class MetaTable(db.Model):
+class MetaTable(TenantOwned, db.Model):
     __tablename__ = 'meta_tables'
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
     module_name = Column(String(100), nullable=False)
     description = Column(Text)
@@ -71,7 +71,7 @@ class MetaTable(db.Model):
     # Relationships
     fields = db.relationship('MetaField', backref='table', cascade='all, delete-orphan', foreign_keys='MetaField.table_id')
 
-class MetaField(db.Model):
+class MetaField(TenantOwned, db.Model):
     __tablename__ = 'meta_fields'
     
     id = Column(Integer, primary_key=True)
@@ -101,9 +101,9 @@ class MetaField(db.Model):
     # Relationships
     related_table = db.relationship('MetaTable', foreign_keys=[related_table_id])
     
-    __table_args__ = (db.UniqueConstraint('table_id', 'name'),)
+    __table_args__ = (db.UniqueConstraint('tenant_id', 'table_id', 'name'),)
 
-class MetaRelationship(db.Model):
+class MetaRelationship(TenantOwned, db.Model):
     __tablename__ = 'meta_relationships'
     
     id = Column(Integer, primary_key=True)
@@ -118,19 +118,19 @@ class MetaRelationship(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
 # Core Healthcare Models
-class SystemSetting(db.Model):
+class SystemSetting(TenantOwned, db.Model):
     """Small typed key/value store for operational thresholds."""
     __tablename__ = 'system_settings'
 
     id = Column(Integer, primary_key=True)
-    key = Column(String(80), unique=True, nullable=False, index=True)
+    key = Column(String(80), nullable=False)
     value = Column(Text)
     updated_by = Column(Integer, db.ForeignKey('users.id'))
     updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
                         onupdate=func.current_timestamp())
 
 
-class AuditLog(db.Model):
+class AuditLog(TenantOwned, db.Model):
     __tablename__ = 'audit_logs'
     
     id = Column(Integer, primary_key=True)
@@ -145,11 +145,11 @@ class AuditLog(db.Model):
     user_agent = Column(Text)
 
 # Module Management Model
-class Module(db.Model):
+class Module(TenantOwned, db.Model):
     __tablename__ = 'modules'
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
     description = Column(Text)
     icon = Column(String(50))  # FontAwesome icon class
@@ -162,7 +162,7 @@ class Module(db.Model):
     updated_by = Column(Integer, db.ForeignKey('users.id'))
 
 # Quick Actions Model
-class QuickAction(db.Model):
+class QuickAction(TenantOwned, db.Model):
     __tablename__ = 'quick_actions'
     
     id = Column(Integer, primary_key=True)
@@ -181,7 +181,7 @@ class QuickAction(db.Model):
     updated_by = Column(Integer, db.ForeignKey('users.id'))
 
 # Menu Items Model
-class MenuItem(db.Model):
+class MenuItem(TenantOwned, db.Model):
     __tablename__ = 'menu_items'
     
     id = Column(Integer, primary_key=True)
@@ -205,11 +205,11 @@ class MenuItem(db.Model):
     children = db.relationship('MenuItem', backref=db.backref('parent', remote_side=[id]), cascade='all, delete-orphan')
 
 # Dynamic Forms Models
-class FormTemplate(db.Model):
+class FormTemplate(TenantOwned, db.Model):
     __tablename__ = 'form_templates'
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
     description = Column(Text)
     form_config = Column(JSON, nullable=False)  # Complete form configuration
@@ -227,7 +227,7 @@ class FormTemplate(db.Model):
     sections = db.relationship('FormSection', backref='template', cascade='all, delete-orphan')
     submissions = db.relationship('FormSubmission', backref='template', cascade='all, delete-orphan')
 
-class FormSection(db.Model):
+class FormSection(TenantOwned, db.Model):
     __tablename__ = 'form_sections'
     
     id = Column(Integer, primary_key=True)
@@ -239,11 +239,11 @@ class FormSection(db.Model):
     is_collapsed_by_default = Column(Boolean, default=False)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     
-    __table_args__ = (db.UniqueConstraint('template_id', 'name'),)
+    __table_args__ = (db.UniqueConstraint('tenant_id', 'template_id', 'name'),)
 
-class FormField(db.Model):
+class FormField(TenantOwned, db.Model):
     __tablename__ = 'form_fields'
-    __table_args__ = (db.UniqueConstraint('template_id', 'name'), {'extend_existing': True})
+    __table_args__ = (db.UniqueConstraint('tenant_id', 'template_id', 'name'), {'extend_existing': True})
     
     id = Column(Integer, primary_key=True)
     template_id = Column(Integer, db.ForeignKey('form_templates.id', ondelete='CASCADE'), nullable=False)
@@ -268,7 +268,7 @@ class FormField(db.Model):
 
 
 
-class FormSubmission(db.Model):
+class FormSubmission(TenantOwned, db.Model):
     __tablename__ = 'form_submissions'
     
     id = Column(Integer, primary_key=True)
@@ -285,7 +285,7 @@ class FormSubmission(db.Model):
     submitter = db.relationship('User', foreign_keys=[submitted_by], backref='form_submissions')
     field_values = db.relationship('FormFieldValue', backref='submission', cascade='all, delete-orphan')
 
-class FormFieldValue(db.Model):
+class FormFieldValue(TenantOwned, db.Model):
     __tablename__ = 'form_field_values'
     
     id = Column(Integer, primary_key=True)
@@ -296,9 +296,9 @@ class FormFieldValue(db.Model):
     drawing_data = Column(JSON)  # For drawing annotations (SVG paths, coordinates, etc.)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     
-    __table_args__ = (db.UniqueConstraint('submission_id', 'field_id'),)
+    __table_args__ = (db.UniqueConstraint('tenant_id', 'submission_id', 'field_id'),)
 
-class FileUpload(db.Model):
+class FileUpload(TenantOwned, db.Model):
     __tablename__ = 'file_uploads'
     
     id = Column(Integer, primary_key=True)
@@ -321,7 +321,7 @@ class FileUpload(db.Model):
     submission = db.relationship('FormSubmission', foreign_keys=[form_submission_id], backref='uploaded_files')
     field = db.relationship('FormField', foreign_keys=[form_field_id], backref='uploaded_files')
 
-class DrawingAnnotation(db.Model):
+class DrawingAnnotation(TenantOwned, db.Model):
     __tablename__ = 'drawing_annotations'
     
     id = Column(Integer, primary_key=True)
@@ -343,7 +343,7 @@ class DrawingAnnotation(db.Model):
 
 # --- Qrokflow workflow engine -------------------------------------------------
 
-class WorkflowDefinition(db.Model):
+class WorkflowDefinition(TenantOwned, db.Model):
     """Versioned workflow definition loaded from YAML.
 
     A definition is immutable after publish. Instances pin key and version.
@@ -361,7 +361,7 @@ class WorkflowDefinition(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
 
-    __table_args__ = (db.UniqueConstraint('key', 'version', name='uq_workflow_key_version'),)
+    __table_args__ = (db.UniqueConstraint('tenant_id', 'key', 'version', name='uq_workflow_key_version'),)
 
     creator = db.relationship('User', foreign_keys=[created_by])
 
@@ -378,7 +378,7 @@ class WorkflowDefinition(db.Model):
         return db.session.get(model, self.encounter_id) if model and self.encounter_id else None
 
 
-class WorkflowInstance(db.Model):
+class WorkflowInstance(TenantOwned, db.Model):
     """One running case of a workflow definition."""
     __tablename__ = 'workflow_instances'
 
@@ -406,7 +406,7 @@ class WorkflowInstance(db.Model):
                              cascade='all, delete-orphan', order_by='WorkflowEvent.id')
 
 
-class WorkflowTask(db.Model):
+class WorkflowTask(TenantOwned, db.Model):
     """A human task created by a workflow step."""
     __tablename__ = 'workflow_tasks'
 
@@ -430,7 +430,7 @@ class WorkflowTask(db.Model):
 
 
 
-class WorkflowEvent(db.Model):
+class WorkflowEvent(TenantOwned, db.Model):
     """Immutable workflow timeline event."""
     __tablename__ = 'workflow_events'
 
@@ -449,12 +449,12 @@ class WorkflowEvent(db.Model):
 
 # --- Qrokflow widgets and attachments ----------------------------------------
 
-class QrokflowWidget(db.Model):
+class QrokflowWidget(TenantOwned, db.Model):
     """Reusable custom UI widget authored in the Qrokflow builder."""
     __tablename__ = 'qrokflow_widgets'
 
     id = Column(Integer, primary_key=True)
-    key = Column(String(120), nullable=False, unique=True, index=True)
+    key = Column(String(120), nullable=False)
     name = Column(String(200), nullable=False)
     category = Column(String(80), default='general', index=True)
     description = Column(Text)
@@ -473,7 +473,7 @@ class QrokflowWidget(db.Model):
     creator = db.relationship('User', foreign_keys=[created_by])
 
 
-class WorkflowAttachment(db.Model):
+class WorkflowAttachment(TenantOwned, db.Model):
     """A file uploaded by a Qrokflow task widget."""
     __tablename__ = 'workflow_attachments'
 
@@ -496,7 +496,7 @@ class WorkflowAttachment(db.Model):
     uploader = db.relationship('User', foreign_keys=[uploaded_by])
 
 
-class QrokflowPage(db.Model):
+class QrokflowPage(TenantOwned, db.Model):
     """Versioned page, tab and view definition."""
     __tablename__ = 'qrokflow_pages'
 
@@ -511,5 +511,5 @@ class QrokflowPage(db.Model):
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
 
-    __table_args__ = (db.UniqueConstraint('key', 'version', name='uq_qrokflow_page_key_version'),)
+    __table_args__ = (db.UniqueConstraint('tenant_id', 'key', 'version', name='uq_qrokflow_page_key_version'),)
     creator = db.relationship('User', foreign_keys=[created_by])

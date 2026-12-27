@@ -97,21 +97,30 @@ def _row(system: str, code: str, description: str) -> dict:
 
 
 def _seed_fallback_codes() -> None:
-    """Load the bundled full ICD-10-CM set once, in batches."""
+    """Load the bundled full ICD-10-CM set once per tenant, in batches."""
     if not os.path.exists(ICD10_FALLBACK_FILE):
         return
-    existing = ClinicalCode.query.filter_by(system='icd10cm').count()
+    from hms.services.qf_tenancy import (active_tenant_id,
+                                         resolve_active_tenant_id)
+    tenant_id = active_tenant_id()
+    if tenant_id is None:
+        tenant_id = resolve_active_tenant_id()
+    existing = ClinicalCode.query.filter_by(
+        system='icd10cm', tenant_id=tenant_id).count()
     if existing >= 1000:
         return
     try:
         if existing:
-            ClinicalCode.query.filter_by(system='icd10cm').delete()
+            ClinicalCode.query.filter_by(
+                system='icd10cm', tenant_id=tenant_id).delete(
+                    synchronize_session=False)
             db.session.commit()
         with open(ICD10_FALLBACK_FILE, encoding='utf-8') as fh:
             rows = json.load(fh)
         batch = []
         for item in rows:
-            batch.append({'system': 'icd10cm', 'code': item['code'],
+            batch.append({'tenant_id': tenant_id,
+                          'system': 'icd10cm', 'code': item['code'],
                           'description': item['description'],
                           'source': 'CMS ICD-10-CM FY2027'})
             if len(batch) >= 2000:
@@ -128,9 +137,15 @@ def _seed_fallback_codes() -> None:
 
 
 def ensure_ichi_codes() -> None:
-    """Import the bundled WHO ICHI dictionary on first use."""
+    """Import the bundled WHO ICHI dictionary on first use (per tenant)."""
     try:
-        if ClinicalCode.query.filter_by(system='ichi').first():
+        from hms.services.qf_tenancy import (active_tenant_id,
+                                             resolve_active_tenant_id)
+        tenant_id = active_tenant_id()
+        if tenant_id is None:
+            tenant_id = resolve_active_tenant_id()
+        if ClinicalCode.query.filter_by(
+                system='ichi', tenant_id=tenant_id).first():
             return
         if not os.path.exists(ICHI_FILE):
             log.warning('ICHI data file missing: %s', ICHI_FILE)
@@ -144,7 +159,8 @@ def ensure_ichi_codes() -> None:
                 code, description = row[0].strip(), row[1].strip()
                 if not code or not description:
                     continue
-                batch.append({'system': 'ichi', 'code': code,
+                batch.append({'tenant_id': tenant_id,
+                              'system': 'ichi', 'code': code,
                               'description': description, 'source': 'WHO ICHI 2026'})
                 if len(batch) >= 2000:
                     db.session.bulk_insert_mappings(ClinicalCode, batch)

@@ -23,13 +23,25 @@ class CapabilityError(WorkflowError):
     """A capability is missing or cannot perform the request."""
 
 
+def _tenant_scoped(func):
+    from functools import wraps
+
+    @wraps(func)
+    def wrapper(context, *args, **kwargs):
+        from hms.services.qf_tenancy import tenant_runtime
+        with tenant_runtime(context):
+            return func(context, *args, **kwargs)
+    return wrapper
+
+
 def command(name: str):
     def decorator(func):
         if name in COMMANDS:
             raise RuntimeError(f'Duplicate Qrokflow capability: {name}')
-        COMMANDS[name] = func
-        PYTHON_COMMANDS[name] = func
-        return func
+        scoped = _tenant_scoped(func)
+        COMMANDS[name] = scoped
+        PYTHON_COMMANDS[name] = scoped
+        return scoped
     return decorator
 
 
@@ -41,10 +53,11 @@ def domain_command(domain: str, name: str):
     """
     def decorator(func):
         from hms.services.qf_domain import register
-        register(domain, 'command', name, func)
-        COMMANDS[name] = func
-        PYTHON_COMMANDS[name] = func
-        return func
+        scoped = _tenant_scoped(func)
+        register(domain, 'command', name, scoped)
+        COMMANDS[name] = scoped
+        PYTHON_COMMANDS[name] = scoped
+        return scoped
     return decorator
 
 
@@ -52,4 +65,6 @@ def run_command(name: str, context: dict, payload: dict) -> dict:
     func = COMMANDS.get(name)
     if func is None:
         raise CapabilityError(f'Qrokflow capability {name!r} is not registered.')
-    return func(context, payload) or {}
+    from hms.services.qf_tenancy import tenant_runtime
+    with tenant_runtime(context):
+        return func(context, payload) or {}

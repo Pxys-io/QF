@@ -6,13 +6,25 @@ from flask_login import LoginManager
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import event
+from sqlalchemy import Column, Integer, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
     pass
+
+
+class TenantOwned:
+    """Mixin adding the mandatory row-level tenant discriminator.
+
+    Every tenant-owned ORM model inherits this mixin so ``tenant_id`` is part
+    of both the ORM model and the YAML-owned physical schema.  The default is
+    the seed tenant id 1; QF runtime events overwrite it with the authenticated
+    actor's tenant on insert.
+    """
+
+    tenant_id = Column(Integer, nullable=False, default=1)
 
 
 db = SQLAlchemy(model_class=Base)

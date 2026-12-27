@@ -49,6 +49,7 @@ def create_app(config_name=None, auto_migrate=True):
     _register_filters(app)
     _register_blueprints(app)
     _register_system_routes(app)
+    _register_tenancy_hooks(app)
 
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs
@@ -67,6 +68,10 @@ def create_app(config_name=None, auto_migrate=True):
         # Qrokflow 1.1: make YAML-native queries/commands available even on a
         # fresh database that has not been seeded yet.
         register_page_runtime()
+        # Multi-tenancy: ensure the default tenant exists and backfill any
+        # legacy single-tenant rows (idempotent, never destructive).
+        from hms.services.qf_tenancy import startup_tenancy
+        startup_tenancy()
 
     return app
 
@@ -86,6 +91,23 @@ def _auto_migrate(app):
     if result['applied']:
         app.logger.info('QF schema auto-migration applied %s change(s): %s',
                         result['applied'], result['changes'])
+
+
+def _register_tenancy_hooks(app):
+    """Request-scoped tenant resolution from the authenticated session user.
+
+    Client headers/query/form tenant selectors are never trusted for
+    authorization; only the authenticated user's own tenant_id opens a scope.
+    """
+    from hms.services.qf_tenancy import begin_request_tenant, end_request_tenant
+
+    @app.before_request
+    def _qf_tenant_before_request():
+        begin_request_tenant()
+
+    @app.teardown_request
+    def _qf_tenant_teardown_request(exc):
+        end_request_tenant(exc)
 
 
 def _register_filters(app):
@@ -176,6 +198,11 @@ def _register_system_routes(app):
     def inject_navigation():
         from hms.services.qf_app import navigation_for
         return {'navigation': navigation_for(current_user)}
+
+    @app.context_processor
+    def inject_tenant_context():
+        from hms.services.qf_tenancy import tenant_branding_context
+        return tenant_branding_context()
 
     @app.context_processor
     def inject_patient_context():

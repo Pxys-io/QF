@@ -21,11 +21,23 @@ class QueryError(Exception):
     """A Qrokflow query is missing or invalid."""
 
 
+def _tenant_scoped_query(func):
+    from functools import wraps
+
+    @wraps(func)
+    def wrapper(context, *args, **kwargs):
+        from hms.services.qf_tenancy import tenant_runtime
+        with tenant_runtime(context):
+            return func(context, *args, **kwargs)
+    return wrapper
+
+
 def query(name: str):
     def decorator(func):
-        QUERIES[name] = func
-        PYTHON_QUERIES[name] = func
-        return func
+        scoped = _tenant_scoped_query(func)
+        QUERIES[name] = scoped
+        PYTHON_QUERIES[name] = scoped
+        return scoped
     return decorator
 
 
@@ -33,10 +45,11 @@ def domain_query(domain: str, name: str):
     """Register an external connector's query behind a QF ``service:`` spec."""
     def decorator(func):
         from hms.services.qf_domain import register
-        register(domain, 'query', name, func)
-        QUERIES[name] = func
-        PYTHON_QUERIES[name] = func
-        return func
+        scoped = _tenant_scoped_query(func)
+        register(domain, 'query', name, scoped)
+        QUERIES[name] = scoped
+        PYTHON_QUERIES[name] = scoped
+        return scoped
     return decorator
 
 
@@ -45,9 +58,12 @@ def run_query(name: str, context: dict, params: dict | None = None):
     if func is None:
         raise QueryError(f'Qrokflow query {name!r} is not registered.')
     from hms.services.qf_permissions import query_permitted
-    if not query_permitted(name, (context or {}).get('actor')):
-        raise QueryError('You do not have permission to run this query.')
-    return func(context, params or {})
+    context = context or {}
+    from hms.services.qf_tenancy import tenant_runtime
+    with tenant_runtime(context):
+        if not query_permitted(name, context.get('actor')):
+            raise QueryError('You do not have permission to run this query.')
+        return func(context, params or {})
 
 
 def _value(value):

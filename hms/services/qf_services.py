@@ -226,6 +226,11 @@ def command_override(spec: dict, context: dict,
 
 
 def run_query(name: str, context: dict, params: dict | None = None):
+    from hms.services.qf_tenancy import scoped_runtime
+    return scoped_runtime(lambda _ctx: _run_query_impl(name, _ctx, params))(context)
+
+
+def _run_query_impl(name: str, context: dict, params: dict | None = None):
     entry = resolve(name, 'query')
     if entry is None:
         raise QFServiceError(f'unknown query service {name!r}')
@@ -245,6 +250,11 @@ def run_query(name: str, context: dict, params: dict | None = None):
 
 
 def run_command(name: str, context: dict, data: dict | None = None):
+    from hms.services.qf_tenancy import scoped_runtime
+    return scoped_runtime(lambda _ctx: _run_command_impl(name, _ctx, data))(context)
+
+
+def _run_command_impl(name: str, context: dict, data: dict | None = None):
     entry = resolve(name, 'command')
     if entry is None:
         raise QFServiceError(f'unknown command service {name!r}')

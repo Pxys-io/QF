@@ -3,7 +3,7 @@
 Only the auth models live in the core: User and Role. Every other table is a
 generic-pack or vertical-pack model registered through qf_models.
 """
-from hms.extensions import db
+from hms.extensions import db, TenantOwned
 from flask_login import UserMixin
 from sqlalchemy import Column, Integer, String, Boolean, Text, Date, JSON, Numeric
 from sqlalchemy.sql import func
@@ -11,16 +11,16 @@ from sqlalchemy import TIMESTAMP
 
 _MODELS_READY = False
 
-class User(UserMixin, db.Model):
+class User(UserMixin, TenantOwned, db.Model):
     __tablename__ = 'users'
     
     id = Column(Integer, primary_key=True)
-    username = Column(String(50), unique=True, nullable=False)
-    email = Column(String(100), unique=True, nullable=False)
+    username = Column(String(50), nullable=False)
+    email = Column(String(100), nullable=False)
     password_hash = Column(String(256), nullable=False)
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
-    employee_id = Column(String(50), unique=True)
+    employee_id = Column(String(50))
     department_id = Column(Integer)  # clinic id
     doctor_level = Column(String(30), default='specialist')
     role_id = Column(Integer, db.ForeignKey('roles.id'))
@@ -50,11 +50,11 @@ class User(UserMixin, db.Model):
         """Allow legacy code to keep using is_active as a column alias."""
         self.active = value
 
-class Role(db.Model):
+class Role(TenantOwned, db.Model):
     __tablename__ = 'roles'
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    name = Column(String(100), nullable=False)
     description = Column(Text)
     permissions = Column(JSON)  # General system permissions
     table_permissions = Column(JSON)  # Table-specific permissions
@@ -63,6 +63,63 @@ class Role(db.Model):
     is_db_admin = Column(Boolean, default=False)  # Full database access
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
+
+
+
+class Tenant(db.Model):
+    """Top-level tenant in the multi-tenancy hierarchy."""
+    __tablename__ = 'tenants'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200), nullable=False)
+    slug = Column(String(80), unique=True, nullable=False)
+    status = Column(String(30), default='active')
+    is_active = Column(Boolean, default=True)
+    config = Column(JSON)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
+                        onupdate=func.current_timestamp())
+
+
+class Organisation(TenantOwned, db.Model):
+    """Organisation / company inside a tenant."""
+    __tablename__ = 'organisations'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200), nullable=False)
+    code = Column(String(80), nullable=False)
+    kind = Column(String(40), default='company')
+    is_active = Column(Boolean, default=True)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
+                        onupdate=func.current_timestamp())
+
+    __table_args__ = (
+        db.UniqueConstraint('tenant_id', 'code',
+                            name='uq_organisations_tenant_code'),
+    )
+
+
+class Facility(TenantOwned, db.Model):
+    """Facility / site / branch inside an organisation."""
+    __tablename__ = 'facilities'
+
+    id = Column(Integer, primary_key=True)
+    organisation_id = Column(Integer, db.ForeignKey('organisations.id'),
+                             nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    code = Column(String(80), nullable=False)
+    facility_type = Column(String(40), default='hospital')
+    is_active = Column(Boolean, default=True)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
+                        onupdate=func.current_timestamp())
+
+    __table_args__ = (
+        db.UniqueConstraint('tenant_id', 'code',
+                            name='uq_facilities_tenant_code'),
+    )
+    organisation = db.relationship('Organisation', backref='facilities')
 
 
 def __getattr__(name):

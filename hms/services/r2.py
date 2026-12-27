@@ -245,7 +245,8 @@ def get_file_url_by_id(file_id):
     from hms.models import FileUpload
     
     try:
-        file_upload = FileUpload.query.get(file_id)
+        from hms.services.qf_tenancy import tenant_get
+        file_upload = tenant_get(FileUpload, file_id)
         if file_upload:
             # Construct object key from stored filename
             # Assuming the stored filename contains the full path info

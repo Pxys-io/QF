@@ -1,11 +1,16 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from hms.models import User
+from hms.models import Role, User
 from hms.webforms import LoginForm, UserForm
 from hms.extensions import db
 from hms.utils import log_audit_event
 from datetime import datetime
+from hms.services.qf_tenancy import (activate_request_tenant,
+                                     authenticate_user,
+                                     clear_tenant_session_state,
+                                     login_tenant_hint,
+                                     requested_login_tenant_slug, tenant_scope)
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -18,9 +23,18 @@ def login():
     form = LoginForm()
     
     if form.validate_on_submit():
-        user = User.query.filter_by(username=form.username.data).first()
-        
-        if user and user.is_active and check_password_hash(user.password_hash, form.password.data):
+        # Tenant resolution: a schema/subdomain/env/login-form hint selects the
+        # tenant to authenticate against; credentials always belong to that
+        # tenant.  After login the authenticated user's tenant_id is the only
+        # scope source (never the hint/headers/query args).
+        hint = login_tenant_hint()
+        requested = requested_login_tenant_slug()
+        user = None
+        if requested is None or hint is not None:
+            user = authenticate_user(form.username.data, form.password.data,
+                                     hint)
+        if user is not None:
+            clear_tenant_session_state()
             login_user(user)
             user.last_login = datetime.utcnow()
             db.session.commit()
@@ -34,8 +48,13 @@ def login():
             return redirect(url_for('pages.page', key='home.dashboard'))
         else:
             flash('Invalid username or password', 'error')
-            log_audit_event('users', user.id if user else None, 'LOGIN_FAILED', 
-                          new_values={'username': form.username.data})
+            if hint is not None:
+                with tenant_scope(hint.id):
+                    log_audit_event('users', 0, 'LOGIN_FAILED',
+                                    new_values={'username': form.username.data})
+            else:
+                log_audit_event('users', 0, 'LOGIN_FAILED',
+                                new_values={'username': form.username.data})
     
     return render_template('auth/login.html', form=form)
 
@@ -44,6 +63,7 @@ def login():
 def logout():
     """User logout"""
     log_audit_event('users', current_user.id, 'LOGOUT', user_id=current_user.id)
+    clear_tenant_session_state()
     logout_user()
     flash('You have been logged out successfully', 'info')
     return redirect(url_for('auth.login'))
@@ -61,25 +81,36 @@ def register():
     form = UserForm()
     
     if form.validate_on_submit():
-        # Check if username or email already exists
+        tenant_id = getattr(current_user, 'tenant_id', None)
+        if tenant_id in (None, 0):
+            flash('Your account has no tenant context.', 'error')
+            return redirect(url_for('pages.page', key='home.dashboard'))
+        # Check if username or email already exists in this tenant.
         existing_user = User.query.filter(
-            (User.username == form.username.data) | 
+            User.tenant_id == tenant_id,
+            (User.username == form.username.data) |
             (User.email == form.email.data)
         ).first()
         
         if existing_user:
             flash('Username or email already exists', 'error')
             return render_template('auth/register.html', form=form)
+        role = Role.query.filter_by(id=form.role_id.data,
+                                    tenant_id=tenant_id).first()
+        if role is None:
+            flash('Choose a role from your organisation.', 'error')
+            return render_template('auth/register.html', form=form)
         
-        # Create new user
+        # Create new user in the signed-in user's tenant
         user = User(
+            tenant_id=tenant_id,
             username=form.username.data,
             email=form.email.data,
             password_hash=generate_password_hash('password123'),  # Default password
             first_name=form.first_name.data,
             last_name=form.last_name.data,
             employee_id=form.employee_id.data,
-            role_id=form.role_id.data,
+            role_id=role.id,
             active=form.is_active.data
         )
         

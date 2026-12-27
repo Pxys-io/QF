@@ -291,38 +291,49 @@ DEFAULT_CATALOGS = [
 ]
 
 
+def _catalog_tenant_scope():
+    from hms.services.qf_tenancy import (active_tenant_id,
+                                         resolve_active_tenant_id, tenant_scope)
+    tid = active_tenant_id()
+    if tid is None:
+        tid = resolve_active_tenant_id()
+    return tenant_scope(tid)
+
+
 def ensure_catalogs() -> None:
-    """Seed the default catalogs once; never overwrite tenant edits."""
-    try:
-        created = False
-        for order, spec in enumerate(DEFAULT_CATALOGS):
-            if Catalog.query.filter_by(key=spec['key']).first() is not None:
-                continue
-            catalog = Catalog(key=spec['key'], name=spec['name'],
-                              description=spec.get('description'),
-                              scope=spec.get('scope', 'clinical'),
-                              sort_order=order, is_active=True)
-            db.session.add(catalog)
-            db.session.flush()
-            for index, item in enumerate(spec['items']):
-                if isinstance(item, tuple):
-                    name, code = item
-                else:
-                    name, code = item, ''
-                db.session.add(CatalogItem(
-                    catalog_id=catalog.id, name=name, code=code or '',
-                    sort_order=index, is_active=True))
-            created = True
-        if created:
-            db.session.commit()
-    except Exception:
-        db.session.rollback()
-        log.exception('Could not seed clinical catalogs')
+    """Seed the default catalogs once per tenant; never overwrite tenant edits."""
+    with _catalog_tenant_scope():
+        try:
+            created = False
+            for order, spec in enumerate(DEFAULT_CATALOGS):
+                if Catalog.query.filter_by(key=spec['key']).first() is not None:
+                    continue
+                catalog = Catalog(key=spec['key'], name=spec['name'],
+                                  description=spec.get('description'),
+                                  scope=spec.get('scope', 'clinical'),
+                                  sort_order=order, is_active=True)
+                db.session.add(catalog)
+                db.session.flush()
+                for index, item in enumerate(spec['items']):
+                    if isinstance(item, tuple):
+                        name, code = item
+                    else:
+                        name, code = item, ''
+                    db.session.add(CatalogItem(
+                        catalog_id=catalog.id, name=name, code=code or '',
+                        sort_order=index, is_active=True))
+                created = True
+            if created:
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
+            log.exception('Could not seed clinical catalogs')
 
 
 def catalog_item_names(key: str) -> list[str]:
-    ensure_catalogs()
-    catalog = Catalog.query.filter_by(key=key).first()
-    if catalog is None:
-        return []
-    return [item.name for item in catalog.items if item.is_active]
+    with _catalog_tenant_scope():
+        ensure_catalogs()
+        catalog = Catalog.query.filter_by(key=key).first()
+        if catalog is None:
+            return []
+        return [item.name for item in catalog.items if item.is_active]

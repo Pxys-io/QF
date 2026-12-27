@@ -131,11 +131,28 @@ def _slug(name: str) -> str:
     return value
 
 
+def _projects_root() -> Path:
+    """Project storage root for the active tenant (default keeps legacy root)."""
+    try:
+        from hms.services.qf_tenancy import (active_tenant_id,
+                                             _default_tenant_row_id)
+        tenant_id = active_tenant_id()
+        default_id = _default_tenant_row_id()
+    except Exception:
+        tenant_id = None
+        default_id = None
+    if tenant_id in (None, 1) or (default_id is not None
+                                  and int(tenant_id) == int(default_id)):
+        return PROJECTS_DIR
+    return (PROJECTS_DIR / '.tenants' / str(int(tenant_id))).resolve()
+
+
 def _project_path(slug: str) -> Path:
     if not SLUG_RE.fullmatch(slug or ''):
         raise QFBuilderError(f'invalid project slug {slug!r}')
-    path = (PROJECTS_DIR / slug).resolve()
-    if PROJECTS_DIR not in path.parents and path != PROJECTS_DIR:
+    root = _projects_root()
+    path = (root / slug).resolve()
+    if root not in path.parents and path != root:
         raise QFBuilderError('project path escapes the projects directory')
     return path
 
@@ -161,10 +178,11 @@ def _migrations_dir(slug: str) -> Path:
 # ---------------------------------------------------------------------------
 
 def list_projects() -> list[dict]:
-    if not PROJECTS_DIR.is_dir():
+    root = _projects_root()
+    if not root.is_dir():
         return []
     projects = []
-    for path in sorted(PROJECTS_DIR.iterdir()):
+    for path in sorted(root.iterdir()):
         if not path.is_dir() or not SLUG_RE.fullmatch(path.name):
             continue
         app = _read_yaml(path / 'app.yaml', {}) or {}

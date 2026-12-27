@@ -40,7 +40,7 @@ def load_schema_models(manifest=None) -> list[str]:
     ``qf/db/tables``, and the engine maps them. Existing core/pack models win,
     so the healthcare build is unchanged.
     """
-    from hms.extensions import db
+    from hms.extensions import db, TenantOwned
     from hms.services.qf_schema import load_schema, parse_type
     import hms.models as core_models
 
@@ -64,7 +64,10 @@ def load_schema_models(manifest=None) -> list[str]:
         attrs = {'__tablename__': table_name}
         if table_args:
             attrs['__table_args__'] = tuple(table_args)
+        bases = (TenantOwned, db.Model) if 'tenant_id' in spec.columns else (db.Model,)
         for column_name, column in spec.columns.items():
+            if column_name == 'tenant_id' and 'tenant_id' in spec.columns:
+                continue
             kwargs = {}
             if column.primary_key:
                 kwargs['primary_key'] = True
@@ -85,7 +88,7 @@ def load_schema_models(manifest=None) -> list[str]:
                 kwargs['server_default'] = db.text(str(column.server_default))
             attrs[column.name if hasattr(column, 'name') else column_name] = db.Column(
                 parse_type(column.type), **kwargs)
-        cls = type(_class_name(table_name), (db.Model,), attrs)
+        cls = type(_class_name(table_name), bases, attrs)
         MODELS[cls.__name__] = cls
         setattr(core_models, cls.__name__, cls)
         generated.append(cls.__name__)

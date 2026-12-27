@@ -12,6 +12,7 @@ tables:
 
   surgery_cases:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -50,6 +51,7 @@ tables:
 
   surgery_team:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       case_id: {type: "integer", nullable: false}
       user_id: {type: "integer", nullable: false}
@@ -59,13 +61,14 @@ tables:
       - {name: "ix_surgery_team_case_id", columns: ["case_id"]}
       - {name: "ix_surgery_team_user_id", columns: ["user_id"]}
     unique_constraints:
-      - {name: "uq_surgery_team_member", columns: ["case_id", "user_id", "team_role"]}
+      - {name: "uq_surgery_team_member", columns: ["tenant_id", "case_id", "user_id", "team_role"]}
     foreign_keys:
       - {columns: ["case_id"], target: "surgery_cases.id"}
       - {columns: ["user_id"], target: "users.id"}
 
   surgery_checklist:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       case_id: {type: "integer", nullable: false}
       phase: {type: "string(20)", nullable: false}
@@ -78,13 +81,14 @@ tables:
       - {name: "ix_surgery_checklist_case_id", columns: ["case_id"]}
       - {name: "ix_surgery_checklist_phase", columns: ["phase"]}
     unique_constraints:
-      - {name: "uq_surgery_checklist_item", columns: ["case_id", "phase", "item"]}
+      - {name: "uq_surgery_checklist_item", columns: ["tenant_id", "case_id", "phase", "item"]}
     foreign_keys:
       - {columns: ["case_id"], target: "surgery_cases.id"}
       - {columns: ["completed_by"], target: "users.id"}
 
   surgery_notes:
     columns:
+      tenant_id: {type: "integer", nullable: false, default: 1}
       id: {type: "integer", primary_key: true, autoincrement: true}
       case_id: {type: "integer", nullable: false}
       note_type: {type: "string(30)", default: "operative"}

@@ -24,6 +24,9 @@ _YAML_LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 
 from hms.capabilities.registry import WorkflowError
 from hms.extensions import db
+from hms.services.qf_tenancy import (active_tenant_id, scoped_runtime as _tenant_scoped_runtime,
+                                     stamp_record, tenant_get,
+                                     tenant_runtime, validate_tenant_fields)
 
 
 class QFLanguageError(WorkflowError):
@@ -202,6 +205,11 @@ def resolve_document(data: dict, library: dict | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 def catalog_choices(spec: dict) -> list[dict]:
+    with tenant_runtime({}):
+        return _catalog_choices_impl(spec)
+
+
+def _catalog_choices_impl(spec: dict) -> list[dict]:
     from hms.services.qf_catalogs import ensure_catalogs
     ensure_catalogs()
     key = spec.get('catalog') or spec.get('key')
@@ -358,15 +366,17 @@ def _user_name(user_id):
     if not user_id:
         return 'System'
     from hms.models import User
-    user = db.session.get(User, int(user_id))
+    user = tenant_get(User, user_id)
     return f'{user.first_name} {user.last_name}' if user else 'System'
 
 
 def _setting(key, default=None):
     from hms.services.qf_models import get_model
+    from hms.services.qf_tenancy import tenant_runtime
     SystemSetting = get_model('SystemSetting')
-    row = SystemSetting.query.filter_by(key=key).first()
-    return row.value if row is not None and row.value not in (None, '') else default
+    with tenant_runtime({}):
+        row = SystemSetting.query.filter_by(key=key).first()
+        return row.value if row is not None and row.value not in (None, '') else default
 
 
 def _join_parts(*values) -> str:
@@ -1035,6 +1045,8 @@ def _db_rule_guard(spec, context, operation, resource=None, data=None):
 
 def _db_field_guard(spec, context, attribute, resource, data):
     """Field write rule, only when the registry defines one for this column."""
+    if attribute == 'tenant_id':
+        raise QFLanguageError('The tenant of a record cannot be changed.')
     if spec.get('service') or not _actor_has_role(context.get('actor')):
         return
     table = _table_for_spec(spec)
@@ -1069,11 +1081,8 @@ def _meta_table(spec, params: dict):
         name = params.get('table') or params.get('table_name')
         table_id = params.get('table_id')
     if not name and table_id not in (None, ''):
-        try:
-            row = db.session.get(MetaTable, int(table_id))
-            name = row.name if row else None
-        except (TypeError, ValueError):
-            name = None
+        row = tenant_get(MetaTable, table_id)
+        name = row.name if row else None
     if not name:
         return None
     return MetaTable.query.filter_by(name=name).first()
@@ -1106,7 +1115,7 @@ def _lookup_record(model_name: str, lookup: dict, params: dict):
     if value in (None, ''):
         return None
     try:
-        return db.session.get(_model(model_name), int(value))
+        return tenant_get(_model(model_name), value)
     except (TypeError, ValueError):
         return None
 
@@ -1561,6 +1570,7 @@ def _query_filter(query, item: dict, model, context: dict, params: dict):
     return query.filter(clause) if clause is not None else query
 
 
+@_tenant_scoped_runtime
 def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                    _skip_service: bool = False):
     """Execute a generic ORM-backed Qrokflow query specification."""
@@ -1962,10 +1972,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         value = params.get(lookup.get('param', 'id'))
         record = None
         if value not in (None, ''):
-            try:
-                record = db.session.get(model, int(value))
-            except (TypeError, ValueError):
-                record = None
+            record = tenant_get(model, value)
         if record is None and single.get('resolve'):
             filters = {}
             for item in single['resolve']:
@@ -2348,6 +2355,7 @@ def _command_value(source, data: dict, params: dict, context: dict,
     return source
 
 
+@_tenant_scoped_runtime
 def run_command_spec(spec: dict, context: dict, data: dict,
                      _skip_service: bool = False,
                      _skip_repeat: bool = False) -> dict:
@@ -2366,7 +2374,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         for item in items:
             item_data = dict(data)
             item_data[bulk_as] = item
-            record = db.session.get(bulk_model, int(item.get('id')))
+            validate_tenant_fields(bulk_model, item)
+            record = tenant_get(bulk_model, item.get('id'))
             if record is None:
                 continue
             for attribute, source in (bulk.get('fields') or {}).items():
@@ -2379,7 +2388,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if header:
             header_model = _model(header['model'])
             header_id = data.get(header.get('param') or 'id')
-            header_record = (db.session.get(header_model, int(header_id))
+            header_record = (tenant_get(header_model, header_id)
                              if header_id not in (None, '') else None)
             if header_record is not None:
                 for attribute, source in (header.get('fields') or {}).items():
@@ -2498,10 +2507,17 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     if service:
         # The QF spec owns the contract (permission, defaults, required and
         # validate). The Python capability remains the domain connector.
+        tid = active_tenant_id()
+        supplied_tid = data.get('tenant_id')
+        if (tid is not None and supplied_tid not in (None, '')
+                and str(supplied_tid) != str(tid)):
+            from hms.services.qf_tenancy import TenantError
+            raise TenantError(
+                'Cross-tenant write rejected: tenant_id does not match your tenant.')
         related = {}
         for name, relation in (spec.get('related') or {}).items():
             value = params.get(relation.get('param'))
-            related[name] = (db.session.get(_model(relation['model']), int(value))
+            related[name] = (tenant_get(_model(relation['model']), value)
                              if value not in (None, '') else None)
         for key, source in (spec.get('defaults') or {}).items():
             if data.get(key) in (None, ''):
@@ -2552,6 +2568,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             if row is None:
                 row = SystemSetting(key=key)
                 db.session.add(row)
+                stamp_record(row)
             row.value = value
             row.updated_by = getattr(context.get('actor'), 'id', None)
             saved[key] = value
@@ -2578,6 +2595,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                 **{key: data.get(key) for key in ('patient_id', 'encounter_id')
                    if data.get(key) not in (None, '')}}
     model = _model(spec['model'])
+    validate_tenant_fields(model, data)
     lookup = spec.get('lookup') or {}
     record = None
     if operation != 'create' or spec.get('upsert'):
@@ -2586,10 +2604,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if operation == 'create' and spec.get('upsert'):
             upsert_key = spec.get('upsert_key') or []
             if lookup_value not in (None, '') and not upsert_key:
-                try:
-                    record = db.session.get(model, int(lookup_value))
-                except (TypeError, ValueError):
-                    record = None
+                record = tenant_get(model, lookup_value)
             if record is None and upsert_key:
                 filters = {name: data.get(name) for name in upsert_key
                            if data.get(name) not in (None, '')}
@@ -2603,16 +2618,13 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                     if record is not None:
                         break
         elif lookup_value not in (None, ''):
-            try:
-                record = db.session.get(model, int(lookup_value))
-            except (TypeError, ValueError):
-                record = None
+            record = tenant_get(model, lookup_value)
         if record is None and operation != 'create':
             raise QFLanguageError(spec.get('not_found', 'Record not found.'))
     related = {}
     for name, relation in (spec.get('related') or {}).items():
         value = params.get(relation.get('param'))
-        related[name] = (db.session.get(_model(relation['model']), int(value))
+        related[name] = (tenant_get(_model(relation['model']), value)
                          if value not in (None, '') else None)
     for key, source in (spec.get('defaults') or {}).items():
         if data.get(key) in (None, ''):
@@ -2676,6 +2688,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         record = model()
     field_map = (spec.get('fields') if 'fields' in spec
                  else {k: k for k in data})
+    field_map = {key: value for key, value in field_map.items()
+                 if key != 'tenant_id'}
     for attribute, source in field_map.items():
         if isinstance(source, dict) and source.get('create_only') and not created:
             continue
@@ -2685,9 +2699,12 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             value = _transform(value, source.get('transform'), source)
         _db_field_guard(spec, context, attribute, record, data)
         setattr(record, attribute, value)
+    stamp_record(record)
     if generated_key is not None:
         setattr(record, key_field, generated_key)
     for attribute, source in (spec.get('set') or {}).items():
+        if attribute == 'tenant_id':
+            continue
         if isinstance(source, dict):
             value = _command_value(source, data, params, context,
                                    {**related, 'record': record})
@@ -2737,11 +2754,14 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                 continue
         child_record = child_model()
         for attribute, source in (child.get('fields') or {}).items():
+            if attribute == 'tenant_id':
+                continue
             value = _command_value(source, data, params, context,
                                    {**related, 'record': record})
             if isinstance(source, dict):
                 value = _transform(value, source.get('transform'), source)
             setattr(child_record, attribute, value)
+        stamp_record(child_record)
         db.session.add(child_record)
         db.session.flush()
     state = spec.get('session')
@@ -2791,7 +2811,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                       else target_spec)
             if target in (None, ''):
                 continue
-            encounter = db.session.get(Encounter, int(target))
+            encounter = tenant_get(Encounter, target)
             if encounter is None:
                 continue
             message = event.get('message')
