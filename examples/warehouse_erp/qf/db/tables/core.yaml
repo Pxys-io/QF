@@ -191,6 +191,7 @@ tables:
       module_permissions: {type: "json"}
       is_system_role: {type: "boolean", default: false}
       is_db_admin: {type: "boolean", default: false}
+      requires_2fa: {type: "boolean", default: false}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
   system_settings:

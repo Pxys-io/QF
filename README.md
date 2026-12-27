@@ -33,6 +33,14 @@ The legacy implementation is preserved on the `legacy-stable` branch.
 - **System** — modules, dynamic menu builder, quick actions, theme API.
 - **Dashboard** — live stats, recent patients/appointments, quick actions, table tree.
 
+## Enterprise authentication
+
+Configure local, OAuth2/OIDC, SAML and LDAP/AD sign-in, role-required 2FA,
+service accounts and scoped Bearer API tokens through `qf/auth.yaml` and the
+Qrokflow **Administration → Authentication** (`system.auth`) page. Secrets stay
+in encrypted `secret_config` or `*_env` environment references, never in YAML
+or logs. See [Enterprise authentication (Qrokflow)](docs/qf-erp-guide.md#9-enterprise-authentication-qrokflow).
+
 ## QF page widgets
 
 Qrokflow pages can compose declarative widgets above any view or across the

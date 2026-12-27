@@ -61,8 +61,160 @@ class Role(db.Model):
     module_permissions = Column(JSON)  # Module-specific permissions
     is_system_role = Column(Boolean, default=False)
     is_db_admin = Column(Boolean, default=False)  # Full database access
+    requires_2fa = Column(Boolean, default=False)  # Enforce TOTP for this role
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
+
+class AuthProvider(db.Model):
+    """Configurable authentication provider (local, OAuth2/OIDC, SAML, LDAP)."""
+    __tablename__ = 'auth_providers'
+
+    id = Column(Integer, primary_key=True)
+    slug = Column(String(80), nullable=False)
+    name = Column(String(200), nullable=False)
+    provider_type = Column(String(30), nullable=False, default='oidc')
+    enabled = Column(Boolean, default=True)
+    config = Column(JSON)
+    secret_config = Column(Text)
+    allowed_domains = Column(JSON)
+    unmatched_policy = Column(String(20), default='deny')
+    default_role_id = Column(Integer, db.ForeignKey('roles.id'))
+    last_tested_at = Column(TIMESTAMP)
+    last_test_ok = Column(Boolean)
+    last_test_message = Column(String(500))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
+                        onupdate=func.current_timestamp())
+
+    __table_args__ = (
+        db.Index('ix_auth_providers_slug', 'slug', unique=True),
+        db.Index('ix_auth_providers_provider_type', 'provider_type'),
+    )
+
+    default_role = db.relationship('Role', foreign_keys=[default_role_id])
+
+
+class ServiceAccount(db.Model):
+    """Non-human identity bound to a role for machine-to-machine access."""
+    __tablename__ = 'service_accounts'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200), nullable=False)
+    slug = Column(String(80), nullable=False)
+    description = Column(Text)
+    role_id = Column(Integer, db.ForeignKey('roles.id'), nullable=False)
+    active = Column(Boolean, default=True)
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
+                        onupdate=func.current_timestamp())
+
+    __table_args__ = (
+        db.Index('ix_service_accounts_slug', 'slug', unique=True),
+        db.Index('ix_service_accounts_role_id', 'role_id'),
+    )
+
+    role = db.relationship('Role', foreign_keys=[role_id],
+                           backref='service_accounts')
+    creator = db.relationship('User', foreign_keys=[created_by])
+
+
+class ApiToken(db.Model):
+    """Scoped personal or service-account token. Only the hash is stored."""
+    __tablename__ = 'api_tokens'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200), nullable=False)
+    token_hash = Column(String(128), nullable=False)
+    token_prefix = Column(String(20))
+    user_id = Column(Integer, db.ForeignKey('users.id'))
+    service_account_id = Column(Integer, db.ForeignKey('service_accounts.id'))
+    scopes = Column(JSON)
+    expires_at = Column(TIMESTAMP)
+    revoked_at = Column(TIMESTAMP)
+    last_used_at = Column(TIMESTAMP)
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    __table_args__ = (
+        db.Index('ix_api_tokens_token_hash', 'token_hash', unique=True),
+        db.Index('ix_api_tokens_user_id', 'user_id'),
+        db.Index('ix_api_tokens_service_account_id', 'service_account_id'),
+    )
+
+    user = db.relationship('User', foreign_keys=[user_id],
+                           backref='api_tokens')
+    service_account = db.relationship(
+        'ServiceAccount', foreign_keys=[service_account_id], backref='tokens')
+    creator = db.relationship('User', foreign_keys=[created_by])
+
+
+class UserAuthIdentity(db.Model):
+    """External identity linked to a local user by provider + subject."""
+    __tablename__ = 'user_auth_identities'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, db.ForeignKey('users.id'), nullable=False)
+    provider_id = Column(Integer, db.ForeignKey('auth_providers.id'),
+                         nullable=False)
+    provider_subject = Column(String(255), nullable=False)
+    email = Column(String(200))
+    email_verified = Column(Boolean, default=False)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    last_login_at = Column(TIMESTAMP)
+
+    __table_args__ = (
+        db.Index('ix_user_auth_identities_user_id', 'user_id'),
+        db.Index('ix_user_auth_identities_provider_id', 'provider_id'),
+        db.UniqueConstraint('provider_id', 'provider_subject',
+                            name='uq_user_auth_identity_subject'),
+    )
+
+    user = db.relationship('User', foreign_keys=[user_id],
+                           backref='auth_identities')
+    provider = db.relationship('AuthProvider', foreign_keys=[provider_id],
+                               backref='identities')
+
+
+class UserTwoFactor(db.Model):
+    """TOTP enrollment and encrypted secret for one user."""
+    __tablename__ = 'user_two_factor'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, db.ForeignKey('users.id'), nullable=False)
+    secret_encrypted = Column(Text, nullable=False)
+    enabled = Column(Boolean, default=False)
+    confirmed_at = Column(TIMESTAMP)
+    last_used_at = Column(TIMESTAMP)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
+                        onupdate=func.current_timestamp())
+
+    __table_args__ = (
+        db.Index('ix_user_two_factor_user_id', 'user_id', unique=True),
+    )
+
+    user = db.relationship('User', foreign_keys=[user_id],
+                           backref=db.backref('two_factor', uselist=False))
+
+
+class RecoveryCode(db.Model):
+    """One-time, hashed 2FA recovery code."""
+    __tablename__ = 'recovery_codes'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, db.ForeignKey('users.id'), nullable=False)
+    code_hash = Column(String(128), nullable=False)
+    used_at = Column(TIMESTAMP)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    __table_args__ = (
+        db.Index('ix_recovery_codes_user_id', 'user_id'),
+        db.UniqueConstraint('code_hash', name='uq_recovery_codes_code_hash'),
+    )
+
+    user = db.relationship('User', foreign_keys=[user_id],
+                           backref='recovery_codes')
 
 
 def __getattr__(name):

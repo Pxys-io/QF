@@ -358,3 +358,111 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Enterprise authentication (Qrokflow)
+
+Enterprise authentication is configured through the policy metadata file
+`qf/auth.yaml` and administered through the Qrokflow page `system.auth`
+(**Administration → Authentication**). Provider secrets are never stored in
+`qf/auth.yaml` or logs; use `*_env` references (for example
+`client_secret_env: OIDC_CLIENT_SECRET`) that resolve from process environment
+variables at load time. Secrets entered in the page are stored encrypted in the
+provider's `secret_config` column and are never written to audit rows or output.
+
+### Providers and SSO
+
+`system.auth` provides tabs for providers (list, new, edit),
+service accounts (list, new, edit), tokens (list, new) and two-factor status.
+Supported provider types are `local`, `oauth2`, `oidc`, `saml` and `ldap`
+(Active Directory). Local username/password login is the default and the
+development seed (`admin` / `admin123`) is unchanged.
+
+Framework routes live under `/auth/`:
+
+- Local session: `GET/POST /auth/login`, `/auth/logout`, `/auth/profile`.
+- Provider admin: `GET/POST /auth/providers` and
+  `GET/PUT/PATCH/POST/DELETE /auth/providers/<id-or-slug>`, plus
+  `POST /auth/providers/<ref>/test`.
+- Provider sign-in: `GET /auth/providers/<ref>/login` (OIDC/OAuth2/SAML
+  redirect; LDAP accepts `POST` username/password) and
+  `GET/POST /auth/providers/<ref>/callback` (OIDC code exchange with JWKS
+  verification, or SAML ACS response validation).
+- Introspection and CSRF: `GET /auth/me`, `GET /auth/csrf`.
+
+OIDC/SAML identities link to local users by verified email. Set
+`unmatched_policy` to `deny` (default) to refuse unknown users, or `provision`
+to create them with `default_role_id`; the policy and domain restrictions also
+live in `qf/auth.yaml` and the `auth_providers` table. Identity links are stored
+in `user_auth_identities`.
+
+### Two-factor authentication
+
+Role-level 2FA is enabled with the `requires_2fa` boolean on the `roles` table
+(edit it in **Staff → Roles** or **System administration → Permissions**). When
+a role requires 2FA, login creates a pending challenge/setup session instead of
+authenticating the user.
+
+- `GET /auth/2fa/enroll` returns enrollment status only; `POST` requires the
+  current password to begin or confirm enrollment and returns the TOTP secret,
+  `otpauth` URI and one-time recovery codes. The TOTP seed is stored in
+  `user_two_factor`; recovery codes are hashed (single use) in `recovery_codes`.
+- `POST /auth/2fa/verify` completes a login challenge with a TOTP code or a
+  one-time recovery code.
+- Admins reset or disable 2FA with `POST /auth/2fa/reset` or
+  `POST /auth/2fa/disable` (target `user_id`, administrator permission
+  required; non-admins are refused even for their own account), or
+  `POST /auth/users/<id>/2fa/reset`. The QF page action is
+  `system.auth_two_factor.reset` (`auth_two_factor_reset`).
+
+### API tokens and service accounts
+
+Personal tokens and service-account tokens are stored as hashes in `api_tokens`;
+the raw token is returned only once at creation. Scopes are `query:*`,
+`action:*`, `query:<name>` and `action:<name>`; default expiry is 30 days.
+Administrators manage service accounts through `system.auth` or
+`/auth/service-accounts` (admin only), and mint or revoke tokens with
+`GET/POST /auth/tokens` and `POST /auth/tokens/<id>/revoke` (or `DELETE
+/auth/tokens/<id>`).
+
+API tokens authenticate QF API routes with a Bearer header and are restricted by
+scope; revoked or expired tokens return `401`. Tokens cannot access `/auth/*`
+management routes except `/auth/me`.
+
+```bash
+# Run a QF query (requires a query:<name> or query:* scope)
+curl -H 'Authorization: Bearer <token>' \
+  http://127.0.0.1:5000/q/api/query/<name>
+
+# Invoke a page action (requires action:<name> or action:* scope)
+curl -X POST -H 'Authorization: Bearer <token>' \
+  http://127.0.0.1:5000/q/<page>/action/<action>
+
+# Download a QF export
+curl -H 'Authorization: Bearer <token>' \
+  http://127.0.0.1:5000/q/<page>/export/<export>
+```
+
+### Session hardening and audit
+
+Session cookies are `HttpOnly` and `SameSite`; set `SESSION_COOKIE_SECURE=1` in
+production. Sessions rotate on login and enforce a 30-minute idle and 8-hour
+absolute timeout, configurable with `SESSION_IDLE_TIMEOUT_MINUTES` and
+`SESSION_ABSOLUTE_TIMEOUT_HOURS`.
+
+Authentication events are written to `audit_logs` via `log_audit_event`: login,
+logout, login failure, token create/use/revoke, SSO link/provision/deny, and 2FA
+enrollment/verification/disable/reset. Secrets and raw tokens are never logged.
+
+### Isolated tests
+
+Run authentication checks against a dedicated SQLite database rather than the
+live `instance/hms.db` (pass `DATABASE_URL` explicitly):
+
+```bash
+export DATABASE_URL=sqlite:////tmp/qf-auth-test.db
+.venv/bin/python manage.py reset-db
+.venv/bin/python tests/security.py
+```
+
+The full suite (`./tests/run_all.sh`) uses its own isolated
+`instance/test-suite.db` and test databases.

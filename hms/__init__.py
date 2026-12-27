@@ -2,6 +2,7 @@
 
 import logging
 import os
+import time
 
 try:
     from dotenv import load_dotenv
@@ -25,6 +26,22 @@ def create_app(config_name=None, auto_migrate=True):
     config_name = config_name or os.environ.get('FLASK_ENV', 'development')
     app.config.from_object(config_map.get(config_name, DevelopmentConfig))
 
+    # Session idle/absolute limits may be configured in qf/auth.yaml; explicit
+    # environment variables still win.
+    try:
+        from hms.services.qf_auth import load_auth_yaml
+        session_policy = (load_auth_yaml().get('auth') or {}).get('session') or {}
+        if (not os.environ.get('SESSION_IDLE_TIMEOUT_MINUTES')
+                and session_policy.get('idle_minutes')):
+            app.config['SESSION_IDLE_TIMEOUT_MINUTES'] = int(
+                session_policy['idle_minutes'])
+        if (not os.environ.get('SESSION_ABSOLUTE_TIMEOUT_HOURS')
+                and session_policy.get('absolute_hours')):
+            app.config['SESSION_ABSOLUTE_TIMEOUT_HOURS'] = int(
+                session_policy['absolute_hours'])
+    except Exception:
+        pass
+
     if os.environ.get('DATABASE_URL'):
         uri = os.environ['DATABASE_URL']
         if uri.startswith('postgres://'):
@@ -41,6 +58,9 @@ def create_app(config_name=None, auto_migrate=True):
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
+    # Must register before Flask-WTF so bearer-token authorization/scope
+    # rejection runs before CSRF validation on API requests.
+    _register_auth_security(app)
     csrf.init_app(app)
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Please log in to access this page.'
@@ -69,6 +89,175 @@ def create_app(config_name=None, auto_migrate=True):
         register_page_runtime()
 
     return app
+
+
+def _register_auth_security(app):
+    """Bearer-token authentication/scope enforcement and session timeouts."""
+
+    @app.before_request
+    def enforce_enterprise_auth():
+        from flask import flash, g, jsonify, redirect, request, session, url_for
+        from flask_login import current_user, logout_user
+        from hms.services import qf_auth
+        from hms.services.qf_auth import AuthError
+
+        if request.endpoint == 'static':
+            return None
+
+        header = request.headers.get('Authorization')
+        if header:
+            parts = header.split(None, 1)
+            if (len(parts) != 2 or parts[0].lower() != 'bearer'
+                    or not parts[1].strip()):
+                return jsonify(error='Invalid authorization header.'), 401
+            try:
+                principal = qf_auth.authenticate_bearer(parts[1].strip())
+            except AuthError as exc:
+                return jsonify(error=exc.message), 401
+            path = request.path or ''
+            if path == '/auth/me':
+                g.api_token_principal = principal
+                g.api_token = principal.token
+                g.api_token_scopes = qf_auth.parse_scopes(principal.token.scopes)
+                return None
+            # Token management, SSO and configuration endpoints are session
+            # administrator surfaces; a bearer token can never reach them.
+            if (path == '/auth' or path.startswith('/auth/')
+                    or not path.startswith(('/q/api/', '/q/', '/api/'))):
+                return jsonify(error='API tokens cannot access this route.'), 403
+            scopes = qf_auth.parse_scopes(principal.token.scopes)
+            allowed = False
+            if path.startswith('/q/api/query/'):
+                name = path[len('/q/api/query/'):].strip('/')
+                allowed = qf_auth.scope_allows(scopes, 'query', name)
+            elif path.startswith('/q/') and '/action/' in path:
+                rest = path[len('/q/'):].split('/')
+                if len(rest) >= 3 and rest[1] == 'action':
+                    allowed = qf_auth.scope_allows(
+                        scopes, 'action', rest[2], page=rest[0])
+            elif path.startswith('/q/') and '/export/' in path:
+                rest = path[len('/q/'):].split('/')
+                if len(rest) >= 3 and rest[1] == 'export':
+                    allowed = (qf_auth.scope_allows(
+                        scopes, 'export', rest[2], page=rest[0])
+                        or qf_auth.scope_allows(
+                            scopes, 'query', rest[2], page=rest[0]))
+            elif path.startswith('/api/'):
+                allowed = any(str(scope).strip().lower() in
+                              ('*', 'all', 'api', 'api:*')
+                              for scope in scopes)
+            if not allowed:
+                return jsonify(error='This token scope does not permit this endpoint.'), 403
+            g.api_token_principal = principal
+            g.api_token = principal.token
+            g.api_token_scopes = scopes
+            return None
+
+        if (current_user.is_authenticated
+                and not getattr(current_user, 'is_api_token', False)):
+            now = int(time.time())
+            login_at = session.get('auth_login_at')
+            last = session.get('last_activity')
+            if login_at is None:
+                login_at = now
+                session['auth_login_at'] = now
+            if last is None:
+                last = now
+                session['last_activity'] = now
+            idle_limit = int(app.config.get('SESSION_IDLE_TIMEOUT_MINUTES') or 30) * 60
+            abs_limit = int(app.config.get('SESSION_ABSOLUTE_TIMEOUT_HOURS') or 8) * 3600
+            if now - int(last) > idle_limit or now - int(login_at) > abs_limit:
+                uid = getattr(current_user, 'id', None)
+                logout_user()
+                session.clear()
+                from hms.utils import log_audit_event
+                try:
+                    log_audit_event('users', uid or 0, 'SESSION_TIMEOUT',
+                                    user_id=uid)
+                except Exception:
+                    pass
+                if request.path.startswith(('/q/api/', '/api/')) or request.is_json:
+                    return jsonify(error='Session expired. Please sign in again.'), 401
+                flash('Your session expired. Please sign in again.', 'info')
+                return redirect(url_for('auth.login'))
+            session['last_activity'] = now
+
+            # Deactivated users lose access immediately.
+            if not getattr(current_user, 'active', True):
+                uid = getattr(current_user, 'id', None)
+                logout_user()
+                session.clear()
+                try:
+                    from hms.utils import log_audit_event
+                    log_audit_event('users', uid or 0, 'SESSION_INVALID',
+                                    user_id=uid)
+                except Exception:
+                    pass
+                if request.path.startswith(('/q/api/', '/api/')) or request.is_json:
+                    return jsonify(error='Account is disabled.'), 401
+                flash('Your account is disabled.', 'error')
+                return redirect(url_for('auth.login'))
+
+            # Role-level 2FA policy applies to existing sessions too.
+            role = getattr(current_user, 'role', None)
+            if role is not None and getattr(role, 'requires_2fa', False) \
+                    and not session.get('two_factor_verified'):
+                uid = getattr(current_user, 'id', None)
+                enabled = False
+                try:
+                    from sqlalchemy import inspect as sa_inspect
+                    from hms.models import UserTwoFactor
+                    if sa_inspect(db.engine).has_table('user_two_factor'):
+                        record = UserTwoFactor.query.filter_by(user_id=uid).first()
+                        enabled = bool(record and record.enabled)
+                except Exception:
+                    enabled = False
+                logout_user()
+                session.clear()
+                session.permanent = True
+                session['2fa_pending_user_id'] = uid
+                session['2fa_pending_at'] = now
+                session['2fa_setup_required'] = not enabled
+                try:
+                    from hms.utils import log_audit_event
+                    log_audit_event(
+                        'users', uid or 0,
+                        '2FA_CHALLENGE' if enabled else '2FA_SETUP_REQUIRED',
+                        new_values={'reason': 'role_policy'},
+                        user_id=uid)
+                except Exception:
+                    pass
+                if request.path.startswith(('/q/api/', '/api/')) or request.is_json:
+                    return jsonify(error='Two-factor authentication is required.'), 401
+                return redirect(url_for(
+                    'auth.two_factor_verify' if enabled
+                    else 'auth.two_factor_enroll'))
+        return None
+
+    @app.after_request
+    def record_token_use(response):
+        from flask import g, request
+        from hms.extensions import db
+        token = g.get('api_token') if hasattr(g, 'get') else None
+        if token is None:
+            return response
+        try:
+            if response.status_code < 400:
+                from datetime import datetime
+                token.last_used_at = datetime.utcnow()
+                db.session.commit()
+                from hms.utils import log_audit_event
+                log_audit_event(
+                    'api_tokens', token.id, 'TOKEN_USED',
+                    new_values={'path': request.path, 'method': request.method,
+                                'status': response.status_code},
+                    user_id=token.user_id or token.created_by)
+        except Exception:
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+        return response
 
 
 def _auto_migrate(app):
@@ -264,4 +453,23 @@ def ensure_upload_directories(app):
 @login_manager.user_loader
 def load_user(user_id):
     from hms.models import User
-    return db.session.get(User, int(user_id))
+    try:
+        return db.session.get(User, int(user_id))
+    except (TypeError, ValueError):
+        return None
+
+
+@login_manager.request_loader
+def load_user_from_request(request):
+    from flask import g
+    principal = g.get('api_token_principal') if hasattr(g, 'get') else None
+    if principal is not None:
+        return principal
+    header = request.headers.get('Authorization')
+    if header and header.lower().startswith('bearer '):
+        from hms.services import qf_auth
+        try:
+            return qf_auth.authenticate_bearer(header.split(None, 1)[1].strip())
+        except Exception:
+            return None
+    return None

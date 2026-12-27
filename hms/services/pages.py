@@ -1548,7 +1548,10 @@ def run_page_export(key: str, export_key: str, actor, params: dict):
 
 def redirect_for(action: dict, result: dict, fallback: str, next_url: str | None = None):
     """Resolve the action redirect into a Flask URL."""
-    if next_url and next_url.startswith('/') and not next_url.startswith('//'):
+    if (next_url and isinstance(next_url, str)
+            and next_url.startswith('/') and not next_url.startswith('//')
+            and '\\' not in next_url
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in next_url)):
         return next_url
     target = action.get('redirect') or {}
     if not target:

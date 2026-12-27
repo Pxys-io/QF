@@ -35,7 +35,90 @@
                             {% endif %}
                         {% endwith %}
                         
+                        {% if two_factor_recovery %}
+                        <div class="alert alert-success">
+                            <h5 class="alert-heading"><i class="fas fa-shield-halved me-2"></i>Two-factor authentication enabled</h5>
+                            <p class="mb-2">Store these one-time recovery codes now. They will not be shown again.</p>
+                            <ul class="mb-2 font-monospace">
+                                {% for code in recovery_codes %}
+                                <li>{{ code }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        <div class="d-grid">
+                            <a class="btn btn-primary btn-lg" href="{{ url_for('pages.page', key='home.dashboard') }}">
+                                <i class="fas fa-arrow-right me-2"></i>Continue to {{ app_config.short_name or app_config.name }}
+                            </a>
+                        </div>
+                        {% elif two_factor_verify %}
+                        <form method="POST" action="{{ url_for('auth.two_factor_verify') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <p class="text-muted">Signing in as <strong>{{ pending_username }}</strong>. Enter a 6-digit authenticator code or a recovery code.</p>
+                            <div class="mb-4">
+                                <label class="form-label" for="code">Authentication code</label>
+                                <input class="form-control" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+                            </div>
+                            {% if two_factor_error %}
+                            <div class="alert alert-danger py-2">{{ two_factor_error }}</div>
+                            {% endif %}
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-shield-halved me-2"></i>Verify and sign in
+                                </button>
+                            </div>
+                            <div class="text-center mt-3">
+                                <a href="{{ url_for('auth.login') }}" class="small text-decoration-none">Back to sign in</a>
+                            </div>
+                        </form>
+                        {% elif two_factor_enroll %}
+                        {% if two_factor_stage == 'confirm' %}
+                        <div class="alert alert-info">
+                            <p class="mb-2">Scan or enter this one-time secret in your authenticator app:</p>
+                            <p class="mb-1"><strong>{{ enrollment_secret }}</strong></p>
+                            <p class="mb-0 small text-break">{{ enrollment_uri }}</p>
+                        </div>
+                        <form method="POST" action="{{ url_for('auth.two_factor_enroll') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="confirm">
+                            <div class="mb-3">
+                                <label class="form-label" for="enroll_password">Confirm your password</label>
+                                <input class="form-control" id="enroll_password" name="password" type="password" required>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label" for="enroll_code">Authenticator code</label>
+                                <input class="form-control" id="enroll_code" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+                            </div>
+                            {% if two_factor_error %}
+                            <div class="alert alert-danger py-2">{{ two_factor_error }}</div>
+                            {% endif %}
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-shield-halved me-2"></i>Enable two-factor authentication
+                                </button>
+                            </div>
+                        </form>
+                        {% else %}
+                        <p class="text-muted">Confirm your password to start enrolling in two-factor authentication.</p>
+                        {% if two_factor_error %}
+                        <div class="alert alert-danger py-2">{{ two_factor_error }}</div>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('auth.two_factor_enroll') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="begin">
+                            <div class="mb-4">
+                                <label class="form-label" for="enroll_password">Current password</label>
+                                <input class="form-control" id="enroll_password" name="password" type="password" required>
+                            </div>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-key me-2"></i>Continue
+                                </button>
+                            </div>
+                        </form>
+                        {% endif %}
+                        {% else %}
                         <form method="POST">
+                            {{ form.hidden_tag() if form else '' }}
                             {{ form.hidden_tag() }}
                             
                             <div class="mb-3">
@@ -79,6 +162,7 @@
                                 </button>
                             </div>
                         </form>
+                        {% endif %}
                         
                         {% if app_config.show_default_credentials %}
                         <div class="text-center mt-4">

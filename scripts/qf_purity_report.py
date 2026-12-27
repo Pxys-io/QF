@@ -38,7 +38,18 @@ from scripts.permission_report import (  # noqa: E402
 
 FRAMEWORK_ENDPOINTS = {
     'auth.login', 'auth.logout', 'auth.profile', 'auth.register',
-    'auth.change_password', 'health', 'favicon', 'uploaded_file',
+    'auth.change_password',
+    # Enterprise authentication connector endpoints (2FA, SSO, tokens,
+    # service accounts and provider configuration). These are framework
+    # connectors; their admin UI is the Qrokflow page ``system.auth``.
+    'auth.two_factor_verify', 'auth.two_factor_enroll',
+    'auth.two_factor_disable', 'auth.two_factor_reset',
+    'auth.two_factor_reset_user', 'auth.tokens', 'auth.token_revoke',
+    'auth.token_delete', 'auth.token_revoke_form', 'auth.service_accounts',
+    'auth.service_account_item', 'auth.providers', 'auth.provider_item',
+    'auth.provider_test', 'auth.provider_login', 'auth.provider_callback',
+    'auth.csrf_token', 'auth.me',
+    'health', 'favicon', 'uploaded_file',
     'pages.theme', 'pages.upload', 'pages.download_attachment',
     'pages.download_file',
 }
