@@ -1,0 +1,21 @@
+key: admin.qf_pages
+version: 1
+status: published
+name: QF pages
+description: Every published Qrokflow page plus the standalone QF Builder.
+page:
+  title: QF pages
+  actions:
+    - {type: link, label: Open QF Builder, icon: 'fas fa-wand-magic-sparkles', url: /builder, variant: primary, permission: manage_system}
+  tabs:
+    - key: pages
+      label: All pages
+      icon: fas fa-table-list
+      view: admin.pages_index
+      permission: manage_system
+      default: true
+views:
+  admin.pages_index:
+    type: page_index
+    title: Published QF pages
+    permission: manage_system

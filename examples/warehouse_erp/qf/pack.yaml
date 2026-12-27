@@ -1,0 +1,54 @@
+name: warehouse_erp
+version: 1.0.0
+description: Example Warehouse ERP QF project (pack-installable).
+compat:
+  qf: '>=1.1.0 <2.0.0'
+dependencies: {}
+tables:
+- qf/db/tables/warehouse.yaml
+relations:
+- qf/db/relations/warehouse.yaml
+pages:
+- pages
+queries:
+- warehouse.categories
+- warehouse.customer_options
+- warehouse.customers
+- warehouse.dashboard
+- warehouse.item
+- warehouse.item_options
+- warehouse.items
+- warehouse.location_options
+- warehouse.locations
+- warehouse.purchase_orders
+- warehouse.sales_order_options
+- warehouse.sales_orders
+- warehouse.shipment
+- warehouse.shipments
+- warehouse.stock
+- warehouse.supplier_options
+- warehouse.suppliers
+- warehouse.warehouse_options
+- warehouse.warehouses
+commands:
+- warehouse.create
+- warehouse.customer.create
+- warehouse.item.create
+- warehouse.item.update
+- warehouse.location.create
+- warehouse.purchase_order.create
+- warehouse.sales_order.create
+- warehouse.shipment.create
+- warehouse.shipment.status
+- warehouse.stock.adjust
+- warehouse.supplier.create
+services: []
+seeds: []
+migrations: []
+permissions:
+- qf/db/permissions/crud.yaml
+- qf/db/permissions/rules.yaml
+connectors: []
+assets:
+- pages
+- qf/db

@@ -1,0 +1,184 @@
+version: 1
+description: "Warehouse ERP tables (QF-only project pack)"
+
+tables:
+
+  warehouses:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      address: {type: "string(300)"}
+      city: {type: "string(120)"}
+      country: {type: "string(120)"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_warehouses_code", columns: ["code"]}
+
+  locations:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      warehouse_id: {type: "integer", nullable: false}
+      code: {type: "string(60)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      zone: {type: "string(60)"}
+      aisle: {type: "string(60)"}
+      bin: {type: "string(60)"}
+      is_active: {type: "boolean", default: true}
+    indexes:
+      - {name: "ix_locations_warehouse", columns: ["warehouse_id"]}
+    unique_constraints:
+      - {name: "uq_locations_code", columns: ["warehouse_id", "code"]}
+    foreign_keys:
+      - {columns: ["warehouse_id"], target: "warehouses.id"}
+
+  item_categories:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_item_categories_code", columns: ["code"]}
+
+  items:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      sku: {type: "string(60)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      category_id: {type: "integer"}
+      uom: {type: "string(20)", default: "unit"}
+      unit_cost: {type: "float", default: 0}
+      sale_price: {type: "float", default: 0}
+      reorder_level: {type: "float", default: 0}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_items_category", columns: ["category_id"]}
+    unique_constraints:
+      - {name: "uq_items_sku", columns: ["sku"]}
+    foreign_keys:
+      - {columns: ["category_id"], target: "item_categories.id"}
+
+  suppliers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      contact_name: {type: "string(160)"}
+      email: {type: "string(160)"}
+      phone: {type: "string(60)"}
+      address: {type: "string(300)"}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_suppliers_code", columns: ["code"]}
+
+  customers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      email: {type: "string(160)"}
+      phone: {type: "string(60)"}
+      address: {type: "string(300)"}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_customers_code", columns: ["code"]}
+
+  stock_levels:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      quantity: {type: "float", default: 0}
+      reserved_quantity: {type: "float", default: 0}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_levels_item", columns: ["item_id"]}
+      - {name: "ix_stock_levels_location", columns: ["location_id"]}
+    unique_constraints:
+      - {name: "uq_stock_levels_item_location", columns: ["item_id", "location_id"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+
+  stock_movements:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      movement_type: {type: "string(30)", nullable: false}
+      quantity: {type: "float", nullable: false}
+      reference: {type: "string(80)"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_movements_item", columns: ["item_id"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+
+  purchase_orders:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      po_number: {type: "string(60)", nullable: false}
+      supplier_id: {type: "integer", nullable: false}
+      warehouse_id: {type: "integer", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      quantity: {type: "float", nullable: false}
+      unit_cost: {type: "float", default: 0}
+      total_amount: {type: "float", default: 0}
+      status: {type: "string(20)", default: "draft"}
+      order_date: {type: "date"}
+      expected_date: {type: "date"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_purchase_orders_supplier", columns: ["supplier_id"]}
+    unique_constraints:
+      - {name: "uq_purchase_orders_number", columns: ["po_number"]}
+    foreign_keys:
+      - {columns: ["supplier_id"], target: "suppliers.id"}
+      - {columns: ["warehouse_id"], target: "warehouses.id"}
+      - {columns: ["item_id"], target: "items.id"}
+
+  sales_orders:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      so_number: {type: "string(60)", nullable: false}
+      customer_id: {type: "integer", nullable: false}
+      warehouse_id: {type: "integer", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      quantity: {type: "float", nullable: false}
+      unit_price: {type: "float", default: 0}
+      total_amount: {type: "float", default: 0}
+      status: {type: "string(20)", default: "draft"}
+      order_date: {type: "date"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_sales_orders_customer", columns: ["customer_id"]}
+    unique_constraints:
+      - {name: "uq_sales_orders_number", columns: ["so_number"]}
+    foreign_keys:
+      - {columns: ["customer_id"], target: "customers.id"}
+      - {columns: ["warehouse_id"], target: "warehouses.id"}
+      - {columns: ["item_id"], target: "items.id"}
+
+  shipments:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      shipment_number: {type: "string(60)", nullable: false}
+      sales_order_id: {type: "integer", nullable: false}
+      warehouse_id: {type: "integer", nullable: false}
+      status: {type: "string(20)", default: "pending"}
+      ship_date: {type: "date"}
+      carrier: {type: "string(120)"}
+      tracking_number: {type: "string(120)"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_shipments_number", columns: ["shipment_number"]}
+    foreign_keys:
+      - {columns: ["sales_order_id"], target: "sales_orders.id"}
+      - {columns: ["warehouse_id"], target: "warehouses.id"}

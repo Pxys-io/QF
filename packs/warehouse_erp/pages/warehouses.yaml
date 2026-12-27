@@ -1,0 +1,90 @@
+key: warehouse.warehouses
+version: 1
+status: published
+name: Warehouses
+description: Warehouse and location master.
+page:
+  title: Warehouses
+  actions:
+    - {type: link, label: New warehouse, icon: 'fas fa-plus', page: warehouse.warehouses, tab: new, variant: primary, permission: manage_data}
+    - {type: link, label: Add location, icon: 'fas fa-location-dot', page: warehouse.warehouses, tab: location-new, params: {warehouse_id: '$warehouse_id'}, when: [warehouse_id], variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Warehouses
+      view: warehouses.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New warehouse
+      view: warehouses.new
+      permission: manage_data
+      hidden: true
+    - key: locations
+      label: Locations
+      view: warehouses.locations
+      permission: view_dashboard
+      hidden: true
+    - key: location-new
+      label: Add location
+      view: warehouses.location_new
+      permission: manage_data
+      hidden: true
+views:
+  warehouses.list:
+    type: list
+    query: warehouse.warehouses
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Warehouse}
+      - {key: city, label: City}
+      - {key: country, label: Country}
+      - {key: active, label: Active}
+    row_page: warehouse.warehouses
+    row_tab: locations
+    row_param: warehouse_id
+    row_label: Locations
+    empty: No warehouses yet.
+  warehouses.new:
+    type: form
+    action: warehouse.create
+    submit: Create warehouse
+    cancel_page: warehouse.warehouses
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Warehouse, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Warehouse, icon: 'fas fa-warehouse'}
+      - {key: city, label: City, type: text, col: 2, section: Warehouse, icon: 'fas fa-city'}
+      - {key: country, label: Country, type: text, col: 2, section: Warehouse, icon: 'fas fa-earth'}
+      - {key: address, label: Address, type: textarea, rows: 2, col: 12, section: Warehouse, icon: 'fas fa-location-dot'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Warehouse, icon: 'fas fa-circle-check'}
+  warehouses.location_new:
+    type: form
+    action: warehouse.location.create
+    submit: Create location
+    cancel_page: warehouse.warehouses
+    hidden: {warehouse_id: warehouse_id}
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Location, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Location, icon: 'fas fa-location-dot'}
+      - {key: zone, label: Zone, type: text, col: 2, section: Location, icon: 'fas fa-map'}
+      - {key: aisle, label: Aisle, type: text, col: 2, section: Location, icon: 'fas fa-road'}
+      - {key: bin, label: Bin, type: text, col: 2, section: Location, icon: 'fas fa-boxes-stacked'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Location, icon: 'fas fa-circle-check'}
+  warehouses.locations:
+    type: list
+    query: warehouse.locations
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Location}
+      - {key: zone, label: Zone}
+      - {key: aisle, label: Aisle}
+      - {key: bin, label: Bin}
+    empty: No locations for this warehouse.
+actions:
+  warehouse.create:
+    command: warehouse.create
+    permission: manage_data
+    redirect: {page: warehouse.warehouses}
+  warehouse.location.create:
+    command: warehouse.location.create
+    permission: manage_data
+    redirect: {page: warehouse.warehouses}

@@ -1,0 +1,320 @@
+key: settings.catalogs
+version: 1
+status: published
+name: Clinical catalogs
+description: Tenant-editable clinical reference lists - allergies, symptoms, risk flags, mobility, nursing orders, vitals and codewords.
+page:
+  title: Clinical catalogs
+  actions:
+    - {type: link, label: New catalog, icon: 'fas fa-folder-plus', page: settings.catalogs, tab: catalog-new, variant: primary, permission: manage_system}
+    - {type: link, label: All catalogs, icon: 'fas fa-list', page: settings.catalogs, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: Add item, icon: 'fas fa-plus', page: settings.catalogs, tab: item-new, params: {catalog_id: '$catalog_id'}, variant: success, when: [catalog_id], permission: manage_system}
+    - {type: link, label: Export items, icon: 'fas fa-file-csv', endpoint: pages.export, params: {key: '=settings.catalogs', export_key: '=items', catalog_id: '$catalog_id'}, variant: outline-secondary, when: [catalog_id], permission: manage_system}
+  tabs:
+    - key: catalogs
+      label: Catalogs
+      icon: fas fa-book-medical
+      view: settings.catalogs.list
+      permission: manage_system
+      default: true
+    - key: catalog-new
+      label: New catalog
+      icon: fas fa-folder-plus
+      view: settings.catalog_new
+      permission: manage_system
+      hidden: true
+    - key: catalog-edit
+      label: Edit catalog
+      icon: fas fa-folder-pen
+      view: settings.catalog_edit
+      permission: manage_system
+      hidden: true
+    - key: items
+      label: Catalog items
+      icon: fas fa-list-check
+      view: settings.catalog_items.list
+      permission: manage_system
+      hidden: true
+    - key: item-new
+      label: New item
+      icon: fas fa-plus
+      view: settings.catalog_item_new
+      permission: manage_system
+      hidden: true
+    - key: item-edit
+      label: Edit item
+      icon: fas fa-pen
+      view: settings.catalog_item_edit
+      permission: manage_system
+      hidden: true
+views:
+  settings.catalogs.list:
+    type: list
+    query: settings.catalogs
+    summary_query: settings.catalog_summary
+    search:
+      param: q
+      placeholder: Filter catalogs by name, key or description
+    filters:
+      - {label: Scope, param: scope, type: select, col: 2, default: all, options: [{value: all, label: All scopes}, {value: clinical, label: Clinical}, {value: administrative, label: Administrative}]}
+    columns:
+      - {key: name, label: Catalog}
+      - {key: scope, label: Scope}
+      - {key: items, label: Active items}
+      - {key: disabled, label: Disabled}
+      - {key: status, label: Status, type: badge}
+      - {key: description, label: Description}
+    row_page: settings.catalogs
+    row_tab: items
+    row_param: catalog_id
+    row_label: Open items
+    row_links:
+      - {label: Edit, field: id, param: catalog_id, page: settings.catalogs, tab: catalog-edit, variant: outline-secondary}
+    empty: No catalogs match this filter.
+  settings.catalog_items.list:
+    type: list
+    query: settings.catalog_items
+    search:
+      param: q
+      placeholder: Filter items by name or code
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: active, options: [{value: active, label: Active}, {value: disabled, label: Disabled}, {value: all, label: All}]}
+    columns:
+      - {key: name, label: Item}
+      - {key: code, label: Code}
+      - {key: order, label: Order}
+      - {key: status, label: Status, type: badge}
+    row_page: settings.catalogs
+    row_tab: item-edit
+    row_param: item_id
+    row_key: id
+    row_extra: {catalog_id: catalog_id}
+    row_label: Edit
+    row_actions:
+      - {label: Disable, action: settings.catalog_item.delete, params: {item_id: id}, variant: outline-danger}
+    empty: No items in this catalog yet.
+  settings.catalog_new:
+    type: form
+    query: settings.catalog_form
+    action: settings.catalog.save
+    submit: Save catalog
+    cancel_page: settings.catalogs
+    fields:
+      - {key: name, label: Catalog name, type: text, required: true, col: 6, section: Catalog, icon: 'fas fa-book-medical'}
+      - {key: key, label: Key, type: text, col: 6, section: Catalog, icon: 'fas fa-key', help: 'Leave blank to derive it from the name.'}
+      - {key: scope, label: Scope, type: select, col: 3, section: Catalog, icon: 'fas fa-layer-group', options: [{value: clinical, label: Clinical}, {value: administrative, label: Administrative}]}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Catalog, icon: 'fas fa-circle-check', edit_permission: manage_system}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Catalog, icon: 'fas fa-note-sticky'}
+  settings.catalog_edit:
+    type: form
+    query: settings.catalog_form
+    action: settings.catalog.save
+    submit: Save catalog
+    cancel_page: settings.catalogs
+    hidden: {catalog_id: catalog_id}
+    fields:
+      - {key: name, label: Catalog name, type: text, required: true, col: 6, section: Catalog, icon: 'fas fa-book-medical'}
+      - {key: key, label: Key, type: text, col: 6, section: Catalog, icon: 'fas fa-key', readonly: true}
+      - {key: scope, label: Scope, type: select, col: 3, section: Catalog, icon: 'fas fa-layer-group', options: [{value: clinical, label: Clinical}, {value: administrative, label: Administrative}]}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Catalog, icon: 'fas fa-circle-check', edit_permission: manage_system}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Catalog, icon: 'fas fa-note-sticky'}
+  settings.catalog_item_new:
+    type: form
+    query: settings.catalog_item_form
+    action: settings.catalog_item.save
+    submit: Add item
+    cancel_page: settings.catalogs
+    hidden: {catalog_id: catalog_id}
+    fields:
+      - {key: catalog_name, label: Catalog, type: text, readonly: true, col: 6, section: Item, icon: 'fas fa-book-medical'}
+      - {key: name, label: Item, type: text, required: true, col: 6, section: Item, icon: 'fas fa-list-check'}
+      - {key: code, label: Code, type: text, col: 4, section: Item, icon: 'fas fa-barcode', help: 'Optional local or national code.'}
+      - {key: order, label: Order, type: number, col: 3, section: Item, icon: 'fas fa-arrow-down-1-9'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Item, icon: 'fas fa-circle-check', edit_permission: manage_system}
+  settings.catalog_item_edit:
+    type: form
+    query: settings.catalog_item_form
+    action: settings.catalog_item.save
+    submit: Save item
+    cancel_page: settings.catalogs
+    hidden: {item_id: item_id, catalog_id: catalog_id}
+    fields:
+      - {key: catalog_name, label: Catalog, type: text, readonly: true, col: 6, section: Item, icon: 'fas fa-book-medical'}
+      - {key: name, label: Item, type: text, required: true, col: 6, section: Item, icon: 'fas fa-list-check'}
+      - {key: code, label: Code, type: text, col: 4, section: Item, icon: 'fas fa-barcode'}
+      - {key: order, label: Order, type: number, col: 3, section: Item, icon: 'fas fa-arrow-down-1-9'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Item, icon: 'fas fa-circle-check', edit_permission: manage_system}
+exports:
+  items:
+    query: settings.catalog_items
+    permission: manage_system
+    columns:
+      - {key: name, label: Item}
+      - {key: code, label: Code}
+      - {key: order, label: Order}
+      - {key: status, label: Status}
+actions:
+  settings.catalog.save:
+    command: settings.catalog.save
+    permission: manage_system
+    required: [name]
+    message: Catalog saved.
+    redirect: {page: settings.catalogs}
+  settings.catalog.delete:
+    command: settings.catalog.delete
+    permission: manage_system
+    required: [catalog_id]
+    message: Catalog disabled.
+    redirect: {page: settings.catalogs}
+  settings.catalog_item.save:
+    command: settings.catalog_item.save
+    permission: manage_system
+    required: [catalog_id, name]
+    message: Catalog item saved.
+    redirect: {page: settings.catalogs, tab: items, params: {catalog_id: '$catalog_id'}}
+  settings.catalog_item.delete:
+    command: settings.catalog_item.delete
+    permission: manage_system
+    required: [item_id]
+    message: Catalog item disabled.
+    redirect: {page: settings.catalogs, tab: items, params: {catalog_id: '$catalog_id'}}
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  settings.catalogs:
+    permission: manage_system
+    model: Catalog
+    rows:
+      id: id
+      key: key
+      name: name
+      description: {field: description, default: ''}
+      scope: {field: scope, default: clinical}
+      active: is_active
+      status: {expr: "'Active' if record.is_active else 'Disabled'"}
+    counts:
+      items: {relation: items, where: {is_active: true}}
+      disabled: {relation: items, where: {is_active: false}}
+    filters:
+      - {param: scope, field: scope, op: eq, default: all, skip: [all]}
+    search: [name, key, description]
+    order: [{field: sort_order, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+
+  settings.catalog_summary:
+    permission: manage_system
+    summary:
+      catalogs: {model: Catalog, where: {is_active: true}}
+      items: {model: CatalogItem, where: {is_active: true}}
+      disabled: {model: CatalogItem, where: {is_active: false}}
+      clinical: {model: Catalog, where: {scope: clinical, is_active: true}}
+
+  settings.catalog_items:
+    permission: manage_system
+    model: CatalogItem
+    rows:
+      id: id
+      catalog_id: catalog_id
+      name: name
+      code: {field: code, default: ''}
+      order: sort_order
+      active: is_active
+      status: {expr: "'Active' if record.is_active else 'Disabled'"}
+    filters:
+      - {param: catalog_id, field: catalog_id, op: eq}
+      - {param: status, field: is_active, op: eq, default: active,
+         map: {active: true, disabled: false}, skip: [all]}
+    search: [name, code]
+    order: [{field: sort_order, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+
+  settings.catalog_form:
+    permission: manage_system
+    single:
+      model: Catalog
+      lookup: {param: catalog_id, field: id}
+      defaults: {catalog_id: '', key: '', name: '', description: '',
+                 scope: clinical, is_active: true}
+    rows:
+      catalog_id: id
+      key: key
+      name: name
+      description: description
+      scope: scope
+      is_active: is_active
+
+  settings.catalog_item_form:
+    permission: manage_system
+    single:
+      model: CatalogItem
+      lookup: {param: item_id, field: id}
+      context_model: Catalog
+      context_param: catalog_id
+      context_as: catalog
+      defaults: {item_id: '', catalog_id: '', catalog_name: '', name: '',
+                 code: '', order: 0, is_active: true}
+    rows:
+      item_id: id
+      catalog_id: {expr: "record.catalog_id if record else (catalog.id if catalog else '')"}
+      catalog_name: {expr: "record.catalog.name if record else (catalog.name if catalog else '')"}
+      name: name
+      code: code
+      order: sort_order
+      is_active: is_active
+
+commands:
+  settings.catalog.save:
+    permission: manage_system
+    model: Catalog
+    operation: create
+    upsert: true
+    lookup: {param: catalog_id, field: id}
+    defaults: {scope: clinical}
+    fields:
+      name: {field: name, transform: strip}
+      description: {field: description, transform: strip}
+      scope: {field: scope}
+      is_active: {field: is_active, transform: bool}
+    key: {field: key, from: key, fallback: name, transform: slug}
+    required: [name]
+    audit: {table: catalogs, fields: [key, name, is_active]}
+    result: {catalog_id: id}
+
+  settings.catalog.delete:
+    permission: manage_system
+    model: Catalog
+    operation: soft_delete
+    lookup: {param: catalog_id, field: id}
+    active_field: is_active
+    audit: {table: catalogs, action: DELETE, fields: [is_active]}
+    result: {catalog_id: id}
+
+  settings.catalog_item.save:
+    permission: manage_system
+    model: CatalogItem
+    operation: create
+    upsert: true
+    lookup: {param: item_id, field: id}
+    defaults: {sort_order: 0, is_active: true}
+    fields:
+      catalog_id: {field: catalog_id, transform: int}
+      name: {field: name, transform: strip}
+      code: {field: code, transform: strip}
+      sort_order: {field: order, transform: int}
+      is_active: {field: is_active, transform: bool}
+    required: [catalog_id, name]
+    unique: {catalog_id: {field: catalog_id}, name: {field: name}}
+    unique_error: Item already exists in this catalog.
+    audit: {table: catalog_items, fields: [catalog_id, name, is_active]}
+    result: {item_id: id, catalog_id: "row.catalog_id"}
+
+  settings.catalog_item.delete:
+    permission: manage_system
+    model: CatalogItem
+    operation: soft_delete
+    lookup: {param: item_id, field: id}
+    active_field: is_active
+    audit: {table: catalog_items, action: DELETE, fields: [is_active]}
+    result: {item_id: id, catalog_id: "row.catalog_id"}

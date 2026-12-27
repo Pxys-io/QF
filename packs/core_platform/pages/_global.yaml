@@ -1,0 +1,487 @@
+# Global Qrokflow 1.1 queries and commands shared by every page.
+# Q1 owns this file. Specs registered here are available to page views,
+# actions and option queries exactly like page-local specs.
+#
+# QF owns the contract for every page-facing query. Purely model-shaped reads
+# are declarative. Domain/connector reads keep their Python implementation and
+# expose it through ``service:``; the QF permission/contract still runs first.
+version: 1
+queries:
+
+  # -------------------------------------------------------------------------
+  # Dashboard
+  # -------------------------------------------------------------------------
+  dashboard.summary:
+    permission: view_dashboard
+    service: domain.clinical
+    service_name: dashboard.summary
+
+  dashboard.queues:
+    permission: view_dashboard
+    service: domain.clinical
+    service_name: dashboard.queues
+
+  # -------------------------------------------------------------------------
+  # Chat
+  # -------------------------------------------------------------------------
+  chat.thread:
+    permission: view_patients
+    service: domain.clinical
+    service_name: chat.thread
+
+  # -------------------------------------------------------------------------
+  # Clinical
+  # -------------------------------------------------------------------------
+  clinical.appointment_times:
+    permission: view_appointments
+    service: domain.clinical
+    service_name: clinical.appointment_times
+
+  clinical.code_systems:
+    permission: view_medical_records
+    service: domain.clinical
+    service_name: clinical.code_systems
+
+  clinical.codes:
+    permission: view_medical_records
+    service: domain.clinical
+    service_name: clinical.codes
+
+  clinical.lab_types:
+    permission: view_lab_tests
+    ensure: lab_test_types
+    model: LabTestType
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [name, code, category]
+    order: [{field: category}, {field: name}]
+    limit: 100
+    paginate: false
+    rows:
+      id: name
+      name: name
+      code: code
+      category: category
+      specimen: specimen
+      fasting_required: fasting_required
+      instructions: {field: instructions, default: ''}
+      result_fields:
+        expr: "record.result_fields or [{'name': 'result', 'label': 'Result', 'unit': '', 'range': ''}]"
+
+  clinical.medications:
+    permission: view_medication
+    ensure: medications
+    model: Medication
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [name, generic_name, atc_code]
+    order: [{field: name}]
+    limit: 20
+    paginate: false
+    rows:
+      id: id
+      name: name
+      generic_name: generic_name
+      form: form
+      strength: strength
+      atc_code: atc_code
+      label: {expr: "join_with(' · ', [record.name, record.strength, record.form])"}
+
+  patient.medications_summary:
+    permission: view_medication
+    summary:
+      prescribed:
+        model: PharmacyDispense
+        filters: [{param: patient_id, field: patient_id, op: eq, default: -1}]
+      open:
+        model: PharmacyDispense
+        filters:
+          - {param: patient_id, field: patient_id, op: eq, default: -1}
+          - {field: status, op: in, value: [pending, prepared, partial]}
+      dispensed:
+        model: PharmacyDispense
+        filters:
+          - {param: patient_id, field: patient_id, op: eq, default: -1}
+          - {field: status, op: eq, value: dispensed}
+      given_today:
+        model: MedicationAdministration
+        filters:
+          - {param: patient_id, field: patient_id, op: eq, default: -1}
+          - {field: status, op: eq, value: given}
+          - {field: administered_at, op: date, value: today}
+
+  pharmacy.dispense_form:
+    permission: dispense_medication
+    service: domain.clinical
+    service_name: pharmacy.dispense_form
+
+  medication.administration_form:
+    permission: administer_medication
+    service: domain.clinical
+    service_name: medication.administration_form
+
+  radiology.quota:
+    permissions: [order_radiology, view_radiology, report_radiology]
+    service: domain.clinical
+    service_name: radiology.quota
+
+  clinic.schedule:
+    permission: manage_system
+    service: domain.clinical
+    service_name: clinic.schedule
+
+  nursing.order_context:
+    permissions: [view_nursing, log_nursing, order_nursing]
+    service: domain.clinical
+    service_name: nursing.order_context
+
+  # -------------------------------------------------------------------------
+  # Encounters / timeline
+  # -------------------------------------------------------------------------
+  encounter.timeline:
+    permission: view_patients
+    service: domain.clinical
+    service_name: encounter.timeline
+
+  # -------------------------------------------------------------------------
+  # Patients
+  # -------------------------------------------------------------------------
+  patient.search:
+    permission: view_patients
+    service: domain.clinical
+    service_name: patient.search
+
+  patient.audit:
+    permission: view_medical_records
+    service: domain.clinical
+    service_name: patient.audit
+
+  patient.related:
+    permission: view_patients
+    service: domain.clinical
+    service_name: patient.related
+
+  patient.merge_preview:
+    permission: edit_patient
+    service: domain.clinical
+    service_name: patient.merge_preview
+
+  # -------------------------------------------------------------------------
+  # Finance / RCM
+  # -------------------------------------------------------------------------
+  financial.bill_context:
+    permission: view_billing
+    context:
+      model: Billing
+      lookup: {param: bill_id, field: id}
+      label: Invoice
+      value: invoice_number
+      meta:
+        - {label: Patient, expr: "record.patient.first_name + ' ' + record.patient.last_name if record.patient else '—'"}
+        - {label: Status, field: payment_status}
+        - {label: Total, expr: "money(record.total_amount)"}
+        - {label: Paid, expr: "money(record.paid_amount)"}
+
+  financial.deposit_balance:
+    permissions: [view_billing, manage_deposits]
+    service: domain.finance
+    service_name: financial.deposit_balance
+
+  financial.patient_bills:
+    permission: view_billing
+    model: Billing
+    filters:
+      - {param: patient_id, field: patient_id, op: eq, default: -1}
+    order: [{field: invoice_date, dir: desc}]
+    paginate: false
+    rows:
+      id: id
+      invoice_number: invoice_number
+      invoice_date: {field: invoice_date, format: date}
+      total_amount: {expr: "float(record.total_amount or 0)"}
+      paid_amount: {expr: "float(record.paid_amount or 0)"}
+      payment_status: payment_status
+      outstanding: {expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"}
+
+  financial.services:
+    permission: view_billing
+    ensure: service_catalog
+    model: ServiceCatalog
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [code, name, category]
+    order: [{field: category}, {field: name}]
+    limit: 100
+    paginate: false
+    rows:
+      id: id
+      code: code
+      name: name
+      category: category
+      unit_price: {expr: "float(record.unit_price or 0)"}
+
+  rcm.claim_context:
+    permission: view_billing
+    context:
+      model: Claim
+      lookup: {param: claim_id, field: id}
+      label: Claim
+      value: claim_number
+      meta:
+        - {label: Patient, expr: "record.patient.first_name + ' ' + record.patient.last_name if record.patient else '—'"}
+        - {label: Payer, expr: "record.payer.name if record.payer else 'Self-pay'"}
+        - {label: Status, field: status}
+        - {label: Total, expr: "money(record.total_amount)"}
+
+  # -------------------------------------------------------------------------
+  # Core / forms
+  # -------------------------------------------------------------------------
+  core.field_form:
+    all_permissions: [manage_system, manage_data]
+    service: domain.system
+    service_name: core.field_form
+
+  core.foreign_options:
+    permissions: [manage_data, manage_forms, submit_forms, view_submissions]
+    service: domain.system
+    service_name: core.foreign_options
+
+  core.relationships:
+    all_permissions: [manage_system, manage_data]
+    model: MetaRelationship
+    filters:
+      - any:
+          - {param: table_id, field: source_table_id, op: eq, default: 0}
+          - {param: table_id, field: target_table_id, op: eq, default: 0}
+    order: [{field: name}]
+    paginate: false
+    rows:
+      id: id
+      name: name
+      type: relationship_type
+      source_field: source_field
+      target_field: target_field
+    lookups:
+      source_row:
+        model: MetaTable
+        match: {id: source_table_id}
+        fields: {display_name: display_name}
+      target_row:
+        model: MetaTable
+        match: {id: target_table_id}
+        fields: {display_name: display_name}
+    computed:
+      source: {expr: "source_row.get('display_name') or '—'"}
+      target: {expr: "target_row.get('display_name') or '—'"}
+    fallback:
+      model: MetaRelationship
+      order: [{field: name}]
+      paginate: false
+      rows:
+        id: id
+        name: name
+        type: relationship_type
+        source_field: source_field
+        target_field: target_field
+      lookups:
+        source_row:
+          model: MetaTable
+          match: {id: source_table_id}
+          fields: {display_name: display_name}
+        target_row:
+          model: MetaTable
+          match: {id: target_table_id}
+          fields: {display_name: display_name}
+      computed:
+        source: {expr: "source_row.get('display_name') or '—'"}
+        target: {expr: "target_row.get('display_name') or '—'"}
+    fallback_when: {expr: "not params.get('table_id')"}
+
+  forms.field_form:
+    permission: manage_forms
+    service: domain.system
+    service_name: forms.field_form
+
+  forms.render_fields:
+    permissions: [submit_forms, manage_forms, view_submissions]
+    service: domain.system
+    service_name: forms.render_fields
+
+  # -------------------------------------------------------------------------
+  # Staff / system administration
+  # -------------------------------------------------------------------------
+  staff.permissions:
+    permission: manage_roles
+    service: domain.system
+    service_name: staff.permissions
+
+  staff.search:
+    permission: view_staff
+    service: domain.system
+    service_name: staff.search
+
+  system.menu_items:
+    permission: view_dashboard
+    service: domain.system
+    service_name: system.menu_items
+
+  system.quick_actions_api:
+    permission: view_dashboard
+    compose:
+      actions:
+        model: QuickAction
+        filters:
+          - {field: is_active, op: eq, value: true}
+        order: [{field: sort_order}, {field: name}]
+        paginate: false
+        rows:
+          id: id
+          name: name
+          display_name: display_name
+          icon: icon
+          color: color
+          permissions: permissions
+          action_type: action_type
+          url: {expr: "action_url(record.action_type, record.action_target)"}
+
+  system.tables_api:
+    all_permissions: [manage_system, manage_data]
+    compose:
+      tables:
+        model: MetaTable
+        filters:
+          - {field: is_active, op: eq, value: true}
+        order: [{field: display_name}]
+        paginate: false
+        rows:
+          id: id
+          name: name
+          display_name: display_name
+          module_name: module_name
+          is_system_table: is_system_table
+
+  # -------------------------------------------------------------------------
+  # Reports
+  # -------------------------------------------------------------------------
+  reports.builder:
+    permission: create_reports
+    service: domain.system
+    service_name: reports.builder
+
+  reports.kpis:
+    permission: view_reports
+    service: domain.system
+    service_name: reports.kpis
+
+  reports.kpis_export:
+    all_permissions: [export_data, view_reports]
+    service: domain.system
+    service_name: reports.kpis_export
+
+  reports.patient_activity:
+    permission: view_reports
+    service: domain.system
+    service_name: reports.patient_activity
+
+  # -------------------------------------------------------------------------
+  # Workflows and widgets
+  # -------------------------------------------------------------------------
+  workflow.definitions:
+    permission: view_workflows
+    model: WorkflowDefinition
+    filters:
+      - {field: status, op: eq, value: published}
+    order: [{field: name}]
+    paginate: false
+    rows:
+      id: id
+      workflow_key: key
+      name: name
+      description: description
+      version: version
+
+  workflow.instances:
+    permission: view_workflows
+    model: WorkflowInstance
+    filters:
+      - {param: status, field: status, op: eq, default: active, skip: [all]}
+    order: [{field: updated_at, dir: desc}]
+    limit: 100
+    paginate: false
+    rows:
+      id: id
+      key: workflow_key
+      name: {expr: "record.definition.name if record.definition else record.workflow_key"}
+      patient: {field: patient, format: patient}
+      step: current_step
+      status: status
+      updated: {field: updated_at, format: datetime}
+    lookups:
+      pending_task:
+        model: WorkflowTask
+        match: {instance_id: id}
+        where: [{field: status, op: eq, value: pending}]
+        order: [{field: id, dir: desc}]
+        fields: {step_key: step_key}
+    computed:
+      task: {expr: "pending_task.get('step_key') or '—'"}
+
+  workflow.instance:
+    permissions: [view_workflows, view_patients]
+    service: domain.system
+    service_name: workflow.instance
+
+  workflow.start_fields:
+    permissions: [view_workflows, start_workflow, view_patients]
+    union:
+      sources: []
+
+  workflow.task:
+    permissions: [view_workflows, complete_workflow_task, view_patients]
+    service: domain.system
+    service_name: workflow.task
+
+  workflow.task_fields:
+    permissions: [view_workflows, complete_workflow_task, view_patients]
+    service: domain.system
+    service_name: workflow.task_fields
+
+  workflow.widgets:
+    permission: manage_workflows
+    service: domain.system
+    service_name: workflow.widgets
+
+  workflow.widget_form:
+    permission: manage_workflows
+    single:
+      model: QrokflowWidget
+      lookup: {param: widget_id, field: id}
+      defaults:
+        status: draft
+        height: 320
+        preview_data: '{}'
+        category: custom
+        key: ''
+        name: ''
+        description: ''
+        html_template: ''
+        css: ''
+        js: ''
+        csp: ''
+        assets: ''
+    rows:
+      widget_id: id
+      key: {field: key, default: ''}
+      name: {field: name, default: ''}
+      category: {field: category, default: custom}
+      description: {field: description, default: ''}
+      status: {field: status, default: draft}
+      html_template: {field: html_template, default: ''}
+      css: {field: css, default: ''}
+      js: {field: js, default: ''}
+      csp: {field: csp, default: ''}
+      height: {field: height, default: 320}
+      preview_data: {expr: "to_json(record.preview_data or {}, 2)"}
+      assets: {expr: 'join_with("\n", record.assets or []) if record and record.assets else ""'}
+
+commands: {}

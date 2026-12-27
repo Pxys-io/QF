@@ -1,0 +1,84 @@
+key: warehouse.partners
+version: 1
+status: published
+name: Partners
+description: Suppliers and customers.
+page:
+  title: Partners
+  actions:
+    - {type: link, label: New supplier, icon: 'fas fa-plus', page: warehouse.partners, tab: supplier-new, variant: primary, permission: manage_data}
+    - {type: link, label: New customer, icon: 'fas fa-plus', page: warehouse.partners, tab: customer-new, variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: suppliers
+      label: Suppliers
+      view: partners.suppliers
+      permission: view_dashboard
+      default: true
+    - key: customers
+      label: Customers
+      view: partners.customers
+      permission: view_dashboard
+    - key: supplier-new
+      label: New supplier
+      view: partners.supplier_new
+      permission: manage_data
+      hidden: true
+    - key: customer-new
+      label: New customer
+      view: partners.customer_new
+      permission: manage_data
+      hidden: true
+views:
+  partners.suppliers:
+    type: list
+    query: warehouse.suppliers
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Supplier}
+      - {key: contact_name, label: Contact}
+      - {key: email, label: Email}
+      - {key: phone, label: Phone}
+    empty: No suppliers yet.
+  partners.customers:
+    type: list
+    query: warehouse.customers
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Customer}
+      - {key: email, label: Email}
+      - {key: phone, label: Phone}
+    empty: No customers yet.
+  partners.supplier_new:
+    type: form
+    action: warehouse.supplier.create
+    submit: Create supplier
+    cancel_page: warehouse.partners
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Supplier, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Supplier, icon: 'fas fa-truck'}
+      - {key: contact_name, label: Contact, type: text, col: 4, section: Supplier, icon: 'fas fa-user'}
+      - {key: email, label: Email, type: text, col: 4, section: Supplier, icon: 'fas fa-envelope'}
+      - {key: phone, label: Phone, type: text, col: 4, section: Supplier, icon: 'fas fa-phone'}
+      - {key: address, label: Address, type: textarea, rows: 2, col: 12, section: Supplier, icon: 'fas fa-location-dot'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Supplier, icon: 'fas fa-circle-check'}
+  partners.customer_new:
+    type: form
+    action: warehouse.customer.create
+    submit: Create customer
+    cancel_page: warehouse.partners
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Customer, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Customer, icon: 'fas fa-users'}
+      - {key: email, label: Email, type: text, col: 4, section: Customer, icon: 'fas fa-envelope'}
+      - {key: phone, label: Phone, type: text, col: 4, section: Customer, icon: 'fas fa-phone'}
+      - {key: address, label: Address, type: textarea, rows: 2, col: 12, section: Customer, icon: 'fas fa-location-dot'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Customer, icon: 'fas fa-circle-check'}
+actions:
+  warehouse.supplier.create:
+    command: warehouse.supplier.create
+    permission: manage_data
+    redirect: {page: warehouse.partners, tab: suppliers}
+  warehouse.customer.create:
+    command: warehouse.customer.create
+    permission: manage_data
+    redirect: {page: warehouse.partners, tab: customers}

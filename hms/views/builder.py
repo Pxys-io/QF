@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -18,8 +19,9 @@ from flask import (Blueprint, abort, flash, jsonify, redirect, render_template,
 from flask_login import current_user, login_required
 from io import BytesIO
 
-from hms.services import qf_builder
+from hms.services import qf_builder, qf_packs
 from hms.services.qf_builder import QFBuilderError
+from hms.services.qf_packs import PackError
 from hms.utils import has_permission
 
 builder_bp = Blueprint('builder', __name__, url_prefix='/builder')
@@ -1622,6 +1624,151 @@ def migration_apply(slug):
     except Exception as exc:
         flash(str(exc), 'error')
     return redirect(url_for('builder.migrations', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs')
+def packs(slug):
+    root = qf_builder.project_root(slug)
+    try:
+        installed = qf_packs.list_packs(root)
+        lock = qf_packs.read_lockfile(root)
+        validation = qf_packs.validate_installation(root)
+        error = None
+    except Exception as exc:
+        installed, lock, validation = [], {}, {'ok': True, 'errors': []}
+        error = str(exc)
+    return render_template('builder/packs.html', project=_project(slug),
+                           packs=installed, lock=lock,
+                           lockfile=str(qf_packs.lockfile_path(root)),
+                           validation=validation, error=error)
+
+
+def _pack_upload_source():
+    upload = request.files.get('archive')
+    if upload and upload.filename:
+        filename = os.path.basename(upload.filename.replace('\\', '/'))
+        if not filename or filename in ('.', '..'):
+            raise PackError('Invalid upload filename.')
+        tmp = tempfile.mkdtemp(prefix='qf-builder-pack-')
+        try:
+            target = os.path.join(tmp, filename)
+            upload.save(target)
+        except Exception:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+        return target, tmp
+    return (request.form.get('source') or '').strip(), None
+
+
+def _pack_form_options():
+    return {
+        'force': bool(request.form.get('force')),
+        'registry': (request.form.get('registry') or '').strip() or None,
+        'version': (request.form.get('version') or '').strip() or None,
+        'checksum': (request.form.get('checksum') or '').strip() or None,
+        'signing_key': (request.form.get('signing_key') or '').strip() or None,
+    }
+
+
+@builder_bp.route('/<slug>/packs/install', methods=['POST'])
+def pack_install(slug):
+    root = qf_builder.project_root(slug)
+    tmp = None
+    try:
+        source, tmp = _pack_upload_source()
+        if not source:
+            raise PackError('Provide a local path, URL or pack archive.')
+        options = _pack_form_options()
+        result = qf_packs.install_pack(
+            source, root=root, force=options['force'],
+            registry=options['registry'], version=options['version'],
+            checksum=options['checksum'], signing_key=options['signing_key'],
+            database_url=f'sqlite:///{root / "app.db"}')
+        installed = result.get('installed') or result.get('unchanged') or []
+        flash('Pack installed: ' + ', '.join(installed), 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    finally:
+        if tmp:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/upgrade', methods=['POST'])
+def pack_upgrade(slug, name):
+    root = qf_builder.project_root(slug)
+    tmp = None
+    try:
+        source, tmp = _pack_upload_source()
+        options = _pack_form_options()
+        result = qf_packs.upgrade_pack(
+            name, source or None, root=root, force=options['force'],
+            registry=options['registry'], version=options['version'],
+            checksum=options['checksum'], signing_key=options['signing_key'],
+            database_url=f'sqlite:///{root / "app.db"}')
+        flash(f"Upgraded {name}: {result.get('previous_version')} -> "
+              f"{result.get('version')}", 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    finally:
+        if tmp:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/uninstall', methods=['POST'])
+def pack_uninstall(slug, name):
+    root = qf_builder.project_root(slug)
+    try:
+        result = qf_packs.uninstall_pack(
+            name, root=root,
+            keep_data=bool(request.form.get('keep_data')),
+            drop_data=bool(request.form.get('drop_data')),
+            force=bool(request.form.get('force')),
+            database_url=f'sqlite:///{root / "app.db"}')
+        flash(f"Removed pack {name}"
+              + (' (data kept)' if result.get('kept_data') else ''), 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/enable', methods=['POST'])
+def pack_enable(slug, name):
+    try:
+        qf_packs.enable_pack(name, root=qf_builder.project_root(slug))
+        flash(f'Pack {name} enabled.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/disable', methods=['POST'])
+def pack_disable(slug, name):
+    try:
+        qf_packs.disable_pack(name, root=qf_builder.project_root(slug),
+                              force=bool(request.form.get('force')))
+        flash(f'Pack {name} disabled.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/validate', methods=['POST'])
+def pack_validate(slug, name):
+    try:
+        report = qf_packs.validate_pack(name, root=qf_builder.project_root(slug))
+        if report['ok']:
+            flash(f"Pack {name} {report['version']} is valid "
+                  f"({report['checksum']}).", 'success')
+        else:
+            flash('Pack validation failed: ' + '; '.join(report['errors']), 'error')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
 
 
 @builder_bp.route('/<slug>/validate')

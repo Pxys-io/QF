@@ -1,0 +1,26 @@
+version: 1
+description: Shared warehouse widgets reused by multiple warehouse pages.
+
+widgets:
+
+  # Reused by home_dashboard.yaml via its view-level widgets list.
+  warehouse_recent_shipments:
+    type: list
+    title: Recent shipments
+    subtitle: Latest outbound shipments
+    icon: fas fa-shipping-fast
+    col: 6
+    permission: view_dashboard
+    query: warehouse.shipments
+    columns:
+      - {key: shipment_number, label: Shipment}
+      - {key: so_number, label: Sales order}
+      - {key: status, label: Status, format: title}
+      - {key: ship_date, label: Ship date, format: date}
+    limit: 5
+    row_page: warehouse.shipments
+    row_tab: status
+    row_param: shipment_id
+    row_key: id
+    empty: No shipments yet.
+    link: warehouse.shipments

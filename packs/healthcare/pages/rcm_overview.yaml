@@ -1,0 +1,613 @@
+key: rcm.overview
+version: 1
+status: published
+name: Revenue cycle
+description: Qrokflow revenue-cycle dashboard, claims, authorizations, payers and charge rules.
+page:
+  title: Revenue cycle
+  context_params: [claim_id, auth_id]
+  context_query: rcm.claim_context
+  actions:
+    - {type: link, label: New claim, icon: 'fas fa-file-circle-plus', page: rcm.overview, tab: claim-new, variant: primary, permission: create_bill}
+    - {type: link, label: New authorization, icon: 'fas fa-shield-heart', page: rcm.overview, tab: auth-new, variant: outline-primary, permission: create_bill}
+    - {type: link, label: New payer, icon: 'fas fa-building-circle-arrow-right', page: rcm.overview, tab: payer-new, variant: outline-secondary, permission: manage_claims}
+    - {type: link, label: Add charge, icon: 'fas fa-plus', page: rcm.overview, tab: charge, params: {claim_id: '$claim_id'}, variant: outline-primary, when: [claim_id], permission: create_bill}
+    - {type: command, label: Scrub, icon: 'fas fa-broom', action: rcm.scrub, params: {claim_id: '$claim_id'}, variant: outline-secondary, when: [claim_id], permission: manage_claims}
+    - {type: command, label: Submit, icon: 'fas fa-paper-plane', action: rcm.submit, params: {claim_id: '$claim_id'}, variant: primary, when: [claim_id], permission: manage_claims}
+    - {type: link, label: Record response, icon: 'fas fa-reply', page: rcm.overview, tab: response, params: {claim_id: '$claim_id'}, variant: outline-secondary, when: [claim_id], permission: manage_claims}
+    - {type: link, label: Resubmit, icon: 'fas fa-rotate', page: rcm.overview, tab: resubmit, params: {claim_id: '$claim_id'}, variant: outline-warning, when: [claim_id], permission: manage_claims}
+    - {type: command, label: Generate invoice, icon: 'fas fa-file-invoice-dollar', action: rcm.invoice, params: {claim_id: '$claim_id'}, variant: success, when: [claim_id], permission: create_bill}
+  tabs:
+    - key: overview
+      label: Overview
+      icon: fas fa-chart-pie
+      view: rcm.dashboard
+      permission: view_billing
+      default: true
+    - key: claims
+      label: Claims
+      icon: fas fa-file-medical
+      view: rcm.claims
+      permission: view_billing
+    - key: claim
+      context_params: [claim_id]
+      label: Claim
+      icon: fas fa-file-invoice
+      view: rcm.claim
+      permission: view_billing
+      hidden: true
+    - key: claim-new
+      label: New claim
+      icon: fas fa-file-circle-plus
+      view: rcm.claim_new
+      permission: create_bill
+      hidden: true
+    - key: charge
+      context_params: [claim_id]
+      label: Add charge
+      icon: fas fa-plus
+      view: rcm.charge
+      permission: create_bill
+      hidden: true
+    - key: response
+      context_params: [claim_id]
+      label: Payer response
+      icon: fas fa-reply
+      view: rcm.response
+      permission: manage_claims
+      hidden: true
+    - key: resubmit
+      context_params: [claim_id]
+      label: Resubmit
+      icon: fas fa-rotate
+      view: rcm.resubmit
+      permission: manage_claims
+      hidden: true
+    - key: authorizations
+      label: Authorizations
+      icon: fas fa-shield-halved
+      view: rcm.authorizations
+      permission: view_billing
+    - key: auth-new
+      label: New authorization
+      icon: fas fa-shield-heart
+      view: rcm.auth_new
+      permission: create_bill
+      hidden: true
+    - key: auth-decide
+      context_params: [auth_id]
+      label: Decide authorization
+      icon: fas fa-shield-heart
+      view: rcm.auth_decide
+      permission: manage_authorizations
+      hidden: true
+    - key: payers
+      label: Payers
+      icon: fas fa-building-columns
+      view: rcm.payers
+      permission: view_billing
+    - key: payer-new
+      label: New payer
+      icon: fas fa-building-circle-arrow-right
+      view: rcm.payer_new
+      permission: manage_claims
+      hidden: true
+    - key: rules
+      label: Charge rules
+      icon: fas fa-scale-balanced
+      view: rcm.rules
+      permission: view_billing
+views:
+  rcm.dashboard:
+    type: report
+    query: rcm.summary
+  rcm.claims:
+    permission: view_billing
+    type: list
+    query: rcm.claims
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Payer, field: payer}
+        - {label: Status, field: status, format: title}
+        - {label: Total, field: total, format: money}
+        - {label: Approved, field: approved, format: money}
+        - {label: Submitted, field: submitted, format: datetime}
+        - {label: Denial, field: denial_reason}
+      tables:
+        - title: Claim lines
+          rows: line_rows
+          columns:
+            - {key: description, label: Description}
+            - {key: code, label: Code}
+            - {key: quantity, label: Qty}
+            - {key: price, label: Price, format: money}
+            - {key: total, label: Total, format: money}
+        - title: Recent events
+          rows: event_rows
+          columns:
+            - {key: when, label: When}
+            - {key: event, label: Event}
+            - {key: message, label: Detail}
+    search:
+      param: q
+      placeholder: Filter by claim number or patient
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: claim_statuses, use_code: true, all_label: 'All statuses'}}
+    columns:
+      - {key: number, label: Claim}
+      - {key: patient, label: Patient}
+      - {key: payer, label: Payer}
+      - {key: total, label: Total}
+      - {key: approved, label: Approved}
+      - {key: status, label: Status, type: badge}
+      - {key: updated, label: Updated}
+    row_page: rcm.overview
+    row_tab: claim
+    row_param: claim_id
+    row_label: Open
+    empty: No claims match this filter.
+  rcm.claim_new:
+    type: form
+    action: rcm.claim.create
+    submit: Create claim
+    cancel_page: rcm.overview
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Claim, icon: 'fas fa-file-invoice', options_query: clinical.patients, options_value: id, options_label: name, edit_permission: create_bill, required_permission: create_bill}
+      - {key: payer_id, label: Payer, type: select, required: true, col: 6, section: Claim, icon: 'fas fa-building-columns', options_query: rcm.payers, options_value: id, options_label: name, placeholder: Select payer, edit_permission: create_bill, required_permission: create_bill}
+      - {key: billing_id, label: Invoice (optional), type: select, col: 8, section: Claim, icon: 'fas fa-file-invoice-dollar', options_query: rcm.invoice_options, options_value: id, options_label: name, options_params: {patient_id: '$patient_id'}, depends_on: [patient_id], placeholder: No invoice — create an empty draft, edit_permission: create_bill}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Claim, icon: 'fas fa-note-sticky', edit_permission: create_bill}
+      - {key: hint, label: '', type: hidden, value: 'Select an invoice to copy its service lines, or leave it blank and add charges on the claim.'}
+  rcm.claim:
+    permission: view_billing
+    type: detail
+    query: rcm.claim
+  rcm.charge:
+    type: form
+    action: rcm.charge
+    submit: Add charge
+    cancel_page: rcm.overview
+    hidden: {claim_id: claim_id}
+    fields:
+      - {key: service_code, label: Service, type: select, required: true, col: 8, section: Charge, icon: 'fas fa-plus', options_query: rcm.services, options_value: id, options_label: name, edit_permission: create_bill, required_permission: create_bill}
+      - {key: quantity, label: Quantity, type: number, col: 2, value: 1, section: Charge, icon: 'fas fa-plus', edit_permission: create_bill}
+  rcm.response:
+    type: form
+    action: rcm.response
+    submit: Save response
+    cancel_page: rcm.overview
+    hidden: {claim_id: claim_id}
+    fields:
+      - {key: status, label: Payer response, type: select, required: true, col: 6, section: Response, icon: 'fas fa-reply', options_permission: manage_claims, options_by_permission: {manage_claims: {catalog: payer_responses, use_code: true}}, edit_permission: manage_claims, required_permission: manage_claims}
+      - {key: approved_amount, label: Approved amount, type: number, col: 3, section: Response, icon: 'fas fa-reply', edit_permission: manage_claims}
+      - {key: denial_reason, label: Denial reason, type: textarea, rows: 2, col: 12, section: Response, icon: 'fas fa-reply', edit_permission: manage_claims}
+  rcm.resubmit:
+    type: form
+    action: rcm.resubmit
+    submit: Resubmit claim
+    cancel_page: rcm.overview
+    hidden: {claim_id: claim_id}
+    fields:
+      - {key: reason, label: Resubmission reason, type: textarea, rows: 3, col: 12, section: Resubmit, icon: 'fas fa-rotate', edit_permission: manage_claims, required_permission: manage_claims}
+  rcm.authorizations:
+    permission: view_billing
+    type: list
+    query: rcm.authorizations
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: authorization_statuses, use_code: true, all_label: 'All statuses'}}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: service, label: Service}
+      - {key: amount, label: Amount}
+      - {key: status, label: Status, type: badge}
+      - {key: auth_number, label: Auth number}
+      - {key: requested, label: Requested}
+      - {key: valid_until, label: Valid until}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Service, field: service}
+        - {label: Service code, field: service_code}
+        - {label: Payer, field: payer}
+        - {label: Authorization, field: auth_number}
+        - {label: Status, field: status, format: title}
+        - {label: Amount, field: amount, format: money}
+        - {label: Requested, field: requested, format: datetime}
+        - {label: Decided, field: decided_at, format: datetime}
+        - {label: Valid until, field: valid_until, format: date}
+      text:
+        - {label: Notes, field: notes}
+    row_links:
+      - {label: Decide, field: id, param: auth_id, page: rcm.overview, tab: auth-decide, variant: outline-primary, permission: manage_authorizations}
+    empty: No prior authorizations.
+  rcm.auth_new:
+    type: form
+    action: rcm.auth.request
+    submit: Request authorization
+    cancel_page: rcm.overview
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Authorization, icon: 'fas fa-shield-heart', options_query: clinical.patients, options_value: id, options_label: name, edit_permission: create_bill, required_permission: create_bill}
+      - {key: service_code, label: Service, type: select, col: 6, section: Authorization, icon: 'fas fa-shield-heart', options_query: rcm.services, options_value: id, options_label: name, edit_permission: create_bill}
+      - {key: service_name, label: Service name (custom), type: text, col: 6, section: Authorization, icon: 'fas fa-shield-heart', edit_permission: create_bill}
+      - {key: amount, label: Amount, type: number, col: 3, section: Authorization, icon: 'fas fa-shield-heart', edit_permission: create_bill}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Authorization, icon: 'fas fa-shield-heart', edit_permission: create_bill}
+  rcm.auth_decide:
+    type: form
+    action: rcm.auth.decide
+    submit: Save decision
+    cancel_page: rcm.overview
+    hidden: {auth_id: auth_id}
+    fields:
+      - {key: status, label: Decision, type: select, required: true, col: 4, section: Decision, icon: 'fas fa-shield-heart', options_permission: manage_authorizations, options_by_permission: {manage_authorizations: {catalog: authorization_decisions, use_code: true}}, edit_permission: manage_authorizations, required_permission: manage_authorizations}
+      - {key: auth_number, label: Authorization number, type: text, col: 4, section: Decision, icon: 'fas fa-shield-heart', edit_permission: manage_authorizations}
+      - {key: valid_until, label: Valid until, type: date, col: 4, section: Decision, icon: 'fas fa-shield-heart', edit_permission: manage_authorizations}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Decision, icon: 'fas fa-shield-heart', edit_permission: manage_authorizations}
+  rcm.payers:
+    permission: view_billing
+    type: list
+    query: rcm.payers
+    columns:
+      - {key: name, label: Payer}
+      - {key: code, label: Code}
+      - {key: contact, label: Contact}
+      - {key: active, label: Active, type: badge}
+    empty: No payers configured.
+  rcm.payer_new:
+    type: form
+    action: rcm.payer.create
+    submit: Add payer
+    cancel_page: rcm.overview
+    fields:
+      - {key: name, label: Payer name, type: text, required: true, col: 6, section: Payer, icon: 'fas fa-building-columns', edit_permission: manage_claims, required_permission: manage_claims}
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Payer, icon: 'fas fa-building-columns', edit_permission: manage_claims, required_permission: manage_claims}
+      - {key: contact, label: Contact, type: text, col: 6, section: Payer, icon: 'fas fa-building-columns', edit_permission: manage_claims}
+  rcm.rules:
+    type: list
+    query: rcm.charge_rules
+    columns:
+      - {key: trigger, label: Trigger}
+      - {key: service, label: Service code}
+      - {key: auth, label: Requires auth, type: badge}
+      - {key: active, label: Active, type: badge}
+    empty: No charge rules configured.
+actions:
+  rcm.claim.create:
+    command: rcm.claim.create
+    permission: create_bill
+    required: [patient_id, payer_id]
+    redirect: {page: rcm.overview, tab: claim, params: {claim_id: '$claim_id'}}
+  rcm.charge:
+    command: rcm.claim.charge
+    permission: create_bill
+    required: [claim_id, service_code]
+    redirect: {page: rcm.overview, tab: claim, params: {claim_id: '$claim_id'}}
+  rcm.scrub:
+    command: rcm.claim.scrub
+    permission: manage_claims
+    required: [claim_id]
+    redirect: {page: rcm.overview, tab: claim, params: {claim_id: '$claim_id'}}
+  rcm.submit:
+    command: rcm.claim.submit
+    permission: manage_claims
+    required: [claim_id]
+    redirect: {page: rcm.overview, tab: claim, params: {claim_id: '$claim_id'}}
+  rcm.response:
+    command: rcm.claim.response
+    permission: manage_claims
+    required: [claim_id, status]
+    redirect: {page: rcm.overview, tab: claim, params: {claim_id: '$claim_id'}}
+  rcm.resubmit:
+    command: rcm.claim.resubmit
+    permission: manage_claims
+    required: [claim_id, reason]
+    redirect: {page: rcm.overview, tab: claim, params: {claim_id: '$claim_id'}}
+  rcm.invoice:
+    command: rcm.claim.invoice
+    permission: create_bill
+    required: [claim_id]
+    redirect: {page: financial.billing, tab: view, params: {bill_id: '$bill_id'}}
+  rcm.auth.request:
+    command: rcm.auth.request
+    permission: create_bill
+    required: [patient_id]
+    redirect: {page: rcm.overview, tab: authorizations}
+  rcm.auth.decide:
+    command: rcm.auth.decide
+    permission: manage_authorizations
+    required: [auth_id, status]
+    redirect: {page: rcm.overview, tab: authorizations}
+  rcm.payer.create:
+    command: rcm.payer.create
+    permission: manage_claims
+    required: [name, code]
+    redirect: {page: rcm.overview, tab: payers}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  rcm.authorizations:
+    permission: view_billing
+    model: PriorAuthorization
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      service: service_name
+      service_code: service_code
+      payer: payer.name
+      amount: amount
+      status: status
+      auth_number: auth_number
+      requested: {field: requested_at, format: datetime}
+      decided_at: {field: decided_at, format: datetime}
+      valid_until: {field: valid_until, format: date}
+      notes: notes
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    order: [{field: requested_at, dir: desc}]
+    paginate: false
+    limit: 100
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+  rcm.claims:
+    permission: view_billing
+    model: Claim
+    rows:
+      id: id
+      number: claim_number
+      patient: {field: patient, format: patient}
+      payer: {expr: "record.payer.name if record.payer else 'Self-pay'"}
+      total: total_amount
+      approved: approved_amount
+      status: status
+      updated: {field: updated_at, format: datetime}
+      submitted: {field: submitted_at, format: datetime}
+      denial_reason: denial_reason
+    relations:
+      line_rows:
+        relation: lines
+        fields:
+          description: description
+          code: {field: service_code, default: '—'}
+          quantity: quantity
+          price: unit_price
+          total: total
+      event_rows:
+        relation: events
+        fields:
+          when: {field: created_at, format: datetime}
+          event: {field: event_type, format: title}
+          message: message
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [claim_number, patient.first_name, patient.last_name]
+    order: [{field: updated_at, dir: desc}, {field: id, dir: desc}]
+    paginate: {page_param: page, size: 25}
+
+  rcm.payers:
+    permission: view_billing
+    model: Payer
+    rows:
+      id: id
+      name: name
+      code: code
+      contact: contact
+      active: is_active
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  rcm.invoice_options:
+    permission: view_billing
+    model: Billing
+    rows:
+      id: id
+      name:
+        expr: "record.invoice_number + ' · ' + money(record.total_amount) + ' · ' + record.payment_status"
+    filters:
+      - {param: patient_id, field: patient_id, op: eq}
+    order: [{field: invoice_date, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+    limit: 100
+
+  rcm.services:
+    permission: view_billing
+    model: ServiceCatalog
+    rows:
+      id: code
+      name: {expr: "record.name + ' (' + record.code + ')'"}
+      amount: unit_price
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [name, code]
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  rcm.charge_rules:
+    permission: view_billing
+    model: ChargeRule
+    rows:
+      trigger: trigger_key
+      service: service_code
+      auth: requires_auth
+      active: is_active
+    order: [{field: trigger_key, dir: asc}]
+    paginate: false
+
+
+  rcm.claim:
+    permission: view_billing
+    single:
+      model: Claim
+      lookup: {param: claim_id, field: id}
+      defaults: {}
+    rows:
+      claim_number: claim_number
+      patient: {field: patient, format: patient}
+      patient_number: {expr: "record.patient.patient_number if record.patient else '—'"}
+      payer: {expr: "record.payer.name if record.payer else 'Not attached'"}
+      status: status
+      total_amount: total_amount
+      approved_amount: approved_amount
+      denial_reason: denial_reason
+      scrub_notes: scrub_notes
+      invoice: billing.invoice_number
+      submitted_at: {field: submitted_at, format: datetime}
+    relations:
+      lines:
+        relation: lines
+        fields:
+          service: service_code
+          description: description
+          quantity: quantity
+          unit_price: unit_price
+          total: total
+      events:
+        relation: events
+        fields:
+          event: event_type
+          status: status
+          message: message
+          when: {field: created_at, format: datetime}
+
+  rcm.summary:
+    permission: view_billing
+    ensure: rcm
+    flatten_compose: true
+    compose:
+      summary:
+        summary:
+          draft_claims:
+            model: Claim
+            filters: [{field: status, op: in, value: [draft, hold, ready]}]
+          submitted_claims:
+            model: Claim
+            filters: [{field: status, op: in, value: [submitted, pending, approved, partially_paid]}]
+          denied_claims:
+            model: Claim
+            filters: [{field: status, op: eq, value: denied}]
+          resubmissions:
+            model: Claim
+            sum: resubmission_count
+          billed_total:
+            model: Claim
+            sum: total_amount
+            filters: [{field: status, op: in, value: [submitted, pending, approved, partially_paid]}]
+          approved_total:
+            model: Claim
+            sum: approved_amount
+            filters: [{field: status, op: in, value: [submitted, pending, approved, partially_paid]}]
+          denied_total:
+            model: Claim
+            sum: total_amount
+            filters: [{field: status, op: eq, value: denied}]
+          pending_auths:
+            model: PriorAuthorization
+            filters: [{field: status, op: eq, value: pending}]
+          open_ar:
+            model: Claim
+            expr: "float(record.total_amount or 0) - float(record.approved_amount or 0)"
+            filters: [{field: status, op: in, value: [submitted, pending]}]
+      recent_claims:
+        model: Claim
+        rows:
+          id: id
+          number: claim_number
+          status: status
+          patient: {field: patient, format: patient}
+          total: total_amount
+        order: [{field: updated_at, dir: desc}, {field: id, dir: desc}]
+        paginate: false
+        limit: 10
+      pending_authorizations:
+        model: PriorAuthorization
+        filters: [{field: status, op: eq, value: pending}]
+        rows:
+          id: id
+          patient: {field: patient, format: patient}
+          service: service_name
+          amount: amount
+          status: status
+        order: [{field: requested_at, dir: desc}]
+        paginate: false
+        limit: 10
+
+commands:
+  rcm.payer.create:
+    model: Payer
+    operation: create
+    permission: manage_claims
+    fields:
+      name: {field: name, transform: strip}
+      code: {field: code, transform: upper}
+      contact: {field: contact}
+    required: [name, code]
+    unique: {code: {field: code, transform: upper}}
+    unique_error: Payer code already exists.
+    result: {payer_id: id}
+
+  # Claim lifecycle, charge capture and prior-authorization request keep their
+  # multi-table domain services; the QF specs own the action contract.
+  rcm.claim.create:
+    service: domain.finance
+    service_name: rcm.claim.create
+    permission: create_bill
+    required: [patient_id, payer_id]
+  rcm.claim.charge:
+    service: domain.finance
+    service_name: rcm.claim.charge
+    permission: create_bill
+    required: [claim_id, service_code]
+  rcm.claim.scrub:
+    service: domain.finance
+    service_name: rcm.claim.scrub
+    permission: manage_claims
+    required: [claim_id]
+  rcm.claim.submit:
+    service: domain.finance
+    service_name: rcm.claim.submit
+    permission: manage_claims
+    required: [claim_id]
+  rcm.claim.response:
+    service: domain.finance
+    service_name: rcm.claim.response
+    permission: manage_claims
+    required: [claim_id, status]
+  rcm.claim.resubmit:
+    service: domain.finance
+    service_name: rcm.claim.resubmit
+    permission: manage_claims
+    required: [claim_id, reason]
+  rcm.claim.invoice:
+    service: domain.finance
+    service_name: rcm.claim.invoice
+    permission: create_bill
+    required: [claim_id]
+  rcm.auth.request:
+    service: domain.finance
+    service_name: rcm.auth.request
+    permission: create_bill
+    required: [patient_id]
+
+  # A prior-authorization decision is a single-row update with a status
+  # whitelist, so it is native QF rather than a connector.
+  rcm.auth.decide:
+    model: PriorAuthorization
+    operation: update
+    permission: manage_authorizations
+    lookup: {param: auth_id, field: id}
+    fields:
+      status: {field: status}
+      auth_number: {expr: "data.get('auth_number') or record.auth_number"}
+      valid_until: {field: valid_until, transform: date}
+      notes: {expr: "data.get('notes') or record.notes"}
+    set:
+      decided_at: {expr: "now()"}
+    required: [auth_id, status]
+    validate:
+      - {expr: "data.status in ['approved', 'denied', 'expired']", message: "Choose approved, denied or expired."}
+    result: {auth_id: row.id}

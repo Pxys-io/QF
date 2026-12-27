@@ -1,0 +1,198 @@
+fields:
+  items.sale_price:
+    write: actor.has('manage_data')
+  items.unit_cost:
+    write: actor.has('manage_data')
+  purchase_orders.unit_cost:
+    write: actor.has('manage_data')
+  sales_orders.unit_price:
+    write: actor.has('manage_data')
+  stock_levels.quantity:
+    write: actor.has('manage_data')
+rules:
+  audit_logs:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  catalog_items:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  catalogs:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  customers:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  drawing_annotations:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  file_uploads:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  form_field_values:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  form_fields:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  form_sections:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  form_submissions:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  form_templates:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  item_categories:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  items:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  locations:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  menu_items:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  meta_fields:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  meta_relationships:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  meta_tables:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  modules:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  purchase_orders:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  qrokflow_pages:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  qrokflow_widgets:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  quick_actions:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  roles:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  sales_orders:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  shipments:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stock_levels:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stock_movements:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  suppliers:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  system_settings:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  users:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  warehouses:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  workflow_attachments:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  workflow_definitions:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  workflow_events:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  workflow_instances:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  workflow_tasks:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+version: 1

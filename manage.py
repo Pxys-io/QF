@@ -16,6 +16,7 @@ Usage:
 import argparse
 import os
 import sys
+from pathlib import Path
 
 from hms import create_app
 from hms.extensions import db
@@ -358,6 +359,22 @@ def init_db(reset=False):
         print(f"QF schema: {len(result['tables_created'])} table(s) created, "
               f"{len(result['indexes_created'])} index(es) created")
 
+        from hms.services import qf_packs
+        try:
+            pack_report = qf_packs.apply_installed_packs(
+                database_url=str(db.engine.url))
+        except Exception as exc:
+            print(f"  pack apply failed: {exc}", file=sys.stderr)
+            raise SystemExit(1) from exc
+        for pack_name, pack_result in pack_report.items():
+            if pack_result.get('migrations'):
+                print(f"  pack {pack_name}: applied migrations "
+                      f"{', '.join(pack_result['migrations'])}")
+            if pack_result.get('seeds'):
+                seeded = sum(item.get('inserted', 0)
+                             for item in pack_result['seeds'])
+                print(f"  pack {pack_name}: seeded {seeded} row(s)")
+
         print("Seeding baseline data...")
         seed_all()
         print("\nDone.")
@@ -458,16 +475,292 @@ def schema_migration_status():
         return 1
 
 
+# ---------------------------------------------------------------------------
+# Pack CLI (issue #4 / 5.2)
+# ---------------------------------------------------------------------------
+
+def _pack_root(args):
+    return getattr(args, 'root', None) or os.getcwd()
+
+
+def cmd_pack_list(args):
+    from hms.services import qf_packs
+    root = _pack_root(args)
+    packs = qf_packs.list_packs(root)
+    if getattr(args, 'json', False):
+        import json
+        print(json.dumps({'root': str(Path(root).resolve()),
+                          'packs': packs,
+                          'lockfile': str(qf_packs.lockfile_path(root))},
+                         indent=2, default=str))
+        return 0
+    if not packs:
+        print(f'No packs installed under {root}/packs')
+        return 0
+    lock = qf_packs.read_lockfile(root)
+    print(f'{"NAME":<20} {"VERSION":<10} {"ENABLED":<8} {"LOCK":<9} {"STATE":<8} PATH')
+    for item in packs:
+        lock_state = 'pinned' if item['locked'] else 'missing'
+        state = 'ok' if item['valid'] and (
+            not item['locked'] or (
+                item['lock_version'] == item['version'] and
+                item['lock_checksum'] == item['checksum'])) else 'drift'
+        print(f'{item["name"]:<20} {item["version"]:<10} '
+              f'{("yes" if item["enabled"] else "no"):<8} '
+              f'{lock_state:<9} {state:<8} {item["path"]}')
+    print(f'Lockfile: {qf_packs.lockfile_path(root)}')
+    return 0
+
+
+def cmd_pack_validate(args):
+    from hms.services import qf_packs
+    root = _pack_root(args)
+    targets = list(getattr(args, 'args', []) or [])
+    if not targets:
+        report = qf_packs.validate_installation(root)
+        if report['ok']:
+            print(f"OK {len(report['packs'])} installed pack(s) valid")
+            for pack in report['packs']:
+                print(f"  {pack['name']} {pack['version']} {pack['checksum']}")
+            return 0
+        for error in report['errors']:
+            print(f'ERROR: {error}', file=sys.stderr)
+        return 1
+    status = 0
+    for target in targets:
+        try:
+            report = qf_packs.validate_pack(target, root=root)
+        except Exception as exc:
+            print(f'ERROR: {exc}', file=sys.stderr)
+            status = 1
+            continue
+        if report['ok']:
+            print(f"OK {report['name']} {report['version']} {report['checksum']}")
+        else:
+            status = 1
+            for error in report['errors']:
+                print(f'ERROR: {error}', file=sys.stderr)
+        for warning in report['warnings']:
+            print(f'WARN: {warning}', file=sys.stderr)
+    return status
+
+
+def cmd_pack_install(args):
+    from hms.services import qf_packs
+    sources = list(getattr(args, 'args', []) or [])
+    source = sources[0] if sources else None
+    if getattr(args, 'url', None):
+        source = args.url
+    if not source and getattr(args, 'source', None):
+        source = args.source[-1]
+    if not source:
+        print('ERROR: pack-install needs a local path, archive or URL', file=sys.stderr)
+        return 2
+    result = qf_packs.install_pack(
+        source,
+        root=_pack_root(args),
+        name=None,
+        version=getattr(args, 'version', None),
+        force=bool(getattr(args, 'force', False)),
+        registry=getattr(args, 'registry', None),
+        checksum=getattr(args, 'checksum', None),
+        signing_key=getattr(args, 'signing_key', None),
+        apply=not bool(getattr(args, 'no_apply', False)),
+        database_url=getattr(args, 'database_url', None),
+        allow_destructive=bool(getattr(args, 'destructive', False)),
+    )
+    print(f"Installed: {', '.join(result.get('installed', [])) or 'none'}"
+          f"{'; unchanged: ' + ', '.join(result.get('unchanged', [])) if result.get('unchanged') else ''}")
+    for pack in result.get('resolved', []):
+        print(f"  locked {pack['name']} {pack['version']} {pack['checksum']}")
+    if result.get('migrations'):
+        for name, migrations in result['migrations'].items():
+            print(f"  {name} migrations: {', '.join(migrations)}")
+    if result.get('seeds'):
+        for name, seeds in result['seeds'].items():
+            total = sum(item.get('inserted', 0) for item in seeds)
+            print(f"  {name} seeds: {total} row(s) inserted")
+    print(f"Lockfile: {result['lockfile']}")
+    return 0
+
+
+def cmd_pack_upgrade(args):
+    from hms.services import qf_packs
+    values = list(getattr(args, 'args', []) or [])
+    if not values:
+        print('ERROR: pack-upgrade needs a pack name', file=sys.stderr)
+        return 2
+    name = values[0]
+    source = values[1] if len(values) > 1 else None
+    if getattr(args, 'url', None):
+        source = args.url
+    result = qf_packs.upgrade_pack(
+        name, source, root=_pack_root(args),
+        force=bool(getattr(args, 'force', False)),
+        version=getattr(args, 'version', None),
+        registry=getattr(args, 'registry', None),
+        apply=not bool(getattr(args, 'no_apply', False)),
+        database_url=getattr(args, 'database_url', None),
+        checksum=getattr(args, 'checksum', None),
+        signing_key=getattr(args, 'signing_key', None),
+        allow_destructive=bool(getattr(args, 'destructive', False)),
+    )
+    print(f"Upgraded {name}: {result.get('previous_version')} -> {result.get('version')}")
+    print(f"Lockfile: {result['lockfile']}")
+    return 0
+
+
+def cmd_pack_uninstall(args):
+    from hms.services import qf_packs
+    values = list(getattr(args, 'args', []) or [])
+    if not values:
+        print('ERROR: pack-uninstall needs a pack name', file=sys.stderr)
+        return 2
+    result = qf_packs.uninstall_pack(
+        values[0], root=_pack_root(args),
+        keep_data=bool(getattr(args, 'keep_data', False)),
+        drop_data=bool(getattr(args, 'drop_data', False)),
+        force=bool(getattr(args, 'force', False)),
+        database_url=getattr(args, 'database_url', None),
+    )
+    print(f"Removed pack {result['removed']} {result['version']}"
+          + (' (data kept)' if result.get('kept_data') else ''))
+    if result.get('dropped_tables'):
+        print(f"  dropped tables: {', '.join(result['dropped_tables'])}")
+    return 0
+
+
+def cmd_pack_toggle(args, enabled: bool):
+    from hms.services import qf_packs
+    values = list(getattr(args, 'args', []) or [])
+    if not values:
+        print('ERROR: pack enable/disable needs a pack name', file=sys.stderr)
+        return 2
+    if enabled:
+        result = qf_packs.enable_pack(values[0], root=_pack_root(args))
+    else:
+        result = qf_packs.disable_pack(
+            values[0], root=_pack_root(args),
+            force=bool(getattr(args, 'force', False)))
+    print(f"Pack {result['name']} {'enabled' if result['enabled'] else 'disabled'}")
+    return 0
+
+
+def cmd_pack_lock(args):
+    from hms.services import qf_packs
+    path = qf_packs.lock_packs(_pack_root(args))
+    lock = qf_packs.read_lockfile(_pack_root(args))
+    print(f"Locked {len(lock['packs'])} pack(s) -> {path}")
+    for name, entry in lock['packs'].items():
+        print(f"  {name} {entry['version']} {entry['checksum']}")
+    return 0
+
+
+def cmd_pack_sync(args):
+    from hms.services import qf_packs
+    result = qf_packs.sync_from_lock(
+        _pack_root(args),
+        sources=getattr(args, 'source', None) or [],
+        registry=getattr(args, 'registry', None),
+        database_url=getattr(args, 'database_url', None),
+        apply=not bool(getattr(args, 'no_apply', False)),
+    )
+    print(f"Synced lockfile: installed {', '.join(result['installed'])}"
+          + (f"; removed {', '.join(result['removed'])}" if result['removed'] else ''))
+    return 0
+
+
+def cmd_pack_export(args):
+    from hms.services import qf_packs
+    values = list(getattr(args, 'args', []) or [])
+    if not values:
+        print('ERROR: pack-export needs a pack name or path', file=sys.stderr)
+        return 2
+    path = qf_packs.export_pack(
+        values[0], output=getattr(args, 'output', None),
+        root=_pack_root(args), format=getattr(args, 'format', None),
+        signing_key=getattr(args, 'signing_key', None))
+    print(f'Exported pack -> {path}')
+    return 0
+
+
+def cmd_pack_import(args):
+    from hms.services import qf_packs
+    values = list(getattr(args, 'args', []) or [])
+    if not values:
+        print('ERROR: pack-import needs an archive path or URL', file=sys.stderr)
+        return 2
+    result = qf_packs.import_pack(
+        values[0], root=_pack_root(args),
+        force=bool(getattr(args, 'force', False)),
+        checksum=getattr(args, 'checksum', None),
+        signing_key=getattr(args, 'signing_key', None),
+        database_url=getattr(args, 'database_url', None),
+        apply=not bool(getattr(args, 'no_apply', False)))
+    print(f"Imported pack(s): {', '.join(result.get('installed', []))}")
+    print(f"Lockfile: {result['lockfile']}")
+    return 0
+
+
+def cmd_pack_registry_list(args):
+    from hms.services import qf_packs
+    registry = qf_packs.get_registry(getattr(args, 'registry', None))
+    if registry is None:
+        print('ERROR: --registry is required', file=sys.stderr)
+        return 2
+    for name in registry.list_packs():
+        versions = registry.versions(name)
+        print(f'{name}: {", ".join(versions)}')
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'create-admin', 'shell',
+        'pack-list', 'pack-validate', 'pack-install', 'pack-upgrade',
+        'pack-uninstall', 'pack-enable', 'pack-disable', 'pack-lock',
+        'pack-sync', 'pack-export', 'pack-import', 'pack-registry-list',
     ])
+    parser.add_argument('args', nargs='*',
+                        help='command arguments (pack name, source path, URL or archive)')
+    parser.add_argument('--root', default=None,
+                        help='project root for pack commands (default: cwd)')
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
-                             'rebuilds (never drops data without this flag)')
+                             'rebuilds (never drops data without this flag); '
+                             'pack install/upgrade: allow destructive migrations')
+    parser.add_argument('--force', action='store_true',
+                        help='pack commands: force reinstall/replace or bypass '
+                             'non-safety disable checks')
+    parser.add_argument('--keep-data', action='store_true',
+                        help='pack-uninstall: keep pack-owned tables and data')
+    parser.add_argument('--drop-data', action='store_true',
+                        help='pack-uninstall: explicitly drop pack-owned tables')
+    parser.add_argument('--registry', default=None,
+                        help='pack registry directory, HTTP index or github:owner/repo')
+    parser.add_argument('--database-url', default=None,
+                        help='database URL for pack migrations/seeds')
+    parser.add_argument('--source', action='append', default=None,
+                        help='pack-sync: source directory/archive to search')
+    parser.add_argument('--version', default=None,
+                        help='pack-install/upgrade: exact pack version')
+    parser.add_argument('--url', default=None,
+                        help='pack-install/upgrade: pack archive URL')
+    parser.add_argument('--checksum', default=None,
+                        help='expected sha256 checksum for install/import')
+    parser.add_argument('--signing-key', default=None,
+                        help='HMAC key to verify a signed pack archive')
+    parser.add_argument('--no-apply', action='store_true',
+                        help='install/upgrade/sync: do not apply migrations/seeds')
+    parser.add_argument('--output', default=None,
+                        help='pack-export: output archive path')
+    parser.add_argument('--format', default=None,
+                        help='pack-export: zip or tar.gz')
+    parser.add_argument('--json', action='store_true',
+                        help='pack-list: JSON output')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -497,6 +790,30 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command in ('pack-list', 'pack-validate', 'pack-install',
+                          'pack-upgrade', 'pack-uninstall', 'pack-enable',
+                          'pack-disable', 'pack-lock', 'pack-sync',
+                          'pack-export', 'pack-import', 'pack-registry-list'):
+        from hms.services.qf_packs import PackError
+        handlers = {
+            'pack-list': lambda: cmd_pack_list(args),
+            'pack-validate': lambda: cmd_pack_validate(args),
+            'pack-install': lambda: cmd_pack_install(args),
+            'pack-upgrade': lambda: cmd_pack_upgrade(args),
+            'pack-uninstall': lambda: cmd_pack_uninstall(args),
+            'pack-enable': lambda: cmd_pack_toggle(args, True),
+            'pack-disable': lambda: cmd_pack_toggle(args, False),
+            'pack-lock': lambda: cmd_pack_lock(args),
+            'pack-sync': lambda: cmd_pack_sync(args),
+            'pack-export': lambda: cmd_pack_export(args),
+            'pack-import': lambda: cmd_pack_import(args),
+            'pack-registry-list': lambda: cmd_pack_registry_list(args),
+        }
+        try:
+            return handlers[args.command]()
+        except PackError as exc:
+            print(f'ERROR: {exc}', file=sys.stderr)
+            return 1
     return 0
 
 

@@ -1,0 +1,26 @@
+# Equipment relations.
+
+version: 1
+
+relations:
+  equipment_assets_department:
+    type: belongs_to
+    from: equipment_assets
+    to: clinics
+    foreign_key: department_id
+    name: department
+    backref: equipment_assets
+  equipment_maintenance_asset:
+    type: belongs_to
+    from: equipment_maintenance
+    to: equipment_assets
+    foreign_key: asset_id
+    name: asset
+    backref: maintenance
+  equipment_maintenance_performed_by:
+    type: belongs_to
+    from: equipment_maintenance
+    to: users
+    foreign_key: performed_by
+    name: performer
+    backref: equipment_maintenance

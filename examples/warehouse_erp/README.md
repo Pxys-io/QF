@@ -5,6 +5,10 @@ migrations, CRUD permissions, rule equations, pages and native commands. There
 is no warehouse Python connector; the QF engine plus the `core_platform` pack
 (auth/admin/models) runs it.
 
+The project is also pack-installable (`examples/warehouse_erp/qf/pack.yaml`);
+for a self-contained installable starter use `packs/warehouse_erp` with
+`python manage.py pack-install packs/warehouse_erp --root <project>`.
+
 ## Run
 
 ```bash

@@ -1,0 +1,66 @@
+name: warehouse_erp
+version: 1.0.0
+description: 'Warehouse ERP starter pack: inventory, purchasing, sales and fulfilment (pure QF).'
+compat:
+  qf: '>=1.1.0 <2.0.0'
+dependencies:
+  core_platform: '>=1.0.0 <2.0.0'
+tables:
+- db/tables/warehouse.yaml
+relations:
+- db/relations/warehouse.yaml
+pages:
+- _global.yaml
+- _shared.yaml
+- home_dashboard.yaml
+- items.yaml
+- partners.yaml
+- purchase_orders.yaml
+- sales_orders.yaml
+- shipments.yaml
+- stock.yaml
+- warehouses.yaml
+queries:
+- warehouse.categories
+- warehouse.customer_options
+- warehouse.customers
+- warehouse.dashboard
+- warehouse.item
+- warehouse.item_options
+- warehouse.items
+- warehouse.location_options
+- warehouse.locations
+- warehouse.purchase_orders
+- warehouse.sales_order_options
+- warehouse.sales_orders
+- warehouse.shipment
+- warehouse.shipments
+- warehouse.stock
+- warehouse.supplier_options
+- warehouse.suppliers
+- warehouse.warehouse_options
+- warehouse.warehouses
+commands:
+- warehouse.create
+- warehouse.customer.create
+- warehouse.item.create
+- warehouse.item.update
+- warehouse.location.create
+- warehouse.purchase_order.create
+- warehouse.sales_order.create
+- warehouse.shipment.create
+- warehouse.shipment.status
+- warehouse.stock.adjust
+- warehouse.supplier.create
+services: []
+seeds:
+- db/seeds/0001-categories.yaml
+migrations:
+- db/migrations/0001-warehouse-starter.yaml
+permissions:
+- db/permissions/crud.yaml
+- db/permissions/rules.yaml
+connectors: []
+assets:
+- pages
+- db

@@ -508,13 +508,81 @@ def load_schema(directory: str | Path | None = None) -> dict[str, TableSpec]:
     if directory is None:
         manifest = DEFAULT_DB_DIR / 'manifest.yaml'
         if manifest.is_file():
-            return _load_registry(manifest)
-        return _load_definition_directory(DEFAULT_SCHEMA_DIR)
+            schema = _load_registry(manifest)
+        else:
+            schema = _load_definition_directory(DEFAULT_SCHEMA_DIR)
+        return _merge_installed_pack_tables(schema)
 
     base = Path(directory)
     if base.is_file():
-        return _load_registry(base)
-    return _load_definition_directory(base)
+        schema = _load_registry(base)
+    else:
+        schema = _load_definition_directory(base)
+    project_root = _manifest_project_root(base)
+    if project_root is not None:
+        return _merge_installed_pack_tables(schema, root=project_root)
+    return schema
+
+
+def _manifest_project_root(base: Path) -> Path | None:
+    """Return the project root for an explicit qf/db manifest path, if any."""
+    resolved = base.resolve()
+    if resolved.is_file():
+        if resolved.parent.name == 'db' and resolved.parent.parent.name == 'qf':
+            root = resolved.parent.parent.parent
+            if (root / 'qf' / 'packs.lock.yaml').is_file() or (
+                    root / 'packs.lock.yaml').is_file() or (
+                    root / 'packs').is_dir():
+                return root
+    elif resolved.is_dir():
+        if resolved.name == 'db' and resolved.parent.name == 'qf':
+            root = resolved.parent.parent
+            if (root / 'qf' / 'packs.lock.yaml').is_file() or (
+                    root / 'packs.lock.yaml').is_file() or (
+                    root / 'packs').is_dir():
+                return root
+    return None
+
+
+def _merge_installed_pack_tables(schema: dict[str, TableSpec],
+                                 root=None) -> dict[str, TableSpec]:
+    """Overlay tables from enabled installed packs recorded in the lockfile."""
+    try:
+        from hms.services import qf_packs
+        files = qf_packs.enabled_pack_table_files(root)
+    except Exception:
+        return schema
+    if not files:
+        return schema
+    merged = dict(schema)
+    for _pack_name, path in files:
+        try:
+            data = _load_yaml_file(path)
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        raw_tables = data.get('tables') or {}
+        if not isinstance(raw_tables, dict):
+            continue
+        try:
+            version = int(data.get('version', 1) or 1)
+        except (TypeError, ValueError):
+            version = 1
+        for raw_name, raw_spec in raw_tables.items():
+            name = str(raw_name)
+            if name in merged or not isinstance(raw_spec, dict):
+                continue
+            try:
+                merged[name] = _parse_table(name, raw_spec, str(path), version)
+            except Exception:
+                continue
+    known = set(merged)
+    for spec in merged.values():
+        spec.foreign_keys = [
+            fk for fk in spec.foreign_keys if fk.target_table in known
+        ]
+    return merged
 
 
 # ---------------------------------------------------------------------------

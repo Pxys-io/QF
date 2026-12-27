@@ -1,0 +1,444 @@
+key: clinical.dialysis
+version: 1
+status: published
+name: Hemodialysis
+description: >-
+  Dialysis unit board and session workflow: machines, today's schedule by shift,
+  dry weight, access type and start/complete in one screen.
+page:
+  title: Hemodialysis
+  actions:
+    - {type: link, label: New session, icon: 'fas fa-plus', page: clinical.dialysis, tab: new, variant: primary, permission: manage_dialysis}
+    - {type: link, label: New machine, icon: 'fas fa-microscope', page: clinical.dialysis, tab: machine-new, variant: outline-primary, permission: manage_dialysis}
+    - {type: command, label: Start, icon: 'fas fa-play', action: dialysis.start, params: {session_id: $session_id}, when: [session_id], variant: outline-primary, permission: manage_dialysis}
+    - {type: link, label: Complete, icon: 'fas fa-check', page: clinical.dialysis, tab: complete, params: {session_id: $session_id}, when: [session_id], variant: outline-success, permission: manage_dialysis}
+  tabs:
+    - key: board
+      label: Unit board
+      icon: fas fa-table-cells-large
+      view: dialysis.board
+      permission: view_dialysis
+      default: true
+    - key: sessions
+      label: Sessions
+      icon: fas fa-list
+      view: dialysis.list
+      permission: view_dialysis
+    - key: machines
+      label: Machines
+      icon: fas fa-microscope
+      view: dialysis.machines
+      permission: view_dialysis
+    - key: new
+      label: New session
+      icon: fas fa-plus
+      view: dialysis.new
+      permission: manage_dialysis
+      hidden: true
+    - key: session
+      label: Session
+      icon: fas fa-droplet
+      view: dialysis.session
+      permission: view_dialysis
+      hidden: true
+    - key: complete
+      label: Complete session
+      icon: fas fa-check
+      view: dialysis.complete
+      permission: manage_dialysis
+      hidden: true
+    - key: machine
+      label: Machine
+      icon: fas fa-microscope
+      view: dialysis.machine
+      permission: manage_dialysis
+      hidden: true
+    - key: machine-new
+      label: New machine
+      icon: fas fa-microscope
+      view: dialysis.machine_new
+      permission: manage_dialysis
+      hidden: true
+
+views:
+  dialysis.board:
+    type: list
+    query: dialysis.board
+    layout: cards
+    group_by: group
+    group_unit: session
+    filters:
+      - {label: Day, param: date, type: select, col: 2, default: today, options: [{value: today, label: Today}, {value: tomorrow, label: Tomorrow}, {value: week, label: This week}, {value: all, label: All}]}
+    card:
+      title: patient
+      subtitle: machine
+      status: status
+      meta:
+        - {field: start, label: Start, icon: 'fas fa-clock'}
+        - {field: shift, label: Shift, icon: 'fas fa-sun'}
+        - {field: duration, label: Minutes, icon: 'fas fa-hourglass-half'}
+        - {field: access, label: Access, icon: 'fas fa-syringe'}
+    row_page: clinical.dialysis
+    row_tab: session
+    row_param: session_id
+    row_key: id
+    row_label: Open session
+    empty: No dialysis sessions scheduled.
+
+  dialysis.list:
+    type: list
+    query: dialysis.list
+    search:
+      param: q
+      placeholder: Patient or machine
+    filters:
+      - {label: Day, param: date, type: select, col: 2, default: today, options: [{value: today, label: Today}, {value: week, label: This week}, {value: all, label: All}]}
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All}, {value: scheduled, label: Scheduled}, {value: in_progress, label: In progress}, {value: completed, label: Completed}, {value: cancelled, label: Cancelled}]}
+    columns:
+      - {key: start, label: Start}
+      - {key: machine, label: Machine}
+      - {key: patient, label: Patient}
+      - {key: shift, label: Shift}
+      - {key: access, label: Access}
+      - {key: dry_weight, label: Dry weight}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Machine, field: machine}
+        - {label: Start, field: start, format: datetime}
+        - {label: Shift, field: shift, format: title}
+        - {label: Duration, field: duration, format: number}
+        - {label: Access, field: access}
+        - {label: Dry weight, field: dry_weight}
+        - {label: Pre weight, field: pre_weight}
+        - {label: Post weight, field: post_weight}
+        - {label: Status, field: status, format: title}
+      text:
+        - {label: Notes, field: notes}
+    row_page: clinical.dialysis
+    row_tab: session
+    row_param: session_id
+    row_label: Open
+    row_actions:
+      - {label: Start, action: dialysis.start, params: {session_id: id}, variant: outline-primary, permission: manage_dialysis}
+      - {label: Cancel, action: dialysis.cancel, params: {session_id: id}, variant: outline-danger, permission: manage_dialysis}
+    empty: No sessions match these filters.
+
+  dialysis.new:
+    type: form
+    action: dialysis.session.create
+    submit: Schedule session
+    fields:
+      - {use: patient_picker, with: {section: Session, icon: 'fas fa-droplet'}}
+      - {key: machine_id, label: Machine, type: select, required: true, col: 6, section: Session, icon: 'fas fa-microscope', options_query: dialysis.machine_options, options_value: id, options_label: name}
+      - {key: shift, label: Shift, type: select, value: morning, col: 3, section: Session, icon: 'fas fa-sun', options: [{value: morning, label: Morning}, {value: afternoon, label: Afternoon}, {value: evening, label: Evening}]}
+      - {key: scheduled_date, label: Date, type: date, required: true, col: 3, section: Session, icon: 'fas fa-calendar'}
+      - {key: scheduled_time, label: Start time, type: time, required: true, col: 3, section: Session, icon: 'fas fa-clock'}
+      - {key: duration_minutes, label: Duration (minutes), type: number, value: 240, col: 3, section: Session, icon: 'fas fa-hourglass-half'}
+      - {key: access_type, label: Access, type: select, col: 3, section: Clinical, icon: 'fas fa-syringe', options: [{value: '', label: Choose}, {value: avf, label: AV fistula}, {value: av_graft, label: AV graft}, {value: catheter, label: Tunneled catheter}, {value: temporary, label: Temporary catheter}]}
+      - {key: dry_weight_kg, label: Dry weight (kg), type: number, col: 3, section: Clinical, icon: 'fas fa-weight-scale'}
+      - {key: pre_weight_kg, label: Pre-dialysis weight (kg), type: number, col: 3, section: Clinical, icon: 'fas fa-weight-scale'}
+      - {key: dialyzer_reuse, label: Dialyzer reuses, type: number, col: 3, section: Clinical, icon: 'fas fa-rotate'}
+      - {use: notes_field, with: {section: Clinical}}
+
+  dialysis.session:
+    type: list
+    query: dialysis.session
+    paginate: false
+    columns:
+      - {key: patient, label: Patient}
+      - {key: machine, label: Machine}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Machine, field: machine}
+        - {label: Start, field: start, format: datetime}
+        - {label: Shift, field: shift, format: title}
+        - {label: Duration, field: duration, format: number}
+        - {label: Access, field: access}
+        - {label: Dry weight, field: dry_weight}
+        - {label: Pre weight, field: pre_weight}
+        - {label: Post weight, field: post_weight}
+        - {label: Dialyzer reuse, field: reuse}
+        - {label: Status, field: status, format: title}
+      text:
+        - {label: Notes, field: notes}
+    empty: Select a session from the board.
+
+  dialysis.complete:
+    type: form
+    action: dialysis.session.complete
+    submit: Complete session
+    hidden: {session_id: session_id}
+    fields:
+      - {key: post_weight_kg, label: Post-dialysis weight (kg), type: number, required: true, col: 4, section: Outcome, icon: 'fas fa-weight-scale'}
+      - {key: notes, label: Session notes, type: textarea, rows: 3, col: 12, section: Outcome, icon: 'fas fa-note-sticky'}
+
+  dialysis.machines:
+    type: list
+    query: dialysis.machines
+    columns:
+      - {key: name, label: Machine}
+      - {key: location, label: Location}
+      - {key: status, label: Status, type: badge}
+      - {key: next_service, label: Next service}
+      - {key: sessions_today, label: Sessions}
+    row_page: clinical.dialysis
+    row_tab: machine
+    row_param: machine_id
+    row_label: Open
+    empty: No machines registered.
+
+  dialysis.machine:
+    type: form
+    query: dialysis.machine_form
+    action: dialysis.machine.save
+    submit: Save machine
+    cancel_page: clinical.dialysis
+    hidden: {machine_id: machine_id}
+    fields:
+      - {key: name, label: Machine name, type: text, required: true, col: 4, section: Machine, icon: 'fas fa-microscope'}
+      - {key: location, label: Location, type: text, col: 4, section: Machine, icon: 'fas fa-location-dot'}
+      - {key: status, label: Status, type: select, col: 4, section: Machine, icon: 'fas fa-circle-dot', options: [{value: available, label: Available}, {value: in_use, label: In use}, {value: maintenance, label: Maintenance}, {value: offline, label: Offline}]}
+      - {key: next_service_date, label: Next service, type: date, col: 4, section: Maintenance, icon: 'fas fa-screwdriver-wrench'}
+      - {use: notes_field, with: {section: Machine}}
+
+  dialysis.machine_new:
+    type: form
+    action: dialysis.machine.save
+    submit: Add machine
+    fields:
+      - {key: name, label: Machine name, type: text, required: true, col: 4, section: Machine, icon: 'fas fa-microscope'}
+      - {key: location, label: Location, type: text, col: 4, section: Machine, icon: 'fas fa-location-dot'}
+      - {key: status, label: Status, type: select, value: available, col: 4, section: Machine, icon: 'fas fa-circle-dot', options: [{value: available, label: Available}, {value: maintenance, label: Maintenance}, {value: offline, label: Offline}]}
+      - {key: next_service_date, label: Next service, type: date, col: 4, section: Maintenance, icon: 'fas fa-screwdriver-wrench'}
+      - {use: notes_field, with: {section: Machine}}
+
+actions:
+  dialysis.session.create:
+    command: dialysis.session.create
+    permission: manage_dialysis
+    required: [patient_id, machine_id, scheduled_date, scheduled_time]
+    message: Dialysis session scheduled.
+    redirect: {page: clinical.dialysis, tab: board}
+  dialysis.start:
+    command: dialysis.start
+    permission: manage_dialysis
+    required: [session_id]
+    message: Session started.
+    redirect: {page: clinical.dialysis, tab: session, params: {session_id: '$session_id'}}
+  dialysis.session.complete:
+    command: dialysis.session.complete
+    permission: manage_dialysis
+    required: [session_id, post_weight_kg]
+    message: Session completed.
+    redirect: {page: clinical.dialysis, tab: session, params: {session_id: '$session_id'}}
+  dialysis.cancel:
+    command: dialysis.cancel
+    permission: manage_dialysis
+    required: [session_id]
+    message: Session cancelled.
+    redirect: {page: clinical.dialysis, tab: list}
+  dialysis.machine.save:
+    command: dialysis.machine.save
+    permission: manage_dialysis
+    required: [name]
+    message: Machine saved.
+    redirect: {page: clinical.dialysis, tab: machines}
+
+queries:
+  dialysis.board:
+    permission: view_dialysis
+    model: DialysisSessions
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      machine: {expr: "record.machine.name if record.machine else 'Unassigned'"}
+      start: {field: scheduled_start, format: datetime}
+      shift: shift
+      duration: duration_minutes
+      access: {expr: "title((record.access_type or '—').replace('_', ' '))"}
+      status: status
+      group: {expr: "record.machine.name if record.machine else 'Unassigned'"}
+    filters:
+      - {param: date, field: scheduled_start, op: period, default: today}
+    order: [{field: scheduled_start, dir: asc}]
+    paginate: false
+
+  dialysis.list:
+    permission: view_dialysis
+    model: DialysisSessions
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      machine: {expr: "record.machine.name if record.machine else '—'"}
+      start: {field: scheduled_start, format: datetime}
+      shift: shift
+      access: {expr: "title((record.access_type or '—').replace('_', ' '))"}
+      dry_weight: {expr: "(str(record.dry_weight_kg) + ' kg') if record.dry_weight_kg is not None else '—'"}
+      pre_weight: {expr: "(str(record.pre_weight_kg) + ' kg') if record.pre_weight_kg is not None else '—'"}
+      post_weight: {expr: "(str(record.post_weight_kg) + ' kg') if record.post_weight_kg is not None else '—'"}
+      reuse: dialyzer_reuse
+      status: status
+      notes: notes
+    filters:
+      - {param: date, field: scheduled_start, op: period, default: today}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [patient.first_name, patient.last_name, machine.name]
+    order: [{field: scheduled_start, dir: asc}]
+    paginate: {page_param: page, size: 20}
+
+  dialysis.session:
+    permission: view_dialysis
+    model: DialysisSessions
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      machine: {expr: "record.machine.name if record.machine else '—'"}
+      start: {field: scheduled_start, format: datetime}
+      shift: shift
+      duration: duration_minutes
+      access: {expr: "title((record.access_type or '—').replace('_', ' '))"}
+      dry_weight: {expr: "(str(record.dry_weight_kg) + ' kg') if record.dry_weight_kg is not None else '—'"}
+      pre_weight: {expr: "(str(record.pre_weight_kg) + ' kg') if record.pre_weight_kg is not None else '—'"}
+      post_weight: {expr: "(str(record.post_weight_kg) + ' kg') if record.post_weight_kg is not None else '—'"}
+      reuse: dialyzer_reuse
+      status: status
+      notes: notes
+    filters:
+      - {context: session_id, field: id, op: eq}
+    paginate: false
+
+  dialysis.machines:
+    permission: view_dialysis
+    model: DialysisMachines
+    rows:
+      id: id
+      name: name
+      location: location
+      status: status
+      next_service: {expr: "record.next_service_date.isoformat() if record.next_service_date else '—'"}
+      sessions_today: {expr: "len(record.sessions)"}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  dialysis.machine_options:
+    permission: view_dialysis
+    model: DialysisMachines
+    rows:
+      id: id
+      name: {expr: "record.name + ' · ' + (record.status or 'available')"}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  dialysis.machine_form:
+    permission: manage_dialysis
+    single:
+      model: DialysisMachines
+      lookup: {param: machine_id, field: id}
+      defaults:
+        machine_id: ''
+        name: ''
+        location: ''
+        status: available
+        next_service_date: ''
+        notes: ''
+    rows:
+      machine_id: id
+      name: name
+      location: location
+      status: status
+      next_service_date: {expr: "record.next_service_date.isoformat() if record and record.next_service_date else ''"}
+      notes: notes
+
+commands:
+  dialysis.session.create:
+    model: DialysisSessions
+    operation: create
+    permission: manage_dialysis
+    required: [patient_id, machine_id, scheduled_date, scheduled_time]
+    law: dialysis_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('patient_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('duration_minutes') or 240)"}}
+      - {type: u32, value: {expr: "int(float(data.get('dry_weight_kg') or 70) * 10)"}}
+    law_message: A dialysis session needs a patient, 30–600 minutes and a plausible dry weight.
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      machine_id: {expr: "int(data.get('machine_id')) if data.get('machine_id') else None"}
+      scheduled_start: {expr: "datetime(data.get('scheduled_date'), data.get('scheduled_time'))"}
+      shift: {expr: "data.get('shift') or 'morning'"}
+      duration_minutes: {expr: "int(data.get('duration_minutes') or 240)"}
+      access_type: {field: access_type}
+      dry_weight_kg: {expr: "float(data.get('dry_weight_kg')) if data.get('dry_weight_kg') not in (None, '') else None"}
+      pre_weight_kg: {expr: "float(data.get('pre_weight_kg')) if data.get('pre_weight_kg') not in (None, '') else None"}
+      dialyzer_reuse: {expr: "int(data.get('dialyzer_reuse') or 0)"}
+      status: {value: scheduled}
+      notes: {field: notes}
+      created_by: {expr: "context.actor.id if context.actor else None"}
+    result: {session_id: id}
+
+  dialysis.start:
+    model: DialysisSessions
+    operation: update
+    permission: manage_dialysis
+    lookup: {param: session_id, field: id}
+    required: [session_id]
+    set:
+      status: in_progress
+      started_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') == 'scheduled'", message: Only a scheduled session can start.}
+    result: {session_id: id}
+
+  dialysis.session.complete:
+    model: DialysisSessions
+    operation: update
+    permission: manage_dialysis
+    lookup: {param: session_id, field: id}
+    required: [session_id, post_weight_kg]
+    set:
+      status: completed
+      post_weight_kg: {expr: "float(data.get('post_weight_kg'))"}
+      notes: {expr: "data.get('notes') or record.notes"}
+      completed_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') in ['in_progress', 'scheduled']", message: This session is already closed.}
+      - {expr: "float(data.get('post_weight_kg') or 0) > 0", message: Record the post-dialysis weight.}
+    result: {session_id: id}
+
+  dialysis.cancel:
+    model: DialysisSessions
+    operation: update
+    permission: manage_dialysis
+    lookup: {param: session_id, field: id}
+    required: [session_id]
+    set:
+      status: cancelled
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') not in ['completed', 'cancelled']", message: This session is already closed.}
+    result: {session_id: id}
+
+  dialysis.machine.save:
+    model: DialysisMachines
+    operation: create
+    upsert: true
+    upsert_key: [name]
+    permission: manage_dialysis
+    required: [name]
+    fields:
+      name: {field: name}
+      location: {field: location}
+      status: {expr: "data.get('status') or 'available'"}
+      next_service_date: {expr: "date(data.get('next_service_date')) if data.get('next_service_date') else None"}
+      notes: {field: notes}
+    result: {machine_id: id}

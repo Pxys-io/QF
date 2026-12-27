@@ -1,0 +1,33 @@
+# Blood bank relations.
+
+version: 1
+
+relations:
+  blood_crossmatches_request:
+    type: belongs_to
+    from: blood_crossmatches
+    to: blood_requests
+    foreign_key: blood_request_id
+    name: request
+    backref: crossmatches
+  blood_crossmatches_unit:
+    type: belongs_to
+    from: blood_crossmatches
+    to: blood_units
+    foreign_key: blood_unit_id
+    name: unit
+    backref: crossmatches
+  blood_crossmatches_by:
+    type: belongs_to
+    from: blood_crossmatches
+    to: users
+    foreign_key: crossmatched_by
+    name: crossmatched_by_user
+    backref: blood_crossmatches
+  blood_crossmatches_issuer:
+    type: belongs_to
+    from: blood_crossmatches
+    to: users
+    foreign_key: issued_by
+    name: issuer
+    backref: blood_crossmatches_issued

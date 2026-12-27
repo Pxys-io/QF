@@ -1,0 +1,49 @@
+key: warehouse.stock
+version: 1
+status: published
+name: Stock
+description: Stock on hand and adjustments.
+page:
+  title: Stock
+  actions:
+    - {type: link, label: Adjust stock, icon: 'fas fa-sliders', page: warehouse.stock, tab: adjust, variant: primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Stock on hand
+      view: stock.list
+      permission: view_dashboard
+      default: true
+    - key: adjust
+      label: Adjust stock
+      view: stock.adjust
+      permission: manage_data
+      hidden: true
+views:
+  stock.list:
+    type: list
+    query: warehouse.stock
+    columns:
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: location_name, label: Location}
+      - {key: quantity, label: Quantity}
+      - {key: reserved_quantity, label: Reserved}
+      - {key: updated_at, label: Updated}
+    empty: No stock levels yet.
+  stock.adjust:
+    type: form
+    action: warehouse.stock.adjust
+    submit: Save stock
+    cancel_page: warehouse.stock
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Stock, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 6, section: Stock, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Stock, icon: 'fas fa-layer-group'}
+      - {key: movement_type, label: Movement, type: select, col: 3, value: adjustment, section: Movement, icon: 'fas fa-arrows-up-down', options: [{value: receipt, label: Receipt}, {value: issue, label: Issue}, {value: adjustment, label: Adjustment}]}
+      - {key: reference, label: Reference, type: text, col: 6, section: Movement, icon: 'fas fa-hashtag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Movement, icon: 'fas fa-note-sticky'}
+actions:
+  warehouse.stock.adjust:
+    command: warehouse.stock.adjust
+    permission: manage_data
+    redirect: {page: warehouse.stock}

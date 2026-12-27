@@ -1,0 +1,19 @@
+# Radiology report relations.
+
+version: 1
+
+relations:
+  radiology_reports_order:
+    type: belongs_to
+    from: radiology_reports
+    to: radiology_orders
+    foreign_key: radiology_order_id
+    name: order
+    backref: reports
+  radiology_reports_author:
+    type: belongs_to
+    from: radiology_reports
+    to: users
+    foreign_key: author_id
+    name: author
+    backref: radiology_reports

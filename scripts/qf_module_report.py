@@ -43,6 +43,7 @@ ALLOWED_CORE = {
     'hms/capabilities/registry.py': ('engine', 'generic command registry'),
     'hms/services/pages.py': ('engine', 'QF page runtime'),
     'hms/services/qf_connectors.py': ('engine', 'pack loader'),
+    'hms/services/qf_packs.py': ('engine', 'installable pack format, resolver and registry'),
     'hms/services/qf_context.py': ('engine', 'context-provider registry'),
     'hms/services/qf_crud.py': ('engine', 'CRUD permission engine'),
     'hms/services/qf_db.py': ('engine', 'qf/db tables/relations loader'),
