@@ -49,7 +49,7 @@ def expect_error(func, fragment):
 tables = load_crud()
 
 # --- shape and coverage ----------------------------------------------------
-assert len(tables) == 83, len(tables)
+assert len(tables) == 97, len(tables)
 assert len(ROLES) == 8, ROLES
 assert OPERATIONS == ('read', 'create', 'update', 'delete')
 assert list(tables) == sorted(tables), 'crud.yaml tables must be sorted'
@@ -65,9 +65,9 @@ assert errors == [], errors
 print(f'OK {len(tables)} tables x {len(OPERATIONS)} operations x {len(ROLES)} roles')
 
 cov = coverage()
-assert cov['tables'] == 83, cov
+assert cov['tables'] == 97, cov
 assert cov['roles'] == 8 and cov['operations'] == 4, cov
-assert cov['tables_with_operation']['read'] == 83, cov
+assert cov['tables_with_operation']['read'] == 97, cov
 assert all(cov['tables_with_operation'][op] > 0 for op in OPERATIONS), cov
 assert cov['unguarded_tables'] == ['audit_logs'], cov['unguarded_tables']
 assert cov['allow_pairs'] >= 600, cov

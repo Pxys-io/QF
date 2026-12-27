@@ -163,11 +163,11 @@ print(f'OK {len(law_cases)} warehouse/page-widget law checks match proof outcome
 # ---------------------------------------------------------------------------
 # 3. Existing command law registry is untouched and still enforced.
 # ---------------------------------------------------------------------------
-assert len(qf_bend.COMMAND_LAWS) == 83, len(qf_bend.COMMAND_LAWS)
+assert len(qf_bend.COMMAND_LAWS) == 98, len(qf_bend.COMMAND_LAWS)
 assert 'warehouse.item.create' not in qf_bend.COMMAND_LAWS
 assert 'warehouse.shipment.status' not in qf_bend.COMMAND_LAWS
 status = qf_bend.status()
-assert status['commands'] == 83 and status['available'] is True
+assert status['commands'] == 98 and status['available'] is True
 assert status['modules']['warehouse'] == str(BEND_DIR / 'laws' / 'warehouse.bend')
 for name, payload in [
     ('billing.deposit.receive', {'patient_id': 1, 'amount': 7}),
@@ -188,7 +188,7 @@ for name, payload in [
     except qf_bend.BendError:
         continue
     raise AssertionError(f'Bend accepted unsafe payload for {name}: {payload}')
-print('OK existing 83-command law registry and validation are unaffected')
+print('OK existing 98-command law registry and validation are unaffected')
 
 # ---------------------------------------------------------------------------
 # 4. Warehouse YAML guards are wired and their expressions match the laws.

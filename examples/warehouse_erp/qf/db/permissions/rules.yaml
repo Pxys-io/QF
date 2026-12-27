@@ -10,6 +10,77 @@ fields:
   stock_levels.quantity:
     write: actor.has('manage_data')
 rules:
+  ap_allocations:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  ap_bills:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  ap_payments:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  ar_allocations:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  ar_invoices:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  ar_payments:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  journal_entries:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  journal_lines:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  fiscal_periods:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "false"
+  cost_centers:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  currencies:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  exchange_rates:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  gl_accounts:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  tax_codes:
+    read: "actor.role == 'Admin' or actor.role == 'User'"
+    create: "actor.role == 'Admin'"
+    update: "actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+
   audit_logs:
     create: actor.has('manage_data')
     delete: actor.has('manage_data')

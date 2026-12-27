@@ -358,3 +358,22 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Accounting core (E1)
+
+The generic accounting kernel is shipped as a QF pack (`qf/db/tables/accounting.yaml`):
+
+- Chart of accounts (hierarchical, typed, tenant/company scoped), fiscal periods, currencies/exchange rates, tax codes, cost centers.
+- Double-entry journals (`journal_entries` + `journal_lines`) with balance/period/line invariants enforced by declarative command guards and Bend laws.
+- AR/AP subledgers: invoices/bills, payments, allocations, aging queries.
+- Reports: trial balance, P&L, balance sheet and AR/AP aging (declarative QF queries).
+
+Bend proof: `qf/bend/laws/accounting.bend` + `qf/bend/proofs/accounting.bend` (journal balance, period transitions, allocation/totals, tax rounding, currency conversion, revaluation).
+
+Warehouse demo reuse (sale/purchase posting to GL):
+
+```bash
+.venv/bin/python tests/warehouse_erp.py
+# or run the demo and call services:
+# warehouse.accounting.seed_demo / post_sale / post_purchase
+```

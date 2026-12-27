@@ -1,0 +1,219 @@
+# Accounting relations (QF pack).
+version: 1
+relations:
+
+  gl_account_parent:
+    type: belongs_to
+    from: gl_accounts
+    to: gl_accounts
+    foreign_key: parent_id
+
+  gl_account_currency:
+    type: belongs_to
+    from: gl_accounts
+    to: currencies
+    foreign_key: currency_id
+
+  gl_account_children:
+    type: has_many
+    from: gl_accounts
+    to: gl_accounts
+    foreign_key: parent_id
+
+  cost_center_parent:
+    type: belongs_to
+    from: cost_centers
+    to: cost_centers
+    foreign_key: parent_id
+
+  exchange_rate_from_currency:
+    type: belongs_to
+    from: exchange_rates
+    to: currencies
+    foreign_key: from_currency_id
+
+  exchange_rate_to_currency:
+    type: belongs_to
+    from: exchange_rates
+    to: currencies
+    foreign_key: to_currency_id
+
+  tax_code_account:
+    type: belongs_to
+    from: tax_codes
+    to: gl_accounts
+    foreign_key: account_id
+
+  fiscal_period_closed_by:
+    type: belongs_to
+    from: fiscal_periods
+    to: users
+    foreign_key: closed_by
+
+  journal_entry_period:
+    type: belongs_to
+    from: journal_entries
+    to: fiscal_periods
+    foreign_key: period_id
+
+  journal_entry_currency:
+    type: belongs_to
+    from: journal_entries
+    to: currencies
+    foreign_key: currency_id
+
+  journal_entry_posted_by:
+    type: belongs_to
+    from: journal_entries
+    to: users
+    foreign_key: posted_by
+
+  journal_entry_reversal_of:
+    type: belongs_to
+    from: journal_entries
+    to: journal_entries
+    foreign_key: reversal_of_id
+
+  journal_entry_lines:
+    type: has_many
+    from: journal_entries
+    to: journal_lines
+    foreign_key: journal_entry_id
+
+  journal_line_entry:
+    type: belongs_to
+    from: journal_lines
+    to: journal_entries
+    foreign_key: journal_entry_id
+
+  journal_line_account:
+    type: belongs_to
+    from: journal_lines
+    to: gl_accounts
+    foreign_key: account_id
+
+  journal_line_cost_center:
+    type: belongs_to
+    from: journal_lines
+    to: cost_centers
+    foreign_key: cost_center_id
+
+  journal_line_currency:
+    type: belongs_to
+    from: journal_lines
+    to: currencies
+    foreign_key: currency_id
+
+  journal_line_tax_code:
+    type: belongs_to
+    from: journal_lines
+    to: tax_codes
+    foreign_key: tax_code_id
+
+  ar_invoice_currency:
+    type: belongs_to
+    from: ar_invoices
+    to: currencies
+    foreign_key: currency_id
+
+  ar_invoice_journal_entry:
+    type: belongs_to
+    from: ar_invoices
+    to: journal_entries
+    foreign_key: journal_entry_id
+
+  ar_invoice_period:
+    type: belongs_to
+    from: ar_invoices
+    to: fiscal_periods
+    foreign_key: period_id
+
+  ar_invoice_allocations:
+    type: has_many
+    from: ar_invoices
+    to: ar_allocations
+    foreign_key: invoice_id
+
+  ar_payment_currency:
+    type: belongs_to
+    from: ar_payments
+    to: currencies
+    foreign_key: currency_id
+
+  ar_payment_journal_entry:
+    type: belongs_to
+    from: ar_payments
+    to: journal_entries
+    foreign_key: journal_entry_id
+
+  ar_payment_allocations:
+    type: has_many
+    from: ar_payments
+    to: ar_allocations
+    foreign_key: payment_id
+
+  ar_allocation_payment:
+    type: belongs_to
+    from: ar_allocations
+    to: ar_payments
+    foreign_key: payment_id
+
+  ar_allocation_invoice:
+    type: belongs_to
+    from: ar_allocations
+    to: ar_invoices
+    foreign_key: invoice_id
+
+  ap_bill_currency:
+    type: belongs_to
+    from: ap_bills
+    to: currencies
+    foreign_key: currency_id
+
+  ap_bill_journal_entry:
+    type: belongs_to
+    from: ap_bills
+    to: journal_entries
+    foreign_key: journal_entry_id
+
+  ap_bill_period:
+    type: belongs_to
+    from: ap_bills
+    to: fiscal_periods
+    foreign_key: period_id
+
+  ap_bill_allocations:
+    type: has_many
+    from: ap_bills
+    to: ap_allocations
+    foreign_key: bill_id
+
+  ap_payment_currency:
+    type: belongs_to
+    from: ap_payments
+    to: currencies
+    foreign_key: currency_id
+
+  ap_payment_journal_entry:
+    type: belongs_to
+    from: ap_payments
+    to: journal_entries
+    foreign_key: journal_entry_id
+
+  ap_payment_allocations:
+    type: has_many
+    from: ap_payments
+    to: ap_allocations
+    foreign_key: payment_id
+
+  ap_allocation_payment:
+    type: belongs_to
+    from: ap_allocations
+    to: ap_payments
+    foreign_key: payment_id
+
+  ap_allocation_bill:
+    type: belongs_to
+    from: ap_allocations
+    to: ap_bills
+    foreign_key: bill_id

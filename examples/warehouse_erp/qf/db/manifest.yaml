@@ -13,3 +13,6 @@ packs:
   warehouse:
     tables: [warehouse.yaml]
     relations: [warehouse.yaml]
+  accounting:
+    tables: [accounting.yaml]
+    relations: [accounting.yaml]

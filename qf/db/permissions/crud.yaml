@@ -15,10 +15,47 @@
 # Keep this file human-readable and sorted.
 version: 1
 tables:
+
+  ap_allocations:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
+  ap_bills:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
+  ap_payments:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
   appointments:
     read: [Admin, Doctor, Nurse, Receptionist]
     create: [Admin, Doctor, Nurse, Receptionist]
     update: [Admin, Doctor, Nurse, Receptionist]
+    delete: []
+
+  ar_allocations:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
+  ar_invoices:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
+  ar_payments:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
     delete: []
 
   audit_logs:
@@ -201,6 +238,26 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  cost_centers:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  currencies:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   dialysis_machines:
     read: [Admin, Doctor, Nurse]
     create: [Admin, Doctor, Nurse]
@@ -275,6 +332,12 @@ tables:
     update: [Admin, Doctor]
     delete: [Admin]
 
+  exchange_rates:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   file_uploads:
     read:
       - Admin
@@ -296,6 +359,12 @@ tables:
       - User
     update: [Admin]
     delete: [Admin]
+
+  fiscal_periods:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: []
 
   form_field_values:
     read: [Admin, Doctor]
@@ -367,11 +436,29 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  gl_accounts:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   housekeeping_tasks:
     read: [Admin, Doctor, Nurse, Receptionist]
     create: [Admin, Doctor, Nurse, Receptionist]
     update: [Admin, Doctor, Nurse, Receptionist]
     delete: [Admin]
+
+  journal_entries:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
+
+  journal_lines:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Receptionist]
+    update: [Admin, Receptionist]
+    delete: []
 
   lab_specimens:
     read: [Admin, Doctor, Nurse, Lab Technician]
@@ -670,6 +757,12 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  tax_codes:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   users:
     read:
       - Admin
@@ -732,4 +825,3 @@ tables:
     create: [Admin, Doctor, Nurse, Receptionist]
     update: [Admin, Doctor, Nurse, Receptionist]
     delete: [Admin]
-

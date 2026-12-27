@@ -177,3 +177,62 @@ assert resolve('domain.clinical', 'command', 'warehouse.item.create') is None
 assert resolve('domain.finance', 'command', 'warehouse.stock.adjust') is None
 print('OK warehouse commands are pure QF (no Python connector)')
 print('WAREHOUSE ERP TESTS PASSED')
+
+# ---------------------------------------------------------------------------
+# Accounting demo: sale/purchase posting to GL (reuses QF accounting tables).
+# ---------------------------------------------------------------------------
+from hms.services.qf_services import run_command, run_query  # noqa: E402
+
+with app.app_context():
+    seed = run_command('warehouse.accounting.seed_demo', {'actor': None, 'session': {}}, {})
+    assert seed['ok'] is True
+
+    # Sale posting to GL
+    sale = run_command('warehouse.accounting.post_sale',
+                       {'actor': None, 'session': {}},
+                       {'sales_order_id': so_id, 'entry_date': '2026-01-10'})
+    assert sale['entry_number'] == f'JE-SO-{so_id}', sale
+    assert float(sale['amount']) == 30.0, sale
+
+    # Purchase posting to GL
+    purchase = run_command('warehouse.accounting.post_purchase',
+                           {'actor': None, 'session': {}},
+                           {'purchase_order_id': po_id, 'entry_date': '2026-01-11'})
+    assert purchase['entry_number'] == f'JE-PO-{po_id}', purchase
+    assert float(purchase['amount']) == 50.0, purchase
+
+    journals = run_query('warehouse.accounting.journals', {'actor': None, 'session': {}}, {})
+    assert len(journals) == 2, journals
+    assert all(float(j['total_debit']) == float(j['total_credit']) for j in journals)
+
+    tb = run_query('warehouse.accounting.trial_balance', {'actor': None, 'session': {}}, {})
+    posted = set(tb['posted_entry_ids'])
+    lines = [l for l in tb['lines'] if l['journal_entry_id'] in posted]
+    total_debit = round(sum(float(l['debit'] or 0) for l in lines), 2)
+    total_credit = round(sum(float(l['credit'] or 0) for l in lines), 2)
+    assert total_debit == total_credit == 80.0, (total_debit, total_credit)
+
+    accounts = {a['code']: a for a in tb['accounts']}
+    balances = {}
+    for a in tb['accounts']:
+        aid = a['id']
+        d = round(sum(float(l['debit'] or 0) for l in lines if l['account_id'] == aid), 2)
+        c = round(sum(float(l['credit'] or 0) for l in lines if l['account_id'] == aid), 2)
+        if a['normal_balance'] == 'debit':
+            balances[a['code']] = round(d - c, 2)
+        else:
+            balances[a['code']] = round(c - d, 2)
+    assert balances['1200'] == 30.0, balances  # AR from sale
+    assert balances['4000'] == 30.0, balances  # Revenue
+    assert balances['1300'] == 50.0, balances  # Inventory
+    assert balances['2000'] == 50.0, balances  # AP
+
+print('OK warehouse sale/purchase posted to GL and trial balance reconciles')
+
+# Accounting page renders
+response = client.get('/q/warehouse.accounting')
+assert response.status_code == 200, response.status_code
+body = response.get_data(as_text=True)
+assert 'JE-SO-' in body and 'JE-PO-' in body
+print('OK warehouse accounting page renders journals')
+print('WAREHOUSE ERP QF TEST PASSED')

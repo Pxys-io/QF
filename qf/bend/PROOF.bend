@@ -10,12 +10,13 @@ import ./proofs/finance.bend as Finance
 import ./proofs/inventory.bend as Inventory
 import ./proofs/platform.bend as Platform
 import ./proofs/warehouse.bend as Warehouse
+import ./proofs/accounting.bend as Accounting
 
 def report(ok: Bool) -> IO(Unit):
   match ok:
     case True{}:
       do IO<Unit>:
-        IO.print("PROOF OK: common, clinical, finance, inventory, platform and warehouse laws hold")
+        IO.print("PROOF OK: common, clinical, finance, inventory, platform, warehouse and accounting laws hold")
     case False{}:
       do IO<Unit>:
         IO.print("PROOF FAILED")
@@ -28,7 +29,8 @@ def main() -> IO(Unit):
       Finance.proof(),
       Inventory.proof(),
       Platform.proof(),
-      Warehouse.proof()
+      Warehouse.proof(),
+      Accounting.proof()
     ]
     acceptable : Bool = List.all(&1, Bool, b => b, checks)
     report(acceptable)

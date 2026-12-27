@@ -14,6 +14,80 @@
 
 rules:
   # -------------------------------------------------------------------------
+  # Accounting core
+  # -------------------------------------------------------------------------
+  ap_allocations:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    update: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    delete: "false"
+  ap_bills:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    update: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    delete: "false"
+  ap_payments:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('manage_deposits') or actor.has('edit_bill')"
+    update: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    delete: "false"
+  ar_allocations:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    update: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    delete: "false"
+  ar_invoices:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    update: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    delete: "false"
+  ar_payments:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('manage_deposits') or actor.has('edit_bill')"
+    update: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    delete: "false"
+  cost_centers:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  currencies:
+    read: "actor.has('view_dashboard') or actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  exchange_rates:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  fiscal_periods:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "false"
+  gl_accounts:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  journal_entries:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    update: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    delete: "false"
+  journal_lines:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    update: "actor.has('edit_bill') or actor.has('manage_deposits')"
+    delete: "false"
+  tax_codes:
+    read: "actor.has('view_billing') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  # -------------------------------------------------------------------------
   # Core / administration
   # -------------------------------------------------------------------------
   catalogs:

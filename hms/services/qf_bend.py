@@ -32,6 +32,7 @@ LAW_FILES = {
     'inventory': LAW_DIR / 'inventory.bend',
     'platform': LAW_DIR / 'platform.bend',
     'warehouse': LAW_DIR / 'warehouse.bend',
+    'accounting': LAW_DIR / 'accounting.bend',
 }
 PROOF = BEND_DIR / 'PROOF.bend'
 
@@ -149,6 +150,22 @@ COMMAND_LAWS = {
     'workflow.start': 'workflow_start',
     'workflow.task.complete': 'workflow_task',
     'workflow.widget.save': 'widget',
+    # accounting (generic pack)
+    'accounting.account.create': 'meta_record',
+    'accounting.ap.allocate': 'payment',
+    'accounting.ap.bill.create': 'invoice',
+    'accounting.ap.payment.create': 'deposit',
+    'accounting.ar.allocate': 'payment',
+    'accounting.ar.invoice.create': 'invoice',
+    'accounting.ar.payment.create': 'deposit',
+    'accounting.cost_center.create': 'meta_record',
+    'accounting.currency.create': 'meta_record',
+    'accounting.exchange_rate.create': 'meta_record',
+    'accounting.journal.post': 'invoice_line',
+    'accounting.journal.reverse': 'invoice_line',
+    'accounting.period.close': 'workflow_transition',
+    'accounting.period.create': 'meta_record',
+    'accounting.tax.create': 'meta_record',
 }
 
 # Law name -> module alias used in generated Bend programs.
@@ -196,6 +213,14 @@ LAW_MODULE = {
     'warehouse_stock_ok': 'Wh', 'purchase_order_ok': 'Wh',
     'sales_order_ok': 'Wh', 'shipment_ok': 'Wh',
     'shipment_transition_ok': 'Wh',
+    # accounting
+    'journal_line_ok': 'Ac', 'journal_balanced': 'Ac',
+    'period_status_ok': 'Ac', 'period_open_for_posting': 'Ac',
+    'period_transition_ok': 'Ac', 'journal_status_ok': 'Ac',
+    'journal_transition_ok': 'Ac', 'allocation_ok': 'Ac',
+    'payment_amount_ok': 'Ac', 'document_totals_ok': 'Ac',
+    'tax_exclusive_ok': 'Ac', 'currency_convert_ok': 'Ac',
+    'revaluation_ok': 'Ac',
 }
 
 BEND_PRELUDE = [
@@ -206,6 +231,7 @@ BEND_PRELUDE = [
     'import ./laws/inventory.bend as In',
     'import ./laws/platform.bend as Pl',
     'import ./laws/warehouse.bend as Wh',
+    'import ./laws/accounting.bend as Ac',
     '',
 ]
 

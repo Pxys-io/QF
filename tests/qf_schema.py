@@ -52,7 +52,7 @@ with app.app_context():
     qf_tables = set(schema)
 
     # --- 83/83 table and column coverage ------------------------------------
-    assert len(schema) == 83, len(schema)
+    assert len(schema) == 97, len(schema)
     assert qf_tables == model_tables, (
         f'QF-only: {sorted(qf_tables - model_tables)}; '
         f'model-only: {sorted(model_tables - qf_tables)}')
