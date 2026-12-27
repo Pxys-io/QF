@@ -1,0 +1,3485 @@
+# Declarative QF services for the generic accounting kernel (E1).
+#
+# Every write is a QF service with Bend laws enforced both by the command law
+# registry (qf_bend.validate_command) and inside the steps via bend_law for
+# state-dependent invariants (period locks, ledger balance, allocation limits).
+version: 1
+services:
+  # -------------------------------------------------------------------------
+  # Master data
+  # -------------------------------------------------------------------------
+  accounting.account.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Create a chart-of-accounts ledger account.
+    spec:
+      steps:
+        - set:
+            code: {expr: "str(data.get('code') or '').strip()"}
+            name: {expr: "str(data.get('name') or '').strip()"}
+            account_type: {expr: "str(data.get('account_type') or '').strip().lower()"}
+            normal_balance: {expr: "str(data.get('normal_balance') or ('credit' if str(data.get('account_type') or '').strip().lower() in ('liability', 'equity', 'income') else 'debit')).strip().lower()"}
+        - primitive:
+            name: bend_law
+            law: account_ok
+            args:
+              - {type: u32, value: {expr: "len(vars.code)"}}
+              - {type: u32, value: {expr: "len(vars.name)"}}
+              - {type: u32, value: {expr: "{'asset': 0, 'liability': 1, 'equity': 2, 'income': 3, 'expense': 4}.get(vars.account_type, 99)"}}
+              - {type: u32, value: {expr: "{'debit': 0, 'credit': 1}.get(vars.normal_balance, 99)"}}
+            message: An account needs a code, a name, a valid type and a normal balance.
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: {expr: "vars.code"}}]
+            as: existing
+        - assert: {expr: "not steps.existing", message: "An account with this code already exists."}
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('parent_id')) if data.get('parent_id') not in (None, '') else -1"}}]
+            as: parent
+        - assert:
+            expr: "not data.get('parent_id') or bool(steps.parent)"
+            message: Parent account not found.
+        - create:
+            model: AccountingAccounts
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              code: {expr: "vars.code"}
+              name: {expr: "vars.name"}
+              account_type: {expr: "vars.account_type"}
+              normal_balance: {expr: "vars.normal_balance"}
+              parent_id: {expr: "steps.parent.id if steps.parent else None"}
+              currency_code: {expr: "str(data.get('currency_code') or 'USD').upper()"}
+              description: {expr: "data.get('description') or None"}
+              is_active: {expr: "str(data.get('is_active', '1')).lower() in ('1', 'true', 'yes', 'on')"}
+            as: account
+        - primitive:
+            name: audit
+            table: accounting_accounts
+            record_id: '@account.id'
+            action: CREATE
+            values:
+              code: '@account.code'
+              name: '@account.name'
+              account_type: '@account.account_type'
+        - return:
+            account_id: '@account.id'
+            code: '@account.code'
+            name: '@account.name'
+            message: {expr: "'Account ' + steps.account.code + ' created.'"}
+
+  accounting.account.update:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Update a ledger account (code, name, type or parent).
+    spec:
+      steps:
+        - assert: {expr: "bool(data.get('account_id'))", message: Account is required.}
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('account_id'))"}}]
+            as: account
+        - assert: {expr: "bool(steps.account)", message: Account not found.}
+        - set:
+            code: {expr: "str(data.get('code') if data.get('code') not in (None, '') else steps.account.code).strip()"}
+            name: {expr: "str(data.get('name') if data.get('name') not in (None, '') else steps.account.name).strip()"}
+            account_type: {expr: "str(data.get('account_type') if data.get('account_type') not in (None, '') else steps.account.account_type).strip().lower()"}
+            normal_balance: {expr: "str(data.get('normal_balance') if data.get('normal_balance') not in (None, '') else steps.account.normal_balance).strip().lower()"}
+            parent_id: {expr: "(int(data.get('parent_id')) if data.get('parent_id') not in (None, '', 0, '0') else None) if 'parent_id' in data else steps.account.parent_id"}
+        - primitive:
+            name: bend_law
+            law: account_ok
+            args:
+              - {type: u32, value: {expr: "len(vars.code)"}}
+              - {type: u32, value: {expr: "len(vars.name)"}}
+              - {type: u32, value: {expr: "{'asset': 0, 'liability': 1, 'equity': 2, 'income': 3, 'expense': 4}.get(vars.account_type, 99)"}}
+              - {type: u32, value: {expr: "{'debit': 0, 'credit': 1}.get(vars.normal_balance, 99)"}}
+            message: An account needs a code, a name, a valid type and a normal balance.
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: {expr: "vars.code"}}]
+            as: duplicate
+        - assert:
+            expr: "not steps.duplicate or steps.duplicate.id == steps.account.id"
+            message: "Another account already uses this code."
+        - assert:
+            expr: "not vars.parent_id or vars.parent_id != steps.account.id"
+            message: "An account cannot be its own parent."
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(vars.parent_id) if vars.parent_id else -1"}}]
+            as: parent
+        - assert:
+            expr: "not vars.parent_id or bool(steps.parent)"
+            message: Parent account not found.
+        - update:
+            model: AccountingAccounts
+            lookup: {id: '@account.id'}
+            fields:
+              code: {expr: "vars.code"}
+              name: {expr: "vars.name"}
+              account_type: {expr: "vars.account_type"}
+              normal_balance: {expr: "vars.normal_balance"}
+              parent_id: {expr: "steps.parent.id if steps.parent else None"}
+              currency_code: {expr: "str(data.get('currency_code') or steps.account.currency_code or 'USD').upper()"}
+              description: {expr: "data.get('description') if 'description' in data else steps.account.description"}
+              is_active: {expr: "str(data.get('is_active', '1')).lower() in ('1', 'true', 'yes', 'on') if 'is_active' in data else bool(steps.account.is_active)"}
+            as: account
+        - primitive:
+            name: audit
+            table: accounting_accounts
+            record_id: '@account.id'
+            action: UPDATE
+            values: {code: '@account.code', name: '@account.name'}
+        - return:
+            account_id: '@account.id'
+            code: '@account.code'
+            message: {expr: "'Account ' + steps.account.code + ' updated.'"}
+
+  accounting.period.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Create a fiscal period.
+    spec:
+      steps:
+        - set:
+            name: {expr: "str(data.get('name') or '').strip()"}
+            start_date: {expr: "date(data.get('start_date'))"}
+            end_date: {expr: "date(data.get('end_date'))"}
+            status: {expr: "str(data.get('status') or 'open').strip().lower()"}
+        - assert:
+            expr: "bool(vars.start_date) and bool(vars.end_date)"
+            message: "Start and end dates are required (YYYY-MM-DD)."
+        - primitive:
+            name: bend_law
+            law: period_ok
+            args:
+              - {type: u32, value: {expr: "vars.start_date.year"}}
+              - {type: u32, value: {expr: "vars.start_date.month"}}
+              - {type: u32, value: {expr: "vars.start_date.day"}}
+              - {type: u32, value: {expr: "vars.end_date.year"}}
+              - {type: u32, value: {expr: "vars.end_date.month"}}
+              - {type: u32, value: {expr: "vars.end_date.day"}}
+              - {type: u32, value: {expr: "{'open': 0, 'closed': 1, 'locked': 2}.get(vars.status, 99)"}}
+            message: The period needs valid dates with start on or before end.
+        - find:
+            model: AccountingFiscalPeriods
+            where: [{field: name, op: eq, value: {expr: "vars.name"}}]
+            as: duplicate
+        - assert: {expr: "not steps.duplicate", message: "A fiscal period with this name already exists."}
+        - create:
+            model: AccountingFiscalPeriods
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              name: {expr: "vars.name"}
+              start_date: {expr: "vars.start_date"}
+              end_date: {expr: "vars.end_date"}
+              status: {expr: "vars.status"}
+            as: period
+        - primitive:
+            name: audit
+            table: accounting_fiscal_periods
+            record_id: '@period.id'
+            action: CREATE
+            values: {name: '@period.name', start_date: '@period.start_date', end_date: '@period.end_date'}
+        - return:
+            period_id: '@period.id'
+            name: '@period.name'
+            status: '@period.status'
+            message: {expr: "'Fiscal period ' + steps.period.name + ' created.'"}
+
+  accounting.period.close:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Close an open fiscal period; backdated postings are refused afterwards.
+    spec:
+      steps:
+        - assert: {expr: "bool(data.get('period_id'))", message: Period is required.}
+        - find:
+            model: AccountingFiscalPeriods
+            where: [{field: id, op: eq, value: {expr: "int(data.get('period_id'))"}}]
+            as: period
+        - assert: {expr: "bool(steps.period)", message: Period not found.}
+        - assert: {expr: "steps.period.status == 'open'", message: Only an open period can be closed.}
+        - primitive:
+            name: bend_law
+            law: period_transition_ok
+            args:
+              - {type: u32, value: 0}
+              - {type: u32, value: 1}
+            message: This period transition is not allowed.
+        - update:
+            model: AccountingFiscalPeriods
+            lookup: {id: '@period.id'}
+            fields:
+              status: closed
+              closed_at: {expr: "now()"}
+              closed_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: period
+        - primitive:
+            name: audit
+            table: accounting_fiscal_periods
+            record_id: '@period.id'
+            action: CLOSE
+            values: {name: '@period.name', status: closed}
+        - return:
+            period_id: '@period.id'
+            status: '@period.status'
+            message: {expr: "'Fiscal period ' + steps.period.name + ' closed.'"}
+
+  accounting.period.lock:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Permanently lock a fiscal period.
+    spec:
+      steps:
+        - assert: {expr: "bool(data.get('period_id'))", message: Period is required.}
+        - find:
+            model: AccountingFiscalPeriods
+            where: [{field: id, op: eq, value: {expr: "int(data.get('period_id'))"}}]
+            as: period
+        - assert: {expr: "bool(steps.period)", message: Period not found.}
+        - assert:
+            expr: "steps.period.status in ('open', 'closed')"
+            message: This period is already locked.
+        - set:
+            from_code: {expr: "{'open': 0, 'closed': 1}.get(steps.period.status, 99)"}
+        - primitive:
+            name: bend_law
+            law: period_transition_ok
+            args:
+              - {type: u32, value: {expr: "vars.from_code"}}
+              - {type: u32, value: 2}
+            message: This period transition is not allowed.
+        - update:
+            model: AccountingFiscalPeriods
+            lookup: {id: '@period.id'}
+            fields:
+              status: locked
+              closed_at: {expr: "steps.period.closed_at or now()"}
+              closed_by: {expr: "steps.period.closed_by or (context.get('actor').id if context.get('actor') else None)"}
+            as: period
+        - primitive:
+            name: audit
+            table: accounting_fiscal_periods
+            record_id: '@period.id'
+            action: LOCK
+            values: {name: '@period.name', status: locked}
+        - return:
+            period_id: '@period.id'
+            status: '@period.status'
+            message: {expr: "'Fiscal period ' + steps.period.name + ' locked.'"}
+
+  accounting.currency.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Register a currency.
+    spec:
+      steps:
+        - set:
+            code: {expr: "str(data.get('code') or '').strip().upper()"}
+            name: {expr: "str(data.get('name') or '').strip()"}
+        - primitive:
+            name: bend_law
+            law: master_data_ok
+            args:
+              - {type: u32, value: {expr: "len(vars.code)"}}
+              - {type: u32, value: {expr: "len(vars.name)"}}
+            message: A currency needs a code and a name.
+        - find:
+            model: AccountingCurrencies
+            where: [{field: code, op: eq, value: {expr: "vars.code"}}]
+            as: existing
+        - assert: {expr: "not steps.existing", message: "This currency already exists."}
+        - create:
+            model: AccountingCurrencies
+            fields:
+              code: {expr: "vars.code"}
+              name: {expr: "vars.name"}
+              symbol: {expr: "data.get('symbol') or None"}
+              decimal_places: {expr: "int(data.get('decimal_places') or 2)"}
+              is_base: {expr: "str(data.get('is_base', '0')).lower() in ('1', 'true', 'yes', 'on')"}
+              is_active: {expr: "str(data.get('is_active', '1')).lower() in ('1', 'true', 'yes', 'on')"}
+            as: currency
+        - return:
+            currency_id: '@currency.id'
+            code: '@currency.code'
+            message: {expr: "'Currency ' + steps.currency.code + ' created.'"}
+
+  accounting.exchange_rate.set:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Set the base-currency exchange rate for a currency on a date.
+    spec:
+      steps:
+        - set:
+            currency_code: {expr: "str(data.get('currency_code') or '').strip().upper()"}
+            rate_date: {expr: "date(data.get('rate_date')) or today()"}
+            rate: {expr: "float(data.get('rate') or 0)"}
+        - primitive:
+            name: bend_law
+            law: currency_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.rate * 10000))"}}
+            message: An exchange rate must be a positive number.
+        - primitive:
+            name: bend_law
+            law: master_data_ok
+            args:
+              - {type: u32, value: {expr: "len(vars.currency_code)"}}
+              - {type: u32, value: 1}
+            message: Currency code is required.
+        - find:
+            model: AccountingCurrencies
+            where: [{field: code, op: eq, value: {expr: "vars.currency_code"}}]
+            as: currency
+        - assert: {expr: "bool(steps.currency)", message: "Create the currency before setting its rate."}
+        - upsert:
+            model: AccountingExchangeRates
+            match: {currency_code: {expr: "vars.currency_code"}, rate_date: {expr: "vars.rate_date"}}
+            where:
+              - {field: currency_code, op: eq, value: {expr: "vars.currency_code"}}
+              - {field: rate_date, op: eq, value: {expr: "vars.rate_date"}}
+            fields:
+              currency_code: {expr: "vars.currency_code"}
+              rate_date: {expr: "vars.rate_date"}
+              rate: {expr: "vars.rate"}
+            as: rate_row
+        - return:
+            rate_id: '@rate_row.id'
+            currency_code: '@rate_row.currency_code'
+            rate_date: '@rate_row.rate_date'
+            rate: '@rate_row.rate'
+
+  accounting.tax_code.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Create a tax code with inclusive/exclusive kind and rounding mode.
+    spec:
+      steps:
+        - set:
+            code: {expr: "str(data.get('code') or '').strip()"}
+            name: {expr: "str(data.get('name') or '').strip()"}
+            raw_rate: {expr: "float(data.get('rate_percent') if data.get('rate_percent') not in (None, '') else (data.get('rate') or 0))"}
+            rate: {expr: "float(data.get('rate_percent') if data.get('rate_percent') not in (None, '') else (data.get('rate') or 0)) / 100.0 if (data.get('rate_percent') not in (None, '') or float(data.get('rate') or 0) > 1) else float(data.get('rate') or 0)"}
+            kind: {expr: "str(data.get('kind') or 'exclusive').strip().lower()"}
+            rounding: {expr: "str(data.get('rounding') or 'half_up').strip().lower()"}
+        - assert:
+            expr: "bool(vars.code) and bool(vars.name)"
+            message: A tax code needs a code and a name.
+        - primitive:
+            name: bend_law
+            law: tax_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.rate * 10000))"}}
+              - {type: u32, value: {expr: "{'exclusive': 0, 'inclusive': 1}.get(vars.kind, 99)"}}
+              - {type: u32, value: {expr: "{'half_up': 0, 'half_even': 1, 'bankers': 1, 'up': 2, 'ceil': 2, 'down': 3, 'floor': 3, 'truncate': 3}.get(vars.rounding, 99)"}}
+            message: A tax code needs a 0-100% rate, a valid kind and a valid rounding mode.
+        - find:
+            model: AccountingTaxCodes
+            where: [{field: code, op: eq, value: {expr: "vars.code"}}]
+            as: existing
+        - assert: {expr: "not steps.existing", message: "A tax code with this code already exists."}
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('account_id')) if data.get('account_id') not in (None, '') else -1"}}]
+            as: account
+        - assert: {expr: "not data.get('account_id') or bool(steps.account)", message: Tax account not found.}
+        - create:
+            model: AccountingTaxCodes
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              code: {expr: "vars.code"}
+              name: {expr: "vars.name"}
+              rate: {expr: "vars.rate"}
+              kind: {expr: "vars.kind"}
+              rounding: {expr: "vars.rounding"}
+              account_id: {expr: "steps.account.id if steps.account else None"}
+              is_active: {expr: "str(data.get('is_active', '1')).lower() in ('1', 'true', 'yes', 'on')"}
+            as: tax_code
+        - primitive:
+            name: audit
+            table: accounting_tax_codes
+            record_id: '@tax_code.id'
+            action: CREATE
+            values: {code: '@tax_code.code', rate: '@tax_code.rate', kind: '@tax_code.kind'}
+        - return:
+            tax_code_id: '@tax_code.id'
+            code: '@tax_code.code'
+            rate: '@tax_code.rate'
+            kind: '@tax_code.kind'
+            message: {expr: "'Tax code ' + steps.tax_code.code + ' created.'"}
+
+  accounting.tax_rule.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Attach a tax code rule to a region or document type.
+    spec:
+      steps:
+        - set:
+            name: {expr: "str(data.get('name') or '').strip()"}
+            applies_to: {expr: "str(data.get('applies_to') or 'sales').strip().lower()"}
+        - primitive:
+            name: bend_law
+            law: master_data_ok
+            args:
+              - {type: u32, value: {expr: "len(vars.name)"}}
+              - {type: u32, value: {expr: "len(vars.name)"}}
+            message: A tax rule needs a name.
+        - find:
+            model: AccountingTaxCodes
+            where: [{field: id, op: eq, value: {expr: "int(data.get('tax_code_id')) if data.get('tax_code_id') not in (None, '') else -1"}}]
+            as: tax_code
+        - assert: {expr: "bool(steps.tax_code)", message: "Tax rule needs an existing tax code."}
+        - create:
+            model: AccountingTaxRules
+            fields:
+              tax_code_id: {expr: "steps.tax_code.id"}
+              name: {expr: "vars.name"}
+              applies_to: {expr: "vars.applies_to"}
+              region: {expr: "data.get('region') or None"}
+              priority: {expr: "int(data.get('priority') or 0)"}
+              is_active: {expr: "str(data.get('is_active', '1')).lower() in ('1', 'true', 'yes', 'on')"}
+            as: rule
+        - return:
+            tax_rule_id: '@rule.id'
+            name: '@rule.name'
+            message: {expr: "'Tax rule ' + steps.rule.name + ' created.'"}
+
+  accounting.cost_centre.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Create a cost centre.
+    spec:
+      steps:
+        - set:
+            code: {expr: "str(data.get('code') or '').strip()"}
+            name: {expr: "str(data.get('name') or '').strip()"}
+        - primitive:
+            name: bend_law
+            law: master_data_ok
+            args:
+              - {type: u32, value: {expr: "len(vars.code)"}}
+              - {type: u32, value: {expr: "len(vars.name)"}}
+            message: A cost centre needs a code and a name.
+        - find:
+            model: AccountingCostCentres
+            where: [{field: code, op: eq, value: {expr: "vars.code"}}]
+            as: existing
+        - assert: {expr: "not steps.existing", message: "A cost centre with this code already exists."}
+        - find:
+            model: AccountingCostCentres
+            where: [{field: id, op: eq, value: {expr: "int(data.get('parent_id')) if data.get('parent_id') not in (None, '') else -1"}}]
+            as: parent
+        - assert: {expr: "not data.get('parent_id') or bool(steps.parent)", message: Parent cost centre not found.}
+        - create:
+            model: AccountingCostCentres
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              code: {expr: "vars.code"}
+              name: {expr: "vars.name"}
+              parent_id: {expr: "steps.parent.id if steps.parent else None"}
+              is_active: {expr: "str(data.get('is_active', '1')).lower() in ('1', 'true', 'yes', 'on')"}
+            as: centre
+        - return:
+            cost_centre_id: '@centre.id'
+            code: '@centre.code'
+            message: {expr: "'Cost centre ' + steps.centre.code + ' created.'"}
+
+  accounting.dimension.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Create an accounting dimension.
+    spec:
+      steps:
+        - set:
+            key: {expr: "str(data.get('key') or '').strip()"}
+            name: {expr: "str(data.get('name') or '').strip()"}
+        - primitive:
+            name: bend_law
+            law: master_data_ok
+            args:
+              - {type: u32, value: {expr: "len(vars.key)"}}
+              - {type: u32, value: {expr: "len(vars.name)"}}
+            message: A dimension needs a key and a name.
+        - find:
+            model: AccountingDimensions
+            where: [{field: key, op: eq, value: {expr: "vars.key"}}]
+            as: existing
+        - assert: {expr: "not steps.existing", message: "A dimension with this key already exists."}
+        - create:
+            model: AccountingDimensions
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              key: {expr: "vars.key"}
+              name: {expr: "vars.name"}
+              dimension_type: {expr: "str(data.get('dimension_type') or 'text').strip().lower()"}
+              is_active: {expr: "str(data.get('is_active', '1')).lower() in ('1', 'true', 'yes', 'on')"}
+            as: dimension
+        - return:
+            dimension_id: '@dimension.id'
+            key: '@dimension.key'
+            message: {expr: "'Dimension ' + steps.dimension.key + ' created.'"}
+
+  # -------------------------------------------------------------------------
+  # Tax calculation
+  # -------------------------------------------------------------------------
+  accounting.tax.calculate:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Calculate net, tax and gross using a tax code and rounding mode.
+    spec:
+      steps:
+        - set:
+            amount: {expr: "round_money(float(data.get('amount') if data.get('amount') not in (None, '') else 0))"}
+        - find:
+            model: AccountingTaxCodes
+            where: [{field: id, op: eq, value: {expr: "int(data.get('tax_code_id')) if data.get('tax_code_id') not in (None, '') else -1"}}]
+            as: code_by_id
+        - find:
+            model: AccountingTaxCodes
+            where: [{field: code, op: eq, value: {expr: "str(data.get('tax_code') or '').strip()"}}]
+            as: code_by_name
+        - set:
+            tax_code: {expr: "steps.code_by_id or steps.code_by_name"}
+        - assert:
+            expr: "bool(vars.tax_code) or data.get('rate') not in (None, '') or data.get('rate_percent') not in (None, '')"
+            message: "Choose a tax code or supply a rate."
+        - set:
+            provided_rate: {expr: "float(data.get('rate_percent') if data.get('rate_percent') not in (None, '') else (data.get('rate') if data.get('rate') not in (None, '') else 0))"}
+            explicit_percent: {expr: "data.get('rate_percent') not in (None, '') or float(data.get('rate') or 0) > 1"}
+            rate: {expr: "float(vars.tax_code.rate) if vars.tax_code else (vars.provided_rate / 100.0 if vars.explicit_percent else vars.provided_rate)"}
+            kind: {expr: "str(data.get('kind') or (vars.tax_code.kind if vars.tax_code else 'exclusive')).strip().lower()"}
+            rounding: {expr: "str(data.get('rounding') or (vars.tax_code.rounding if vars.tax_code else 'half_up')).strip().lower()"}
+        - assert:
+            expr: "0 <= vars.rate <= 1"
+            message: Tax rate must be between 0 and 100 percent.
+        - if:
+            expr: "vars.kind == 'inclusive'"
+            then:
+              - set:
+                  gross: {expr: "round_money(vars.amount, vars.rounding)"}
+                  net: {expr: "round_money(vars.gross / (1 + vars.rate), vars.rounding)"}
+                  tax: {expr: "round_money(vars.gross - vars.net, vars.rounding)"}
+            else:
+              - set:
+                  net: {expr: "round_money(vars.amount, vars.rounding)"}
+                  tax: {expr: "round_money(vars.net * vars.rate, vars.rounding)"}
+                  gross: {expr: "round_money(vars.net + vars.tax, vars.rounding)"}
+        - primitive:
+            name: bend_law
+            law: tax_calc_ok
+            args:
+              - {type: u32, value: {expr: "cents(vars.net)"}}
+              - {type: u32, value: {expr: "cents(vars.tax)"}}
+              - {type: u32, value: {expr: "cents(vars.gross)"}}
+            message: Tax calculation does not reconcile.
+        - return:
+            net_amount: {expr: "vars.net"}
+            tax_amount: {expr: "vars.tax"}
+            gross_amount: {expr: "vars.gross"}
+            rate: {expr: "vars.rate"}
+            rate_percent: {expr: "round_money(vars.rate * 100, 'half_up', 4)"}
+            kind: {expr: "vars.kind"}
+            rounding: {expr: "vars.rounding"}
+
+  # -------------------------------------------------------------------------
+  # Double-entry journal engine
+  # -------------------------------------------------------------------------
+  accounting.journal.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Create a balanced journal entry and its debit/credit lines.
+    spec:
+      steps:
+        - set:
+            entry_date: {expr: "date(data.get('entry_date')) or today()"}
+            currency_code: {expr: "str(data.get('currency_code') or 'USD').strip().upper()"}
+            exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+            description: {expr: "str(data.get('description') or '').strip()"}
+            reference: {expr: "str(data.get('reference') or '').strip()"}
+            source_type: {expr: "str(data.get('source_type') or 'manual').strip()"}
+            source_id: {expr: "int(data.get('source_id')) if data.get('source_id') not in (None, '') else None"}
+            requested_status: {expr: "str(data.get('status') or ('posted' if str(data.get('post_now') or '').lower() in ('1', 'true', 'yes', 'on') else 'draft')).strip().lower()"}
+        - assert:
+            expr: "vars.requested_status in ('draft', 'posted')"
+            message: "Journal status must be draft or posted."
+        - primitive:
+            name: bend_law
+            law: currency_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.exchange_rate * 10000))"}}
+            message: Exchange rate must be positive.
+        - primitive:
+            name: rows_from_fields
+            source: lines
+            columns:
+              account_id: line_account_id
+              debit: line_debit
+              credit: line_credit
+              description: line_description
+              cost_centre_id: line_cost_centre_id
+              dimension_id: line_dimension_id
+              tax_code_id: line_tax_code_id
+              partner_type: line_partner_type
+              partner_id: line_partner_id
+            as: raw_lines
+        - assert:
+            expr: "len(steps.raw_lines) >= 2"
+            message: "A journal entry needs at least two lines."
+        - find:
+            model: AccountingFiscalPeriods
+            where:
+              - {field: start_date, op: lte, value: {expr: "vars.entry_date"}}
+              - {field: end_date, op: gte, value: {expr: "vars.entry_date"}}
+            order: [{field: start_date, dir: desc}]
+            as: period
+        - assert:
+            expr: "bool(steps.period)"
+            message: "No fiscal period covers this entry date."
+        - assert:
+            expr: "steps.period.status == 'open'"
+            message: "The fiscal period is closed or locked; backdated entries are refused."
+        - set:
+            total_debit: 0
+            total_credit: 0
+            base_total_debit: 0
+            base_total_credit: 0
+        - foreach:
+            items: {expr: "steps.raw_lines"}
+            as: line
+            steps:
+              - set:
+                  acct_id: {expr: "int(vars.line.get('account_id') or 0)"}
+                  debit: {expr: "round_money(float(vars.line.get('debit') or 0))"}
+                  credit: {expr: "round_money(float(vars.line.get('credit') or 0))"}
+              - assert: {expr: "vars.acct_id > 0", message: "Every journal line needs an account."}
+              - find:
+                  model: AccountingAccounts
+                  where: [{field: id, op: eq, value: {expr: "vars.acct_id"}}]
+                  as: line_account
+              - assert: {expr: "bool(steps.line_account)", message: "Journal line account not found."}
+              - primitive:
+                  name: bend_law
+                  law: journal_line_ok
+                  args:
+                    - {type: u32, value: {expr: "cents(vars.debit)"}}
+                    - {type: u32, value: {expr: "cents(vars.credit)"}}
+                  message: "Each journal line must carry a debit or a credit, not both."
+              - set:
+                  total_debit: {expr: "round_money(vars.total_debit + vars.debit)"}
+                  total_credit: {expr: "round_money(vars.total_credit + vars.credit)"}
+                  base_total_debit: {expr: "round_money(vars.base_total_debit + round_money(vars.debit * vars.exchange_rate))"}
+                  base_total_credit: {expr: "round_money(vars.base_total_credit + round_money(vars.credit * vars.exchange_rate))"}
+        - primitive:
+            name: bend_law
+            law: journal_balanced
+            args:
+              - {type: u32, value: {expr: "cents(vars.total_debit)"}}
+              - {type: u32, value: {expr: "cents(vars.total_credit)"}}
+              - {type: u32, value: {expr: "len(steps.raw_lines)"}}
+            message: "Journal entry is not balanced (debits must equal credits)."
+        - assert:
+            expr: "cents(vars.base_total_debit) == cents(vars.base_total_credit)"
+            message: "Journal base-currency totals do not balance."
+        - primitive:
+            name: next_sequence
+            model: AccountingJournalEntries
+            field: entry_number
+            prefix: JE-
+            width: 4
+            as: entry_number
+        - create:
+            model: AccountingJournalEntries
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              entry_number: '@entry_number'
+              entry_date: {expr: "vars.entry_date"}
+              period_id: {expr: "steps.period.id"}
+              description: {expr: "vars.description"}
+              reference: {expr: "vars.reference"}
+              source_type: {expr: "vars.source_type"}
+              source_id: {expr: "vars.source_id"}
+              currency_code: {expr: "vars.currency_code"}
+              exchange_rate: {expr: "vars.exchange_rate"}
+              status: {expr: "vars.requested_status"}
+              total_debit: {expr: "vars.total_debit"}
+              total_credit: {expr: "vars.total_credit"}
+              base_total_debit: {expr: "vars.base_total_debit"}
+              base_total_credit: {expr: "vars.base_total_credit"}
+              posted_at: {expr: "now() if vars.requested_status == 'posted' else None"}
+              posted_by: {expr: "(context.get('actor').id if context.get('actor') else None) if vars.requested_status == 'posted' else None"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: entry
+        - foreach:
+            items: {expr: "steps.raw_lines"}
+            as: line
+            steps:
+              - set:
+                  debit: {expr: "round_money(float(vars.line.get('debit') or 0))"}
+                  credit: {expr: "round_money(float(vars.line.get('credit') or 0))"}
+              - create:
+                  model: AccountingJournalLines
+                  fields:
+                    entry_id: '@entry.id'
+                    line_no: {expr: "vars.line_index + 1"}
+                    account_id: {expr: "int(vars.line.get('account_id'))"}
+                    description: {expr: "vars.line.get('description') or None"}
+                    debit: {expr: "vars.debit"}
+                    credit: {expr: "vars.credit"}
+                    base_debit: {expr: "round_money(vars.debit * vars.exchange_rate)"}
+                    base_credit: {expr: "round_money(vars.credit * vars.exchange_rate)"}
+                    currency_code: {expr: "vars.currency_code"}
+                    exchange_rate: {expr: "vars.exchange_rate"}
+                    cost_centre_id: {expr: "int(vars.line.get('cost_centre_id')) if vars.line.get('cost_centre_id') not in (None, '') else None"}
+                    dimension_id: {expr: "int(vars.line.get('dimension_id')) if vars.line.get('dimension_id') not in (None, '') else None"}
+                    tax_code_id: {expr: "int(vars.line.get('tax_code_id')) if vars.line.get('tax_code_id') not in (None, '') else None"}
+                    partner_type: {expr: "vars.line.get('partner_type') or None"}
+                    partner_id: {expr: "int(vars.line.get('partner_id')) if vars.line.get('partner_id') not in (None, '') else None"}
+        - primitive:
+            name: audit
+            table: accounting_journal_entries
+            record_id: '@entry.id'
+            action: {expr: "'POST' if vars.requested_status == 'posted' else 'CREATE'"}
+            values:
+              entry_number: '@entry.entry_number'
+              total_debit: {expr: "vars.total_debit"}
+              total_credit: {expr: "vars.total_credit"}
+        - return:
+            entry_id: '@entry.id'
+            entry_number: '@entry.entry_number'
+            status: '@entry.status'
+            total_debit: '@entry.total_debit'
+            total_credit: '@entry.total_credit'
+            base_total_debit: '@entry.base_total_debit'
+            base_total_credit: '@entry.base_total_credit'
+            period_id: '@entry.period_id'
+            message: {expr: "'Journal entry ' + steps.entry.entry_number + ' ' + steps.entry.status + '.'"}
+
+  accounting.journal.post:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Post a draft journal entry after the balance and period checks.
+    spec:
+      steps:
+        - assert: {expr: "bool(data.get('entry_id'))", message: Journal entry is required.}
+        - find:
+            model: AccountingJournalEntries
+            where: [{field: id, op: eq, value: {expr: "int(data.get('entry_id'))"}}]
+            as: entry
+        - assert: {expr: "bool(steps.entry)", message: Journal entry not found.}
+        - assert:
+            expr: "steps.entry.status == 'draft'"
+            message: Only a draft journal entry can be posted.
+        - find:
+            model: AccountingFiscalPeriods
+            where: [{field: id, op: eq, value: {expr: "steps.entry.period_id or -1"}}]
+            as: period
+        - if:
+            expr: "not steps.period"
+            then:
+              - find:
+                  model: AccountingFiscalPeriods
+                  where:
+                    - {field: start_date, op: lte, value: '@entry.entry_date'}
+                    - {field: end_date, op: gte, value: '@entry.entry_date'}
+                  order: [{field: start_date, dir: desc}]
+                  as: period
+        - assert: {expr: "bool(steps.period)", message: "No fiscal period covers this entry date."}
+        - assert:
+            expr: "steps.period.status == 'open'"
+            message: "The fiscal period is closed or locked; this entry cannot be posted."
+        - sum:
+            model: AccountingJournalLines
+            field: debit
+            where: [{field: entry_id, op: eq, value: '@entry.id'}]
+            as: debit_total
+        - sum:
+            model: AccountingJournalLines
+            field: credit
+            where: [{field: entry_id, op: eq, value: '@entry.id'}]
+            as: credit_total
+        - count:
+            model: AccountingJournalLines
+            where: [{field: entry_id, op: eq, value: '@entry.id'}]
+            as: line_count
+        - sum:
+            model: AccountingJournalLines
+            field: base_debit
+            where: [{field: entry_id, op: eq, value: '@entry.id'}]
+            as: base_debit_total
+        - sum:
+            model: AccountingJournalLines
+            field: base_credit
+            where: [{field: entry_id, op: eq, value: '@entry.id'}]
+            as: base_credit_total
+        - assert:
+            expr: "cents(steps.base_debit_total) == cents(steps.base_credit_total)"
+            message: "Journal base-currency totals do not balance."
+        - primitive:
+            name: bend_law
+            law: journal_balanced
+            args:
+              - {type: u32, value: {expr: "cents(steps.debit_total)"}}
+              - {type: u32, value: {expr: "cents(steps.credit_total)"}}
+              - {type: u32, value: {expr: "int(steps.line_count)"}}
+            message: "Journal entry is not balanced (debits must equal credits)."
+        - primitive:
+            name: bend_law
+            law: journal_transition_ok
+            args:
+              - {type: u32, value: 0}
+              - {type: u32, value: 1}
+            message: "This journal transition is not allowed."
+        - update:
+            model: AccountingJournalEntries
+            lookup: {id: '@entry.id'}
+            fields:
+              period_id: {expr: "steps.period.id"}
+              status: posted
+              posted_at: {expr: "now()"}
+              posted_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: entry
+        - primitive:
+            name: audit
+            table: accounting_journal_entries
+            record_id: '@entry.id'
+            action: POST
+            values: {entry_number: '@entry.entry_number', status: posted, total_debit: '@entry.total_debit'}
+        - return:
+            entry_id: '@entry.id'
+            entry_number: '@entry.entry_number'
+            status: '@entry.status'
+            message: {expr: "'Journal entry ' + steps.entry.entry_number + ' posted.'"}
+
+  accounting.journal.reverse:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Reverse a posted entry by posting a balanced mirror entry.
+    spec:
+      steps:
+        - assert: {expr: "bool(data.get('entry_id'))", message: Journal entry is required.}
+        - find:
+            model: AccountingJournalEntries
+            where: [{field: id, op: eq, value: {expr: "int(data.get('entry_id'))"}}]
+            as: original
+        - assert: {expr: "bool(steps.original)", message: Journal entry not found.}
+        - assert:
+            expr: "steps.original.status == 'posted'"
+            message: Only a posted journal entry can be reversed.
+        - find:
+            model: AccountingJournalEntries
+            where: [{field: reversal_of_id, op: eq, value: '@original.id'}]
+            as: existing_reversal
+        - assert:
+            expr: "not steps.existing_reversal"
+            message: "This journal entry has already been reversed."
+        - set:
+            reversal_date: {expr: "date(data.get('reversal_date')) or steps.original.entry_date"}
+        - find:
+            model: AccountingFiscalPeriods
+            where:
+              - {field: start_date, op: lte, value: {expr: "vars.reversal_date"}}
+              - {field: end_date, op: gte, value: {expr: "vars.reversal_date"}}
+            order: [{field: start_date, dir: desc}]
+            as: period
+        - assert:
+            expr: "bool(steps.period) and steps.period.status == 'open'"
+            message: "A reversal needs an open fiscal period for its date."
+        - primitive:
+            name: bend_law
+            law: journal_transition_ok
+            args:
+              - {type: u32, value: 1}
+              - {type: u32, value: 2}
+            message: "This journal transition is not allowed."
+        - primitive:
+            name: next_sequence
+            model: AccountingJournalEntries
+            field: entry_number
+            prefix: JE-
+            width: 4
+            as: reversal_number
+        - create:
+            model: AccountingJournalEntries
+            fields:
+              tenant_id: {expr: "steps.original.tenant_id"}
+              entry_number: '@reversal_number'
+              entry_date: {expr: "vars.reversal_date"}
+              period_id: {expr: "steps.period.id"}
+              description: {expr: "data.get('description') or ('Reversal of ' + steps.original.entry_number)"}
+              reference: {expr: "steps.original.reference or steps.original.entry_number"}
+              source_type: reversal
+              source_id: {expr: "steps.original.id"}
+              currency_code: {expr: "steps.original.currency_code"}
+              exchange_rate: {expr: "steps.original.exchange_rate"}
+              status: posted
+              total_debit: {expr: "steps.original.total_credit"}
+              total_credit: {expr: "steps.original.total_debit"}
+              base_total_debit: {expr: "steps.original.base_total_credit"}
+              base_total_credit: {expr: "steps.original.base_total_debit"}
+              reversal_of_id: {expr: "steps.original.id"}
+              posted_at: {expr: "now()"}
+              posted_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: reversal
+        - find:
+            model: AccountingJournalLines
+            where: [{field: entry_id, op: eq, value: '@original.id'}]
+            order: [{field: line_no, dir: asc}]
+            first: false
+            as: original_lines
+        - foreach:
+            items: {expr: "steps.original_lines"}
+            as: old
+            steps:
+              - create:
+                  model: AccountingJournalLines
+                  fields:
+                    entry_id: '@reversal.id'
+                    line_no: {expr: "vars.old.line_no"}
+                    account_id: {expr: "vars.old.account_id"}
+                    description: {expr: "vars.old.description"}
+                    debit: {expr: "round_money(float(vars.old.credit or 0))"}
+                    credit: {expr: "round_money(float(vars.old.debit or 0))"}
+                    base_debit: {expr: "round_money(float(vars.old.base_credit or 0))"}
+                    base_credit: {expr: "round_money(float(vars.old.base_debit or 0))"}
+                    currency_code: {expr: "vars.old.currency_code"}
+                    exchange_rate: {expr: "vars.old.exchange_rate"}
+                    cost_centre_id: {expr: "vars.old.cost_centre_id"}
+                    dimension_id: {expr: "vars.old.dimension_id"}
+                    tax_code_id: {expr: "vars.old.tax_code_id"}
+                    partner_type: {expr: "vars.old.partner_type"}
+                    partner_id: {expr: "vars.old.partner_id"}
+        - update:
+            model: AccountingJournalEntries
+            lookup: {id: '@original.id'}
+            fields: {status: reversed}
+            as: original
+        - primitive:
+            name: audit
+            table: accounting_journal_entries
+            record_id: '@original.id'
+            action: REVERSE
+            values: {entry_number: '@original.entry_number', status: reversed, reversal_entry_id: '@reversal.id'}
+        - return:
+            original_id: '@original.id'
+            original_status: '@original.status'
+            reversal_entry_id: '@reversal.id'
+            reversal_number: '@reversal.entry_number'
+            total_debit: '@reversal.total_debit'
+            total_credit: '@reversal.total_credit'
+            message: {expr: "'Journal entry ' + steps.original.entry_number + ' reversed by ' + steps.reversal.entry_number + '.'"}
+
+  accounting.journal.void:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Void a draft or posted journal entry (voided entries are excluded from reports).
+    spec:
+      steps:
+        - assert: {expr: "bool(data.get('entry_id'))", message: Journal entry is required.}
+        - find:
+            model: AccountingJournalEntries
+            where: [{field: id, op: eq, value: {expr: "int(data.get('entry_id'))"}}]
+            as: entry
+        - assert: {expr: "bool(steps.entry)", message: Journal entry not found.}
+        - assert:
+            expr: "steps.entry.status in ('draft', 'posted')"
+            message: Only a draft or posted journal entry can be voided.
+        - set:
+            from_code: {expr: "{'draft': 0, 'posted': 1}.get(steps.entry.status, 99)"}
+        - primitive:
+            name: bend_law
+            law: journal_transition_ok
+            args:
+              - {type: u32, value: {expr: "vars.from_code"}}
+              - {type: u32, value: 3}
+            message: "This journal transition is not allowed."
+        - update:
+            model: AccountingJournalEntries
+            lookup: {id: '@entry.id'}
+            fields: {status: voided}
+            as: entry
+        - primitive:
+            name: audit
+            table: accounting_journal_entries
+            record_id: '@entry.id'
+            action: VOID
+            values: {entry_number: '@entry.entry_number', status: voided, reason: {expr: "data.get('reason') or ''"}}
+        - return:
+            entry_id: '@entry.id'
+            entry_number: '@entry.entry_number'
+            status: '@entry.status'
+            message: {expr: "'Journal entry ' + steps.entry.entry_number + ' voided.'"}
+
+  # -------------------------------------------------------------------------
+  # AR / AP invoices, bills, payments and allocations
+  # -------------------------------------------------------------------------
+  accounting.ar.invoice.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Create an AR invoice, calculate tax and post the balanced journal.
+    spec:
+      steps:
+        - set:
+            customer_name: {expr: "str(data.get('customer_name') or '').strip()"}
+            issue_date: {expr: "date(data.get('issue_date')) or today()"}
+            due_date: {expr: "date(data.get('due_date')) or (vars.issue_date + timedelta(days=30))"}
+            currency_code: {expr: "str(data.get('currency_code') or 'USD').strip().upper()"}
+            exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+            description: {expr: "str(data.get('description') or '').strip()"}
+        - assert: {expr: "bool(vars.customer_name)", message: "Customer name is required."}
+        - primitive:
+            name: bend_law
+            law: currency_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.exchange_rate * 10000))"}}
+            message: Exchange rate must be positive.
+        - find:
+            model: AccountingFiscalPeriods
+            where:
+              - {field: start_date, op: lte, value: {expr: "vars.issue_date"}}
+              - {field: end_date, op: gte, value: {expr: "vars.issue_date"}}
+            order: [{field: start_date, dir: desc}]
+            as: period
+        - assert: {expr: "bool(steps.period)", message: "No fiscal period covers the invoice date."}
+        - assert: {expr: "steps.period.status == 'open'", message: "The fiscal period is closed or locked."}
+        - primitive:
+            name: rows_from_fields
+            source: lines
+            columns:
+              description: line_description
+              quantity: line_quantity
+              unit_price: line_unit_price
+              amount: line_amount
+            as: raw_lines
+        - set:
+            provided_subtotal: {expr: "float(data.get('subtotal') if data.get('subtotal') not in (None, '') else (data.get('amount') if data.get('amount') not in (None, '') else (data.get('net_amount') if data.get('net_amount') not in (None, '') else 0)))"}
+            lines_subtotal: 0
+        - foreach:
+            items: {expr: "steps.raw_lines"}
+            as: line
+            steps:
+              - set:
+                  line_amount: {expr: "round_money(float(vars.line.get('amount')) if vars.line.get('amount') not in (None, '') else float(vars.line.get('quantity') or 1) * float(vars.line.get('unit_price') or 0))"}
+                  lines_subtotal: {expr: "round_money(vars.lines_subtotal + vars.line_amount)"}
+        - set:
+            subtotal_input: {expr: "round_money(vars.provided_subtotal if vars.provided_subtotal else vars.lines_subtotal)"}
+        - assert: {expr: "vars.subtotal_input > 0", message: "An invoice needs a positive amount or lines."}
+        - find:
+            model: AccountingTaxCodes
+            where: [{field: id, op: eq, value: {expr: "int(data.get('tax_code_id')) if data.get('tax_code_id') not in (None, '') else -1"}}]
+            as: tax_by_id
+        - find:
+            model: AccountingTaxCodes
+            where: [{field: code, op: eq, value: {expr: "str(data.get('tax_code') or '').strip()"}}]
+            as: tax_by_code
+        - set:
+            tax_code: {expr: "steps.tax_by_id or steps.tax_by_code"}
+            rounding: {expr: "str(steps.tax_by_id.rounding if steps.tax_by_id else (steps.tax_by_code.rounding if steps.tax_by_code else (data.get('rounding') or 'half_up'))).lower()"}
+            kind: {expr: "str(steps.tax_by_id.kind if steps.tax_by_id else (steps.tax_by_code.kind if steps.tax_by_code else (data.get('kind') or 'exclusive'))).lower()"}
+            tax_rate: {expr: "float(steps.tax_by_id.rate if steps.tax_by_id else (steps.tax_by_code.rate if steps.tax_by_code else 0))"}
+        - if:
+            expr: "bool(vars.tax_code) or float(data.get('rate') or 0) > 0"
+            then:
+              - set:
+                  tax_rate: {expr: "vars.tax_rate if bool(vars.tax_code) else (float(data.get('rate') or 0) / 100.0 if float(data.get('rate') or 0) > 1 else float(data.get('rate') or 0))"}
+              - if:
+                  expr: "vars.kind == 'inclusive'"
+                  then:
+                    - set:
+                        total: {expr: "round_money(vars.subtotal_input, vars.rounding)"}
+                        net: {expr: "round_money(vars.total / (1 + vars.tax_rate), vars.rounding)"}
+                        tax: {expr: "round_money(vars.total - vars.net, vars.rounding)"}
+                  else:
+                    - set:
+                        net: {expr: "round_money(vars.subtotal_input, vars.rounding)"}
+                        tax: {expr: "round_money(vars.net * vars.tax_rate, vars.rounding)"}
+                        total: {expr: "round_money(vars.net + vars.tax, vars.rounding)"}
+            else:
+              - set:
+                  net: {expr: "round_money(vars.subtotal_input)"}
+                  tax: {expr: "round_money(float(data.get('tax_amount') or 0))"}
+                  total: {expr: "round_money(vars.net + vars.tax)"}
+        - primitive:
+            name: bend_law
+            law: tax_calc_ok
+            args:
+              - {type: u32, value: {expr: "cents(vars.net)"}}
+              - {type: u32, value: {expr: "cents(vars.tax)"}}
+              - {type: u32, value: {expr: "cents(vars.total)"}}
+            message: Invoice tax does not reconcile.
+        - primitive:
+            name: bend_law
+            law: invoice_amount_ok
+            args:
+              - {type: u32, value: {expr: "cents(vars.net)"}}
+              - {type: u32, value: {expr: "cents(vars.tax)"}}
+              - {type: u32, value: {expr: "cents(vars.total)"}}
+              - {type: u32, value: 0}
+            message: Invoice totals do not reconcile.
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('receivable_account_id')) if data.get('receivable_account_id') not in (None, '') else -1"}}]
+            as: ar_selected
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '1100'}]
+            as: ar_default
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('revenue_account_id')) if data.get('revenue_account_id') not in (None, '') else -1"}}]
+            as: revenue_selected
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '4000'}]
+            as: revenue_default
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(vars.tax_code.account_id) if vars.tax_code and vars.tax_code.account_id else -1"}}]
+            as: tax_account_by_code
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('tax_account_id')) if data.get('tax_account_id') not in (None, '') else -1"}}]
+            as: tax_selected
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '2200'}]
+            as: tax_default
+        - set:
+            ar_account: {expr: "steps.ar_selected or steps.ar_default"}
+            revenue_account: {expr: "steps.revenue_selected or steps.revenue_default"}
+            tax_account: {expr: "steps.tax_account_by_code or steps.tax_selected or steps.tax_default"}
+            stored_lines: {expr: "steps.raw_lines if steps.raw_lines else [{'description': vars.description or 'Invoice', 'amount': vars.net}]"}
+        - assert:
+            expr: "bool(vars.ar_account) and bool(vars.revenue_account)"
+            message: "Configure the receivable (1100) and revenue (4000) accounts first."
+        - assert:
+            expr: "vars.tax <= 0 or bool(vars.tax_account)"
+            message: "Configure the tax payable account (2200) first."
+        - primitive:
+            name: next_sequence
+            model: AccountingArInvoices
+            field: invoice_number
+            prefix: INV-
+            width: 4
+            as: invoice_number
+        - create:
+            model: AccountingArInvoices
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              invoice_number: '@invoice_number'
+              customer_id: {expr: "int(data.get('customer_id')) if data.get('customer_id') not in (None, '') else None"}
+              customer_name: {expr: "vars.customer_name"}
+              issue_date: {expr: "vars.issue_date"}
+              due_date: {expr: "vars.due_date"}
+              currency_code: {expr: "vars.currency_code"}
+              exchange_rate: {expr: "vars.exchange_rate"}
+              subtotal: {expr: "vars.net"}
+              tax_amount: {expr: "vars.tax"}
+              total_amount: {expr: "vars.total"}
+              paid_amount: 0
+              status: open
+              tax_code_id: {expr: "vars.tax_code.id if vars.tax_code else None"}
+              description: {expr: "vars.description"}
+              lines: {expr: "vars.stored_lines"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: invoice
+        - service:
+            name: accounting.journal.create
+            params:
+              entry_date: {expr: "vars.issue_date"}
+              description: {expr: "vars.description or ('AR invoice ' + steps.invoice.invoice_number)"}
+              reference: {expr: "steps.invoice.invoice_number"}
+              source_type: ar_invoice
+              source_id: {expr: "steps.invoice.id"}
+              currency_code: {expr: "vars.currency_code"}
+              exchange_rate: {expr: "vars.exchange_rate"}
+              status: posted
+              lines:
+                expr: "[{'account_id': vars.ar_account.id, 'debit': vars.total, 'credit': 0, 'description': 'Accounts receivable', 'partner_type': 'customer', 'partner_id': steps.invoice.customer_id}, {'account_id': vars.revenue_account.id, 'debit': 0, 'credit': vars.net, 'description': 'Revenue'}] + ([{'account_id': vars.tax_account.id, 'debit': 0, 'credit': vars.tax, 'description': 'Output tax'}] if vars.tax > 0 else [])"
+            as: journal
+        - update:
+            model: AccountingArInvoices
+            lookup: {id: '@invoice.id'}
+            fields: {journal_entry_id: '@journal.entry_id'}
+            as: invoice
+        - primitive:
+            name: audit
+            table: accounting_ar_invoices
+            record_id: '@invoice.id'
+            action: CREATE
+            values:
+              invoice_number: '@invoice.invoice_number'
+              total_amount: {expr: "vars.total"}
+              journal_entry_id: '@journal.entry_id'
+        - return:
+            invoice_id: '@invoice.id'
+            invoice_number: '@invoice.invoice_number'
+            subtotal: '@invoice.subtotal'
+            tax_amount: '@invoice.tax_amount'
+            total_amount: '@invoice.total_amount'
+            journal_entry_id: '@invoice.journal_entry_id'
+            status: '@invoice.status'
+            message: {expr: "'Invoice ' + steps.invoice.invoice_number + ' posted.'"}
+
+  accounting.ap.bill.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Create an AP bill, calculate tax and post the balanced journal.
+    spec:
+      steps:
+        - set:
+            supplier_name: {expr: "str(data.get('supplier_name') or '').strip()"}
+            bill_date: {expr: "date(data.get('bill_date')) or today()"}
+            due_date: {expr: "date(data.get('due_date')) or (vars.bill_date + timedelta(days=30))"}
+            currency_code: {expr: "str(data.get('currency_code') or 'USD').strip().upper()"}
+            exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+            description: {expr: "str(data.get('description') or '').strip()"}
+        - assert: {expr: "bool(vars.supplier_name)", message: "Supplier name is required."}
+        - primitive:
+            name: bend_law
+            law: currency_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.exchange_rate * 10000))"}}
+            message: Exchange rate must be positive.
+        - find:
+            model: AccountingFiscalPeriods
+            where:
+              - {field: start_date, op: lte, value: {expr: "vars.bill_date"}}
+              - {field: end_date, op: gte, value: {expr: "vars.bill_date"}}
+            order: [{field: start_date, dir: desc}]
+            as: period
+        - assert: {expr: "bool(steps.period)", message: "No fiscal period covers the bill date."}
+        - assert: {expr: "steps.period.status == 'open'", message: "The fiscal period is closed or locked."}
+        - primitive:
+            name: rows_from_fields
+            source: lines
+            columns:
+              description: line_description
+              quantity: line_quantity
+              unit_price: line_unit_price
+              amount: line_amount
+            as: raw_lines
+        - set:
+            provided_subtotal: {expr: "float(data.get('subtotal') if data.get('subtotal') not in (None, '') else (data.get('amount') if data.get('amount') not in (None, '') else (data.get('net_amount') if data.get('net_amount') not in (None, '') else 0)))"}
+            lines_subtotal: 0
+        - foreach:
+            items: {expr: "steps.raw_lines"}
+            as: line
+            steps:
+              - set:
+                  line_amount: {expr: "round_money(float(vars.line.get('amount')) if vars.line.get('amount') not in (None, '') else float(vars.line.get('quantity') or 1) * float(vars.line.get('unit_price') or 0))"}
+                  lines_subtotal: {expr: "round_money(vars.lines_subtotal + vars.line_amount)"}
+        - set:
+            subtotal_input: {expr: "round_money(vars.provided_subtotal if vars.provided_subtotal else vars.lines_subtotal)"}
+        - assert: {expr: "vars.subtotal_input > 0", message: "A bill needs a positive amount or lines."}
+        - find:
+            model: AccountingTaxCodes
+            where: [{field: id, op: eq, value: {expr: "int(data.get('tax_code_id')) if data.get('tax_code_id') not in (None, '') else -1"}}]
+            as: tax_by_id
+        - find:
+            model: AccountingTaxCodes
+            where: [{field: code, op: eq, value: {expr: "str(data.get('tax_code') or '').strip()"}}]
+            as: tax_by_code
+        - set:
+            tax_code: {expr: "steps.tax_by_id or steps.tax_by_code"}
+            rounding: {expr: "str(steps.tax_by_id.rounding if steps.tax_by_id else (steps.tax_by_code.rounding if steps.tax_by_code else (data.get('rounding') or 'half_up'))).lower()"}
+            kind: {expr: "str(steps.tax_by_id.kind if steps.tax_by_id else (steps.tax_by_code.kind if steps.tax_by_code else (data.get('kind') or 'exclusive'))).lower()"}
+            tax_rate: {expr: "float(steps.tax_by_id.rate if steps.tax_by_id else (steps.tax_by_code.rate if steps.tax_by_code else 0))"}
+        - if:
+            expr: "bool(vars.tax_code) or float(data.get('rate') or 0) > 0"
+            then:
+              - set:
+                  tax_rate: {expr: "vars.tax_rate if bool(vars.tax_code) else (float(data.get('rate') or 0) / 100.0 if float(data.get('rate') or 0) > 1 else float(data.get('rate') or 0))"}
+              - if:
+                  expr: "vars.kind == 'inclusive'"
+                  then:
+                    - set:
+                        total: {expr: "round_money(vars.subtotal_input, vars.rounding)"}
+                        net: {expr: "round_money(vars.total / (1 + vars.tax_rate), vars.rounding)"}
+                        tax: {expr: "round_money(vars.total - vars.net, vars.rounding)"}
+                  else:
+                    - set:
+                        net: {expr: "round_money(vars.subtotal_input, vars.rounding)"}
+                        tax: {expr: "round_money(vars.net * vars.tax_rate, vars.rounding)"}
+                        total: {expr: "round_money(vars.net + vars.tax, vars.rounding)"}
+            else:
+              - set:
+                  net: {expr: "round_money(vars.subtotal_input)"}
+                  tax: {expr: "round_money(float(data.get('tax_amount') or 0))"}
+                  total: {expr: "round_money(vars.net + vars.tax)"}
+        - primitive:
+            name: bend_law
+            law: tax_calc_ok
+            args:
+              - {type: u32, value: {expr: "cents(vars.net)"}}
+              - {type: u32, value: {expr: "cents(vars.tax)"}}
+              - {type: u32, value: {expr: "cents(vars.total)"}}
+            message: Bill tax does not reconcile.
+        - primitive:
+            name: bend_law
+            law: invoice_amount_ok
+            args:
+              - {type: u32, value: {expr: "cents(vars.net)"}}
+              - {type: u32, value: {expr: "cents(vars.tax)"}}
+              - {type: u32, value: {expr: "cents(vars.total)"}}
+              - {type: u32, value: 0}
+            message: Bill totals do not reconcile.
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('expense_account_id')) if data.get('expense_account_id') not in (None, '') else -1"}}]
+            as: expense_selected
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '5000'}]
+            as: expense_default
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('payable_account_id')) if data.get('payable_account_id') not in (None, '') else -1"}}]
+            as: ap_selected
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '2000'}]
+            as: ap_default
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(vars.tax_code.account_id) if vars.tax_code and vars.tax_code.account_id else -1"}}]
+            as: tax_account_by_code
+        - find:
+            model: AccountingAccounts
+            where: [{field: id, op: eq, value: {expr: "int(data.get('tax_account_id')) if data.get('tax_account_id') not in (None, '') else -1"}}]
+            as: tax_selected
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '1300'}]
+            as: tax_default
+        - set:
+            expense_account: {expr: "steps.expense_selected or steps.expense_default"}
+            ap_account: {expr: "steps.ap_selected or steps.ap_default"}
+            tax_account: {expr: "steps.tax_account_by_code or steps.tax_selected or steps.tax_default"}
+            stored_lines: {expr: "steps.raw_lines if steps.raw_lines else [{'description': vars.description or 'Bill', 'amount': vars.net}]"}
+        - assert:
+            expr: "bool(vars.expense_account) and bool(vars.ap_account)"
+            message: "Configure the expense (5000) and payable (2000) accounts first."
+        - assert:
+            expr: "vars.tax <= 0 or bool(vars.tax_account)"
+            message: "Configure the input tax account (1300) first."
+        - primitive:
+            name: next_sequence
+            model: AccountingApBills
+            field: bill_number
+            prefix: BILL-
+            width: 4
+            as: bill_number
+        - create:
+            model: AccountingApBills
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              bill_number: '@bill_number'
+              supplier_id: {expr: "int(data.get('supplier_id')) if data.get('supplier_id') not in (None, '') else None"}
+              supplier_name: {expr: "vars.supplier_name"}
+              bill_date: {expr: "vars.bill_date"}
+              due_date: {expr: "vars.due_date"}
+              currency_code: {expr: "vars.currency_code"}
+              exchange_rate: {expr: "vars.exchange_rate"}
+              subtotal: {expr: "vars.net"}
+              tax_amount: {expr: "vars.tax"}
+              total_amount: {expr: "vars.total"}
+              paid_amount: 0
+              status: open
+              tax_code_id: {expr: "vars.tax_code.id if vars.tax_code else None"}
+              description: {expr: "vars.description"}
+              lines: {expr: "vars.stored_lines"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: bill
+        - service:
+            name: accounting.journal.create
+            params:
+              entry_date: {expr: "vars.bill_date"}
+              description: {expr: "vars.description or ('AP bill ' + steps.bill.bill_number)"}
+              reference: {expr: "steps.bill.bill_number"}
+              source_type: ap_bill
+              source_id: {expr: "steps.bill.id"}
+              currency_code: {expr: "vars.currency_code"}
+              exchange_rate: {expr: "vars.exchange_rate"}
+              status: posted
+              lines:
+                expr: "[{'account_id': vars.expense_account.id, 'debit': vars.net, 'credit': 0, 'description': 'Expense', 'partner_type': 'supplier', 'partner_id': steps.bill.supplier_id}] + ([{'account_id': vars.tax_account.id, 'debit': vars.tax, 'credit': 0, 'description': 'Input tax'}] if vars.tax > 0 else []) + [{'account_id': vars.ap_account.id, 'debit': 0, 'credit': vars.total, 'description': 'Accounts payable', 'partner_type': 'supplier', 'partner_id': steps.bill.supplier_id}]"
+            as: journal
+        - update:
+            model: AccountingApBills
+            lookup: {id: '@bill.id'}
+            fields: {journal_entry_id: '@journal.entry_id'}
+            as: bill
+        - primitive:
+            name: audit
+            table: accounting_ap_bills
+            record_id: '@bill.id'
+            action: CREATE
+            values:
+              bill_number: '@bill.bill_number'
+              total_amount: {expr: "vars.total"}
+              journal_entry_id: '@journal.entry_id'
+        - return:
+            bill_id: '@bill.id'
+            bill_number: '@bill.bill_number'
+            subtotal: '@bill.subtotal'
+            tax_amount: '@bill.tax_amount'
+            total_amount: '@bill.total_amount'
+            journal_entry_id: '@bill.journal_entry_id'
+            status: '@bill.status'
+            message: {expr: "'Bill ' + steps.bill.bill_number + ' posted.'"}
+
+  accounting.payment.create:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Record an AR receipt, AP payment or customer/supplier deposit and post it.
+    spec:
+      steps:
+        - set:
+            payment_type: {expr: "str(data.get('payment_type') or 'receipt').strip().lower()"}
+            partner_name: {expr: "str(data.get('partner_name') or data.get('customer_name') or data.get('supplier_name') or '').strip()"}
+            payment_date: {expr: "date(data.get('payment_date')) or today()"}
+            currency_code: {expr: "str(data.get('currency_code') or 'USD').strip().upper()"}
+            exchange_rate: {expr: "float(data.get('exchange_rate') or 1)"}
+            amount: {expr: "round_money(data.get('amount') if data.get('amount') not in (None, '') else data.get('payment_amount'))"}
+            method: {expr: "str(data.get('method') or 'cash').strip().lower()"}
+            reference: {expr: "str(data.get('reference') or '').strip()"}
+            is_receipt: {expr: "vars.payment_type in ('receipt', 'customer_receipt', 'customer_payment')"}
+            is_customer_deposit: {expr: "vars.payment_type in ('customer_deposit', 'customer_credit', 'deposit')"}
+            is_disbursement: {expr: "vars.payment_type in ('payment', 'disbursement', 'supplier_payment')"}
+            is_supplier_deposit: {expr: "vars.payment_type in ('supplier_deposit', 'supplier_advance')"}
+        - assert: {expr: "bool(vars.partner_name)", message: "Partner name is required."}
+        - assert:
+            expr: "vars.is_receipt or vars.is_customer_deposit or vars.is_disbursement or vars.is_supplier_deposit"
+            message: "Payment type must be receipt, payment, customer_deposit or supplier_deposit."
+        - primitive:
+            name: bend_law
+            law: payment_amount_ok
+            args:
+              - {type: u32, value: {expr: "cents(vars.amount)"}}
+            message: Payment amount must be positive.
+        - primitive:
+            name: bend_law
+            law: currency_ok
+            args:
+              - {type: u32, value: {expr: "int(round(vars.exchange_rate * 10000))"}}
+            message: Exchange rate must be positive.
+        - find:
+            model: AccountingFiscalPeriods
+            where:
+              - {field: start_date, op: lte, value: {expr: "vars.payment_date"}}
+              - {field: end_date, op: gte, value: {expr: "vars.payment_date"}}
+            order: [{field: start_date, dir: desc}]
+            as: period
+        - assert: {expr: "bool(steps.period)", message: "No fiscal period covers the payment date."}
+        - assert: {expr: "steps.period.status == 'open'", message: "The fiscal period is closed or locked."}
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '1000'}]
+            as: cash_account
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '1100'}]
+            as: ar_account
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '2000'}]
+            as: ap_account
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '2300'}]
+            as: customer_deposit_account
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '1250'}]
+            as: supplier_advance_account
+        - if:
+            expr: "vars.is_receipt"
+            then:
+              - set:
+                  debit_account: {expr: "steps.cash_account"}
+                  credit_account: {expr: "steps.ar_account"}
+                  partner_type: customer
+            else:
+              - if:
+                  expr: "vars.is_customer_deposit"
+                  then:
+                    - set:
+                        debit_account: {expr: "steps.cash_account"}
+                        credit_account: {expr: "steps.customer_deposit_account"}
+                        partner_type: customer
+                  else:
+                    - if:
+                        expr: "vars.is_disbursement"
+                        then:
+                          - set:
+                              debit_account: {expr: "steps.ap_account"}
+                              credit_account: {expr: "steps.cash_account"}
+                              partner_type: supplier
+                        else:
+                          - set:
+                              debit_account: {expr: "steps.supplier_advance_account"}
+                              credit_account: {expr: "steps.cash_account"}
+                              partner_type: supplier
+        - assert:
+            expr: "bool(vars.debit_account) and bool(vars.credit_account)"
+            message: "Configure the cash (1000), AR (1100), AP (2000), customer deposit (2300) and supplier advance (1250) accounts first."
+        - primitive:
+            name: next_sequence
+            model: AccountingPayments
+            field: payment_number
+            prefix: {expr: "'RCT-' if (vars.is_receipt or vars.is_customer_deposit) else 'PAY-'"}
+            width: 4
+            as: payment_number
+        - create:
+            model: AccountingPayments
+            fields:
+              tenant_id: {expr: "int(data.get('tenant_id') or 1)"}
+              payment_number: '@payment_number'
+              payment_type: {expr: "vars.payment_type"}
+              partner_type: {expr: "vars.partner_type"}
+              partner_id: {expr: "int(data.get('partner_id')) if data.get('partner_id') not in (None, '') else None"}
+              partner_name: {expr: "vars.partner_name"}
+              payment_date: {expr: "vars.payment_date"}
+              currency_code: {expr: "vars.currency_code"}
+              exchange_rate: {expr: "vars.exchange_rate"}
+              amount: {expr: "vars.amount"}
+              unallocated_amount: {expr: "vars.amount"}
+              method: {expr: "vars.method"}
+              reference: {expr: "vars.reference"}
+              status: posted
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: payment
+        - service:
+            name: accounting.journal.create
+            params:
+              entry_date: {expr: "vars.payment_date"}
+              description: {expr: "data.get('description') or ('Payment ' + steps.payment.payment_number + ' - ' + vars.partner_name)"}
+              reference: {expr: "steps.payment.payment_number"}
+              source_type: accounting_payment
+              source_id: {expr: "steps.payment.id"}
+              currency_code: {expr: "vars.currency_code"}
+              exchange_rate: {expr: "vars.exchange_rate"}
+              status: posted
+              lines:
+                expr: "[{'account_id': vars.debit_account.id, 'debit': vars.amount, 'credit': 0, 'description': 'Payment debit', 'partner_type': vars.partner_type, 'partner_id': steps.payment.partner_id}, {'account_id': vars.credit_account.id, 'debit': 0, 'credit': vars.amount, 'description': 'Payment credit', 'partner_type': vars.partner_type, 'partner_id': steps.payment.partner_id}]"
+            as: journal
+        - update:
+            model: AccountingPayments
+            lookup: {id: '@payment.id'}
+            fields: {journal_entry_id: '@journal.entry_id'}
+            as: payment
+        - primitive:
+            name: audit
+            table: accounting_payments
+            record_id: '@payment.id'
+            action: CREATE
+            values:
+              payment_number: '@payment.payment_number'
+              amount: {expr: "vars.amount"}
+              journal_entry_id: '@journal.entry_id'
+        - return:
+            payment_id: '@payment.id'
+            payment_number: '@payment.payment_number'
+            amount: '@payment.amount'
+            unallocated_amount: '@payment.unallocated_amount'
+            journal_entry_id: '@payment.journal_entry_id'
+            status: '@payment.status'
+            message: {expr: "'Payment ' + steps.payment.payment_number + ' posted.'"}
+
+  accounting.payment.allocate:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Allocate a payment to an AR invoice or AP bill.
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('payment_id')) and bool(data.get('invoice_id'))"
+            message: "Payment and invoice/bill are required."
+        - find:
+            model: AccountingPayments
+            where: [{field: id, op: eq, value: {expr: "int(data.get('payment_id'))"}}]
+            as: payment
+        - assert: {expr: "bool(steps.payment)", message: Payment not found.}
+        - set:
+            invoice_type: {expr: "str(data.get('invoice_type') or 'ar').strip().lower()"}
+        - assert: {expr: "vars.invoice_type in ('ar', 'ap')", message: "Invoice type must be ar or ap."}
+        - set: {invoice: None}
+        - if:
+            expr: "vars.invoice_type == 'ar'"
+            then:
+              - find:
+                  model: AccountingArInvoices
+                  where: [{field: id, op: eq, value: {expr: "int(data.get('invoice_id'))"}}]
+                  as: invoice
+            else:
+              - find:
+                  model: AccountingApBills
+                  where: [{field: id, op: eq, value: {expr: "int(data.get('invoice_id'))"}}]
+                  as: invoice
+        - assert: {expr: "bool(steps.invoice)", message: "The target invoice or bill was not found."}
+        - set:
+            outstanding: {expr: "round_money(float(steps.invoice.total_amount or 0) - float(steps.invoice.paid_amount or 0))"}
+            unallocated: {expr: "round_money(float(steps.payment.unallocated_amount or 0))"}
+            amount: {expr: "round_money(data.get('amount') if data.get('amount') not in (None, '') else min(vars.unallocated, vars.outstanding))"}
+        - primitive:
+            name: bend_law
+            law: payment_alloc_ok
+            args:
+              - {type: u32, value: {expr: "cents(vars.amount)"}}
+              - {type: u32, value: {expr: "cents(vars.outstanding)"}}
+              - {type: u32, value: {expr: "cents(vars.unallocated)"}}
+            message: Allocation must be positive and cannot exceed the invoice or payment balance.
+        - create:
+            model: AccountingPaymentAllocations
+            fields:
+              payment_id: {expr: "steps.payment.id"}
+              invoice_type: {expr: "vars.invoice_type"}
+              invoice_id: {expr: "steps.invoice.id"}
+              amount: {expr: "vars.amount"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: allocation
+        - update:
+            model: AccountingPayments
+            lookup: {id: '@payment.id'}
+            fields:
+              unallocated_amount: {expr: "round_money(vars.unallocated - vars.amount)"}
+            as: payment
+        - set:
+            new_paid: {expr: "round_money(float(steps.invoice.paid_amount or 0) + vars.amount)"}
+            new_status: {expr: "'paid' if vars.new_paid >= float(steps.invoice.total_amount or 0) else 'partial'"}
+        - if:
+            expr: "vars.invoice_type == 'ar'"
+            then:
+              - update:
+                  model: AccountingArInvoices
+                  lookup: {id: '@invoice.id'}
+                  fields:
+                    paid_amount: {expr: "vars.new_paid"}
+                    status: {expr: "vars.new_status"}
+                  as: invoice
+            else:
+              - update:
+                  model: AccountingApBills
+                  lookup: {id: '@invoice.id'}
+                  fields:
+                    paid_amount: {expr: "vars.new_paid"}
+                    status: {expr: "vars.new_status"}
+                  as: invoice
+        - primitive:
+            name: audit
+            table: accounting_payment_allocations
+            record_id: '@allocation.id'
+            action: CREATE
+            values:
+              payment_id: '@payment.id'
+              invoice_type: {expr: "vars.invoice_type"}
+              invoice_id: '@invoice.id'
+              amount: {expr: "vars.amount"}
+        - return:
+            allocation_id: '@allocation.id'
+            payment_id: '@payment.id'
+            invoice_type: {expr: "vars.invoice_type"}
+            invoice_id: '@invoice.id'
+            amount: {expr: "vars.amount"}
+            invoice_status: '@invoice.status'
+            paid_amount: '@invoice.paid_amount'
+            outstanding: {expr: "round_money(float(steps.invoice.total_amount or 0) - float(steps.invoice.paid_amount or 0))"}
+            unallocated_amount: '@payment.unallocated_amount'
+            message: {expr: "'Allocated ' + str(vars.amount) + ' to ' + str(steps.invoice.id) + '.'"}
+
+  # -------------------------------------------------------------------------
+  # Demo seed profile
+  # -------------------------------------------------------------------------
+  accounting.seed_demo:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Seed a standard chart of accounts, base currencies, tax codes and fiscal year.
+    spec:
+      steps:
+        - foreach:
+            items: {expr: "[{'code': 'USD', 'name': 'US Dollar', 'symbol': '$', 'is_base': True}, {'code': 'EUR', 'name': 'Euro', 'symbol': '€', 'is_base': False}]"}
+            as: cur
+            steps:
+              - upsert:
+                  model: AccountingCurrencies
+                  match: {code: {expr: "vars.cur['code']"}}
+                  where: [{field: code, op: eq, value: {expr: "vars.cur['code']"}}]
+                  fields:
+                    code: {expr: "vars.cur['code']"}
+                    name: {expr: "vars.cur['name']"}
+                    symbol: {expr: "vars.cur['symbol']"}
+                    decimal_places: 2
+                    is_base: {expr: "vars.cur['is_base']"}
+                    is_active: true
+        - set:
+            year: {expr: "today().year"}
+            period_name: {expr: "'FY' + str(today().year)"}
+        - find:
+            model: AccountingFiscalPeriods
+            where: [{field: name, op: eq, value: {expr: "vars.period_name"}}]
+            as: existing_period
+        - if:
+            expr: "not steps.existing_period"
+            then:
+              - create:
+                  model: AccountingFiscalPeriods
+                  fields:
+                    tenant_id: 1
+                    name: {expr: "vars.period_name"}
+                    start_date: {expr: "date(str(vars.year) + '-01-01')"}
+                    end_date: {expr: "date(str(vars.year) + '-12-31')"}
+                    status: open
+                  as: period
+        - foreach:
+            items:
+              expr: "[{'code': '1000', 'name': 'Cash', 'account_type': 'asset', 'normal_balance': 'debit'}, {'code': '1010', 'name': 'Bank', 'account_type': 'asset', 'normal_balance': 'debit'}, {'code': '1100', 'name': 'Accounts Receivable', 'account_type': 'asset', 'normal_balance': 'debit'}, {'code': '1200', 'name': 'Inventory', 'account_type': 'asset', 'normal_balance': 'debit'}, {'code': '1250', 'name': 'Supplier Advances', 'account_type': 'asset', 'normal_balance': 'debit'}, {'code': '1300', 'name': 'Input Tax Receivable', 'account_type': 'asset', 'normal_balance': 'debit'}, {'code': '2000', 'name': 'Accounts Payable', 'account_type': 'liability', 'normal_balance': 'credit'}, {'code': '2200', 'name': 'Tax Payable', 'account_type': 'liability', 'normal_balance': 'credit'}, {'code': '2300', 'name': 'Customer Deposits', 'account_type': 'liability', 'normal_balance': 'credit'}, {'code': '3000', 'name': 'Retained Earnings', 'account_type': 'equity', 'normal_balance': 'credit'}, {'code': '4000', 'name': 'Sales Revenue', 'account_type': 'income', 'normal_balance': 'credit'}, {'code': '5000', 'name': 'Purchases and Expense', 'account_type': 'expense', 'normal_balance': 'debit'}, {'code': '6000', 'name': 'Operating Expenses', 'account_type': 'expense', 'normal_balance': 'debit'}]"
+            as: acc
+            steps:
+              - upsert:
+                  model: AccountingAccounts
+                  match: {code: {expr: "vars.acc['code']"}}
+                  where: [{field: code, op: eq, value: {expr: "vars.acc['code']"}}]
+                  fields:
+                    tenant_id: 1
+                    code: {expr: "vars.acc['code']"}
+                    name: {expr: "vars.acc['name']"}
+                    account_type: {expr: "vars.acc['account_type']"}
+                    normal_balance: {expr: "vars.acc['normal_balance']"}
+                    currency_code: USD
+                    is_active: true
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '2200'}]
+            as: tax_payable
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '1300'}]
+            as: input_tax
+        - foreach:
+            items:
+              expr: "[{'code': 'VAT15', 'name': 'VAT 15% exclusive', 'rate': 0.15, 'kind': 'exclusive', 'rounding': 'half_up', 'account': True}, {'code': 'VAT15-INCL', 'name': 'VAT 15% inclusive', 'rate': 0.15, 'kind': 'inclusive', 'rounding': 'half_up', 'account': True}, {'code': 'WHT2', 'name': 'Withholding 2%', 'rate': 0.02, 'kind': 'exclusive', 'rounding': 'half_even'}]"
+            as: tax
+            steps:
+              - upsert:
+                  model: AccountingTaxCodes
+                  match: {code: {expr: "vars.tax['code']"}}
+                  where: [{field: code, op: eq, value: {expr: "vars.tax['code']"}}]
+                  fields:
+                    tenant_id: 1
+                    code: {expr: "vars.tax['code']"}
+                    name: {expr: "vars.tax['name']"}
+                    rate: {expr: "vars.tax['rate']"}
+                    kind: {expr: "vars.tax['kind']"}
+                    rounding: {expr: "vars.tax['rounding']"}
+                    account_id: {expr: "steps.tax_payable.id if vars.tax.get('account') and steps.tax_payable else (steps.input_tax.id if steps.input_tax else None)"}
+                    is_active: true
+        - set:
+            rate_date: {expr: "date(str(vars.year) + '-01-01')"}
+        - upsert:
+            model: AccountingExchangeRates
+            match: {currency_code: EUR, rate_date: {expr: "vars.rate_date"}}
+            where:
+              - {field: currency_code, op: eq, value: EUR}
+              - {field: rate_date, op: eq, value: {expr: "vars.rate_date"}}
+            fields:
+              currency_code: EUR
+              rate_date: {expr: "vars.rate_date"}
+              rate: 1.1
+        - count: {model: AccountingAccounts, as: accounts}
+        - count: {model: AccountingFiscalPeriods, as: periods}
+        - return:
+            accounts: {expr: "int(steps.accounts)"}
+            periods: {expr: "int(steps.periods)"}
+            message: "Accounting demo chart, periods and tax codes seeded."
+
+  # -------------------------------------------------------------------------
+  # Warehouse ERP example integration: a sale/purchase posts to the GL
+  # -------------------------------------------------------------------------
+  warehouse.accounting.seed_demo:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Seed the accounting kernel accounts and fiscal year for the warehouse demo.
+    spec:
+      steps:
+        - service:
+            name: accounting.seed_demo
+            params: {}
+            as: seeded
+        - return:
+            accounts: {expr: "steps.seeded.accounts"}
+            periods: {expr: "steps.seeded.periods"}
+            message: "Warehouse accounting chart and period seeded."
+
+  warehouse.accounting.post_sale:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Post a warehouse sales order (or amount) to the general ledger.
+    spec:
+      steps:
+        - set:
+            entry_date: {expr: "date(data.get('entry_date')) or today()"}
+            so_id: {expr: "int(data.get('so_id') or data.get('sales_order_id') or 0)"}
+            customer_id: {expr: "int(data.get('customer_id') or 0)"}
+            amount: {expr: "round_money(float(data.get('amount') if data.get('amount') not in (None, '') else (data.get('total_amount') if data.get('total_amount') not in (None, '') else 0)))"}
+            reference: {expr: "str(data.get('reference') or '').strip()"}
+            customer_name: {expr: "str(data.get('customer_name') or 'Warehouse customer').strip()"}
+        - if:
+            expr: "vars.so_id > 0"
+            then:
+              - find:
+                  model: SalesOrders
+                  where: [{field: id, op: eq, value: {expr: "vars.so_id"}}]
+                  as: order
+              - if:
+                  expr: "bool(steps.order)"
+                  then:
+                    - set:
+                        amount: {expr: "round_money(vars.amount if vars.amount > 0 else float(steps.order.total_amount or 0))"}
+                        reference: {expr: "vars.reference or steps.order.so_number"}
+                        customer_id: {expr: "steps.order.customer_id"}
+        - if:
+            expr: "vars.customer_id > 0 and not data.get('customer_name')"
+            then:
+              - find:
+                  model: Customers
+                  where: [{field: id, op: eq, value: {expr: "vars.customer_id"}}]
+                  as: customer
+              - if:
+                  expr: "bool(steps.customer)"
+                  then:
+                    - set:
+                        customer_name: {expr: "steps.customer.name"}
+        - assert:
+            expr: "vars.amount > 0"
+            message: A warehouse sale posting needs a positive amount or an existing sales order.
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '1100'}]
+            as: ar_account
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '4000'}]
+            as: revenue_account
+        - assert:
+            expr: "bool(steps.ar_account) and bool(steps.revenue_account)"
+            message: Run warehouse.accounting.seed_demo before posting warehouse sales.
+        - service:
+            name: accounting.journal.create
+            params:
+              entry_date: {expr: "vars.entry_date"}
+              description: {expr: "'Warehouse sale ' + (vars.reference or vars.customer_name)"}
+              reference: {expr: "vars.reference"}
+              source_type: warehouse_sale
+              source_id: {expr: "vars.so_id or None"}
+              status: posted
+              lines:
+                expr: "[{'account_id': steps.ar_account.id, 'debit': vars.amount, 'credit': 0, 'description': 'Accounts receivable - ' + vars.customer_name}, {'account_id': steps.revenue_account.id, 'debit': 0, 'credit': vars.amount, 'description': 'Warehouse sales revenue'}]"
+            as: journal
+        - return:
+            entry_id: {expr: "steps.journal.entry_id"}
+            entry_number: {expr: "steps.journal.entry_number"}
+            amount: {expr: "vars.amount"}
+            status: {expr: "steps.journal.status"}
+            message: {expr: "'Warehouse sale posted to the GL as ' + str(steps.journal.entry_number) + '.'"}
+
+  warehouse.accounting.post_purchase:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Post a warehouse purchase order (or amount) to the general ledger.
+    spec:
+      steps:
+        - set:
+            entry_date: {expr: "date(data.get('entry_date')) or today()"}
+            po_id: {expr: "int(data.get('po_id') or data.get('purchase_order_id') or 0)"}
+            supplier_id: {expr: "int(data.get('supplier_id') or 0)"}
+            amount: {expr: "round_money(float(data.get('amount') if data.get('amount') not in (None, '') else (data.get('total_amount') if data.get('total_amount') not in (None, '') else 0)))"}
+            reference: {expr: "str(data.get('reference') or '').strip()"}
+            supplier_name: {expr: "str(data.get('supplier_name') or 'Warehouse supplier').strip()"}
+        - if:
+            expr: "vars.po_id > 0"
+            then:
+              - find:
+                  model: PurchaseOrders
+                  where: [{field: id, op: eq, value: {expr: "vars.po_id"}}]
+                  as: order
+              - if:
+                  expr: "bool(steps.order)"
+                  then:
+                    - set:
+                        amount: {expr: "round_money(vars.amount if vars.amount > 0 else float(steps.order.total_amount or 0))"}
+                        reference: {expr: "vars.reference or steps.order.po_number"}
+                        supplier_id: {expr: "steps.order.supplier_id"}
+        - if:
+            expr: "vars.supplier_id > 0 and not data.get('supplier_name')"
+            then:
+              - find:
+                  model: Suppliers
+                  where: [{field: id, op: eq, value: {expr: "vars.supplier_id"}}]
+                  as: supplier
+              - if:
+                  expr: "bool(steps.supplier)"
+                  then:
+                    - set:
+                        supplier_name: {expr: "steps.supplier.name"}
+        - assert:
+            expr: "vars.amount > 0"
+            message: A warehouse purchase posting needs a positive amount or an existing purchase order.
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '1200'}]
+            as: inventory_account
+        - find:
+            model: AccountingAccounts
+            where: [{field: code, op: eq, value: '2000'}]
+            as: ap_account
+        - assert:
+            expr: "bool(steps.inventory_account) and bool(steps.ap_account)"
+            message: Run warehouse.accounting.seed_demo before posting warehouse purchases.
+        - service:
+            name: accounting.journal.create
+            params:
+              entry_date: {expr: "vars.entry_date"}
+              description: {expr: "'Warehouse purchase ' + (vars.reference or vars.supplier_name)"}
+              reference: {expr: "vars.reference"}
+              source_type: warehouse_purchase
+              source_id: {expr: "vars.po_id or None"}
+              status: posted
+              lines:
+                expr: "[{'account_id': steps.inventory_account.id, 'debit': vars.amount, 'credit': 0, 'description': 'Inventory - ' + vars.supplier_name}, {'account_id': steps.ap_account.id, 'debit': 0, 'credit': vars.amount, 'description': 'Accounts payable'}]"
+            as: journal
+        - return:
+            entry_id: {expr: "steps.journal.entry_id"}
+            entry_number: {expr: "steps.journal.entry_number"}
+            amount: {expr: "vars.amount"}
+            status: {expr: "steps.journal.status"}
+            message: {expr: "'Warehouse purchase posted to the GL as ' + str(steps.journal.entry_number) + '.'"}
+
+  # -------------------------------------------------------------------------
+  # Master data and transaction queries
+  # -------------------------------------------------------------------------
+  accounting.accounts:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Chart of accounts with hierarchy and balances metadata.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingAccounts
+      rows:
+        account_id: id
+        code: code
+        name: name
+        account_type: account_type
+        normal_balance: normal_balance
+        parent_id: parent_id
+        currency_code: currency_code
+        description: description
+        is_active: is_active
+      lookups:
+        parent:
+          model: AccountingAccounts
+          match: {id: parent_id}
+          fields: {code: code, name: name}
+      filters:
+        - any:
+            - {param: q, field: code, op: like}
+            - {param: q, field: name, op: like}
+        - {param: account_type, field: account_type, op: eq, skip: ['', all]}
+        - {param: parent_id, field: parent_id, op: eq, skip: ['', 0]}
+      computed:
+        parent: {expr: "parent.get('name') if parent else ''"}
+        type_label: {expr: "str(record.account_type).replace('_', ' ').title() + ' · ' + str(record.normal_balance).title()"}
+      order: [{field: code, dir: asc}]
+      paginate: false
+
+  accounting.account:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: One ledger account with its hierarchy and type.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      single:
+        model: AccountingAccounts
+        lookup: {param: account_id, field: id}
+      rows:
+        account_id: id
+        code: code
+        name: name
+        account_type: account_type
+        normal_balance: normal_balance
+        parent_id: parent_id
+        currency_code: currency_code
+        description: description
+        is_active: is_active
+      lookups:
+        parent:
+          model: AccountingAccounts
+          match: {id: parent_id}
+          fields: {code: code, name: name}
+      computed:
+        parent_label: {expr: "(parent.get('code', '') + ' — ' + parent.get('name', '')) if parent else '—'"}
+        type_label: {expr: "str(record.account_type).replace('_', ' ').title() + ' · ' + str(record.normal_balance).title()"}
+
+  accounting.account_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Searchable active account choices.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingAccounts
+      rows:
+        id: id
+        label: {expr: "record.code + ' — ' + record.name"}
+        account_type: account_type
+      filters:
+        - {field: is_active, op: eq, value: true}
+        - {param: account_type, field: account_type, op: eq, skip: ['', all]}
+      search: [code, name]
+      order: [{field: code, dir: asc}]
+      paginate: false
+
+  accounting.periods:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Fiscal periods with open/closed/locked status.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingFiscalPeriods
+      rows:
+        period_id: id
+        name: name
+        start_date: {field: start_date, format: date}
+        end_date: {field: end_date, format: date}
+        status: status
+        closed_at: {field: closed_at, format: datetime}
+      lookups:
+        closed_by_user:
+          model: User
+          match: {id: closed_by}
+          fields: {name: {expr: "record.first_name + ' ' + record.last_name"}}
+      filters:
+        - {param: status, field: status, op: eq, skip: ['', all]}
+      order: [{field: start_date, dir: desc}]
+      paginate: false
+
+  accounting.period_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Fiscal period choices.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingFiscalPeriods
+      rows:
+        id: id
+        label: {expr: "record.name + ' (' + str(record.start_date) + ' → ' + str(record.end_date) + ')'"}
+      order: [{field: start_date, dir: desc}]
+      paginate: false
+
+  accounting.currencies:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Registered currencies.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingCurrencies
+      rows:
+        currency_id: id
+        code: code
+        name: name
+        symbol: symbol
+        decimal_places: decimal_places
+        is_base: is_base
+        is_active: is_active
+      order: [{field: code, dir: asc}]
+      paginate: false
+
+  accounting.currency_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Active currency choices.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingCurrencies
+      rows:
+        id: id
+        code: code
+        label: {expr: "record.code + ' — ' + record.name"}
+      filters: [{field: is_active, op: eq, value: true}]
+      order: [{field: code, dir: asc}]
+      paginate: false
+
+  accounting.exchange_rates:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Exchange rates by currency and date.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingExchangeRates
+      rows:
+        rate_id: id
+        currency_code: currency_code
+        rate_date: {field: rate_date, format: date}
+        rate: rate
+      filters:
+        - {param: currency_code, field: currency_code, op: eq, skip: ['', all]}
+      order: [{field: rate_date, dir: desc}, {field: currency_code, dir: asc}]
+      paginate: false
+
+  accounting.tax_codes:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Tax codes and effective rates.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingTaxCodes
+      rows:
+        tax_code_id: id
+        code: code
+        name: name
+        rate_percent: {expr: "round_money(float(record.rate or 0) * 100, 'half_up', 4)"}
+        kind: kind
+        rounding: rounding
+        is_active: is_active
+      lookups:
+        account:
+          model: AccountingAccounts
+          match: {id: account_id}
+          fields: {code: code, name: name}
+      computed:
+        account_label: {expr: "(account.get('code', '') + ' — ' + account.get('name', '')) if account else '—'"}
+      order: [{field: code, dir: asc}]
+      paginate: false
+
+  accounting.tax_code_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Active tax code choices.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingTaxCodes
+      rows:
+        id: id
+        label: {expr: "record.code + ' — ' + record.name"}
+      filters: [{field: is_active, op: eq, value: true}]
+      order: [{field: code, dir: asc}]
+      paginate: false
+
+  accounting.tax_rules:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Tax rules by document type and region.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingTaxRules
+      rows:
+        tax_rule_id: id
+        name: name
+        applies_to: applies_to
+        region: region
+        priority: priority
+        is_active: is_active
+      lookups:
+        tax_code:
+          model: AccountingTaxCodes
+          match: {id: tax_code_id}
+          fields: {code: code, name: name}
+      computed:
+        tax_code_label: {expr: tax_code.get('code') if tax_code else '—'}
+      order: [{field: priority, dir: desc}, {field: name, dir: asc}]
+      paginate: false
+
+  accounting.cost_centres:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Cost centres.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingCostCentres
+      rows: {cost_centre_id: id, code: code, name: name, parent_id: parent_id, is_active: is_active}
+      lookups:
+        parent:
+          model: AccountingCostCentres
+          match: {id: parent_id}
+          fields: {name: name}
+      computed:
+        parent_name: {expr: "parent.get('name') if parent else ''"}
+      order: [{field: code, dir: asc}]
+      paginate: false
+
+  accounting.cost_centre_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Cost centre choices.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingCostCentres
+      rows: {id: id, label: {expr: "record.code + ' — ' + record.name"}}
+      order: [{field: code, dir: asc}]
+      paginate: false
+
+  accounting.dimensions:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Accounting dimensions.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingDimensions
+      rows: {dimension_id: id, key: key, name: name, dimension_type: dimension_type, is_active: is_active}
+      order: [{field: key, dir: asc}]
+      paginate: false
+
+  accounting.dimension_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Dimension choices.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingDimensions
+      rows: {id: id, label: {expr: "record.key + ' — ' + record.name"}}
+      order: [{field: key, dir: asc}]
+      paginate: false
+
+  accounting.journals:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Journal entry list with status and balanced totals.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingJournalEntries
+      rows:
+        entry_id: id
+        entry_number: entry_number
+        entry_date: {field: entry_date, format: date}
+        description: description
+        reference: reference
+        source_type: source_type
+        status: status
+        currency_code: currency_code
+        total_debit: total_debit
+        total_credit: total_credit
+      lookups:
+        period:
+          model: AccountingFiscalPeriods
+          match: {id: period_id}
+          fields: {name: name}
+      computed:
+        period_name: {expr: "period.get('name') if period else '—'"}
+      filters:
+        - any:
+            - {param: q, field: entry_number, op: like, skip: ['']}
+            - {param: q, field: description, op: like, skip: ['']}
+        - {param: status, field: status, op: eq, skip: ['', all]}
+        - {param: start_date, field: entry_date, op: gte, skip: ['', None]}
+        - {param: end_date, field: entry_date, op: lte, skip: ['', None]}
+      order: [{field: entry_date, dir: desc}, {field: id, dir: desc}]
+      paginate: false
+
+  accounting.journal:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: One journal entry with lines and account labels.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      single:
+        model: AccountingJournalEntries
+        lookup: {param: entry_id, field: id}
+      rows:
+        entry_id: id
+        entry_number: entry_number
+        entry_date: {field: entry_date, format: date}
+        description: description
+        reference: reference
+        source_type: source_type
+        source_id: source_id
+        status: status
+        currency_code: currency_code
+        exchange_rate: exchange_rate
+        total_debit: total_debit
+        total_credit: total_credit
+        base_total_debit: base_total_debit
+        base_total_credit: base_total_credit
+        period_id: period_id
+        reversal_of_id: reversal_of_id
+        posted_at: {field: posted_at, format: datetime}
+      lookups:
+        period:
+          model: AccountingFiscalPeriods
+          match: {id: period_id}
+          fields: {name: name}
+      relations:
+        lines:
+          relation: journal_lines
+          fields:
+            line_no: line_no
+            account:
+              expr: "(record.account.code + ' — ' + record.account.name) if record.account else '—'"
+            description: description
+            debit: debit
+            credit: credit
+            base_debit: base_debit
+            base_credit: base_credit
+      computed:
+        period_name: {expr: "period.get('name') if period else '—'"}
+
+  accounting.journal_lines:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Lines for one journal entry.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingJournalLines
+      rows:
+        line_no: line_no
+        description: description
+        debit: debit
+        credit: credit
+        base_debit: base_debit
+        base_credit: base_credit
+      lookups:
+        account:
+          model: AccountingAccounts
+          match: {id: account_id}
+          fields: {code: code, name: name}
+      computed:
+        account_label: {expr: "(account.get('code', '') + ' — ' + account.get('name', '')) if account else '—'"}
+      filters:
+        - {param: entry_id, field: entry_id, op: eq, default: -1}
+      order: [{field: line_no, dir: asc}]
+      paginate: false
+
+  accounting.ar_invoices:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: AR invoices with outstanding balances.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingArInvoices
+      rows:
+        invoice_id: id
+        invoice_number: invoice_number
+        customer_name: customer_name
+        issue_date: {field: issue_date, format: date}
+        due_date: {field: due_date, format: date}
+        currency_code: currency_code
+        subtotal: subtotal
+        tax_amount: tax_amount
+        total_amount: total_amount
+        paid_amount: paid_amount
+        status: status
+        description: description
+        lines: lines
+      computed:
+        outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+      filters:
+        - any:
+            - {param: q, field: invoice_number, op: like, skip: ['']}
+            - {param: q, field: customer_name, op: like, skip: ['']}
+        - {param: status, field: status, op: eq, skip: ['', all]}
+        - {param: start_date, field: issue_date, op: gte, skip: ['', None]}
+        - {param: end_date, field: issue_date, op: lte, skip: ['', None]}
+      order: [{field: issue_date, dir: desc}, {field: id, dir: desc}]
+      paginate: false
+
+  accounting.ar_invoice:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: One AR invoice with lines and journal link.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      single:
+        model: AccountingArInvoices
+        lookup: {param: invoice_id, field: id}
+      rows:
+        invoice_id: id
+        invoice_number: invoice_number
+        customer_id: customer_id
+        customer_name: customer_name
+        issue_date: {field: issue_date, format: date}
+        due_date: {field: due_date, format: date}
+        currency_code: currency_code
+        exchange_rate: exchange_rate
+        subtotal: subtotal
+        tax_amount: tax_amount
+        total_amount: total_amount
+        paid_amount: paid_amount
+        status: status
+        journal_entry_id: journal_entry_id
+        description: description
+        lines: lines
+      lookups:
+        journal_entry:
+          model: AccountingJournalEntries
+          match: {id: journal_entry_id}
+          fields: {entry_number: entry_number, status: status}
+        tax_code:
+          model: AccountingTaxCodes
+          match: {id: tax_code_id}
+          fields: {code: code, name: name}
+      computed:
+        outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+        journal_number: {expr: "journal_entry.get('entry_number') if journal_entry else '—'"}
+
+  accounting.invoice_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Open AR invoice choices for payment allocation.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingArInvoices
+      rows:
+        id: id
+        label: {expr: "record.invoice_number + ' — ' + record.customer_name + ' (' + str(round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))) + ')'"}
+      filters: [{field: status, op: in, value: [open, partial]}]
+      order: [{field: issue_date, dir: desc}]
+      paginate: false
+
+  accounting.ap_bills:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: AP bills with outstanding balances.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingApBills
+      rows:
+        bill_id: id
+        bill_number: bill_number
+        supplier_name: supplier_name
+        bill_date: {field: bill_date, format: date}
+        due_date: {field: due_date, format: date}
+        currency_code: currency_code
+        subtotal: subtotal
+        tax_amount: tax_amount
+        total_amount: total_amount
+        paid_amount: paid_amount
+        status: status
+        description: description
+        lines: lines
+      computed:
+        outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+      filters:
+        - any:
+            - {param: q, field: bill_number, op: like, skip: ['']}
+            - {param: q, field: supplier_name, op: like, skip: ['']}
+        - {param: status, field: status, op: eq, skip: ['', all]}
+        - {param: start_date, field: bill_date, op: gte, skip: ['', None]}
+        - {param: end_date, field: bill_date, op: lte, skip: ['', None]}
+      order: [{field: bill_date, dir: desc}, {field: id, dir: desc}]
+      paginate: false
+
+  accounting.ap_bill:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: One AP bill with lines and journal link.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      single:
+        model: AccountingApBills
+        lookup: {param: bill_id, field: id}
+      rows:
+        bill_id: id
+        bill_number: bill_number
+        supplier_id: supplier_id
+        supplier_name: supplier_name
+        bill_date: {field: bill_date, format: date}
+        due_date: {field: due_date, format: date}
+        currency_code: currency_code
+        exchange_rate: exchange_rate
+        subtotal: subtotal
+        tax_amount: tax_amount
+        total_amount: total_amount
+        paid_amount: paid_amount
+        status: status
+        journal_entry_id: journal_entry_id
+        description: description
+        lines: lines
+      lookups:
+        journal_entry:
+          model: AccountingJournalEntries
+          match: {id: journal_entry_id}
+          fields: {entry_number: entry_number, status: status}
+        tax_code:
+          model: AccountingTaxCodes
+          match: {id: tax_code_id}
+          fields: {code: code, name: name}
+      computed:
+        outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+        journal_number: {expr: "journal_entry.get('entry_number') if journal_entry else '—'"}
+
+  accounting.bill_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Open AP bill choices for payment allocation.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingApBills
+      rows:
+        id: id
+        label: {expr: "record.bill_number + ' — ' + record.supplier_name + ' (' + str(round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))) + ')'"}
+      filters: [{field: status, op: in, value: [open, partial]}]
+      order: [{field: bill_date, dir: desc}]
+      paginate: false
+
+  accounting.payments:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Payments and receipts with unallocated balances.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingPayments
+      rows:
+        payment_id: id
+        payment_number: payment_number
+        payment_type: payment_type
+        partner_type: partner_type
+        partner_name: partner_name
+        payment_date: {field: payment_date, format: date}
+        currency_code: currency_code
+        amount: amount
+        unallocated_amount: unallocated_amount
+        method: method
+        reference: reference
+        status: status
+      filters:
+        - any:
+            - {param: q, field: payment_number, op: like, skip: ['']}
+            - {param: q, field: partner_name, op: like, skip: ['']}
+        - {param: payment_type, field: payment_type, op: eq, skip: ['', all]}
+      order: [{field: payment_date, dir: desc}, {field: id, dir: desc}]
+      paginate: false
+
+  accounting.payment:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: One payment with allocation history.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      single:
+        model: AccountingPayments
+        lookup: {param: payment_id, field: id}
+      rows:
+        payment_id: id
+        payment_number: payment_number
+        payment_type: payment_type
+        partner_type: partner_type
+        partner_id: partner_id
+        partner_name: partner_name
+        payment_date: {field: payment_date, format: date}
+        currency_code: currency_code
+        exchange_rate: exchange_rate
+        amount: amount
+        unallocated_amount: unallocated_amount
+        method: method
+        reference: reference
+        status: status
+        journal_entry_id: journal_entry_id
+      lookups:
+        journal_entry:
+          model: AccountingJournalEntries
+          match: {id: journal_entry_id}
+          fields: {entry_number: entry_number, status: status}
+      relations:
+        allocations:
+          relation: allocations
+          fields:
+            invoice_type: invoice_type
+            invoice_id: invoice_id
+            amount: amount
+            allocated_at: {field: allocated_at, format: datetime}
+
+  accounting.payment_options:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Payments with an unallocated balance.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      model: AccountingPayments
+      rows:
+        id: id
+        label: {expr: "record.payment_number + ' — ' + record.partner_name + ' (' + str(round_money(float(record.unallocated_amount or 0))) + ')'"}
+        partner_type: partner_type
+      filters: [{field: unallocated_amount, op: gt, value: 0}]
+      order: [{field: payment_date, dir: desc}]
+      paginate: false
+
+  accounting.dashboard:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Accounting dashboard counters and outstanding balances.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      summary:
+        accounts: {model: AccountingAccounts}
+        open_invoices:
+          model: AccountingArInvoices
+          filters: [{field: status, op: in, value: [open, partial]}]
+        invoice_total: {model: AccountingArInvoices, sum: total_amount}
+        invoice_paid: {model: AccountingArInvoices, sum: paid_amount}
+        open_bills:
+          model: AccountingApBills
+          filters: [{field: status, op: in, value: [open, partial]}]
+        bill_total: {model: AccountingApBills, sum: total_amount}
+        bill_paid: {model: AccountingApBills, sum: paid_amount}
+        journals:
+          model: AccountingJournalEntries
+          filters: [{field: status, op: in, value: [posted, reversed]}]
+        draft_journals:
+          model: AccountingJournalEntries
+          filters: [{field: status, op: eq, value: draft}]
+      computed:
+        ar_outstanding: "round_money(invoice_total - invoice_paid)"
+        ap_outstanding: "round_money(bill_total - bill_paid)"
+
+  # -------------------------------------------------------------------------
+  # Reports
+  # -------------------------------------------------------------------------
+  accounting.trial_balance:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Trial balance per account from posted and reversed journals.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingJournalLines
+              filters:
+                - {field: entry.status, op: in, value: [posted, reversed]}
+                - {param: start_date, field: entry.entry_date, op: gte, skip: ['', None]}
+                - {param: end_date, field: entry.entry_date, op: lte, skip: ['', None]}
+              rows:
+                account_id: account_id
+                debit: {expr: "round_money(float(record.debit or 0))"}
+                credit: {expr: "round_money(float(record.credit or 0))"}
+              lookups:
+                account:
+                  model: AccountingAccounts
+                  match: {id: account_id}
+                  fields: {code: code, name: name, account_type: account_type, normal_balance: normal_balance}
+              paginate: false
+            as: lines
+        - set: {total_debit: 0, total_credit: 0}
+        - foreach:
+            items: {expr: "steps.lines"}
+            as: line
+            steps:
+              - set:
+                  total_debit: {expr: "round_money(vars.total_debit + float(vars.line.get('debit') or 0))"}
+                  total_credit: {expr: "round_money(vars.total_credit + float(vars.line.get('credit') or 0))"}
+        - group:
+            items: {expr: "steps.lines"}
+            by: account_id
+            sums: {debit_total: debit, credit_total: credit}
+            rows:
+              account_id: group
+              code: {expr: "bucket.get('first', {}).get('account', {}).get('code')"}
+              name: {expr: "bucket.get('first', {}).get('account', {}).get('name')"}
+              account_type: {expr: "bucket.get('first', {}).get('account', {}).get('account_type')"}
+              normal_balance: {expr: "bucket.get('first', {}).get('account', {}).get('normal_balance')"}
+              debit: debit_total
+              credit: credit_total
+            as: balances
+        - map:
+            items: {expr: "steps.balances"}
+            as: item
+            into: trial_balance
+            fields:
+              account_id: {expr: "vars.item.get('account_id')"}
+              code: {expr: "vars.item.get('code')"}
+              name: {expr: "vars.item.get('name')"}
+              account_type: {expr: "vars.item.get('account_type')"}
+              debit: {expr: "round_money(float(vars.item.get('debit') or 0))"}
+              credit: {expr: "round_money(float(vars.item.get('credit') or 0))"}
+              balance: {expr: "round_money(float(vars.item.get('debit') or 0) - float(vars.item.get('credit') or 0))"}
+        - sort:
+            items: {expr: "steps.trial_balance"}
+            by: code
+            dir: asc
+            as: trial_balance
+        - return:
+            trial_balance: {expr: "steps.trial_balance"}
+            total_debit: {expr: "vars.total_debit"}
+            total_credit: {expr: "vars.total_credit"}
+            balanced: {expr: "cents(vars.total_debit) == cents(vars.total_credit)"}
+            start_date: {expr: "data.get('start_date') or ''"}
+            end_date: {expr: "data.get('end_date') or ''"}
+
+  accounting.trial_balance_report:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Trial balance report wrapper.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              service_name: accounting.trial_balance
+            as: report
+      returns: report
+
+  accounting.pnl_report:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Profit and loss from posted revenue and expense accounts.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingJournalLines
+              filters:
+                - {field: entry.status, op: in, value: [posted, reversed]}
+                - {field: account.account_type, op: in, value: [income, expense]}
+                - {param: start_date, field: entry.entry_date, op: gte, skip: ['', None]}
+                - {param: end_date, field: entry.entry_date, op: lte, skip: ['', None]}
+              rows:
+                account_id: account_id
+                debit: {expr: "round_money(float(record.debit or 0))"}
+                credit: {expr: "round_money(float(record.credit or 0))"}
+              lookups:
+                account:
+                  model: AccountingAccounts
+                  match: {id: account_id}
+                  fields: {code: code, name: name, account_type: account_type}
+              paginate: false
+            as: lines
+        - group:
+            items: {expr: "steps.lines"}
+            by: account_id
+            sums: {debit_total: debit, credit_total: credit}
+            rows:
+              account_id: group
+              code: {expr: "bucket.get('first', {}).get('account', {}).get('code')"}
+              name: {expr: "bucket.get('first', {}).get('account', {}).get('name')"}
+              account_type: {expr: "bucket.get('first', {}).get('account', {}).get('account_type')"}
+              debit: debit_total
+              credit: credit_total
+            as: balances
+        - map:
+            items: {expr: "steps.balances"}
+            as: item
+            into: pnl
+            fields:
+              account_id: {expr: "vars.item.get('account_id')"}
+              code: {expr: "vars.item.get('code')"}
+              name: {expr: "vars.item.get('name')"}
+              account_type: {expr: "vars.item.get('account_type')"}
+              debit: {expr: "round_money(float(vars.item.get('debit') or 0))"}
+              credit: {expr: "round_money(float(vars.item.get('credit') or 0))"}
+              amount:
+                expr: "round_money((float(vars.item.get('credit') or 0) - float(vars.item.get('debit') or 0)) if vars.item.get('account_type') == 'income' else (float(vars.item.get('debit') or 0) - float(vars.item.get('credit') or 0)))"
+        - sort:
+            items: {expr: "steps.pnl"}
+            by: code
+            dir: asc
+            as: pnl
+        - set: {total_income: 0.0, total_expenses: 0.0}
+        - foreach:
+            items: {expr: "steps.pnl"}
+            as: row
+            steps:
+              - if:
+                  expr: "vars.row.get('account_type') == 'income'"
+                  then:
+                    - set: {total_income: {expr: "round_money(vars.total_income + float(vars.row.get('amount') or 0))"}}
+                  else:
+                    - set: {total_expenses: {expr: "round_money(vars.total_expenses + float(vars.row.get('amount') or 0))"}}
+        - set:
+            net_profit: {expr: "round_money(vars.total_income - vars.total_expenses)"}
+        - return:
+            pnl: {expr: "steps.pnl"}
+            total_income: {expr: "vars.total_income"}
+            total_expenses: {expr: "vars.total_expenses"}
+            net_profit: {expr: "vars.net_profit"}
+            start_date: {expr: "data.get('start_date') or ''"}
+            end_date: {expr: "data.get('end_date') or ''"}
+
+  accounting.balance_sheet_report:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Balance sheet with assets, liabilities, equity and retained earnings.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingJournalLines
+              filters:
+                - {field: entry.status, op: in, value: [posted, reversed]}
+                - {param: end_date, field: entry.entry_date, op: lte, skip: ['', None]}
+              rows:
+                account_id: account_id
+                debit: {expr: "round_money(float(record.debit or 0))"}
+                credit: {expr: "round_money(float(record.credit or 0))"}
+              lookups:
+                account:
+                  model: AccountingAccounts
+                  match: {id: account_id}
+                  fields: {code: code, name: name, account_type: account_type, normal_balance: normal_balance}
+              paginate: false
+            as: lines
+        - group:
+            items: {expr: "steps.lines"}
+            by: account_id
+            sums: {debit_total: debit, credit_total: credit}
+            rows:
+              account_id: group
+              code: {expr: "bucket.get('first', {}).get('account', {}).get('code')"}
+              name: {expr: "bucket.get('first', {}).get('account', {}).get('name')"}
+              account_type: {expr: "bucket.get('first', {}).get('account', {}).get('account_type')"}
+              normal_balance: {expr: "bucket.get('first', {}).get('account', {}).get('normal_balance')"}
+              debit: debit_total
+              credit: credit_total
+            as: balances
+        - map:
+            items: {expr: "steps.balances"}
+            as: item
+            into: bs_rows
+            fields:
+              account_id: {expr: "vars.item.get('account_id')"}
+              code: {expr: "vars.item.get('code')"}
+              name: {expr: "vars.item.get('name')"}
+              account_type: {expr: "vars.item.get('account_type')"}
+              normalized:
+                expr: "round_money((float(vars.item.get('debit') or 0) - float(vars.item.get('credit') or 0)) if vars.item.get('account_type') in ('asset', 'expense') else (float(vars.item.get('credit') or 0) - float(vars.item.get('debit') or 0)))"
+        - map:
+            items: {expr: "steps.bs_rows"}
+            as: item
+            into: bs_labeled
+            fields:
+              account_id: {expr: "vars.item.get('account_id')"}
+              code: {expr: "vars.item.get('code')"}
+              name: {expr: "vars.item.get('name')"}
+              account_type: {expr: "vars.item.get('account_type')"}
+              balance: {expr: "float(vars.item.get('normalized') or 0)"}
+        - filter:
+            items: {expr: "steps.bs_labeled"}
+            as: item
+            expr: "vars.item.get('account_type') == 'asset'"
+            into: assets
+        - filter:
+            items: {expr: "steps.bs_labeled"}
+            as: item
+            expr: "vars.item.get('account_type') == 'liability'"
+            into: liabilities
+        - filter:
+            items: {expr: "steps.bs_labeled"}
+            as: item
+            expr: "vars.item.get('account_type') == 'equity'"
+            into: equity_rows
+        - filter:
+            items: {expr: "steps.bs_labeled"}
+            as: item
+            expr: "vars.item.get('account_type') == 'income'"
+            into: income_rows
+        - filter:
+            items: {expr: "steps.bs_labeled"}
+            as: item
+            expr: "vars.item.get('account_type') == 'expense'"
+            into: expense_rows
+        - sort: {items: {expr: "steps.assets"}, by: code, dir: asc, as: assets}
+        - sort: {items: {expr: "steps.liabilities"}, by: code, dir: asc, as: liabilities}
+        - sort: {items: {expr: "steps.equity_rows"}, by: code, dir: asc, as: equity_rows}
+        - set: {total_assets: 0.0, total_liabilities: 0.0, total_equity_accounts: 0.0, total_income: 0.0, total_expenses: 0.0}
+        - foreach:
+            items: {expr: "steps.assets"}
+            as: row
+            steps:
+              - set: {total_assets: {expr: "round_money(vars.total_assets + float(vars.row.get('balance') or 0))"}}
+        - foreach:
+            items: {expr: "steps.liabilities"}
+            as: row
+            steps:
+              - set: {total_liabilities: {expr: "round_money(vars.total_liabilities + float(vars.row.get('balance') or 0))"}}
+        - foreach:
+            items: {expr: "steps.equity_rows"}
+            as: row
+            steps:
+              - set: {total_equity_accounts: {expr: "round_money(vars.total_equity_accounts + float(vars.row.get('balance') or 0))"}}
+        - foreach:
+            items: {expr: "steps.income_rows"}
+            as: row
+            steps:
+              - set: {total_income: {expr: "round_money(vars.total_income + float(vars.row.get('balance') or 0))"}}
+        - foreach:
+            items: {expr: "steps.expense_rows"}
+            as: row
+            steps:
+              - set: {total_expenses: {expr: "round_money(vars.total_expenses + float(vars.row.get('balance') or 0))"}}
+        - set:
+            net_income: {expr: "round_money(vars.total_income - vars.total_expenses)"}
+            total_equity: {expr: "round_money(vars.total_equity_accounts + vars.total_income - vars.total_expenses)"}
+        - return:
+            assets: {expr: "steps.assets"}
+            liabilities: {expr: "steps.liabilities"}
+            equity: {expr: "steps.equity_rows"}
+            total_assets: {expr: "vars.total_assets"}
+            total_liabilities: {expr: "vars.total_liabilities"}
+            total_equity: {expr: "vars.total_equity"}
+            net_income: {expr: "vars.net_income"}
+            balanced: {expr: "cents(vars.total_assets) == cents(vars.total_liabilities) + cents(vars.total_equity)"}
+            end_date: {expr: "data.get('end_date') or ''"}
+
+  accounting.ar_aging:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Accounts receivable aging by customer.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - set:
+            as_of: {expr: "date(data.get('as_of')) or today()"}
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingArInvoices
+              filters:
+                - {field: status, op: in, value: [open, partial]}
+                - {field: due_date, op: not_null}
+              rows:
+                invoice_id: id
+                invoice_number: invoice_number
+                customer_name: customer_name
+                due_date: due_date
+                total_amount: total_amount
+                paid_amount: paid_amount
+                outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+              paginate: false
+            as: invoices
+        - map:
+            items: {expr: "steps.invoices"}
+            as: inv
+            into: aging_lines
+            fields:
+              customer: {expr: "vars.inv.get('customer_name') or 'Unassigned'"}
+              invoice_number: {expr: "vars.inv.get('invoice_number')"}
+              days_overdue: {expr: "days_between(vars.inv.get('due_date'), vars.as_of) if vars.inv.get('due_date') else 0"}
+              current: {expr: "float(vars.inv.get('outstanding') or 0) if (days_between(vars.inv.get('due_date'), vars.as_of) if vars.inv.get('due_date') else 0) <= 0 else 0"}
+              days_1_30: {expr: "float(vars.inv.get('outstanding') or 0) if 0 < (days_between(vars.inv.get('due_date'), vars.as_of) if vars.inv.get('due_date') else 0) <= 30 else 0"}
+              days_31_60: {expr: "float(vars.inv.get('outstanding') or 0) if 30 < (days_between(vars.inv.get('due_date'), vars.as_of) if vars.inv.get('due_date') else 0) <= 60 else 0"}
+              days_61_90: {expr: "float(vars.inv.get('outstanding') or 0) if 60 < (days_between(vars.inv.get('due_date'), vars.as_of) if vars.inv.get('due_date') else 0) <= 90 else 0"}
+              days_over_90: {expr: "float(vars.inv.get('outstanding') or 0) if (days_between(vars.inv.get('due_date'), vars.as_of) if vars.inv.get('due_date') else 0) > 90 else 0"}
+        - group:
+            items: {expr: "steps.aging_lines"}
+            by: customer
+            sums: {current: current, days_1_30: days_1_30, days_31_60: days_31_60, days_61_90: days_61_90, days_over_90: days_over_90}
+            rows: {customer: group, current: current, days_1_30: days_1_30, days_31_60: days_31_60, days_61_90: days_61_90, days_over_90: days_over_90}
+            as: aging_raw
+        - map:
+            items: {expr: "steps.aging_raw"}
+            as: row
+            into: aging
+            fields:
+              customer: {expr: "vars.row.get('customer')"}
+              current: {expr: "round_money(float(vars.row.get('current') or 0))"}
+              days_1_30: {expr: "round_money(float(vars.row.get('days_1_30') or 0))"}
+              days_31_60: {expr: "round_money(float(vars.row.get('days_31_60') or 0))"}
+              days_61_90: {expr: "round_money(float(vars.row.get('days_61_90') or 0))"}
+              days_over_90: {expr: "round_money(float(vars.row.get('days_over_90') or 0))"}
+              total: {expr: "round_money(float(vars.row.get('current') or 0) + float(vars.row.get('days_1_30') or 0) + float(vars.row.get('days_31_60') or 0) + float(vars.row.get('days_61_90') or 0) + float(vars.row.get('days_over_90') or 0))"}
+        - sort: {items: {expr: "steps.aging"}, by: customer, dir: asc, as: aging}
+        - set: {total_outstanding: 0}
+        - foreach:
+            items: {expr: "steps.aging"}
+            as: row
+            steps:
+              - set: {total_outstanding: {expr: "round_money(vars.total_outstanding + float(vars.row.get('total') or 0))"}}
+        - return:
+            as_of: {expr: "vars.as_of.isoformat()"}
+            aging: {expr: "steps.aging"}
+            total_outstanding: {expr: "vars.total_outstanding"}
+
+  accounting.ap_aging:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Accounts payable aging by supplier.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - set:
+            as_of: {expr: "date(data.get('as_of')) or today()"}
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingApBills
+              filters:
+                - {field: status, op: in, value: [open, partial]}
+                - {field: due_date, op: not_null}
+              rows:
+                bill_id: id
+                bill_number: bill_number
+                supplier_name: supplier_name
+                due_date: due_date
+                total_amount: total_amount
+                paid_amount: paid_amount
+                outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+              paginate: false
+            as: bills
+        - map:
+            items: {expr: "steps.bills"}
+            as: bill
+            into: aging_lines
+            fields:
+              supplier: {expr: "vars.bill.get('supplier_name') or 'Unassigned'"}
+              bill_number: {expr: "vars.bill.get('bill_number')"}
+              days_overdue: {expr: "days_between(vars.bill.get('due_date'), vars.as_of) if vars.bill.get('due_date') else 0"}
+              current: {expr: "float(vars.bill.get('outstanding') or 0) if (days_between(vars.bill.get('due_date'), vars.as_of) if vars.bill.get('due_date') else 0) <= 0 else 0"}
+              days_1_30: {expr: "float(vars.bill.get('outstanding') or 0) if 0 < (days_between(vars.bill.get('due_date'), vars.as_of) if vars.bill.get('due_date') else 0) <= 30 else 0"}
+              days_31_60: {expr: "float(vars.bill.get('outstanding') or 0) if 30 < (days_between(vars.bill.get('due_date'), vars.as_of) if vars.bill.get('due_date') else 0) <= 60 else 0"}
+              days_61_90: {expr: "float(vars.bill.get('outstanding') or 0) if 60 < (days_between(vars.bill.get('due_date'), vars.as_of) if vars.bill.get('due_date') else 0) <= 90 else 0"}
+              days_over_90: {expr: "float(vars.bill.get('outstanding') or 0) if (days_between(vars.bill.get('due_date'), vars.as_of) if vars.bill.get('due_date') else 0) > 90 else 0"}
+        - group:
+            items: {expr: "steps.aging_lines"}
+            by: supplier
+            sums: {current: current, days_1_30: days_1_30, days_31_60: days_31_60, days_61_90: days_61_90, days_over_90: days_over_90}
+            rows: {supplier: group, current: current, days_1_30: days_1_30, days_31_60: days_31_60, days_61_90: days_61_90, days_over_90: days_over_90}
+            as: aging_raw
+        - map:
+            items: {expr: "steps.aging_raw"}
+            as: row
+            into: aging
+            fields:
+              supplier: {expr: "vars.row.get('supplier')"}
+              current: {expr: "round_money(float(vars.row.get('current') or 0))"}
+              days_1_30: {expr: "round_money(float(vars.row.get('days_1_30') or 0))"}
+              days_31_60: {expr: "round_money(float(vars.row.get('days_31_60') or 0))"}
+              days_61_90: {expr: "round_money(float(vars.row.get('days_61_90') or 0))"}
+              days_over_90: {expr: "round_money(float(vars.row.get('days_over_90') or 0))"}
+              total: {expr: "round_money(float(vars.row.get('current') or 0) + float(vars.row.get('days_1_30') or 0) + float(vars.row.get('days_31_60') or 0) + float(vars.row.get('days_61_90') or 0) + float(vars.row.get('days_over_90') or 0))"}
+        - sort: {items: {expr: "steps.aging"}, by: supplier, dir: asc, as: aging}
+        - set: {total_outstanding: 0}
+        - foreach:
+            items: {expr: "steps.aging"}
+            as: row
+            steps:
+              - set: {total_outstanding: {expr: "round_money(vars.total_outstanding + float(vars.row.get('total') or 0))"}}
+        - return:
+            as_of: {expr: "vars.as_of.isoformat()"}
+            aging: {expr: "steps.aging"}
+            total_outstanding: {expr: "vars.total_outstanding"}
+
+  accounting.customer_statement:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Customer statement with invoices, receipts and closing balance.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - set:
+            customer: {expr: "str(data.get('customer_name') or '').strip()"}
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingArInvoices
+              filters:
+                - {param: customer_name, field: customer_name, op: eq}
+              rows:
+                invoice_number: invoice_number
+                issue_date: {field: issue_date, format: date}
+                due_date: {field: due_date, format: date}
+                total_amount: total_amount
+                paid_amount: paid_amount
+                outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+                status: status
+                currency_code: currency_code
+              order: [{field: issue_date, dir: asc}]
+              paginate: false
+            params: {customer_name: {expr: "vars.customer"}}
+            as: invoices
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingPayments
+              filters:
+                - {param: partner_name, field: partner_name, op: eq}
+                - {field: partner_type, op: eq, value: customer}
+              rows:
+                payment_number: payment_number
+                payment_date: {field: payment_date, format: date}
+                payment_type: payment_type
+                amount: amount
+                unallocated_amount: unallocated_amount
+                method: method
+                reference: reference
+              order: [{field: payment_date, dir: asc}]
+              paginate: false
+            params: {partner_name: '$customer_name'}
+            as: payments
+        - set: {total_invoiced: 0, total_paid: 0}
+        - foreach:
+            items: {expr: "steps.invoices"}
+            as: inv
+            steps:
+              - set:
+                  total_invoiced: {expr: "round_money(vars.total_invoiced + float(vars.inv.get('total_amount') or 0))"}
+                  total_paid: {expr: "round_money(vars.total_paid + float(vars.inv.get('paid_amount') or 0))"}
+        - return:
+            customer: {expr: "vars.customer"}
+            invoices: {expr: "steps.invoices"}
+            payments: {expr: "steps.payments"}
+            total_invoiced: {expr: "vars.total_invoiced"}
+            total_paid: {expr: "vars.total_paid"}
+            closing_balance: {expr: "round_money(vars.total_invoiced - vars.total_paid)"}
+
+  accounting.supplier_statement:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Supplier statement with bills, payments and closing balance.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - set:
+            supplier: {expr: "str(data.get('supplier_name') or '').strip()"}
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingApBills
+              filters:
+                - {param: supplier_name, field: supplier_name, op: eq}
+              rows:
+                bill_number: bill_number
+                bill_date: {field: bill_date, format: date}
+                due_date: {field: due_date, format: date}
+                total_amount: total_amount
+                paid_amount: paid_amount
+                outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+                status: status
+                currency_code: currency_code
+              order: [{field: bill_date, dir: asc}]
+              paginate: false
+            params: {supplier_name: {expr: "vars.supplier"}}
+            as: bills
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingPayments
+              filters:
+                - {param: partner_name, field: partner_name, op: eq}
+                - {field: partner_type, op: eq, value: supplier}
+              rows:
+                payment_number: payment_number
+                payment_date: {field: payment_date, format: date}
+                payment_type: payment_type
+                amount: amount
+                unallocated_amount: unallocated_amount
+                method: method
+                reference: reference
+              order: [{field: payment_date, dir: asc}]
+              paginate: false
+            params: {partner_name: '$supplier_name'}
+            as: payments
+        - set: {total_billed: 0, total_paid: 0}
+        - foreach:
+            items: {expr: "steps.bills"}
+            as: bill
+            steps:
+              - set:
+                  total_billed: {expr: "round_money(vars.total_billed + float(vars.bill.get('total_amount') or 0))"}
+                  total_paid: {expr: "round_money(vars.total_paid + float(vars.bill.get('paid_amount') or 0))"}
+        - return:
+            supplier: {expr: "vars.supplier"}
+            bills: {expr: "steps.bills"}
+            payments: {expr: "steps.payments"}
+            total_billed: {expr: "vars.total_billed"}
+            total_paid: {expr: "vars.total_paid"}
+            closing_balance: {expr: "round_money(vars.total_billed - vars.total_paid)"}
+
+  # -------------------------------------------------------------------------
+  # Multi-currency conversion and basic revaluation
+  # -------------------------------------------------------------------------
+  accounting.fx.convert:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Convert an amount between currencies using dated exchange rates.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - set:
+            amount: {expr: "round_money(float(data.get('amount') or 0))"}
+            rate_date: {expr: "date(data.get('date')) or today()"}
+        - find:
+            model: AccountingCurrencies
+            where: [{field: is_base, op: eq, value: true}]
+            as: base_currency
+        - set:
+            from_currency: {expr: "str(data.get('from_currency') or (steps.base_currency.code if steps.base_currency else 'USD')).strip().upper()"}
+            to_currency: {expr: "str(data.get('to_currency') or (steps.base_currency.code if steps.base_currency else 'USD')).strip().upper()"}
+        - set: {from_rate: 1, to_rate: 1}
+        - if:
+            expr: "vars.from_currency != (steps.base_currency.code if steps.base_currency else 'USD')"
+            then:
+              - find:
+                  model: AccountingExchangeRates
+                  where:
+                    - {field: currency_code, op: eq, value: {expr: "vars.from_currency"}}
+                    - {field: rate_date, op: lte, value: {expr: "vars.rate_date"}}
+                  order: [{field: rate_date, dir: desc}]
+                  as: from_rate_row
+              - assert: {expr: "bool(steps.from_rate_row)", message: "No exchange rate found for the source currency."}
+              - set: {from_rate: {expr: "float(steps.from_rate_row.rate)"}}
+        - if:
+            expr: "vars.to_currency != (steps.base_currency.code if steps.base_currency else 'USD')"
+            then:
+              - find:
+                  model: AccountingExchangeRates
+                  where:
+                    - {field: currency_code, op: eq, value: {expr: "vars.to_currency"}}
+                    - {field: rate_date, op: lte, value: {expr: "vars.rate_date"}}
+                  order: [{field: rate_date, dir: desc}]
+                  as: to_rate_row
+              - assert: {expr: "bool(steps.to_rate_row)", message: "No exchange rate found for the target currency."}
+              - set: {to_rate: {expr: "float(steps.to_rate_row.rate)"}}
+        - set:
+            converted: {expr: "round_money(vars.amount * vars.from_rate / vars.to_rate)"}
+        - return:
+            from_currency: {expr: "vars.from_currency"}
+            to_currency: {expr: "vars.to_currency"}
+            amount: {expr: "vars.amount"}
+            converted_amount: {expr: "vars.converted"}
+            rate: {expr: "vars.from_rate / vars.to_rate"}
+            rate_date: {expr: "vars.rate_date.isoformat()"}
+
+  accounting.fx.revaluation:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Basic unrealised FX revaluation of open AR invoices.
+    spec:
+      permission: view_dashboard
+      db_guard: false
+      steps:
+        - set:
+            as_of: {expr: "date(data.get('as_of')) or today()"}
+        - find:
+            model: AccountingCurrencies
+            where: [{field: is_base, op: eq, value: true}]
+            as: base_currency
+        - query:
+            spec:
+              permission: view_dashboard
+              db_guard: false
+              model: AccountingArInvoices
+              filters:
+                - {field: status, op: in, value: [open, partial]}
+              rows:
+                invoice_number: invoice_number
+                customer_name: customer_name
+                currency_code: currency_code
+                exchange_rate: exchange_rate
+                total_amount: total_amount
+                paid_amount: paid_amount
+                outstanding: {expr: "round_money(float(record.total_amount or 0) - float(record.paid_amount or 0))"}
+              lookups:
+                current_rate:
+                  model: AccountingExchangeRates
+                  match: {currency_code: currency_code}
+                  where:
+                    - {field: rate_date, op: lte, param: as_of}
+                  order: [{field: rate_date, dir: desc}]
+                  fields: {rate: rate, rate_date: rate_date}
+              paginate: false
+            params: {as_of: {expr: "vars.as_of"}}
+            as: invoices
+        - map:
+            items: {expr: "steps.invoices"}
+            as: inv
+            into: reval_all
+            fields:
+              invoice_number: {expr: "vars.inv.get('invoice_number')"}
+              customer_name: {expr: "vars.inv.get('customer_name')"}
+              currency_code: {expr: "vars.inv.get('currency_code')"}
+              outstanding: {expr: "round_money(float(vars.inv.get('outstanding') or 0))"}
+              original_base: {expr: "round_money(float(vars.inv.get('outstanding') or 0) * float(vars.inv.get('exchange_rate') or 1))"}
+              current_rate: {expr: "float((vars.inv.get('current_rate') or {}).get('rate') or vars.inv.get('exchange_rate') or 1)"}
+              current_base: {expr: "round_money(float(vars.inv.get('outstanding') or 0) * float((vars.inv.get('current_rate') or {}).get('rate') or vars.inv.get('exchange_rate') or 1))"}
+              gain_loss: {expr: "round_money(float(vars.inv.get('outstanding') or 0) * float((vars.inv.get('current_rate') or {}).get('rate') or vars.inv.get('exchange_rate') or 1) - float(vars.inv.get('outstanding') or 0) * float(vars.inv.get('exchange_rate') or 1))"}
+        - filter:
+            items: {expr: "steps.reval_all"}
+            as: inv
+            expr: "vars.inv.get('currency_code') != (steps.base_currency.code if steps.base_currency else 'USD')"
+            into: rows
+        - set: {net_revaluation: 0.0}
+        - foreach:
+            items: {expr: "steps.rows"}
+            as: row
+            steps:
+              - set: {net_revaluation: {expr: "round_money(vars.net_revaluation + float(vars.row.get('gain_loss') or 0))"}}
+        - return:
+            as_of: {expr: "vars.as_of.isoformat()"}
+            rows: {expr: "steps.rows"}
+            net_revaluation: {expr: "vars.net_revaluation"}

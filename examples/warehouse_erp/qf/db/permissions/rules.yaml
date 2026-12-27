@@ -10,6 +10,76 @@ fields:
   stock_levels.quantity:
     write: actor.has('manage_data')
 rules:
+  accounting_accounts:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
+  accounting_ap_bills:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "False"
+  accounting_ar_invoices:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "False"
+  accounting_cost_centres:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
+  accounting_currencies:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
+  accounting_dimensions:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
+  accounting_exchange_rates:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
+  accounting_fiscal_periods:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
+  accounting_journal_entries:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "False"
+  accounting_journal_lines:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "False"
+    delete: "False"
+  accounting_payment_allocations:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "False"
+    delete: "False"
+  accounting_payments:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "False"
+  accounting_tax_codes:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
+  accounting_tax_rules:
+    read: "actor.has('view_dashboard')"
+    create: "actor.has('manage_data')"
+    update: "actor.has('manage_data')"
+    delete: "actor.has('manage_data')"
   audit_logs:
     create: actor.has('manage_data')
     delete: actor.has('manage_data')

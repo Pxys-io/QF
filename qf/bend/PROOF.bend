@@ -4,6 +4,7 @@
 
 import Base
 import ./LAWS.bend as L
+import ./proofs/accounting.bend as Accounting
 import ./proofs/common.bend as Common
 import ./proofs/clinical.bend as Clinical
 import ./proofs/finance.bend as Finance
@@ -15,7 +16,7 @@ def report(ok: Bool) -> IO(Unit):
   match ok:
     case True{}:
       do IO<Unit>:
-        IO.print("PROOF OK: common, clinical, finance, inventory, platform and warehouse laws hold")
+        IO.print("PROOF OK: accounting, common, clinical, finance, inventory, platform and warehouse laws hold")
     case False{}:
       do IO<Unit>:
         IO.print("PROOF FAILED")
@@ -23,6 +24,7 @@ def report(ok: Bool) -> IO(Unit):
 def main() -> IO(Unit):
   do IO<Unit>:
     checks : List<Bool> = [
+      Accounting.proof(),
       Common.proof(),
       Clinical.proof(),
       Finance.proof(),

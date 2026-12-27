@@ -505,3 +505,305 @@ tables:
       - {columns: ["assigned_to"], target: "users.id"}
       - {columns: ["completed_by"], target: "users.id"}
       - {columns: ["instance_id"], target: "workflow_instances.id"}
+  # -------------------------------------------------------------------------
+  # Generic accounting kernel (reusable by any vertical / ERP module)
+  # -------------------------------------------------------------------------
+
+  accounting_accounts:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      account_type: {type: "string(20)", nullable: false}
+      normal_balance: {type: "string(10)", nullable: false, default: "debit"}
+      parent_id: {type: "integer"}
+      currency_code: {type: "string(10)", default: "USD"}
+      description: {type: "text"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_accounts_type", columns: ["account_type"]}
+      - {name: "ix_accounting_accounts_parent", columns: ["parent_id"]}
+    unique_constraints:
+      - {name: "uq_accounting_accounts_code", columns: ["tenant_id", "code"]}
+    foreign_keys:
+      - {columns: ["parent_id"], target: "accounting_accounts.id"}
+
+  accounting_fiscal_periods:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      name: {type: "string(80)", nullable: false}
+      start_date: {type: "date", nullable: false}
+      end_date: {type: "date", nullable: false}
+      status: {type: "string(20)", nullable: false, default: "open"}
+      closed_at: {type: "timestamp"}
+      closed_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_fiscal_periods_start", columns: ["start_date"]}
+      - {name: "ix_accounting_fiscal_periods_end", columns: ["end_date"]}
+      - {name: "ix_accounting_fiscal_periods_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_accounting_fiscal_periods_name", columns: ["tenant_id", "name"]}
+    foreign_keys:
+      - {columns: ["closed_by"], target: "users.id"}
+
+  accounting_currencies:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(10)", nullable: false, unique: true}
+      name: {type: "string(80)", nullable: false}
+      symbol: {type: "string(10)"}
+      decimal_places: {type: "integer", nullable: false, default: 2}
+      is_base: {type: "boolean", default: false}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+
+  accounting_exchange_rates:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      currency_code: {type: "string(10)", nullable: false}
+      rate_date: {type: "date", nullable: false}
+      rate: {type: "float", nullable: false}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_exchange_rates_currency", columns: ["currency_code", "rate_date"]}
+    unique_constraints:
+      - {name: "uq_accounting_exchange_rates", columns: ["currency_code", "rate_date"]}
+
+  accounting_tax_codes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(120)", nullable: false}
+      rate: {type: "float", nullable: false, default: 0}
+      kind: {type: "string(20)", nullable: false, default: "exclusive"}
+      rounding: {type: "string(20)", nullable: false, default: "half_up"}
+      account_id: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_accounting_tax_codes_code", columns: ["tenant_id", "code"]}
+    foreign_keys:
+      - {columns: ["account_id"], target: "accounting_accounts.id"}
+
+  accounting_tax_rules:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tax_code_id: {type: "integer", nullable: false}
+      name: {type: "string(120)", nullable: false}
+      applies_to: {type: "string(30)", nullable: false, default: "sales"}
+      region: {type: "string(80)"}
+      priority: {type: "integer", nullable: false, default: 0}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_tax_rules_code", columns: ["tax_code_id"]}
+    foreign_keys:
+      - {columns: ["tax_code_id"], target: "accounting_tax_codes.id"}
+
+  accounting_cost_centres:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      parent_id: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_accounting_cost_centres_code", columns: ["tenant_id", "code"]}
+    foreign_keys:
+      - {columns: ["parent_id"], target: "accounting_cost_centres.id"}
+
+  accounting_dimensions:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      key: {type: "string(60)", nullable: false}
+      name: {type: "string(120)", nullable: false}
+      dimension_type: {type: "string(30)", nullable: false, default: "text"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_accounting_dimensions_key", columns: ["tenant_id", "key"]}
+
+  accounting_journal_entries:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      entry_number: {type: "string(60)", nullable: false}
+      entry_date: {type: "date", nullable: false}
+      period_id: {type: "integer"}
+      description: {type: "text"}
+      reference: {type: "string(120)"}
+      source_type: {type: "string(40)", nullable: false, default: "manual"}
+      source_id: {type: "integer"}
+      currency_code: {type: "string(10)", nullable: false, default: "USD"}
+      exchange_rate: {type: "float", nullable: false, default: 1}
+      status: {type: "string(20)", nullable: false, default: "draft"}
+      total_debit: {type: "float", nullable: false, default: 0}
+      total_credit: {type: "float", nullable: false, default: 0}
+      base_total_debit: {type: "float", nullable: false, default: 0}
+      base_total_credit: {type: "float", nullable: false, default: 0}
+      reversal_of_id: {type: "integer"}
+      posted_at: {type: "timestamp"}
+      posted_by: {type: "integer"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_journal_entries_date", columns: ["entry_date"]}
+      - {name: "ix_accounting_journal_entries_period", columns: ["period_id"]}
+      - {name: "ix_accounting_journal_entries_status", columns: ["status"]}
+      - {name: "ix_accounting_journal_entries_source", columns: ["source_type", "source_id"]}
+    unique_constraints:
+      - {name: "uq_accounting_journal_entries_number", columns: ["tenant_id", "entry_number"]}
+    foreign_keys:
+      - {columns: ["period_id"], target: "accounting_fiscal_periods.id"}
+      - {columns: ["reversal_of_id"], target: "accounting_journal_entries.id"}
+      - {columns: ["posted_by"], target: "users.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  accounting_journal_lines:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      entry_id: {type: "integer", nullable: false}
+      line_no: {type: "integer", nullable: false, default: 1}
+      account_id: {type: "integer", nullable: false}
+      description: {type: "string(300)"}
+      debit: {type: "float", nullable: false, default: 0}
+      credit: {type: "float", nullable: false, default: 0}
+      base_debit: {type: "float", nullable: false, default: 0}
+      base_credit: {type: "float", nullable: false, default: 0}
+      currency_code: {type: "string(10)"}
+      exchange_rate: {type: "float", nullable: false, default: 1}
+      cost_centre_id: {type: "integer"}
+      dimension_id: {type: "integer"}
+      tax_code_id: {type: "integer"}
+      partner_type: {type: "string(20)"}
+      partner_id: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_journal_lines_entry", columns: ["entry_id"]}
+      - {name: "ix_accounting_journal_lines_account", columns: ["account_id"]}
+    foreign_keys:
+      - {columns: ["entry_id"], target: "accounting_journal_entries.id", ondelete: "CASCADE"}
+      - {columns: ["account_id"], target: "accounting_accounts.id"}
+      - {columns: ["cost_centre_id"], target: "accounting_cost_centres.id"}
+      - {columns: ["dimension_id"], target: "accounting_dimensions.id"}
+      - {columns: ["tax_code_id"], target: "accounting_tax_codes.id"}
+
+  accounting_ar_invoices:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      invoice_number: {type: "string(60)", nullable: false}
+      customer_id: {type: "integer"}
+      customer_name: {type: "string(200)", nullable: false}
+      issue_date: {type: "date", nullable: false}
+      due_date: {type: "date"}
+      currency_code: {type: "string(10)", nullable: false, default: "USD"}
+      exchange_rate: {type: "float", nullable: false, default: 1}
+      subtotal: {type: "float", nullable: false, default: 0}
+      tax_amount: {type: "float", nullable: false, default: 0}
+      total_amount: {type: "float", nullable: false, default: 0}
+      paid_amount: {type: "float", nullable: false, default: 0}
+      status: {type: "string(20)", nullable: false, default: "open"}
+      tax_code_id: {type: "integer"}
+      journal_entry_id: {type: "integer"}
+      description: {type: "text"}
+      lines: {type: "json"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_ar_invoices_customer", columns: ["customer_name"]}
+      - {name: "ix_accounting_ar_invoices_status", columns: ["status"]}
+      - {name: "ix_accounting_ar_invoices_due", columns: ["due_date"]}
+    unique_constraints:
+      - {name: "uq_accounting_ar_invoices_number", columns: ["tenant_id", "invoice_number"]}
+    foreign_keys:
+      - {columns: ["tax_code_id"], target: "accounting_tax_codes.id"}
+      - {columns: ["journal_entry_id"], target: "accounting_journal_entries.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  accounting_ap_bills:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      bill_number: {type: "string(60)", nullable: false}
+      supplier_id: {type: "integer"}
+      supplier_name: {type: "string(200)", nullable: false}
+      bill_date: {type: "date", nullable: false}
+      due_date: {type: "date"}
+      currency_code: {type: "string(10)", nullable: false, default: "USD"}
+      exchange_rate: {type: "float", nullable: false, default: 1}
+      subtotal: {type: "float", nullable: false, default: 0}
+      tax_amount: {type: "float", nullable: false, default: 0}
+      total_amount: {type: "float", nullable: false, default: 0}
+      paid_amount: {type: "float", nullable: false, default: 0}
+      status: {type: "string(20)", nullable: false, default: "open"}
+      tax_code_id: {type: "integer"}
+      journal_entry_id: {type: "integer"}
+      description: {type: "text"}
+      lines: {type: "json"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_ap_bills_supplier", columns: ["supplier_name"]}
+      - {name: "ix_accounting_ap_bills_status", columns: ["status"]}
+      - {name: "ix_accounting_ap_bills_due", columns: ["due_date"]}
+    unique_constraints:
+      - {name: "uq_accounting_ap_bills_number", columns: ["tenant_id", "bill_number"]}
+    foreign_keys:
+      - {columns: ["tax_code_id"], target: "accounting_tax_codes.id"}
+      - {columns: ["journal_entry_id"], target: "accounting_journal_entries.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  accounting_payments:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: false, default: 1}
+      payment_number: {type: "string(60)", nullable: false}
+      payment_type: {type: "string(20)", nullable: false, default: "receipt"}
+      partner_type: {type: "string(20)", nullable: false, default: "customer"}
+      partner_id: {type: "integer"}
+      partner_name: {type: "string(200)", nullable: false}
+      payment_date: {type: "date", nullable: false}
+      currency_code: {type: "string(10)", nullable: false, default: "USD"}
+      exchange_rate: {type: "float", nullable: false, default: 1}
+      amount: {type: "float", nullable: false, default: 0}
+      unallocated_amount: {type: "float", nullable: false, default: 0}
+      method: {type: "string(30)", nullable: false, default: "cash"}
+      reference: {type: "string(120)"}
+      status: {type: "string(20)", nullable: false, default: "posted"}
+      journal_entry_id: {type: "integer"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_accounting_payments_partner", columns: ["partner_name"]}
+      - {name: "ix_accounting_payments_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_accounting_payments_number", columns: ["tenant_id", "payment_number"]}
+    foreign_keys:
+      - {columns: ["journal_entry_id"], target: "accounting_journal_entries.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  accounting_payment_allocations:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      payment_id: {type: "integer", nullable: false}
+      invoice_type: {type: "string(20)", nullable: false, default: "ar"}
+      invoice_id: {type: "integer", nullable: false}
+      amount: {type: "float", nullable: false, default: 0}
+      allocated_at: {type: "timestamp", default: "current_timestamp"}
+      created_by: {type: "integer"}
+    indexes:
+      - {name: "ix_accounting_payment_allocations_payment", columns: ["payment_id"]}
+      - {name: "ix_accounting_payment_allocations_invoice", columns: ["invoice_type", "invoice_id"]}
+    foreign_keys:
+      - {columns: ["payment_id"], target: "accounting_payments.id", ondelete: "CASCADE"}
+      - {columns: ["created_by"], target: "users.id"}

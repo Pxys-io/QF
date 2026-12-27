@@ -398,3 +398,242 @@ relations:
     to: workflow_instances
     foreign_key: instance_id
     backref: tasks
+  # -------------------------------------------------------------------------
+  # Generic accounting kernel relations (36)
+  # -------------------------------------------------------------------------
+  accounting_account_parent:
+    type: belongs_to
+    from: accounting_accounts
+    to: accounting_accounts
+    foreign_key: parent_id
+    name: parent
+  accounting_period_closed_by:
+    type: belongs_to
+    from: accounting_fiscal_periods
+    to: users
+    foreign_key: closed_by
+    name: closed_by_user
+    backref: accounting_closed_periods
+  accounting_tax_code_account:
+    type: belongs_to
+    from: accounting_tax_codes
+    to: accounting_accounts
+    foreign_key: account_id
+    name: account
+    backref: accounting_tax_codes
+  accounting_tax_rule_code:
+    type: belongs_to
+    from: accounting_tax_rules
+    to: accounting_tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: accounting_tax_rules
+  accounting_cost_centre_parent:
+    type: belongs_to
+    from: accounting_cost_centres
+    to: accounting_cost_centres
+    foreign_key: parent_id
+    name: parent
+  accounting_entry_period:
+    type: belongs_to
+    from: accounting_journal_entries
+    to: accounting_fiscal_periods
+    foreign_key: period_id
+    name: period
+    backref: accounting_journal_entries
+  accounting_entry_reversal_of:
+    type: belongs_to
+    from: accounting_journal_entries
+    to: accounting_journal_entries
+    foreign_key: reversal_of_id
+    name: reversal_of
+  accounting_entry_posted_by:
+    type: belongs_to
+    from: accounting_journal_entries
+    to: users
+    foreign_key: posted_by
+    name: posted_by_user
+    backref: accounting_posted_journals
+  accounting_entry_created_by:
+    type: belongs_to
+    from: accounting_journal_entries
+    to: users
+    foreign_key: created_by
+    name: created_by_user
+    backref: accounting_created_journals
+  accounting_line_entry:
+    type: belongs_to
+    from: accounting_journal_lines
+    to: accounting_journal_entries
+    foreign_key: entry_id
+    name: entry
+    backref: lines
+  accounting_line_account:
+    type: belongs_to
+    from: accounting_journal_lines
+    to: accounting_accounts
+    foreign_key: account_id
+    name: account
+    backref: accounting_journal_lines
+  accounting_line_cost_centre:
+    type: belongs_to
+    from: accounting_journal_lines
+    to: accounting_cost_centres
+    foreign_key: cost_centre_id
+    name: cost_centre
+    backref: accounting_journal_lines
+  accounting_line_dimension:
+    type: belongs_to
+    from: accounting_journal_lines
+    to: accounting_dimensions
+    foreign_key: dimension_id
+    name: dimension
+    backref: accounting_journal_lines
+  accounting_line_tax_code:
+    type: belongs_to
+    from: accounting_journal_lines
+    to: accounting_tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: accounting_journal_lines
+  accounting_ar_invoice_tax_code:
+    type: belongs_to
+    from: accounting_ar_invoices
+    to: accounting_tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: accounting_ar_invoices
+  accounting_ar_invoice_journal:
+    type: belongs_to
+    from: accounting_ar_invoices
+    to: accounting_journal_entries
+    foreign_key: journal_entry_id
+    name: journal_entry
+    backref: accounting_ar_invoices
+  accounting_ar_invoice_creator:
+    type: belongs_to
+    from: accounting_ar_invoices
+    to: users
+    foreign_key: created_by
+    name: created_by_user
+    backref: accounting_created_ar_invoices
+  accounting_ap_bill_tax_code:
+    type: belongs_to
+    from: accounting_ap_bills
+    to: accounting_tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: accounting_ap_bills
+  accounting_ap_bill_journal:
+    type: belongs_to
+    from: accounting_ap_bills
+    to: accounting_journal_entries
+    foreign_key: journal_entry_id
+    name: journal_entry
+    backref: accounting_ap_bills
+  accounting_ap_bill_creator:
+    type: belongs_to
+    from: accounting_ap_bills
+    to: users
+    foreign_key: created_by
+    name: created_by_user
+    backref: accounting_created_ap_bills
+  accounting_payment_journal:
+    type: belongs_to
+    from: accounting_payments
+    to: accounting_journal_entries
+    foreign_key: journal_entry_id
+    name: journal_entry
+    backref: accounting_payments
+  accounting_payment_creator:
+    type: belongs_to
+    from: accounting_payments
+    to: users
+    foreign_key: created_by
+    name: created_by_user
+    backref: accounting_created_payments
+  accounting_allocation_payment:
+    type: belongs_to
+    from: accounting_payment_allocations
+    to: accounting_payments
+    foreign_key: payment_id
+    name: payment
+    backref: allocations
+  accounting_allocation_creator:
+    type: belongs_to
+    from: accounting_payment_allocations
+    to: users
+    foreign_key: created_by
+    name: created_by_user
+    backref: accounting_payment_allocations
+  accounting_account_children:
+    type: has_many
+    from: accounting_accounts
+    to: accounting_accounts
+    foreign_key: parent_id
+  accounting_period_journals:
+    type: has_many
+    from: accounting_fiscal_periods
+    to: accounting_journal_entries
+    foreign_key: period_id
+    name: journal_entries
+  accounting_entry_lines:
+    type: has_many
+    from: accounting_journal_entries
+    to: accounting_journal_lines
+    foreign_key: entry_id
+    name: journal_lines
+  accounting_account_lines:
+    type: has_many
+    from: accounting_accounts
+    to: accounting_journal_lines
+    foreign_key: account_id
+    name: journal_lines
+  accounting_cost_centre_lines:
+    type: has_many
+    from: accounting_cost_centres
+    to: accounting_journal_lines
+    foreign_key: cost_centre_id
+    name: journal_lines
+  accounting_dimension_lines:
+    type: has_many
+    from: accounting_dimensions
+    to: accounting_journal_lines
+    foreign_key: dimension_id
+    name: journal_lines
+  accounting_tax_code_lines:
+    type: has_many
+    from: accounting_tax_codes
+    to: accounting_journal_lines
+    foreign_key: tax_code_id
+    name: journal_lines
+  accounting_payment_allocations:
+    type: has_many
+    from: accounting_payments
+    to: accounting_payment_allocations
+    foreign_key: payment_id
+    name: payment_allocations
+  accounting_tax_code_ar:
+    type: has_many
+    from: accounting_tax_codes
+    to: accounting_ar_invoices
+    foreign_key: tax_code_id
+    name: ar_invoices
+  accounting_tax_code_ap:
+    type: has_many
+    from: accounting_tax_codes
+    to: accounting_ap_bills
+    foreign_key: tax_code_id
+    name: ap_bills
+  accounting_entry_ar:
+    type: has_many
+    from: accounting_journal_entries
+    to: accounting_ar_invoices
+    foreign_key: journal_entry_id
+    name: ar_invoices
+  accounting_entry_ap:
+    type: has_many
+    from: accounting_journal_entries
+    to: accounting_ap_bills
+    foreign_key: journal_entry_id
+    name: ap_bills

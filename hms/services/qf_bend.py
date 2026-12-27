@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -32,6 +33,7 @@ LAW_FILES = {
     'inventory': LAW_DIR / 'inventory.bend',
     'platform': LAW_DIR / 'platform.bend',
     'warehouse': LAW_DIR / 'warehouse.bend',
+    'accounting': LAW_DIR / 'accounting.bend',
 }
 PROOF = BEND_DIR / 'PROOF.bend'
 
@@ -149,6 +151,30 @@ COMMAND_LAWS = {
     'workflow.start': 'workflow_start',
     'workflow.task.complete': 'workflow_task',
     'workflow.widget.save': 'widget',
+    # accounting kernel (E1)
+    'accounting.account.create': 'account_ok',
+    'accounting.account.update': 'account_ok',
+    'accounting.period.create': 'period_ok',
+    'accounting.period.close': 'period_transition_ok',
+    'accounting.period.lock': 'period_transition_ok',
+    'accounting.currency.create': 'master_data_ok',
+    'accounting.exchange_rate.set': 'currency_ok',
+    'accounting.tax_code.create': 'tax_ok',
+    'accounting.tax_rule.create': 'master_data_ok',
+    'accounting.cost_centre.create': 'master_data_ok',
+    'accounting.dimension.create': 'master_data_ok',
+    'accounting.journal.create': 'journal_balanced',
+    'accounting.journal.post': 'journal_balanced',
+    'accounting.journal.reverse': 'journal_transition_ok',
+    'accounting.journal.void': 'journal_transition_ok',
+    'accounting.ar.invoice.create': 'invoice_amount_ok',
+    'accounting.ap.bill.create': 'invoice_amount_ok',
+    'accounting.payment.create': 'payment_amount_ok',
+    'accounting.payment.allocate': 'payment_alloc_ok',
+    'accounting.seed_demo': 'master_data_ok',
+    'warehouse.accounting.seed_demo': 'master_data_ok',
+    'warehouse.accounting.post_sale': 'journal_balanced',
+    'warehouse.accounting.post_purchase': 'journal_balanced',
 }
 
 # Law name -> module alias used in generated Bend programs.
@@ -196,6 +222,12 @@ LAW_MODULE = {
     'warehouse_stock_ok': 'Wh', 'purchase_order_ok': 'Wh',
     'sales_order_ok': 'Wh', 'shipment_ok': 'Wh',
     'shipment_transition_ok': 'Wh',
+    # accounting
+    'master_data_ok': 'Ac', 'account_ok': 'Ac', 'period_ok': 'Ac',
+    'period_transition_ok': 'Ac', 'journal_balanced': 'Ac',
+    'journal_line_ok': 'Ac', 'journal_transition_ok': 'Ac',
+    'invoice_amount_ok': 'Ac', 'tax_ok': 'Ac', 'tax_calc_ok': 'Ac',
+    'currency_ok': 'Ac', 'payment_amount_ok': 'Ac', 'payment_alloc_ok': 'Ac',
 }
 
 BEND_PRELUDE = [
@@ -206,6 +238,7 @@ BEND_PRELUDE = [
     'import ./laws/inventory.bend as In',
     'import ./laws/platform.bend as Pl',
     'import ./laws/warehouse.bend as Wh',
+    'import ./laws/accounting.bend as Ac',
     '',
 ]
 
@@ -361,6 +394,141 @@ WIDGET_KIND = {'html': 0, 'chart': 1, 'image': 2, 'viewer': 3,
                'upload': 4, 'annotation': 5}
 PAGE_WIDGET_KIND = {'metric': 0, 'list': 1, 'chart': 2, 'detail': 3,
                     'quick_actions': 4, 'custom': 5}
+ACCOUNT_TYPE = {'asset': 0, 'liability': 1, 'equity': 2, 'income': 3,
+                'expense': 4}
+ACCOUNT_NORMAL = {'debit': 0, 'credit': 1}
+PERIOD_STATUS = {'open': 0, 'closed': 1, 'locked': 2}
+JOURNAL_STATUS = {'draft': 0, 'posted': 1, 'reversed': 2, 'voided': 3}
+TAX_KIND = {'exclusive': 0, 'inclusive': 1}
+TAX_ROUNDING = {'half_up': 0, 'half_even': 1, 'bankers': 1,
+                'up': 2, 'ceil': 2, 'down': 3, 'floor': 3, 'truncate': 3}
+
+
+def _blank(value) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _first_value(data: dict, *keys):
+    for key in keys:
+        value = (data or {}).get(key)
+        if not _blank(value):
+            return value
+    return None
+
+
+def _money_cents(value) -> int:
+    """Round a money amount to half-up cents (negative values are preserved
+    so Bend law checks can refuse them rather than silently clamping to 0)."""
+    from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+    try:
+        amount = Decimal(str(value if not _blank(value) else 0))
+        return int((amount * 100).quantize(Decimal('1'),
+                                           rounding=ROUND_HALF_UP))
+    except (InvalidOperation, TypeError, ValueError):
+        return 0
+
+
+def _rate_bps(data: dict) -> int:
+    raw = data.get('rate_percent')
+    try:
+        if not _blank(raw):
+            rate = float(raw) / 100.0
+        else:
+            rate = float(_first_value(data, 'rate', 'tax_rate') or 0)
+            if rate > 1:
+                rate = rate / 100.0
+        return int(round(rate * 10000))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _array_values(data: dict, names) -> list:
+    for name in names:
+        item = (data or {}).get(name)
+        if item is None:
+            item = (data or {}).get(name + '[]')
+        if isinstance(item, (list, tuple)):
+            return list(item)
+        if not _blank(item):
+            return [item]
+    return []
+
+
+def _invoice_lines(data: dict) -> list:
+    """Normalise invoice/bill JSON or parallel-array lines for Bend checks."""
+    raw = _first_value(data, 'lines', 'lines_json')
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            raw = []
+    if isinstance(raw, list) and raw:
+        return [item for item in raw if isinstance(item, dict)]
+    descriptions = _array_values(
+        data, ('line_description', 'lines_description'))
+    quantities = _array_values(data, ('line_quantity', 'lines_quantity'))
+    prices = _array_values(data, ('line_unit_price', 'lines_unit_price'))
+    amounts = _array_values(data, ('line_amount', 'lines_amount'))
+    count = max(len(descriptions), len(quantities), len(prices), len(amounts))
+    rows = []
+    for index in range(count):
+        row = {
+            'description': descriptions[index] if index < len(descriptions) else None,
+            'quantity': quantities[index] if index < len(quantities) else None,
+            'unit_price': prices[index] if index < len(prices) else None,
+            'amount': amounts[index] if index < len(amounts) else None,
+        }
+        if all(_blank(value) for value in row.values()):
+            continue
+        rows.append(row)
+    return rows
+
+
+def _accounting_lines(data: dict) -> list:
+    raw = data.get('lines')
+    if raw in (None, ''):
+        raw = data.get('lines_json')
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            raw = []
+    if isinstance(raw, list) and raw:
+        return raw
+    # Page forms may submit a repeater as parallel arrays.  Normalise those
+    # into the same line shape as JSON lines so the Bend law can check them.
+    data = data or {}
+    for prefix in ('lines_', 'line_'):
+        def values(name):
+            item = data.get(prefix + name)
+            if item is None:
+                item = data.get(prefix + name + '[]')
+            if isinstance(item, (list, tuple)):
+                return list(item)
+            return [] if item in (None, '') else [item]
+        accounts = values('account_id')
+        debits = values('debit')
+        credits = values('credit')
+        descriptions = values('description')
+        if not accounts and not debits and not credits:
+            continue
+        count = max(len(accounts), len(debits), len(credits)) if (
+            accounts or debits or credits) else 0
+        rows = []
+        for index in range(count):
+            row = {
+                'account_id': accounts[index] if index < len(accounts) else None,
+                'debit': debits[index] if index < len(debits) else 0,
+                'credit': credits[index] if index < len(credits) else 0,
+            }
+            if index < len(descriptions):
+                row['description'] = descriptions[index]
+            if any(str(value or '').strip() not in ('', '0', '0.0')
+                   for key, value in row.items() if key != 'description'):
+                rows.append(row)
+        if rows:
+            return rows
+    return []
 
 
 def _id_checks(checks: list[str], data: dict, *keys):
@@ -906,6 +1074,154 @@ def _checks_for(name: str, data: dict) -> list[str]:
             _len_at(data, 'name', 'title') or 1,
             _enum(data.get('kind') or data.get('widget_type'), WIDGET_KIND)))
 
+    elif name in ('accounting.account.create', 'accounting.account.update'):
+        if name == 'accounting.account.update':
+            _id_checks(checks, data, 'account_id')
+        parent_ref = data.get('parent_id')
+        if not _blank(parent_ref) and str(parent_ref).strip() not in ('0', '0.0'):
+            _id_checks(checks, data, 'parent_id')
+        if name == 'accounting.account.update' and not all(
+                key in data for key in ('code', 'name', 'account_type')):
+            # Partial updates are completed from the stored row inside the
+            # service steps, which then re-run the full Bend account law.
+            checks.append('Ac.account_ok(1, 1, 0, 0)')
+        else:
+            normal_balance = data.get('normal_balance')
+            if _blank(normal_balance):
+                account_type = str(data.get('account_type') or '').strip().lower()
+                normal_balance = ('credit' if account_type in (
+                    'liability', 'equity', 'income') else 'debit')
+            checks.append('Ac.account_ok(%d, %d, %d, %d)' % (
+                _len_at(data, 'code'),
+                _len_at(data, 'name'),
+                _enum(data.get('account_type'), ACCOUNT_TYPE, 99),
+                _enum(normal_balance, ACCOUNT_NORMAL, 99)))
+    elif name == 'accounting.period.create':
+        def _real_ymd(value):
+            text = str(value or '')[:10]
+            try:
+                parsed = date.fromisoformat(text)
+                return parsed.year, parsed.month, parsed.day
+            except ValueError:
+                return 0, 0, 0
+        sy, sm, sd = _real_ymd(_text_at(data, 'start_date', 'start'))
+        ey, em, ed = _real_ymd(_text_at(data, 'end_date', 'end'))
+        checks.append('Ac.period_ok(%d, %d, %d, %d, %d, %d, %d)' % (
+            sy, sm, sd, ey, em, ed,
+            _enum(data.get('status') or 'open', PERIOD_STATUS, 99)))
+    elif name in ('accounting.period.close', 'accounting.period.lock'):
+        if name == 'accounting.period.close':
+            default_from, default_to = 0, 1
+        else:
+            default_from, default_to = 1, 2
+        from_value = data.get('from_status')
+        to_value = data.get('to_status')
+        from_code = (_enum(from_value, PERIOD_STATUS, default_from)
+                     if not _blank(from_value) else default_from)
+        to_code = (_enum(to_value, PERIOD_STATUS, default_to)
+                   if not _blank(to_value) else default_to)
+        checks.append('Ac.period_transition_ok(%d, %d)' % (
+            from_code, to_code))
+    elif name == 'accounting.currency.create':
+        checks.append('Ac.master_data_ok(%d, %d)' % (
+            _len_at(data, 'code'), _len_at(data, 'name')))
+    elif name == 'accounting.exchange_rate.set':
+        checks.append('Ac.currency_ok(%d)' % _rate_bps(data))
+    elif name == 'accounting.tax_code.create':
+        checks.append('Ac.tax_ok(%d, %d, %d)' % (
+            _rate_bps(data),
+            _enum(data.get('kind') or 'exclusive', TAX_KIND, 99),
+            _enum(data.get('rounding') or 'half_up', TAX_ROUNDING, 99)))
+    elif name in ('accounting.tax_rule.create', 'accounting.cost_centre.create',
+                  'accounting.dimension.create'):
+        checks.append('Ac.master_data_ok(%d, %d)' % (
+            _len_at(data, 'code', 'key') or 1, _len_at(data, 'name') or 1))
+    elif name in ('accounting.journal.create', 'accounting.journal.post'):
+        lines = _accounting_lines(data)
+        if lines:
+            total_debit = total_credit = 0
+            for item in lines:
+                item = item if isinstance(item, dict) else {}
+                debit = _money_cents(item.get('debit'))
+                credit = _money_cents(item.get('credit'))
+                total_debit += debit
+                total_credit += credit
+                checks.append('Ac.journal_line_ok(%d, %d)' % (debit, credit))
+            checks.append('Ac.journal_balanced(%d, %d, %d)' % (
+                total_debit, total_credit, len(lines)))
+        elif name == 'accounting.journal.post' and data.get('entry_id'):
+            checks.append('Ac.journal_balanced(1, 1, 2)')
+        else:
+            checks.append('Ac.journal_balanced(0, 0, 0)')
+    elif name in ('accounting.journal.reverse', 'accounting.journal.void'):
+        if name == 'accounting.journal.reverse':
+            default_from, default_to = 1, 2
+        else:
+            default_from, default_to = 1, 3
+        checks.append('Ac.journal_transition_ok(%d, %d)' % (
+            _enum(data.get('from_status'), JOURNAL_STATUS, default_from),
+            _enum(data.get('to_status'), JOURNAL_STATUS, default_to)))
+    elif name in ('accounting.ar.invoice.create', 'accounting.ap.bill.create'):
+        subtotal_v = _first_value(data, 'subtotal', 'amount', 'net_amount')
+        tax_v = _first_value(data, 'tax_amount', 'tax')
+        total_v = _first_value(data, 'total_amount', 'total')
+        paid_v = _first_value(data, 'paid_amount', 'paid')
+        if subtotal_v is None:
+            lines = _invoice_lines(data)
+            subtotal_cents = 0
+            for line in lines:
+                amount = line.get('amount')
+                if _blank(amount):
+                    try:
+                        amount = (float(line.get('quantity') or 1)
+                                  * float(line.get('unit_price') or 0))
+                    except (TypeError, ValueError):
+                        amount = 0
+                subtotal_cents += _money_cents(amount)
+        else:
+            subtotal_cents = _money_cents(subtotal_v)
+        tax_cents = 0 if tax_v is None else _money_cents(tax_v)
+        total_cents = None if total_v is None else _money_cents(total_v)
+        if total_cents is None:
+            total_cents = subtotal_cents + tax_cents
+        if tax_v is None and total_v is not None:
+            tax_cents = total_cents - subtotal_cents
+        paid_cents = 0 if paid_v is None else _money_cents(paid_v)
+        checks.append('Ac.invoice_amount_ok(%d, %d, %d, %d)' % (
+            subtotal_cents, tax_cents, total_cents, paid_cents))
+    elif name == 'accounting.payment.create':
+        checks.append('Ac.payment_amount_ok(%d)' % _money_cents(
+            data.get('amount') if data.get('amount') is not None else data.get('payment_amount')))
+    elif name == 'accounting.payment.allocate':
+        # An omitted amount means "allocate the smaller of the outstanding
+        # balance and the unallocated payment".  The state-aware law inside the
+        # service runs on the resolved values; the upfront check only refuses
+        # an explicitly supplied invalid amount.
+        if data.get('amount') in (None, ''):
+            checks.append('Ac.payment_alloc_ok(1, 1, 1)')
+        else:
+            amount = _money_cents(data.get('amount'))
+            outstanding = data.get('outstanding')
+            unallocated = data.get('unallocated')
+            if outstanding is None:
+                outstanding = data.get('outstanding_amount', data.get('amount'))
+            if unallocated is None:
+                unallocated = data.get('unallocated_amount', data.get('amount'))
+            checks.append('Ac.payment_alloc_ok(%d, %d, %d)' % (
+                amount, _money_cents(outstanding), _money_cents(unallocated)))
+    elif name == 'accounting.seed_demo':
+        checks.append('Ac.master_data_ok(1, 1)')
+    elif name == 'warehouse.accounting.seed_demo':
+        checks.append('Ac.master_data_ok(1, 1)')
+    elif name in ('warehouse.accounting.post_sale',
+                  'warehouse.accounting.post_purchase'):
+        total = data.get('total_amount', data.get('amount'))
+        if total in (None, ''):
+            checks.append('Ac.journal_balanced(1, 1, 2)')
+        else:
+            cents = _money_cents(total)
+            checks.append('Ac.journal_balanced(%d, %d, 2)' % (cents, cents))
+
     if not checks:
         checks.append(_fallback_for(name))
     return checks
@@ -1114,7 +1430,15 @@ def check_law(law: str, args: list[tuple[str, object]]) -> bool:
         elif kind == 'str':
             rendered.append(json.dumps(str(value)))
         else:
-            rendered.append(str(max(int(value), 0)))
+            try:
+                number = int(value)
+            except (TypeError, ValueError) as exc:
+                raise BendError(
+                    f'Bend law {law!r} needs an integer argument') from exc
+            if number < 0:
+                raise BendError(
+                    f'Bend law {law!r} refused a negative value ({number})')
+            rendered.append(str(number))
     checks = ['%s.%s(%s)' % (alias, law, ', '.join(rendered))]
     return _run_source(_program(checks))
 
@@ -1122,6 +1446,10 @@ def check_law(law: str, args: list[tuple[str, object]]) -> bool:
 def validate_command(name: str, data: dict) -> dict:
     law = law_for(name)
     checks = _checks_for(name, data or {})
+    for check in checks:
+        if re.search(r'(?<![\w.])-\d', check):
+            raise BendError(
+                f'Bend validation refused {name}: negative values are not allowed.')
     if not _run_source(_program(checks)):
         raise BendError('Bend validation refused ' + name + '.')
     return {'ok': True, 'law': law, 'checks': len(checks)}

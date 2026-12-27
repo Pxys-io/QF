@@ -41,12 +41,18 @@ assert safe_eval("value is None", {'value': None}) is True
 assert safe_eval("value is not None", {'value': 4}) is True
 assert safe_eval("to_json({'a': 1}, 2)") == '{\n  "a": 1\n}'
 assert safe_eval("decimal('12.50')") == Decimal('12.50')
+assert safe_eval("from_json('[1, 2]')") == [1, 2]
+assert safe_eval("from_json('{\"a\": 1}')") == {'a': 1}
+assert safe_eval("round_money('1.005', 'half_up')") == 1.01
+assert safe_eval("round_money('1.005', 'down')") == 1.0
+assert safe_eval("cents('1.005')") == 101
 assert safe_eval("datetime('2026-01-02', '09:30')") == datetime(2026, 1, 2, 9, 30)
 assert safe_eval("len(collect(data, 'result_'))",
                  {'data': {'result_a': '1', 'range_a': 'x'}}) == 1
 assert safe_eval("flatten_dict({'a': {'b': 1}}, 't_')") == {'t_a_b': 1}
 assert str(safe_eval("number_series('TST')")).startswith('TST-')
-for bad in ("decimal('nope')", "datetime('2026-01-02', '99:99')"):
+for bad in ("decimal('nope')", "datetime('2026-01-02', '99:99')",
+            "from_json('not-json')"):
     try:
         safe_eval(bad)
     except WorkflowError:
@@ -896,5 +902,62 @@ with app.app_context():
         else:
             raise AssertionError('a QF service command must enforce permission')
 print('OK QF service bridge enforces its own contract before the connector')
+
+# --- Accounting kernel language extensions --------------------------------
+from hms.services.qf_steps import run_steps  # noqa: E402
+
+with app.app_context():
+    # null / not_null filter operators (used by aging reports).
+    null_rows = run_query_spec({
+        'model': 'CatalogItem', 'rows': {'id': 'id'}, 'paginate': False,
+        'filters': [{'field': 'id', 'op': 'null'}],
+    }, {'actor': None, 'session': {}}, {})
+    assert null_rows == [], 'not-null column must not match op: null'
+    not_null_rows = run_query_spec({
+        'model': 'CatalogItem', 'rows': {'id': 'id'}, 'paginate': False,
+        'filters': [{'field': 'id', 'op': 'not_null'}],
+    }, {'actor': None, 'session': {}}, {})
+    assert len(not_null_rows) == CatalogItem.query.filter(
+        CatalogItem.id.isnot(None)).count()
+
+    # rows_from_fields accepts both line_* and lines_* parallel arrays.
+    rows = run_steps({'steps': [
+        {'primitive': {
+            'name': 'rows_from_fields',
+            'columns': {'account_id': 'line_account_id', 'debit': 'line_debit'},
+            'as': 'rows'}},
+        {'return': {'rows': '@rows'}},
+    ]}, {'actor': None, 'session': {}}, {
+        'lines_account_id': ['1', '2'], 'lines_debit': ['10', '0'],
+    })
+    assert rows['rows'] == [
+        {'account_id': '1', 'debit': '10'},
+        {'account_id': '2', 'debit': '0'}], rows
+
+    # Nested query steps inherit outer data params (report date filters).
+    nested = run_steps({'steps': [
+        {'query': {
+            'spec': {
+                'model': 'Catalog', 'rows': {'id': 'id'},
+                'filters': [{'param': 'key', 'field': 'key', 'op': 'eq'}],
+                'paginate': False},
+            'as': 'rows'}},
+        {'return': {'rows': '@rows'}},
+    ]}, {'actor': None, 'session': {}}, {'key': 'qf_language_test'})
+    assert nested['rows'] and len(nested['rows']) == 1, nested
+
+    # group sums accumulates multiple numeric fields per bucket.
+    grouped = run_steps({'steps': [
+        {'group': {
+            'items': {'expr': "[{'k': 'a', 'd': 10, 'c': 0}, {'k': 'a', 'd': 5, 'c': 7}]"},
+            'by': 'k', 'sums': {'debit': 'd', 'credit': 'c'},
+            'rows': {'k': 'group', 'debit': 'debit', 'credit': 'credit'},
+            'as': 'groups'}},
+        {'return': {'groups': '@groups'}},
+    ]}, {'actor': None, 'session': {}}, {})
+    assert grouped['groups'] == [
+        {'k': 'a', 'debit': 15.0, 'credit': 7.0}], grouped
+
+print('OK accounting language extensions: null filters, rows_from_fields, nested params, group sums')
 
 print('QF LANGUAGE TESTS PASSED')

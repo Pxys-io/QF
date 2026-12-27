@@ -5,7 +5,7 @@ Run with the project virtualenv::
     .venv/bin/python tests/qf_db_registry.py
 
 Proves:
-* ``qf/db/manifest.yaml`` loads 83 tables as 26 core / 41 healthcare.
+* ``qf/db/manifest.yaml`` loads 97 tables as 40 core / 57 healthcare.
 * Every relation resolves and every relation FK column exists.
 * No duplicate tables or relations are reported as valid input.
 * ``hms.services.qf_schema`` reads its tables from ``qf/db``.
@@ -32,7 +32,7 @@ assert manifest['name'] == 'hms-db', manifest
 tables, table_sources = qf_db.load_tables(include_sources=True)
 relations, relation_sources = qf_db.load_relations(include_sources=True)
 
-assert len(tables) == 83, len(tables)
+assert len(tables) == 97, len(tables)
 assert len(relations) > 100, len(relations)
 assert all(str(source).startswith('tables/') for source in table_sources.values()), (
     set(table_sources.values()))
@@ -40,9 +40,9 @@ assert all(str(source).startswith('relations/')
            for source in relation_sources.values()), set(relation_sources.values())
 
 summary = qf_db.validate()
-assert summary['tables'] == 83, summary['tables']
+assert summary['tables'] == 97, summary['tables']
 assert summary['relations'] == len(relations), summary['relations']
-assert summary['packs'] == {'core': 26, 'healthcare': 57}, summary['packs']
+assert summary['packs'] == {'core': 40, 'healthcare': 57}, summary['packs']
 print(f'OK registry: {summary["tables"]} tables '
       f'({summary["packs"]["core"]} core / '
       f'{summary["packs"]["healthcare"]} healthcare), '
@@ -82,11 +82,11 @@ print(f'OK all {len(relations)} relations resolve '
 
 # --- qf_schema reads the same source of truth -------------------------------
 schema = load_schema()
-assert len(schema) == 83, len(schema)
+assert len(schema) == 97, len(schema)
 assert set(schema) == set(tables), (set(schema) ^ set(tables))
 assert all(spec.source.startswith('tables/') for spec in schema.values()), {
     spec.source for spec in schema.values()}
-print('OK qf_schema.load_schema reads all 83 tables from qf/db/tables')
+print('OK qf_schema.load_schema reads all 97 tables from qf/db/tables')
 
 # --- a broken registry fails loudly ----------------------------------------
 with tempfile.TemporaryDirectory(dir='/tmp/opencode') as directory:

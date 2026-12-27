@@ -102,7 +102,13 @@ def _eval(expression, scope):
     }
     eval_scope.update(scope.get('steps', {}))
     eval_scope.update(scope.get('vars', {}))
-    return safe_eval(expression, eval_scope)
+    try:
+        return safe_eval(expression, eval_scope)
+    except WorkflowError:
+        raise
+    except (ValueError, TypeError, ArithmeticError, KeyError,
+            AttributeError) as exc:
+        raise StepError(f'Invalid value in expression: {exc}') from exc
 
 
 def _value(source, scope):
@@ -514,6 +520,58 @@ def _primitive(name, args, scope):
     actor = context.get('actor')
     actor_id = getattr(actor, 'id', None)
 
+    if name == 'rows_from_fields':
+        # Reusable primitive for repeater/array form inputs: either parse a
+        # JSON/list `source` value or zip parallel `columns` arrays into rows.
+        source_key = resolve(args.get('source'), scope) if args.get('source') else None
+        if source_key:
+            raw = data.get(str(source_key))
+            if raw not in (None, ''):
+                if isinstance(raw, str):
+                    import json
+                    try:
+                        raw = json.loads(raw)
+                    except ValueError as exc:
+                        raise StepError('Rows must be valid JSON.') from exc
+                if not isinstance(raw, list):
+                    raise StepError('Rows must be a list.')
+                rows = []
+                for item in raw:
+                    if not isinstance(item, dict):
+                        raise StepError('Every row must be an object.')
+                    rows.append(dict(item))
+                return rows
+        columns = args.get('columns') or {}
+        arrays = {}
+        for out_key, source in columns.items():
+            key = resolve(source, scope) if isinstance(source, str) else source
+            raw = data.get(key) if isinstance(key, str) else None
+            if raw is None and isinstance(key, str):
+                raw = data.get(key + '[]')
+            if raw is None and args.get('prefix'):
+                raw = data.get(f'{args.get("prefix")}{key}')
+            if raw is None and isinstance(key, str):
+                if key.startswith('line_'):
+                    raw = data.get('lines_' + key[5:])
+                elif key.startswith('lines_'):
+                    raw = data.get('line_' + key[6:])
+            if isinstance(raw, (list, tuple)):
+                values = list(raw)
+            elif raw in (None, ''):
+                values = []
+            else:
+                values = [raw]
+            arrays[out_key] = values
+        count = max((len(values) for values in arrays.values()), default=0)
+        rows = []
+        for index in range(count):
+            row = {key: (values[index] if index < len(values) else None)
+                   for key, values in arrays.items()}
+            if all(value in (None, '') for value in row.values()):
+                continue
+            rows.append(row)
+        return rows
+
     if name == 'ensure_encounter':
         from hms.services.qf_models import get_model
         Encounter, EncounterEvent = get_model('Encounter'), get_model('EncounterEvent')
@@ -607,6 +665,31 @@ def _primitive(name, args, scope):
         db.session.flush()
         entry.__dict__['created'] = True
         return entry
+
+    if name == 'next_sequence':
+        model = _model(resolve(args.get('model'), scope)
+                       or args.get('model'))
+        field = resolve(args.get('field'), scope) or args.get('field')
+        prefix = str(resolve(args.get('prefix'), scope) or '')
+        width = int(resolve(args.get('width'), scope) or 4)
+        start = int(resolve(args.get('start'), scope) or 1)
+        maximum = start - 1
+        rows = (db.session.query(model)
+                .filter(getattr(model, field).like(f'{prefix}%')).all())
+        for row in rows:
+            raw = str(getattr(row, field) or '')
+            if not raw.startswith(prefix):
+                continue
+            tail = raw[len(prefix):]
+            try:
+                sequence = int(tail)
+            except ValueError:
+                try:
+                    sequence = int(tail.rsplit('-', 1)[-1])
+                except ValueError:
+                    continue
+            maximum = max(maximum, sequence)
+        return f'{prefix}{maximum + 1:0{width}d}'
 
     if name == 'next_number':
         from hms.utils import generate_patient_number
@@ -2536,7 +2619,8 @@ def _run_step(step, scope):
         from hms.services.qf_language import run_query_spec
         spec = config.get('spec') or {k: v for k, v in config.items()
                                       if k not in ('as',)}
-        params = resolve(config.get('params') or {}, scope)
+        params = dict(scope.get('data') or {})
+        params.update(resolve(config.get('params') or {}, scope) or {})
         result = run_query_spec(spec, context, params)
         if as_name:
             scope.setdefault('steps', {})[as_name] = result
@@ -2606,19 +2690,44 @@ def _run_step(step, scope):
         items = _value(config.get('items'), scope) or []
         by = config.get('by') or 'id'
         sum_field = config.get('sum')
+        sums = config.get('sums') or {}
         groups = {}
         for item in items:
             key = _dotted(item, by)
-            bucket = groups.setdefault(key, {'group': key, 'count': 0,
-                                             'sum': 0.0})
+            bucket = groups.get(key)
+            if bucket is None:
+                bucket = {'group': key, 'count': 0, 'sum': 0.0,
+                          'first': item}
+                for out_key in sums:
+                    bucket[out_key] = 0.0
+                groups[key] = bucket
             bucket['count'] += 1
             if sum_field:
                 bucket['sum'] += float(_dotted(item, sum_field) or 0)
+            for out_key, source in sums.items():
+                field_name = (source.get('field') if isinstance(source, dict)
+                              else source)
+                if field_name:
+                    bucket[out_key] += float(
+                        _dotted(item, field_name) or 0)
         mapped = []
         for bucket in groups.values():
             row = {}
             for out_key, source in (config.get('rows') or {}).items():
-                row[out_key] = bucket.get(source) if isinstance(source, str) else source
+                if isinstance(source, str):
+                    row[out_key] = (bucket[source] if source in bucket
+                                    else _dotted(bucket, source))
+                elif isinstance(source, dict) and 'expr' in source:
+                    from hms.services.qf_language import safe_eval
+                    eval_scope = dict(bucket)
+                    eval_scope.update({'bucket': bucket,
+                                       'item': bucket.get('first')})
+                    row[out_key] = safe_eval(source['expr'], eval_scope)
+                elif isinstance(source, dict) and 'field' in source:
+                    row[out_key] = _dotted(bucket.get('first'),
+                                           source['field'])
+                else:
+                    row[out_key] = source
             mapped.append(row)
         if as_name:
             scope.setdefault('steps', {})[as_name] = mapped

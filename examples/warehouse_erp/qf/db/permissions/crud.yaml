@@ -1,4 +1,88 @@
 tables:
+  accounting_accounts:
+    read: [Admin, Doctor, Nurse, Receptionist, Lab Technician, Blood Bank Doctor, Pharmacist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  accounting_ap_bills:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
+  accounting_ar_invoices:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
+  accounting_cost_centres:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  accounting_currencies:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  accounting_dimensions:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  accounting_exchange_rates:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  accounting_fiscal_periods:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  accounting_journal_entries:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
+  accounting_journal_lines:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: []
+    delete: []
+
+  accounting_payment_allocations:
+    read: [Admin, Receptionist]
+    create: [Admin]
+    update: []
+    delete: []
+
+  accounting_payments:
+    read: [Admin, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
+  accounting_tax_codes:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  accounting_tax_rules:
+    read: [Admin, Doctor, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   audit_logs:
     create:
     - Admin
