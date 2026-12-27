@@ -23,16 +23,84 @@ from hms.services.qf_permissions import (
 from hms.extensions import db
 from hms.utils import has_permission
 
-_DEFAULT_PAGE_DIR = os.path.join(
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_LEGACY_PAGE_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
-PAGE_DIR = PAGE_DIRS[0]
+
+
+def _configured_packs() -> list[str]:
+    raw = os.environ.get('QF_PACKS', 'core_platform,healthcare')
+    return [name.strip() for name in raw.split(',') if name.strip()]
+
+
+def _pack_page_dirs() -> list[str]:
+    dirs: list[str] = []
+    for name in _configured_packs():
+        candidate = os.path.join(_ROOT, 'packs', name, 'pages')
+        if os.path.isdir(candidate):
+            dirs.append(candidate)
+    return dirs
+
+
+def _resolve_page_dirs() -> list[str]:
+    # Explicit override (projects/examples may point at a standalone pages dir).
+    explicit = [part for part in os.environ.get('QF_PAGES_DIR', '').replace(
+        os.pathsep, ',').split(',') if part.strip()]
+    if explicit:
+        return explicit
+    dirs = _pack_page_dirs()
+    # Legacy monolithic dir is used only when no pack pages exist.
+    if not dirs and os.path.isdir(_LEGACY_PAGE_DIR) and any(
+            name.endswith(('.yaml', '.yml'))
+            for name in os.listdir(_LEGACY_PAGE_DIR)):
+        dirs = [_LEGACY_PAGE_DIR]
+    return dirs or [_LEGACY_PAGE_DIR]
+
+
+PAGE_DIRS = _resolve_page_dirs()
+# Backward-compat: a single directory for legacy code that joins PAGE_DIR
+# with a filename. Prefer the last pack dir with YAMLs (healthcare in the
+# default core_platform,healthcare order) so existing healthcare tests resolve.
+PAGE_DIR = next((d for d in reversed(PAGE_DIRS) if os.path.isdir(d) and any(
+    n.endswith(('.yaml', '.yml')) and not n.startswith('_')
+    for n in os.listdir(d))), PAGE_DIRS[0])
+
+
+def find_page_file(filename: str) -> str | None:
+    """Resolve a page YAML filename across configured PAGE_DIRS."""
+    for directory in PAGE_DIRS:
+        path = os.path.join(directory, filename)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def default_page_key() -> str:
+    """Landing page key that exists in the enabled packs.
+
+    Prefers the healthcare dashboard when available; falls back to a generic
+    core page so core-only boots do not redirect to a missing healthcare page.
+    """
+    for filename, key in (
+        ('home_dashboard.yaml', 'home.dashboard'),
+        ('core_tables.yaml', 'core.tables'),
+        ('system_admin.yaml', 'system.admin'),
+        ('admin_qf_pages.yaml', 'admin.qf_pages'),
+    ):
+        if find_page_file(filename):
+            return key
+    for path in page_files():
+        try:
+            data = load_page_file(path)
+            key = str(data.get('key') or '').strip()
+            if key:
+                return key
+        except Exception:
+            continue
+    return 'home.dashboard'
 
 
 def _merged_library() -> LibraryDefinitions:
@@ -78,28 +146,46 @@ def load_page_file(path: str) -> dict:
 
 
 def page_files() -> list[str]:
-    files = []
+    """All page YAML files across PAGE_DIRS.
+
+    Precedence: PAGE_DIRS are searched in configured order (explicit
+    QF_PAGES_DIR override, then enabled pack order). Duplicate basenames across
+    directories are an error to prevent ambiguous definitions.
+    """
+    files: list[str] = []
+    seen: dict[str, str] = {}
     for directory in PAGE_DIRS:
         if not os.path.isdir(directory):
             continue
-        files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
-                     if name.endswith(('.yaml', '.yml'))
-                     and not name.startswith('_'))
-    return sorted(files)
+        for name in sorted(os.listdir(directory)):
+            if not (name.endswith(('.yaml', '.yml')) and not name.startswith('_')):
+                continue
+            path = os.path.join(directory, name)
+            if name in seen:
+                raise PageError(
+                    f'duplicate page definition {name!r}: {seen[name]} and {path}')
+            seen[name] = path
+            files.append(path)
+    return files
 
 
 def global_runtime_files() -> list[str]:
     """Shared ``_*.yaml`` files that may declare global queries/commands."""
-    files = []
+    files: list[str] = []
+    seen: dict[str, str] = {}
     for directory in PAGE_DIRS:
         if not os.path.isdir(directory):
             continue
-        files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
-                     if name.endswith(('.yaml', '.yml'))
-                     and name.startswith('_'))
-    return sorted(files)
+        for name in sorted(os.listdir(directory)):
+            if not (name.endswith(('.yaml', '.yml')) and name.startswith('_')):
+                continue
+            path = os.path.join(directory, name)
+            if name in seen:
+                raise PageError(
+                    f'duplicate global definition {name!r}: {seen[name]} and {path}')
+            seen[name] = path
+            files.append(path)
+    return files
 
 
 def register_page_runtime() -> list[dict]:

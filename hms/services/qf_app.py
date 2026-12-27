@@ -60,14 +60,82 @@ def load_app_config() -> dict:
     return config
 
 
-def load_navigation() -> dict:
-    path = Path(os.environ.get('QF_NAVIGATION') or qf_dir() / 'navigation.yaml')
+def _read_nav_file(path: Path) -> list[dict]:
     data = _read(path)
     nav = data.get('navigation') or data
     if not isinstance(nav, dict):
-        return {'groups': []}
+        return []
     groups = nav.get('groups') or []
-    return {'groups': groups if isinstance(groups, list) else []}
+    return groups if isinstance(groups, list) else []
+
+
+def _merge_nav_groups(base: list[dict], extra: list[dict]) -> list[dict]:
+    by_label: dict[str, dict] = {}
+    order: list[str] = []
+    for group in list(base) + list(extra):
+        if not isinstance(group, dict):
+            continue
+        label = str(group.get('label') or '')
+        if label in by_label:
+            existing = by_label[label]
+            existing.setdefault('items', [])
+            for item in group.get('items') or []:
+                if isinstance(item, dict):
+                    existing['items'].append(item)
+            for k, v in group.items():
+                if k != 'items' and v:
+                    existing.setdefault(k, v)
+        else:
+            merged = dict(group)
+            merged['items'] = [i for i in (group.get('items') or [])
+                               if isinstance(i, dict)]
+            by_label[label] = merged
+            order.append(label)
+    # Keep System/Settings at the end for a stable UX across pack combinations.
+    tail = {'System', 'Settings'}
+    head = [by_label[l] for l in order if l not in tail]
+    tail_groups = [by_label[l] for l in order if l in tail]
+    return head + tail_groups
+
+
+def _pack_navigation_files() -> list[Path]:
+    # Explicit project navigation wins as a full override.
+    explicit = os.environ.get('QF_NAVIGATION')
+    if explicit:
+        p = Path(explicit)
+        return [p] if p.is_file() else []
+    # Standalone project mode (QF_APP_DIR/QF_DB_DIR set): use the project's
+    # own navigation.yaml, not the source repo's pack fragments.
+    if os.environ.get('QF_APP_DIR') or os.environ.get('QF_DB_DIR'):
+        project_nav = qf_dir() / 'navigation.yaml'
+        if project_nav.is_file():
+            return [project_nav]
+        return []
+    # Pack-owned navigation fragments (pack order).
+    try:
+        from hms.services.qf_connectors import configured_packs
+        packs = configured_packs()
+    except Exception:
+        packs = []
+    root = ROOT
+    files = []
+    for name in packs:
+        p = root / 'packs' / name / 'navigation.yaml'
+        if p.is_file():
+            files.append(p)
+    # Legacy fallback when no pack fragments exist.
+    if not files:
+        fallback = qf_dir() / 'navigation.yaml'
+        if fallback.is_file():
+            files.append(fallback)
+    return files
+
+
+def load_navigation() -> dict:
+    groups: list[dict] = []
+    for path in _pack_navigation_files():
+        groups = _merge_nav_groups(groups, _read_nav_file(path))
+    return {'groups': groups}
 
 
 def _item_href(item: dict) -> str:

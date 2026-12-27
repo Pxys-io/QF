@@ -241,16 +241,18 @@ def _register_system_routes(app):
     # ``/`` and ``/dashboard`` are URL aliases of the generic Qrokflow page
     # endpoint. Reusing the ``pages.page`` view function keeps the dashboard on
     # the QF surface (endpoint ``pages.page``) instead of exposing a legacy
-    # feature route, and the default ``key`` makes the alias render
-    # ``home.dashboard`` with the query string intact.
+    # feature route. The landing key is pack-aware so core-only boots do not
+    # require the healthcare dashboard page.
     from hms.views.pages import page as qf_page
+    from hms.services.pages import default_page_key
 
+    landing_key = default_page_key()
     for path in ('/', '/dashboard'):
         app.add_url_rule(path, endpoint='pages.page', view_func=qf_page,
-                         defaults={'key': 'home.dashboard'})
+                         defaults={'key': landing_key})
     # Several rules share ``pages.page``. Werkzeug would otherwise canonicalise
-    # ``/q/home.dashboard`` to the shorter ``/`` alias because the same default
-    # key matches both; keep each rule's requested URL stable.
+    # the landing key to the shorter ``/`` alias because the same default key
+    # matches both; keep each rule's requested URL stable.
     app.url_map.redirect_defaults = False
 
 

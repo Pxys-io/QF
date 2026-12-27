@@ -31,7 +31,7 @@ Every WF record is attached to one canonical `Encounter`. Registration opens the
 
 ## Rules applied
 
-- Every page, tab, view, form and action is declared in `hms/pages/definitions/*.yaml`.
+- Every page, tab, view, form and action is declared in pack-owned YAML under `packs/<pack>/pages/*.yaml` (loaded by `QF_PACKS` order).
 - Python supplies only registered queries and commands.
 - No WF-specific Flask route or template exists.
 - The legacy feature blueprints and templates have been removed.

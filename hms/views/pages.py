@@ -14,8 +14,8 @@ from flask_login import current_user, login_required
 from hms.services.qf_queries import QueryError, run_query
 from hms.capabilities.registry import WorkflowError
 from hms.extensions import db
-from hms.services.pages import (PageError, build_page_context, redirect_for,
-                                run_page_action, run_page_export)
+from hms.services.pages import (PageError, build_page_context, default_page_key,
+                                redirect_for, run_page_action, run_page_export)
 from hms.services.qf_language import QFLanguageError
 
 pages_bp = Blueprint('pages', __name__)
@@ -60,7 +60,7 @@ def render_page(key: str, tab_key: str | None = None,
                                      params=params)
     except (PageError, WorkflowError) as exc:
         flash(str(exc), 'error')
-        return redirect(url_for('pages.page', key='home.dashboard'))
+        return redirect(url_for('pages.page', key=default_page_key()))
     definition = context['page'].definition or {}
     for action_key, action in (definition.get('actions') or {}).items():
         if not action.get('auto'):
@@ -238,7 +238,7 @@ def export(key, export_key):
         spec, rows = run_page_export(key, export_key, current_user, params)
     except PageError as exc:
         flash(str(exc), 'error')
-        return redirect(url_for('pages.page', key='home.dashboard'))
+        return redirect(url_for('pages.page', key=default_page_key()))
     output = io.StringIO()
     writer = csv.writer(output)
     columns = spec.get('columns')
@@ -288,7 +288,7 @@ def action(key, action_key):
         return redirect(request.referrer or url_for('pages.page', key=key))
     except PageError as exc:
         flash(str(exc), 'error')
-        return redirect(url_for('pages.page', key='home.dashboard'))
+        return redirect(url_for('pages.page', key=default_page_key()))
     db.session.commit()
     flash(result.get('message') or definition.get('message', 'Saved.'), 'success')
     return redirect(redirect_for(definition, result, key, data.get('_next')))

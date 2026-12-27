@@ -38,7 +38,7 @@ fields:
   - {use: patient_picker, with: {required: false}}
 ```
 
-Shared fragments live in `hms/pages/definitions/_shared.yaml`; page-local
+Shared fragments live in pack-owned shared YAML (e.g. `packs/healthcare/pages/_shared.yaml`); page-local
 definitions override the shared library. `use` can expand a dict or splice a list.
 Cycles are rejected.
 

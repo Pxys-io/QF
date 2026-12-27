@@ -36,8 +36,9 @@ assert summary['tables'] == 83, summary
 assert summary['relations'] == 230, summary
 assert summary['pages'] == 42, summary
 assert summary['services'] == 114, summary
-source_pages = {path.name for path in
-                (ROOT / 'hms' / 'pages' / 'definitions').glob('*.yaml')}
+source_dirs = [ROOT / 'packs' / name / 'pages'
+               for name in ('core_platform', 'healthcare')]
+source_pages = {path.name for d in source_dirs for path in d.glob('*.yaml')}
 project_pages = {path.name for path in (PROJECTS / 'healthos' / 'pages').glob('*.yaml')}
 assert source_pages == project_pages, (source_pages ^ project_pages)
 print(f'OK imported {summary["pages"]} pages, {summary["tables"]} tables, '

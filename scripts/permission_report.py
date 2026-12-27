@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import sys
+import os
 from pathlib import Path
 
 import yaml
@@ -21,8 +22,22 @@ from hms.services.qf_permission_catalog import (  # noqa: E402
 from hms.services.qf_connectors import load_packs
 load_packs()
 
-PAGE_DIR = ROOT / 'hms' / 'pages' / 'definitions'
 CAPABILITY_DIR = ROOT / 'hms' / 'capabilities'
+
+
+def _page_dirs() -> list[Path]:
+    raw = os.environ.get('QF_PACKS', 'core_platform,healthcare')
+    names = [n.strip() for n in raw.split(',') if n.strip()]
+    dirs = [ROOT / 'packs' / name / 'pages' for name in names]
+    dirs = [d for d in dirs if d.is_dir()]
+    legacy = ROOT / 'hms' / 'pages' / 'definitions'
+    if not dirs and legacy.is_dir():
+        dirs = [legacy]
+    return dirs
+
+
+# Backward-compat name (points at first configured page dir).
+PAGE_DIR = (_page_dirs() or [ROOT / 'hms' / 'pages' / 'definitions'])[0]
 
 GUARD_KEYS = (
     'permission', 'view_permission', 'edit_permission', 'required_permission',
@@ -44,7 +59,15 @@ GROUP_SHORT = {
 
 
 def page_files() -> list[Path]:
-    return sorted(PAGE_DIR.glob('*.yaml'))
+    files = []
+    for d in _page_dirs():
+        files.extend(sorted(d.glob('*.yaml')))
+    # de-dupe by basename preserving first
+    seen = set(); out = []
+    for p in files:
+        if p.name not in seen:
+            seen.add(p.name); out.append(p)
+    return out
 
 
 def load_pages() -> list[tuple[Path, dict]]:
@@ -158,9 +181,12 @@ def service_connectors() -> tuple[set[str], set[str]]:
     sources: list[dict] = []
     for path, data in load_pages():
         sources.append(data)
-    if PAGE_DIR.exists():
-        for path in sorted(PAGE_DIR.glob('_*.yaml')):
-            sources.append(yaml.safe_load(path.read_text(encoding='utf-8')) or {})
+    seen = {str(p) for p, _ in load_pages()}
+    for d in _page_dirs():
+        for path in sorted(d.glob('_*.yaml')):
+            if str(path) not in seen:
+                sources.append(yaml.safe_load(path.read_text(encoding='utf-8')) or {})
+                seen.add(str(path))
     for data in sources:
         for name, spec in (data.get('queries') or {}).items():
             service = (spec or {}).get('service')

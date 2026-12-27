@@ -106,13 +106,30 @@ qf/db/
 A multiagent fleet (D1 tables/relations, D2 migrations, D3 CRUD, D4 rules) is
 filling it now.
 
-## 7. Remaining template work
+## 7. Page/navigation/seed split (done)
 
-- Move healthcare page YAML into `packs/healthcare/pages` and make the page
-  loader pack-aware.
+- Page YAML is pack-owned: `packs/core_platform/pages/` (generic admin/data/
+  settings/forms/system pages) and `packs/healthcare/pages/` (clinical/patient/
+  revenue/emergency/operations/reports + shared `_global.yaml`/`_shared.yaml`).
+  `hms/pages/definitions/` is legacy-only and contains no YAML source of truth.
+- Page loader precedence: explicit `QF_PAGES_DIR` override (comma/os.pathsep)
+  wins; otherwise enabled packs contribute `packs/<name>/pages` in `QF_PACKS`
+  order; legacy `hms/pages/definitions` is fallback only when no pack page dirs
+  exist. Duplicate basenames across configured dirs are an error.
+- Navigation is pack-owned (`packs/<name>/navigation.yaml`) and merged in
+  `QF_PACKS` order; standalone projects with `QF_APP_DIR`/`QF_DB_DIR` use their
+  own `qf/navigation.yaml`.
+- Healthcare demo seed data (clinics/demo doctor/meta tables) runs only when the
+  healthcare models are available; core-only `QF_PACKS=core_platform` boots and
+  seeds without importing healthcare models.
+
+## 8. Remaining template work
+
 - Split generic ERP builders (core/forms/staff/system/workflows) into a
   `packs/core_admin` pack so the template core plus generic admin can run
   without the healthcare vertical.
+- Generate ORM models dynamically from `qf/db/tables` if the generic ORM
+  mapping itself must leave Python.
 - Generate ORM models dynamically from `qf/db/tables` if the generic ORM
   mapping itself must leave Python.
 
