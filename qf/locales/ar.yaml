@@ -1,0 +1,346 @@
+locale: ar
+name: Arabic
+native_name: العربية
+direction: rtl
+rtl: true
+fallback: en
+digits: arabic
+currency_symbol: ر.س
+currency_position: after
+date_format: DD/MM/YYYY
+datetime_format: DD/MM/YYYY HH:mm
+months:
+- يناير
+- فبراير
+- مارس
+- أبريل
+- مايو
+- يونيو
+- يوليو
+- أغسطس
+- سبتمبر
+- أكتوبر
+- نوفمبر
+- ديسمبر
+messages:
+  Workspace: مساحة العمل
+  Dashboard: لوحة القيادة
+  Worklists: قوائم العمل
+  Chat: المحادثة
+  Appointments: المواعيد
+  Medical records: السجلات الطبية
+  Lab tests: التحاليل المخبرية
+  Lab pipeline: مسار التحاليل
+  Vital signs: العلامات الحيوية
+  Pharmacy: الصيدلية
+  Referrals: الإحالات
+  Service queue: طابور الخدمة
+  Radiology: الأشعة
+  Radiology reports: تقارير الأشعة
+  Blood bank: بنك الدم
+  Blood inventory: مخزون الدم
+  Results: النتائج
+  Beds: الأسرّة
+  Surgery: الجراحة
+  Dialysis: غسيل الكلى
+  Critical care: الرعاية الحرجة
+  Billing: الفوترة
+  Revenue cycle: دورة الإيرادات
+  ER board: لوحة الطوارئ
+  Outpatient & Home: العيادات الخارجية والمنزل
+  Admissions: القبول
+  Equipment: المعدات
+  Housekeeping: النظافة
+  Staff: الموظفون
+  Clinics: العيادات
+  Doctor leave: إجازات الأطباء
+  Clinical catalogs: القوائم السريرية
+  Operations settings: إعدادات التشغيل
+  Organisation settings: إعدادات المؤسسة
+  Table builder: منشئ الجداول
+  QF pages: صفحات QF
+  QF Builder: منشئ QF
+  Clinical: السريري
+  Revenue: الإيرادات
+  Emergency: الطوارئ
+  Operations: العمليات
+  Administration: الإدارة
+  Settings: الإعدادات
+  Profile: الملف الشخصي
+  Logout: تسجيل الخروج
+  Theme: المظهر
+  Light: فاتح
+  Dark: داكن
+  Auto: تلقائي
+  All rights reserved.: جميع الحقوق محفوظة.
+  Close: إغلاق
+  Actions: الإجراءات
+  Open chart: فتح الملف
+  Clear: مسح
+  Selected: محدد
+  Back: رجوع
+  Go to dashboard: الذهاب إلى لوحة القيادة
+  Open: فتح
+  Language: اللغة
+  Save language: حفظ اللغة
+  Login: تسجيل الدخول
+  Sign In: تسجيل الدخول
+  Username: اسم المستخدم
+  Password: كلمة المرور
+  Please sign in to your account: يرجى تسجيل الدخول إلى حسابك
+  'Default login: admin / admin123': 'تسجيل الدخول الافتراضي: admin / admin123'
+  Invalid username or password: اسم المستخدم أو كلمة المرور غير صحيحة
+  You have been logged out successfully: تم تسجيل خروجك بنجاح
+  Please log in to access this page.: يرجى تسجيل الدخول للوصول إلى هذه الصفحة.
+  Page not found: الصفحة غير موجودة
+  The page you asked for does not exist or was moved.: الصفحة التي طلبتها غير موجودة
+    أو تم نقلها.
+  Something went wrong: حدث خطأ ما
+  The last action could not be completed. Nothing was saved twice; reload the page and try again.: تعذر
+    إكمال الإجراء الأخير. لم يتم حفظ أي شيء مرتين؛ أعد تحميل الصفحة وحاول مرة أخرى.
+  Directory: الدليل
+  Register patient: تسجيل مريض
+  Edit patient: تعديل المريض
+  Admit patient: قبول مريض
+  First name: الاسم الأول
+  Last name: اسم العائلة
+  Date of birth: تاريخ الميلاد
+  Gender: الجنس
+  Phone: الهاتف
+  Email: البريد الإلكتروني
+  Contact codeword: كلمة الاتصال السرية
+  Ask for this word before discussing details by telephone.: اطلب هذه الكلمة قبل مناقشة
+    التفاصيل عبر الهاتف.
+  Identity verification: التحقق من الهوية
+  Street address: عنوان الشارع
+  City: المدينة
+  State: الولاية
+  ZIP code: الرمز البريدي
+  Country: الدولة
+  Contact name: اسم جهة الاتصال
+  Relationship: صلة القرابة
+  Provider: مقدم الخدمة
+  Policy number: رقم الوثيقة
+  Group number: رقم المجموعة
+  Member ID: رقم العضوية
+  Basic information: المعلومات الأساسية
+  Address: العنوان
+  Emergency contact: جهة الاتصال للطوارئ
+  Insurance: التأمين
+  Visit: الزيارة
+  Department: القسم
+  Clinician: الطبيب المعالج
+  Reason for visit: سبب الزيارة
+  Register and open visit: تسجيل وفتح زيارة
+  Save changes: حفظ التغييرات
+  Patient registered.: تم تسجيل المريض.
+  Patient updated.: تم تحديث بيانات المريض.
+  Patient deactivated.: تم إلغاء تنشيط المريض.
+  Find a patient: البحث عن مريض
+  Search by name, MRN, medical record number or phone: ابحث بالاسم أو الرقم الطبي
+    أو رقم السجل الطبي أو الهاتف
+  Care setting: مكان الرعاية
+  All patients: جميع المرضى
+  Sex: الجنس
+  All: الكل
+  Visits: الزيارات
+  Open visits only: الزيارات المفتوحة فقط
+  Include finished visits: تضمين الزيارات المنتهية
+  No patients match this filter.: لا يوجد مرضى يطابقون هذا التصفية.
+  Patient context: سياق المريض
+  Clear patient context: مسح سياق المريض
+  New record: سجل جديد
+  Appointment: موعد
+  Labs: التحاليل
+  Bulk labs: تحاليل جماعية
+  Bulk prescribe: وصف جماعي
+  Claims: المطالبات
+  Schedule: الجدول
+  New appointment: موعد جديد
+  Edit appointment: تعديل الموعد
+  Status: الحالة
+  Period: الفترة
+  All statuses: جميع الحالات
+  All dates: جميع التواريخ
+  Today: اليوم
+  This week: هذا الأسبوع
+  Upcoming: القادمة
+  Filter by patient or doctor: تصفية حسب المريض أو الطبيب
+  Patient: المريض
+  When: الموعد
+  Type: النوع
+  Minutes: الدقائق
+  Duration: المدة
+  Notes: ملاحظات
+  Booked: تاريخ الحجز
+  Edit: تعديل
+  Check in: تسجيل الوصول
+  Send reminder: إرسال تذكير
+  No appointments match these filters.: لا توجد مواعيد تطابق هذه التصفية.
+  Book appointment: حجز موعد
+  Save appointment: حفظ الموعد
+  Choose a clinician and date: اختر الطبيب والتاريخ
+  Date: التاريخ
+  Time: الوقت
+  Duration (minutes): المدة (بالدقائق)
+  Appointment created successfully.: تم إنشاء الموعد بنجاح.
+  Appointment updated successfully.: تم تحديث الموعد بنجاح.
+  Appointment checked in.: تم تسجيل وصول الموعد.
+  Appointment reminder sent.: تم إرسال تذكير الموعد.
+  Overview: نظرة عامة
+  Activity: النشاط
+  Recent patients: المرضى الأخيرون
+  Recent appointments: المواعيد الأخيرة
+  No patients yet.: لا يوجد مرضى بعد.
+  No appointments yet.: لا توجد مواعيد بعد.
+  Search: بحث
+  Search…: بحث…
+  Apply: تطبيق
+  Reset: إعادة تعيين
+  None recorded: لا يوجد مسجل
+  No records found.: لم يتم العثور على سجلات.
+  Print / PDF: طباعة / PDF
+  Print: طباعة
+  Previous: السابق
+  Next: التالي
+  Unsaved changes: تغييرات غير محفوظة
+  Select…: اختر…
+  Type to search…: اكتب للبحث…
+  Cancel: إلغاء
+  Save: حفظ
+  Add row: إضافة صف
+  'Current:': 'الحالي:'
+  Enabled: مفعّل
+  'Yes': نعم
+  'No': لا
+  Event: حدث
+  No events yet.: لا توجد أحداث بعد.
+  No detail data.: لا توجد بيانات تفصيلية.
+  No report data.: لا توجد بيانات تقرير.
+  No data.: لا توجد بيانات.
+  'Previous period: {value}': 'الفترة السابقة: {value}'
+  vs {previous}{suffix} previous period: مقارنة بـ {previous}{suffix} الفترة السابقة
+  Appointments today: مواعيد اليوم
+  Pending tests: التحاليل المعلقة
+  Pending bills: الفواتير المعلقة
+  Scheduled appointments: المواعيد المجدولة
+  Collected: المحصّل
+  Outstanding: المستحق
+  Show history: عرض السجل
+  Register New User: تسجيل مستخدم جديد
+  Create User: إنشاء مستخدم
+  Leave blank to auto-generate: اتركه فارغاً للتوليد التلقائي
+  'The user will be created with a default password:': 'سيتم إنشاء المستخدم بكلمة
+    مرور افتراضية:'
+  The user should change this password on first login.: ينبغي على المستخدم تغيير هذه
+    الكلمة عند أول تسجيل دخول.
+  User Profile: الملف الشخصي للمستخدم
+  Change Password: تغيير كلمة المرور
+  Current Password: كلمة المرور الحالية
+  New Password: كلمة المرور الجديدة
+  Confirm New Password: تأكيد كلمة المرور الجديدة
+  Update Password: تحديث كلمة المرور
+  'Employee ID:': 'الرقم الوظيفي:'
+  'Role:': 'الدور:'
+  'Last Login:': 'آخر تسجيل دخول:'
+  'Member Since:': 'عضو منذ:'
+  Not assigned: غير معيّن
+  Never: أبداً
+  No Role: بدون دور
+  No role assigned: لم يتم تعيين دور
+  'Missing required fields: {fields}.': 'الحقول المطلوبة ناقصة: {fields}.'
+  Validation failed.: فشل التحقق.
+  You do not have permission to perform this action.: ليست لديك صلاحية لتنفيذ هذا
+    الإجراء.
+  You do not have permission to view this tab.: ليست لديك صلاحية لعرض هذه التبويبة.
+  You do not have permission to view this subtab.: ليست لديك صلاحية لعرض هذه التبويبة
+    الفرعية.
+  No tabs are available for this user.: لا توجد تبويبات متاحة لهذا المستخدم.
+  Record not found.: السجل غير موجود.
+  Record already exists.: السجل موجود بالفعل.
+  You do not have permission to run this query.: ليست لديك صلاحية لتشغيل هذا الاستعلام.
+  You do not have permission to export this data.: ليست لديك صلاحية لتصدير هذه البيانات.
+  You do not have permission to register new users: ليست لديك صلاحية لتسجيل مستخدمين
+    جدد
+  Username or email already exists: اسم المستخدم أو البريد الإلكتروني موجود بالفعل
+  All password fields are required: جميع حقول كلمة المرور مطلوبة
+  Current password is incorrect: كلمة المرور الحالية غير صحيحة
+  New passwords do not match: كلمتا المرور الجديدتان غير متطابقتين
+  Password must be at least 6 characters long: يجب أن تكون كلمة المرور 6 أحرف على
+    الأقل
+  Password changed successfully: تم تغيير كلمة المرور بنجاح
+  This field is required.: هذا الحقل مطلوب.
+  '{label} is required.': '{label} مطلوب.'
+  Appointment date is required.: تاريخ الموعد مطلوب.
+  Patient and clinician are required.: المريض والطبيب مطلوبان.
+  Appointment not found.: الموعد غير موجود.
+  This appointment cannot be checked in.: لا يمكن تسجيل وصول هذا الموعد.
+  'Missing required fields: ': 'الحقول المطلوبة ناقصة: '
+  Patients: المرضى
+  'User {username} created successfully. Default password: password123': 'تم إنشاء
+    المستخدم {username} بنجاح. كلمة المرور الافتراضية: password123'
+  Workflow key is missing.: مفتاح سير العمل مفقود.
+  Workflow started.: تم بدء سير العمل.
+  Step completed.: تم إكمال الخطوة.
+  Notification template is required.: قالب الإشعار مطلوب.
+  Projects: المشاريع
+  QF language: لغة QF
+  Main application: التطبيق الرئيسي
+  Sign out: تسجيل الخروج
+  Sign in: تسجيل الدخول
+  Administrators with: المسؤولون الذين لديهم
+  can use the builder.: يمكنهم استخدام المنشئ.
+  Back to the main application: العودة إلى التطبيق الرئيسي
+  standalone Qrokflow authoring surface: واجهة تأليف Qrokflow المستقلة
+  Select {label}: اختيار {label}
+  Recorded allergies: الحساسيات المسجلة
+  'check before prescribing:': 'تحقق قبل الوصف:'
+  Select a regimen and enter height/weight to preview calculated doses.: اختر نظاماً
+    علاجياً وأدخل الطول والوزن لمعاينة الجرعات المحسوبة.
+  Preview: معاينة
+  No related records.: لا توجد سجلات مرتبطة.
+  No messages yet. Write the first one below.: لا توجد رسائل بعد. اكتب الأولى أدناه.
+  Type your message…: اكتب رسالتك…
+  Message: رسالة
+  No conversation exists for this patient yet.: لا توجد محادثة لهذا المريض بعد.
+  Qrokflow pages: صفحات Qrokflow
+  Open page: فتح الصفحة
+  No published QF pages.: لا توجد صفحات QF منشورة.
+  'Step:': 'الخطوة:'
+  'Patient:': 'المريض:'
+  Timeline: الخط الزمني
+  This workflow view has no published definition.: لا يوجد تعريف منشور لعرض سير العمل
+    هذا.
+  Nothing here.: لا يوجد شيء هنا.
+  Empty: فارغ
+  No vital signs recorded for this patient.: لا توجد علامات حيوية مسجلة لهذا المريض.
+  No chart data.: لا توجد بيانات للرسم البياني.
+  Widget unavailable.: الأداة غير متاحة.
+  No record.: لا يوجد سجل.
+  View: عرض
+  Series: السلسلة
+  Chart: مخطط
+  Registered: تاريخ التسجيل
+  Languages: اللغات
+  Other: أخرى
+  'Allergies:': 'الحساسيات:'
+  Appointment reminder: تذكير بموعد
+  First Name: الاسم الأول
+  Last Name: اسم العائلة
+  Employee ID: الرقم الوظيفي
+  Role: الدور
+  Active: نشط
+  Not a doctor: ليس طبيباً
+  Consultant: استشاري
+  Specialist: أخصائي
+  Resident: مقيم
+  Intern: متدرب
+  No clinic: بدون عيادة
+emails:
+  appointment_reminder:
+    subject: تذكير بموعد
+    body: مرحباً {patient_name}، هذا تذكير بموعدك في {date}.
+notifications:
+  appointment_reminder:
+    title: تذكير بموعد
+    message: مرحباً {patient_name}، موعدك في {date}.

@@ -1,0 +1,47 @@
+locale: en
+name: English
+native_name: English
+direction: ltr
+rtl: false
+fallback: null
+messages:
+  Inventory: Inventory
+  Overview: Overview
+  Items: Items
+  Warehouses: Warehouses
+  Stock: Stock
+  Partners: Partners
+  Suppliers: Suppliers
+  Customers: Customers
+  Operations: Operations
+  Purchase orders: Purchase orders
+  Sales orders: Sales orders
+  Shipments: Shipments
+  SKU: SKU
+  Item: Item
+  Category: Category
+  UOM: UOM
+  Cost: Cost
+  Price: Price
+  Reorder: Reorder
+  Active: Active
+  New item: New item
+  Edit item: Edit item
+  Item master and catalogue.: Item master and catalogue.
+  No items yet.: No items yet.
+  Create item: Create item
+  Save item: Save item
+  Item name: Item name
+  Unit of measure: Unit of measure
+  Unit cost: Unit cost
+  Sale price: Sale price
+  Reorder level: Reorder level
+  Uncategorised: Uncategorised
+  Pricing: Pricing
+  Edit: Edit
+  Search: Search
+  Apply: Apply
+  Reset: Reset
+  Actions: Actions
+  Save: Save
+  Cancel: Cancel

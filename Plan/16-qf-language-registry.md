@@ -127,6 +127,10 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Localization catalogs | Delivered | `qf/locales/<locale>.yaml` metadata (`direction`/`rtl`, `fallback`, digits/currency/date formats), `messages` with plural forms (`zero/one/two/few/many/other`), `emails`/`notifications` templates; negotiation `?lang` > session > `User.locale` > `Accept-Language` > default > `en`; `t`/`translate`/`pluralize`/`ngettext` + `format_number`/`format_money`/`format_date`/`format_datetime`; `label_key`/`*_key` and inline locale maps; missing-key report |
+| Localization builder | Delivered | Per-project **Languages** tab: create locale, side-by-side source/translation editor, full YAML editor, export/import catalog YAML, delete non-default, missing-key badge; project ZIP and `import_qf_app` include `qf/locales`; `language_manifest()['localization']` and language page coverage |
+| RTL rendering | Delivered | RTL locale sets `<html lang dir="rtl">` and Bootstrap RTL stylesheet in main, auth and standalone builder shells; logical-property CSS + mirrored navigation/tables/forms/comboboxes |
+| Notify/email command | Delivered | `operation: notify` (`template`, `channel`, `recipient`, `context`, optional `model`+`lookup`, permission/required/validate contract) renders localized email/notification and delivers via SMTP or audit outbox; expression context exposes target record |
 
 ## 6. Primitive requests
 
@@ -405,3 +409,8 @@ Remaining work is concentrated in patient audit, KPI/patient-activity reports,
 `core.foreign_options`, forms render/field builders, workflow widgets, and genuine
 domain commands (billing, RCM, pharmacy stock, appointments, encounters, staff
 credentials).
+
+
+## 12. Localization delivery (issue #8)
+
+| 2026-12-27 | focus-issue-8 | `qf/locales/*.yaml`, `hms/services/qf_i18n.py`, runtime/builder localization, RTL and `operation: notify` | (this branch) | `tests/qf_i18n.py`, `tests/qf_language.py`, builder tests, full suite |

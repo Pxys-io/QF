@@ -5,6 +5,7 @@ A project is a self-contained QF application:
     projects/<slug>/
       app.yaml
       navigation.yaml
+      qf/locales/<locale>.yaml
       run.sh
       qf/db/manifest.yaml
       qf/db/tables/{core,app}.yaml
@@ -156,6 +157,22 @@ def _migrations_dir(slug: str) -> Path:
     return _db_dir(slug) / 'migrations'
 
 
+def _locales_dir(slug: str) -> Path:
+    return _project_path(slug) / 'qf' / 'locales'
+
+
+def _project_default_locale(slug: str) -> str:
+    from hms.services.qf_i18n import normalize_locale
+    app_data = _read_yaml(_project_path(slug) / 'app.yaml', {}) or {}
+    app = app_data.get('app', app_data) if isinstance(app_data, dict) else {}
+    return normalize_locale((app or {}).get('default_locale')) or 'en'
+
+
+def _catalog_file(slug: str, locale: str) -> Path:
+    from hms.services.qf_i18n import catalog_path
+    return catalog_path(locale, _locales_dir(slug))
+
+
 # ---------------------------------------------------------------------------
 # Project listing / lifecycle
 # ---------------------------------------------------------------------------
@@ -206,7 +223,7 @@ def create_project(name: str, slug: str | None = None,
         raise QFBuilderError(f'project {slug!r} already exists')
     path.mkdir(parents=True)
     for sub in ('qf/db/tables', 'qf/db/relations', 'qf/db/migrations',
-                'qf/db/permissions', 'qf/services', 'pages'):
+                'qf/db/permissions', 'qf/services', 'qf/locales', 'pages'):
         (path / sub).mkdir(parents=True, exist_ok=True)
 
     app = {
@@ -219,9 +236,15 @@ def create_project(name: str, slug: str | None = None,
             'login_subtitle': f'Sign in to {name}',
             'show_patient_context': False,
             'show_default_credentials': True,
+            'default_locale': 'en',
+            'locales': ['en'],
         }
     }
     _write_yaml(path / 'app.yaml', app)
+    _write_yaml(path / 'qf' / 'locales' / 'en.yaml', {
+        'locale': 'en', 'name': 'English', 'native_name': 'English',
+        'direction': 'ltr', 'fallback': None, 'messages': {},
+    })
     _write_yaml(path / 'navigation.yaml', {
         'navigation': {'groups': [{
             'label': 'Workspace',
@@ -339,6 +362,10 @@ def import_qf_app(source_root: str | Path, name: str | None = None,
     if (qf_source / 'services').is_dir():
         for path in sorted((qf_source / 'services').glob('*.yaml')):
             shutil.copyfile(path, target / 'qf' / 'services' / path.name)
+    (target / 'qf' / 'locales').mkdir(parents=True, exist_ok=True)
+    if (qf_source / 'locales').is_dir():
+        for path in sorted((qf_source / 'locales').glob('*.yaml')):
+            shutil.copyfile(path, target / 'qf' / 'locales' / path.name)
     # Materialise every runtime connector capability as a project service
     # definition. This makes the service surface visible/editable in the
     # builder instead of hiding it in Python.
@@ -400,6 +427,7 @@ def project_summary(slug: str) -> dict:
         'pages': len(pages),
         'relations': len(load_relations(slug)),
         'services': len(list_services(slug)),
+        'locales': len(list_translation_catalogs(slug)),
         'has_db': (path / 'app.db').is_file(),
     }
 
@@ -418,6 +446,7 @@ def load_project(slug: str) -> dict:
         'services': list_services(slug),
         'pages': list_pages(slug),
         'migrations': list_migrations(slug),
+        'locales': list_translation_catalogs(slug),
         'summary': project_summary(slug),
     }
 
@@ -693,7 +722,7 @@ FILTER_OPS = (
 )
 COMMAND_OPERATIONS = (
     'create', 'update', 'upsert', 'delete', 'soft_delete', 'settings',
-    'service',
+    'service', 'notify',
 )
 PAGE_STATUSES = ('draft', 'published', 'archived')
 ACTION_TYPES = ('command', 'link', 'route', 'endpoint', 'menu', 'modal')
@@ -1364,6 +1393,176 @@ def delete_fragment(slug: str, filename: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Translation catalogs (qf/locales/<locale>.yaml)
+# ---------------------------------------------------------------------------
+
+def list_translation_catalogs(slug: str) -> list[dict]:
+    """Metadata for every locale catalog in the project."""
+    from hms.services.qf_i18n import catalog_metadata, list_catalog_locales, missing_key_report
+    folder = _locales_dir(slug)
+    if not folder.is_dir():
+        return []
+    source = _project_default_locale(slug)
+    rows = []
+    for locale in list_catalog_locales(folder):
+        meta = catalog_metadata(locale, folder)
+        report = missing_key_report(locale, source_locale=source, directory=folder)
+        rows.append({
+            'locale': locale,
+            'name': meta['name'],
+            'native_name': meta['native_name'],
+            'direction': meta['direction'],
+            'rtl': meta['rtl'],
+            'fallback': meta['fallback'] or '',
+            'messages': len(meta['messages']),
+            'emails': len(meta['emails']),
+            'notifications': len(meta['notifications']),
+            'missing': report['missing_count'],
+            'complete': report['complete'],
+            'is_default': locale == source,
+        })
+    return rows
+
+
+def load_translation_catalog(slug: str, locale: str) -> dict:
+    from hms.services.qf_i18n import load_catalog_raw, validate_locale
+    code = validate_locale(locale)
+    data = load_catalog_raw(code, _locales_dir(slug))
+    if data is None:
+        raise QFBuilderError(f'locale catalog {code!r} not found')
+    return copy.deepcopy(data)
+
+
+def save_translation_catalog(slug: str, locale: str, data: dict) -> dict:
+    from hms.services.qf_i18n import (
+        clear_cache, validate_catalog_data, validate_locale,
+    )
+    code = validate_locale(locale)
+    if not isinstance(data, dict):
+        raise QFBuilderError('translation catalog must be a mapping')
+    payload = copy.deepcopy(data)
+    payload.setdefault('locale', code)
+    errors = validate_catalog_data(payload, locale=code,
+                                   directory=_locales_dir(slug))
+    if errors:
+        raise QFBuilderError('; '.join(errors))
+    _write_yaml(_catalog_file(slug, code), payload)
+    clear_cache()
+    return copy.deepcopy(payload)
+
+
+def create_translation_catalog(slug: str, locale: str, name: str | None = None,
+                               native_name: str | None = None,
+                               direction: str | None = None,
+                               fallback: str | None = None) -> dict:
+    from hms.services.qf_i18n import validate_locale
+    code = validate_locale(locale)
+    path = _catalog_file(slug, code)
+    if path.is_file():
+        raise QFBuilderError(f'locale catalog {code!r} already exists')
+    if direction not in (None, 'ltr', 'rtl'):
+        raise QFBuilderError('direction must be "ltr" or "rtl"')
+    data = {
+        'locale': code,
+        'name': (name or code.upper()).strip(),
+        'native_name': (native_name or name or code.upper()).strip(),
+        'direction': direction or 'ltr',
+        'rtl': direction == 'rtl',
+        'fallback': fallback or None,
+        'messages': {},
+    }
+    return save_translation_catalog(slug, code, data)
+
+
+def save_translation_messages(slug: str, locale: str, messages: dict,
+                              **metadata) -> dict:
+    """Save the side-by-side messages table while preserving templates/extra."""
+    from hms.services.qf_i18n import validate_locale
+    code = validate_locale(locale)
+    try:
+        data = load_translation_catalog(slug, code)
+    except QFBuilderError:
+        data = {'locale': code, 'messages': {}}
+    existing = data.get('messages') if isinstance(data.get('messages'), dict) else {}
+    cleaned = {}
+    for key, value in (messages or {}).items():
+        key = str(key or '').strip()
+        if not key:
+            continue
+        if value is None or str(value) == '':
+            # Preserve structured plural mappings that the side-by-side table
+            # displays read-only and edits through YAML.
+            if isinstance(existing.get(key), dict):
+                cleaned[key] = existing[key]
+            continue
+        cleaned[key] = str(value)
+    for key, value in existing.items():
+        if key not in cleaned and isinstance(value, dict):
+            cleaned[key] = value
+    data['messages'] = cleaned
+    for field in ('name', 'native_name', 'direction', 'fallback'):
+        if field in metadata:
+            value = (metadata.get(field) or '').strip()
+            if field == 'fallback':
+                data['fallback'] = value or None
+            elif field == 'direction':
+                data['direction'] = value or 'ltr'
+                data['rtl'] = data['direction'] == 'rtl'
+            elif value:
+                data[field] = value
+    return save_translation_catalog(slug, code, data)
+
+
+def delete_translation_catalog(slug: str, locale: str) -> None:
+    from hms.services.qf_i18n import clear_cache, validate_locale
+    code = validate_locale(locale)
+    if code == _project_default_locale(slug):
+        raise QFBuilderError('cannot delete the default project locale')
+    path = _catalog_file(slug, code)
+    if not path.is_file():
+        raise QFBuilderError(f'locale catalog {code!r} not found')
+    path.unlink()
+    clear_cache()
+
+
+def export_translation_catalog(slug: str, locale: str) -> bytes:
+    from hms.services.qf_i18n import validate_locale
+    code = validate_locale(locale)
+    path = _catalog_file(slug, code)
+    if not path.is_file():
+        raise QFBuilderError(f'locale catalog {code!r} not found')
+    return path.read_bytes()
+
+
+def import_translation_catalog(slug: str, payload, locale: str | None = None,
+                               overwrite: bool = True) -> dict:
+    from hms.services.qf_i18n import validate_catalog_data, validate_locale
+    if isinstance(payload, bytes):
+        try:
+            text = payload.decode('utf-8')
+        except UnicodeDecodeError as exc:
+            raise QFBuilderError('catalog file must be UTF-8 YAML') from exc
+    else:
+        text = str(payload or '')
+    try:
+        data = yaml.load(text, Loader=_YAML_LOADER)
+    except yaml.YAMLError as exc:
+        raise QFBuilderError(f'Invalid YAML: {exc}') from exc
+    if not isinstance(data, dict):
+        raise QFBuilderError('translation catalog must be a YAML mapping')
+    code = validate_locale(locale or data.get('locale'))
+    path = _catalog_file(slug, code)
+    if path.exists() and not overwrite:
+        raise QFBuilderError(f'locale catalog {code!r} already exists')
+    data.setdefault('locale', code)
+    errors = validate_catalog_data(data, locale=code,
+                                   directory=_locales_dir(slug))
+    if errors:
+        raise QFBuilderError('; '.join(errors))
+    return save_translation_catalog(slug, code, data)
+
+
+# ---------------------------------------------------------------------------
 # Language manifest / parity
 # ---------------------------------------------------------------------------
 
@@ -1390,6 +1589,29 @@ def language_manifest() -> dict:
     for widget_type in sorted(runtime_widgets):
         if widget_type not in WIDGET_TYPES:
             parity.append(f'widget type {widget_type!r} is missing from the builder')
+    try:
+        from hms.services.qf_i18n import DISPLAY_FIELDS, list_catalog_locales
+        localization = {
+            'directory': 'qf/locales',
+            'file_pattern': '<locale>.yaml',
+            'catalog_keys': [
+                'locale', 'name', 'native_name', 'direction', 'rtl',
+                'fallback', 'digits', 'currency_symbol', 'currency_position',
+                'date_format', 'datetime_format', 'months', 'messages',
+                'emails', 'notifications'],
+            'display_fields': sorted(DISPLAY_FIELDS),
+            'key_suffix': '_key',
+            'plural_forms': ['zero', 'one', 'two', 'few', 'many', 'other'],
+            'expression_helpers': [
+                't', 'translate', 'pluralize', 'ngettext', 'format_number',
+                'format_money', 'format_date', 'format_datetime'],
+            'locales': list_catalog_locales(),
+        }
+        localization_keys = list(localization['catalog_keys'])
+    except Exception as exc:  # pragma: no cover - defensive import guard
+        parity.append(f'localization runtime unavailable: {exc}')
+        localization = {}
+        localization_keys = []
     return {
         'view_types': list(VIEW_TYPES),
         'field_types': list(FIELD_TYPES),
@@ -1411,6 +1633,8 @@ def language_manifest() -> dict:
         'export_keys': list(EXPORT_KEYS),
         'field_keys': list(FIELD_KEYS),
         'column_keys': sorted(COLUMN_KEYS),
+        'localization': localization,
+        'localization_keys': localization_keys,
         'parity_errors': parity,
         'coverage': [
             {'language': 'Page metadata', 'builder': 'Pages → Overview'},
@@ -1420,7 +1644,10 @@ def language_manifest() -> dict:
             {'language': 'Form/list/detail fields', 'builder': 'Pages → Views → Fields'},
             {'language': 'Actions (command specs, links)', 'builder': 'Pages → Actions'},
             {'language': 'Queries (all 14 modes)', 'builder': 'Pages → Queries'},
-            {'language': 'Commands (all 7 operations)', 'builder': 'Pages → Commands'},
+            {'language': 'Commands (all 8 operations)', 'builder': 'Pages → Commands'},
+            {'language': 'Translation catalogs (qf/locales)', 'builder': 'Languages'},
+            {'language': 'Localized labels (label_key / locale maps)', 'builder': 'Pages → Fields/Labels'},
+            {'language': 'Email and notification templates', 'builder': 'Languages → YAML'},
             {'language': 'Exports', 'builder': 'Pages → Exports'},
             {'language': 'Reusable field sets', 'builder': 'Pages → Field sets'},
             {'language': 'Page widgets', 'builder': 'Page Studio → Widgets'},
@@ -1731,6 +1958,7 @@ def _validate_page_definition_uncached(slug: str, filename: str) -> dict:
 def validate_project(slug: str) -> dict:
     signature = (_dir_signature(_pages_dir(slug)),
                  _files_signature((_db_dir(slug)).rglob('*.yaml')),
+                 _dir_signature(_locales_dir(slug)),
                  _files_signature([_project_path(slug) / 'app.yaml',
                                    _project_path(slug) / 'navigation.yaml',
                                    _project_path(slug) / 'qf' / 'runtime.yaml']))
@@ -1796,6 +2024,16 @@ def _validate_project_uncached(slug: str) -> dict:
             if key in payload and not isinstance(payload[key], dict):
                 errors.append(
                     f"fragment {fragment['filename']}: {key} must be a mapping")
+    try:
+        from hms.services.qf_i18n import validate_catalog_data, list_catalog_locales, load_catalog_raw
+        folder = _locales_dir(slug)
+        for locale in list_catalog_locales(folder):
+            catalog = load_catalog_raw(locale, folder) or {}
+            for error in validate_catalog_data(catalog, locale=locale,
+                                               directory=folder):
+                errors.append(f'locales/{locale}: {error}')
+    except Exception as exc:
+        errors.append(f'locales: {exc}')
     try:
         from hms.services.qf_migrations import load_migrations
         load_migrations(_migrations_dir(slug))

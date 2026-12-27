@@ -28,6 +28,8 @@ DEFAULT_APP = {
     'theme_css': '',
     'skin': '',
     'sidebar_patient_context': True,
+    'default_locale': 'en',
+    'locales': [],
 }
 
 
@@ -95,7 +97,16 @@ def _allowed(item: dict, actor) -> bool:
     return has_permission(actor, permission) if permission else True
 
 
-def navigation_for(actor) -> dict:
+def _localized_label(entry: dict, locale=None) -> str:
+    """Resolve a navigation label via ``label_key``, localized maps or t()."""
+    from hms.services.qf_i18n import localize_value, t
+    key = entry.get('label_key')
+    if isinstance(key, str) and key.strip():
+        return t(key, locale)
+    return localize_value(entry.get('label', ''), locale)
+
+
+def navigation_for(actor, locale=None) -> dict:
     groups = []
     for group in load_navigation().get('groups') or []:
         if not isinstance(group, dict):
@@ -106,9 +117,10 @@ def navigation_for(actor) -> dict:
                 continue
             resolved = dict(item)
             resolved['href'] = _item_href(item)
+            resolved['label'] = _localized_label(item, locale)
             items.append(resolved)
         if items:
-            groups.append({'label': group.get('label', ''),
+            groups.append({'label': _localized_label(group, locale),
                            'icon': group.get('icon', ''),
                            'items': items})
     return {'groups': groups}

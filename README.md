@@ -69,6 +69,38 @@ in the view form, and page header widgets under **Tabs & header**.
 See `docs/qf-erp-guide.md` and the widget-driven warehouse ERP example in
 `examples/warehouse_erp/`.
 
+## Localization, i18n and RTL
+
+Qrokflow apps are localizable from metadata. Locale catalogs live in
+`qf/locales/<locale>.yaml`; `qf/app.yaml` declares the `default_locale` and
+enabled `locales`. Each catalog carries metadata (`name`, `native_name`,
+`direction`/`rtl`, `fallback`, date/currency/digit settings), `messages`
+(source strings, explicit keys and plural forms) and optional `emails` /
+`notifications` templates.
+
+- **Runtime negotiation**: `?lang=<locale>`, Flask session, `User.locale`
+  preference, `Accept-Language` header, app default and `en` fallback.
+  The language picker lives in the main navigation, login page and profile
+  page; `/q/api/locale` reads/persists the signed-in user's preference.
+- **Definitions**: page titles, tabs, fields, help text, options, actions,
+  validation messages, report headers and navigation labels are translated
+  automatically (source-string keys). Definitions may also use `label_key` or
+  localized maps such as `{en: Patients, ar: المرضى}`.
+- **Formatting**: `format_number`, `format_money`, `format_date`,
+  `format_datetime` (Jinja + safe-expression helpers) honour the active
+  locale, including Arabic-Indic digits and catalog currency/date metadata.
+- **Notifications**: `operation: notify` commands (`template`, `channel`,
+  `recipient`, `context`) render localized email/notification templates and
+  deliver via SMTP when configured or the durable audit outbox otherwise.
+- **RTL**: RTL locales emit `dir="rtl"` plus Bootstrap's RTL stylesheet on the
+  HMS, auth and builder shells; `static/css/custom.css` uses logical
+  properties for mirrored layout.
+- **Builder**: project **Languages** edits catalogs side-by-side with source
+  strings, supports full YAML editing (metadata, plurals, email/notification
+  templates), creates locales, exports/imports catalog YAML and validates
+  catalogs. Project ZIP export/import and `import_qf_app` include
+  `qf/locales/`.
+
 ## QF Builder (standalone)
 
 The visual Qrokflow builder runs as its own Flask application, separate from the

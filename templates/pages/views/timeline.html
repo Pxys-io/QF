@@ -6,18 +6,18 @@
     <div class="list-group-item d-flex justify-content-between align-items-start gap-3">
       <div class="flex-grow-1">
         <strong>
-          {% if url %}<a href="{{ url }}" class="text-decoration-none">{{ event.get('label', 'Event') }}</a>
+          {% if url %}<a href="{{ url }}" class="text-decoration-none">{{ t(event.get('label', 'Event')) }}</a>
           {% else %}{{ event.get('label', event.get('event_type', event.get('status', 'Event'))) if event is mapping else event }}{% endif %}
         </strong>
         {% if event is mapping and event.get('detail') %}<div class="small text-muted mt-1">{{ event.detail }}</div>{% endif %}
       </div>
       <div class="text-end text-nowrap">
         <span class="small text-muted d-block">{{ event.get('created_at', event.get('date', '')) if event is mapping else '' }}</span>
-        {% if url %}<a class="btn btn-sm btn-outline-primary mt-1" href="{{ url }}"><i class="fas fa-arrow-up-right-from-square me-1"></i>Open</a>{% endif %}
+        {% if url %}<a class="btn btn-sm btn-outline-primary mt-1" href="{{ url }}"><i class="fas fa-arrow-up-right-from-square me-1"></i>{{ t('Open') }}</a>{% endif %}
       </div>
     </div>
     {% else %}
-    <div class="list-group-item text-muted">{{ view.get('empty', 'No events yet.') }}</div>
+    <div class="list-group-item text-muted">{{ t(view.get('empty', 'No events yet.')) }}</div>
     {% endfor %}
   </div>
 </div>

@@ -4,7 +4,7 @@ status: published
 name: Patients
 description: Qrokflow patient directory, registration and edit forms.
 page:
-  title: Patients
+  title: {en: Patients, ar: المرضى}
   actions:
     - {type: link, label: Admit patient, icon: 'fas fa-bed-pulse', page: emergency.admissions, tab: new, variant: primary, permission: create_medical_record}
     - {type: link, label: Worklists, icon: 'fas fa-list-check', page: care.worklists, variant: outline-secondary, permission: view_patients}
@@ -17,6 +17,7 @@ page:
       default: true
     - key: register
       label: Register patient
+      label_key: Register patient
       icon: fas fa-user-plus
       view: patient.register
       permission: create_patient
@@ -28,7 +29,7 @@ page:
       hidden: true
 field_sets:
   patient: &patient_fields
-    - {key: first_name, label: First name, type: text, required: true, col: 6, section: Basic information, icon: 'fas fa-user'}
+    - {key: first_name, label: First name, label_key: First name, type: text, required: true, col: 6, section: Basic information, icon: 'fas fa-user'}
     - {key: last_name, label: Last name, type: text, required: true, col: 6, section: Basic information, icon: 'fas fa-user'}
     - {key: date_of_birth, label: Date of birth, type: date, required: true, col: 4, section: Basic information, icon: 'fas fa-user'}
     - {key: gender, label: Gender, type: select, col: 4, section: Basic information, icon: 'fas fa-user', options: {catalog: genders, use_code: true}}

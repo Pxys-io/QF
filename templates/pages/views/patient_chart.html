@@ -22,14 +22,14 @@
     flex-wrap: wrap;
   }
   .visit-sheet .vc-top .vc-title { font-size: 15px; font-weight: bold; color: #003; }
-  .visit-sheet .vc-top .vc-who { text-align: right; font-size: 12px; color: #333; }
+  .visit-sheet .vc-top .vc-who { text-align: start; font-size: 12px; color: #333; }
   .visit-sheet .vc-allergy {
     background: #fff4e5; border: 1px solid #f0b46a; color: #7a4500;
     padding: 6px 8px; margin: 0 0 8px; border-radius: 6px; font-size: 12px;
   }
   .visit-sheet .vc-allergy-chip {
     display: inline-block; background: #fde2c4; border: 1px solid #e9a85a;
-    border-radius: 999px; padding: 1px 8px; margin-left: 4px; font-weight: 600;
+    border-radius: 999px; padding: 1px 8px; margin-inline-start: 4px; font-weight: 600;
   }
   .visit-sheet .vc-head {
     background: #00099a; color: #fff; font-weight: bold; font-size: 13px;
@@ -50,7 +50,7 @@
   .visit-sheet table.vc-grid th,
   .visit-sheet table.vc-grid td {
     border: 1px solid #d6d6d6; padding: 3px 7px; vertical-align: top;
-    font-size: 12px; text-align: left;
+    font-size: 12px; text-align: start;
   }
   .visit-sheet table.vc-grid th {
     background: #e7e9f5; color: #003; font-weight: bold; white-space: nowrap;
@@ -68,7 +68,7 @@
   <div class="vc-top">
     <div class="vc-title">Patient Visit Date:
       <span style="font-weight:normal">{{ latest.get('date') or p.get('created_at') or '—' }}</span>
-      {% if appointments %}<span style="font-weight:normal;margin-left:10px">Appointments: {{ appointments|length }}</span>{% endif %}
+      {% if appointments %}<span style="font-weight:normal;margin-inline-start:10px">Appointments: {{ appointments|length }}</span>{% endif %}
     </div>
     <div class="vc-who">
       <strong>{{ p.get('name') or 'Patient' }}</strong>

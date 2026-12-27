@@ -1,0 +1,334 @@
+locale: en
+name: English
+native_name: English
+direction: ltr
+rtl: false
+fallback: null
+messages:
+  Workspace: Workspace
+  Dashboard: Dashboard
+  Worklists: Worklists
+  Chat: Chat
+  Appointments: Appointments
+  Medical records: Medical records
+  Lab tests: Lab tests
+  Lab pipeline: Lab pipeline
+  Vital signs: Vital signs
+  Pharmacy: Pharmacy
+  Referrals: Referrals
+  Service queue: Service queue
+  Radiology: Radiology
+  Radiology reports: Radiology reports
+  Blood bank: Blood bank
+  Blood inventory: Blood inventory
+  Results: Results
+  Beds: Beds
+  Surgery: Surgery
+  Dialysis: Dialysis
+  Critical care: Critical care
+  Billing: Billing
+  Revenue cycle: Revenue cycle
+  ER board: ER board
+  Outpatient & Home: Outpatient & Home
+  Admissions: Admissions
+  Equipment: Equipment
+  Housekeeping: Housekeeping
+  Staff: Staff
+  Clinics: Clinics
+  Doctor leave: Doctor leave
+  Clinical catalogs: Clinical catalogs
+  Operations settings: Operations settings
+  Organisation settings: Organisation settings
+  Table builder: Table builder
+  QF pages: QF pages
+  QF Builder: QF Builder
+  Clinical: Clinical
+  Revenue: Revenue
+  Emergency: Emergency
+  Operations: Operations
+  Administration: Administration
+  Settings: Settings
+  Profile: Profile
+  Logout: Logout
+  Theme: Theme
+  Light: Light
+  Dark: Dark
+  Auto: Auto
+  All rights reserved.: All rights reserved.
+  Close: Close
+  Actions: Actions
+  Open chart: Open chart
+  Clear: Clear
+  Selected: Selected
+  Back: Back
+  Go to dashboard: Go to dashboard
+  Open: Open
+  Language: Language
+  Save language: Save language
+  Login: Login
+  Sign In: Sign In
+  Username: Username
+  Password: Password
+  Please sign in to your account: Please sign in to your account
+  'Default login: admin / admin123': 'Default login: admin / admin123'
+  Invalid username or password: Invalid username or password
+  You have been logged out successfully: You have been logged out successfully
+  Please log in to access this page.: Please log in to access this page.
+  Page not found: Page not found
+  The page you asked for does not exist or was moved.: The page you asked for does
+    not exist or was moved.
+  Something went wrong: Something went wrong
+  The last action could not be completed. Nothing was saved twice; reload the page and try again.: The
+    last action could not be completed. Nothing was saved twice; reload the page and
+    try again.
+  Directory: Directory
+  Register patient: Register patient
+  Edit patient: Edit patient
+  Admit patient: Admit patient
+  First name: First name
+  Last name: Last name
+  Date of birth: Date of birth
+  Gender: Gender
+  Phone: Phone
+  Email: Email
+  Contact codeword: Contact codeword
+  Ask for this word before discussing details by telephone.: Ask for this word before
+    discussing details by telephone.
+  Identity verification: Identity verification
+  Street address: Street address
+  City: City
+  State: State
+  ZIP code: ZIP code
+  Country: Country
+  Contact name: Contact name
+  Relationship: Relationship
+  Provider: Provider
+  Policy number: Policy number
+  Group number: Group number
+  Member ID: Member ID
+  Basic information: Basic information
+  Address: Address
+  Emergency contact: Emergency contact
+  Insurance: Insurance
+  Visit: Visit
+  Department: Department
+  Clinician: Clinician
+  Reason for visit: Reason for visit
+  Register and open visit: Register and open visit
+  Save changes: Save changes
+  Patient registered.: Patient registered.
+  Patient updated.: Patient updated.
+  Patient deactivated.: Patient deactivated.
+  Find a patient: Find a patient
+  Search by name, MRN, medical record number or phone: Search by name, MRN, medical
+    record number or phone
+  Care setting: Care setting
+  All patients: All patients
+  Sex: Sex
+  All: All
+  Visits: Visits
+  Open visits only: Open visits only
+  Include finished visits: Include finished visits
+  No patients match this filter.: No patients match this filter.
+  Patient context: Patient context
+  Clear patient context: Clear patient context
+  New record: New record
+  Appointment: Appointment
+  Labs: Labs
+  Bulk labs: Bulk labs
+  Bulk prescribe: Bulk prescribe
+  Claims: Claims
+  Schedule: Schedule
+  New appointment: New appointment
+  Edit appointment: Edit appointment
+  Status: Status
+  Period: Period
+  All statuses: All statuses
+  All dates: All dates
+  Today: Today
+  This week: This week
+  Upcoming: Upcoming
+  Filter by patient or doctor: Filter by patient or doctor
+  Patient: Patient
+  When: When
+  Type: Type
+  Minutes: Minutes
+  Duration: Duration
+  Notes: Notes
+  Booked: Booked
+  Edit: Edit
+  Check in: Check in
+  Send reminder: Send reminder
+  No appointments match these filters.: No appointments match these filters.
+  Book appointment: Book appointment
+  Save appointment: Save appointment
+  Choose a clinician and date: Choose a clinician and date
+  Date: Date
+  Time: Time
+  Duration (minutes): Duration (minutes)
+  Appointment created successfully.: Appointment created successfully.
+  Appointment updated successfully.: Appointment updated successfully.
+  Appointment checked in.: Appointment checked in.
+  Appointment reminder sent.: Appointment reminder sent.
+  Overview: Overview
+  Activity: Activity
+  Recent patients: Recent patients
+  Recent appointments: Recent appointments
+  No patients yet.: No patients yet.
+  No appointments yet.: No appointments yet.
+  Search: Search
+  Search…: Search…
+  Apply: Apply
+  Reset: Reset
+  None recorded: None recorded
+  No records found.: No records found.
+  Print / PDF: Print / PDF
+  Print: Print
+  Previous: Previous
+  Next: Next
+  Unsaved changes: Unsaved changes
+  Select…: Select…
+  Type to search…: Type to search…
+  Cancel: Cancel
+  Save: Save
+  Add row: Add row
+  'Current:': 'Current:'
+  Enabled: Enabled
+  'Yes': 'Yes'
+  'No': 'No'
+  Event: Event
+  No events yet.: No events yet.
+  No detail data.: No detail data.
+  No report data.: No report data.
+  No data.: No data.
+  'Previous period: {value}': 'Previous period: {value}'
+  vs {previous}{suffix} previous period: vs {previous}{suffix} previous period
+  Appointments today: Appointments today
+  Pending tests: Pending tests
+  Pending bills: Pending bills
+  Scheduled appointments: Scheduled appointments
+  Collected: Collected
+  Outstanding: Outstanding
+  Show history: Show history
+  Register New User: Register New User
+  Create User: Create User
+  Leave blank to auto-generate: Leave blank to auto-generate
+  'The user will be created with a default password:': 'The user will be created with
+    a default password:'
+  The user should change this password on first login.: The user should change this
+    password on first login.
+  User Profile: User Profile
+  Change Password: Change Password
+  Current Password: Current Password
+  New Password: New Password
+  Confirm New Password: Confirm New Password
+  Update Password: Update Password
+  'Employee ID:': 'Employee ID:'
+  'Role:': 'Role:'
+  'Last Login:': 'Last Login:'
+  'Member Since:': 'Member Since:'
+  Not assigned: Not assigned
+  Never: Never
+  No Role: No Role
+  No role assigned: No role assigned
+  'Missing required fields: {fields}.': 'Missing required fields: {fields}.'
+  Validation failed.: Validation failed.
+  You do not have permission to perform this action.: You do not have permission to
+    perform this action.
+  You do not have permission to view this tab.: You do not have permission to view
+    this tab.
+  You do not have permission to view this subtab.: You do not have permission to view
+    this subtab.
+  No tabs are available for this user.: No tabs are available for this user.
+  Record not found.: Record not found.
+  Record already exists.: Record already exists.
+  You do not have permission to run this query.: You do not have permission to run
+    this query.
+  You do not have permission to export this data.: You do not have permission to export
+    this data.
+  You do not have permission to register new users: You do not have permission to
+    register new users
+  Username or email already exists: Username or email already exists
+  All password fields are required: All password fields are required
+  Current password is incorrect: Current password is incorrect
+  New passwords do not match: New passwords do not match
+  Password must be at least 6 characters long: Password must be at least 6 characters
+    long
+  Password changed successfully: Password changed successfully
+  This field is required.: This field is required.
+  '{label} is required.': '{label} is required.'
+  Appointment date is required.: Appointment date is required.
+  Patient and clinician are required.: Patient and clinician are required.
+  Appointment not found.: Appointment not found.
+  This appointment cannot be checked in.: This appointment cannot be checked in.
+  'Missing required fields: ': 'Missing required fields: '
+  Patients: Patients
+  'User {username} created successfully. Default password: password123': 'User {username}
+    created successfully. Default password: password123'
+  Workflow key is missing.: Workflow key is missing.
+  Workflow started.: Workflow started.
+  Step completed.: Step completed.
+  Notification template is required.: Notification template is required.
+  Projects: Projects
+  QF language: QF language
+  Main application: Main application
+  Sign out: Sign out
+  Sign in: Sign in
+  Administrators with: Administrators with
+  can use the builder.: can use the builder.
+  Back to the main application: Back to the main application
+  standalone Qrokflow authoring surface: standalone Qrokflow authoring surface
+  Select {label}: Select {label}
+  Recorded allergies: Recorded allergies
+  'check before prescribing:': 'check before prescribing:'
+  Select a regimen and enter height/weight to preview calculated doses.: Select a
+    regimen and enter height/weight to preview calculated doses.
+  Preview: Preview
+  No related records.: No related records.
+  No messages yet. Write the first one below.: No messages yet. Write the first one
+    below.
+  Type your message…: Type your message…
+  Message: Message
+  No conversation exists for this patient yet.: No conversation exists for this patient
+    yet.
+  Qrokflow pages: Qrokflow pages
+  Open page: Open page
+  No published QF pages.: No published QF pages.
+  'Step:': 'Step:'
+  'Patient:': 'Patient:'
+  Timeline: Timeline
+  This workflow view has no published definition.: This workflow view has no published
+    definition.
+  Nothing here.: Nothing here.
+  Empty: Empty
+  No vital signs recorded for this patient.: No vital signs recorded for this patient.
+  No chart data.: No chart data.
+  Widget unavailable.: Widget unavailable.
+  No record.: No record.
+  View: View
+  Series: Series
+  Chart: Chart
+  Registered: Registered
+  Languages: Languages
+  Other: Other
+  'Allergies:': 'Allergies:'
+  Appointment reminder: Appointment reminder
+  First Name: First Name
+  Last Name: Last Name
+  Employee ID: Employee ID
+  Role: Role
+  Active: Active
+  Not a doctor: Not a doctor
+  Consultant: Consultant
+  Specialist: Specialist
+  Resident: Resident
+  Intern: Intern
+  No clinic: No clinic
+emails:
+  appointment_reminder:
+    subject: Appointment reminder
+    body: Hello {patient_name}, this is a reminder of your appointment on {date}.
+notifications:
+  appointment_reminder:
+    title: Appointment reminder
+    message: Hello {patient_name}, your appointment is on {date}.

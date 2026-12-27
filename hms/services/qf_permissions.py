@@ -10,6 +10,7 @@ on submit; the action payload is re-checked against the same policy.
 """
 from __future__ import annotations
 
+from hms.services.qf_i18n import t
 from hms.utils import has_permission
 
 
@@ -198,6 +199,7 @@ def _apply_field(field: dict, actor):
     return resolved
 
 
+
 def filter_view(view: dict, actor) -> None:
     """Apply view/column/filter/row-action permissions in place."""
     if 'fields' in view:
@@ -263,12 +265,14 @@ def enforce_payload(view: dict, data: dict, actor) -> list[str]:
                 data[sub_key] = sub_policy['value']
             if (sub_policy['required'] and sub_key in data
                     and data.get(sub_key) in (None, '', [])):
-                errors.append(f"{sub.get('label') or sub_key} is required.")
+                label = t(sub.get('label') or sub_key)
+                errors.append(t('{label} is required.', label=label))
         if policy['required']:
             submitted = (payload_key in data) if payload_key else (key in data)
             value = data.get(payload_key) if payload_key else data.get(key)
             if submitted and value in (None, '', []):
-                errors.append(f"{field.get('label') or key} is required.")
+                label = t(field.get('label') or key)
+                errors.append(t('{label} is required.', label=label))
     return errors
 
 

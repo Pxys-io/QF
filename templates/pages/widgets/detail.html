@@ -7,7 +7,7 @@
       {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ widget.title }}</a>{% else %}{{ widget.title }}{% endif %}
     </strong>
     {% elif widget._url %}
-    <strong><a href="{{ widget._url }}" class="text-decoration-none">View</a></strong>
+    <strong><a href="{{ widget._url }}" class="text-decoration-none">{{ t('View') }}</a></strong>
     {% endif %}
     {% if widget.subtitle %}<div class="small text-muted">{{ widget.subtitle }}</div>{% endif %}
   </div>
@@ -21,7 +21,7 @@
       {% endfor %}
     </dl>
     {% else %}
-    <div class="text-muted small">{{ widget.empty or 'No record.' }}</div>
+    <div class="text-muted small">{{ t(widget.empty or 'No record.') }}</div>
     {% endif %}
   </div>
 </div>

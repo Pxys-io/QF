@@ -42,6 +42,9 @@
         <div class="col-md-2"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ c.get('permission', '') }}" placeholder="create_item"></div>
         <div class="col-md-4"><label class="form-label">Service</label><input class="form-control" name="service" value="{{ c.get('service', '') }}"></div>
         <div class="col-md-4"><label class="form-label">Service name</label><input class="form-control" name="service_name" value="{{ c.get('service_name', '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Notification template</label><input class="form-control" name="template" value="{{ c.get('template', '') if c.get('template') is string else '' }}" placeholder="appointment_reminder"></div>
+        <div class="col-md-4"><label class="form-label">Notification channel</label><select class="form-select" name="channel">{% for channel in ['email', 'notification', 'both'] %}<option value="{{ channel }}" {{ 'selected' if c.get('channel', 'email') == channel }}>{{ channel }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label">Notification locale</label><input class="form-control" name="locale" value="{{ c.get('locale', '') if c.get('locale') is string else '' }}" placeholder="current"></div>
         <div class="col-md-4"><label class="form-label">Required fields (CSV)</label><input class="form-control" name="required" value="{{ (c.get('required') or [])|join(', ') }}"></div>
         <div class="col-md-4"><label class="form-label">All permissions (CSV)</label><input class="form-control" name="all_permissions" value="{{ (c.get('all_permissions') or [])|join(', ') }}"></div>
         <div class="col-md-4"><label class="form-label">Any permissions (CSV)</label><input class="form-control" name="any_permissions" value="{{ (c.get('any_permissions') or [])|join(', ') }}"></div>
@@ -100,6 +103,9 @@
                   ('settings','Settings entries','- {key: app_name, label: App name}'),
                   ('active_field','Soft-delete field','is_active'),
                   ('expression_fields','Expression fields','[total]'),
+                  ('recipient','Notification recipient','{expr: "record.patient.email"}'),
+                  ('context','Notification context','{patient_name: {expr: "record.patient.first_name"}}'),
+                  ('params','Notification params','{date: "today"}'),
                 ] %}
                 <div class="col-md-6"><label class="form-label small">{{ label }}</label><textarea class="form-control font-monospace" name="{{ name }}_yaml" rows="3" placeholder="{{ placeholder }}">{{ c.get(name)|tojson(indent=2) if c.get(name) is not none else '' }}</textarea></div>
                 {% endfor %}

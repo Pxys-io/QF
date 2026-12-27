@@ -186,6 +186,9 @@ command_specs = {
                     'active_field_yaml': 'is_active'},
     'settings': {'settings_yaml': '- {key: parity_title, label: Parity title}'},
     'service': {'service': 'core_platform', 'service_name': 'parity_command'},
+    'notify': {'template': 'appointment_reminder', 'channel': 'email',
+               'recipient_yaml': '{expr: "data.email"}',
+               'context_yaml': '{patient_name: {expr: "data.name"}}'},
 }
 for operation, extra in command_specs.items():
     data = {'key': f'parity.{operation}', 'operation': operation,

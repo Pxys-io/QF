@@ -7,3 +7,5 @@ app:
   login_subtitle: Sign in to manage inventory and orders
   show_patient_context: false
   show_default_credentials: true
+  default_locale: en
+  locales: [en, ar]

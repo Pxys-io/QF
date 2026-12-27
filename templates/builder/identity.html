@@ -14,6 +14,8 @@
             <div class="col-md-6"><label class="form-label">Tagline</label><input class="form-control" name="tagline" value="{{ app.get('tagline','') }}"></div>
             <div class="col-md-6"><label class="form-label">Login title</label><input class="form-control" name="login_title" value="{{ app.get('login_title','') }}"></div>
             <div class="col-md-6"><label class="form-label">Login subtitle</label><input class="form-control" name="login_subtitle" value="{{ app.get('login_subtitle','') }}"></div>
+            <div class="col-md-6"><label class="form-label">Default locale</label><input class="form-control" name="default_locale" value="{{ app.get('default_locale','en') }}" placeholder="en"></div>
+            <div class="col-md-6"><label class="form-label">Enabled locales (CSV)</label><input class="form-control" name="locales" value="{{ (app.get('locales') or ['en'])|join(', ') }}" placeholder="en, ar"></div>
           </div>
           <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="show_patient_context" id="spc" {{ 'checked' if app.get('show_patient_context') }}><label class="form-check-label" for="spc">Show patient context card (clinical apps)</label></div>
           <div class="form-check"><input class="form-check-input" type="checkbox" name="show_default_credentials" id="sdc" {{ 'checked' if app.get('show_default_credentials') }}><label class="form-check-label" for="sdc">Show default credentials on login</label></div>

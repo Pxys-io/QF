@@ -211,14 +211,15 @@ def catalog_choices(spec: dict) -> list[dict]:
     if catalog is None:
         return []
     use_code = str(spec.get('use_code', False)).lower() in ('1', 'true', 'yes', 'on')
+    from hms.services.qf_i18n import localize_value
     choices = [{
         'value': (item.code or item.name) if use_code else item.name,
-        'label': item.name,
+        'label': localize_value(item.name),
     } for item in catalog.items if item.is_active]
     if spec.get('all_label') is not None or spec.get('include_all'):
         choices.insert(0, {
             'value': spec.get('all_value', 'all'),
-            'label': spec.get('all_label', 'All'),
+            'label': localize_value(spec.get('all_label', 'All')),
         })
     return choices
 
@@ -254,10 +255,45 @@ _ALLOWED_NODES = (
 
 
 def _money(value) -> str:
+    from hms.services.qf_i18n import format_money
     try:
-        return f'{float(value or 0):,.2f}'
+        return format_money(float(value or 0))
     except (TypeError, ValueError):
         return str(value or '')
+
+
+def _format_number(value) -> str:
+    from hms.services.qf_i18n import format_number
+    try:
+        return format_number(value)
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _format_date(value) -> str:
+    from hms.services.qf_i18n import format_date
+    try:
+        return format_date(value)
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _format_datetime(value) -> str:
+    from hms.services.qf_i18n import format_datetime
+    try:
+        return format_datetime(value)
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _translate(message, **params):
+    from hms.services.qf_i18n import t
+    return t(message, **params)
+
+
+def _pluralize(singular, plural, count, **params):
+    from hms.services.qf_i18n import ngettext
+    return ngettext(singular, plural, count, **params)
 
 
 def _title(value) -> str:
@@ -631,6 +667,10 @@ EXPRESSION_FUNCTIONS = {
     'max': max, 'medication_summary': _medication_summary,
     'min': min, 'minutes_since': _minutes_since,
     'money': _money, 'now': datetime.now, 'number_series': _number_series,
+    't': _translate, 'translate': _translate, 'pluralize': _pluralize,
+    'ngettext': _pluralize, 'format_number': _format_number,
+    'format_date': _format_date, 'format_datetime': _format_datetime,
+    'format_money': _money,
     'round': round,
     'isinstance': isinstance, 'sorted': sorted, 'timedelta': timedelta,
     'any': any, 'all': all,
@@ -820,22 +860,24 @@ def _format_value(value, fmt: str | None, spec: dict, context: dict | None):
     if fmt == 'money':
         return _money(value)
     if fmt == 'number':
+        if value in (None, ''):
+            return value
         try:
-            return f'{float(value):,.2f}'.rstrip('0').rstrip('.')
+            return _format_number(value)
         except (TypeError, ValueError):
             return value
     if fmt == 'date':
-        if isinstance(value, (datetime, date)):
-            return value.isoformat()[:10]
-        return value[:10] if isinstance(value, str) else value
+        if value in (None, ''):
+            return value
+        return _format_date(value)
     if fmt == 'datetime':
-        if isinstance(value, (datetime, date)):
-            return value.isoformat()
-        return value[:16].replace('T', ' ') if isinstance(value, str) else value
+        if value in (None, ''):
+            return value
+        return _format_datetime(value)
     if fmt == 'title':
         return _title(value)
     if fmt == 'bool':
-        return 'Yes' if value else 'No'
+        return _translate('Yes') if value else _translate('No')
     if fmt == 'patient':
         from hms.utils import patient_display_name
         from hms.services.qf_models import get_model
@@ -1568,7 +1610,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     params = params or {}
     from hms.services.qf_permissions import query_permitted
     if not query_permitted(spec.get('key') or '', context.get('actor'), spec):
-        raise QFLanguageError('You do not have permission to run this query.')
+        raise QFLanguageError(_translate('You do not have permission to run this query.'))
     _db_crud_guard(spec, context, 'read')
     if not _skip_service:
         from hms.services.qf_services import query_override
@@ -2348,13 +2390,74 @@ def _command_value(source, data: dict, params: dict, context: dict,
     return source
 
 
+def _run_notify_spec(spec: dict, context: dict, data: dict,
+                     params: dict) -> dict:
+    """Execute a declarative ``operation: notify`` command.
+
+    Renders a localized email/notification template and delivers it through
+    the generic notification runtime (SMTP when configured, otherwise the
+    durable audit outbox).  An optional ``model`` + ``lookup`` makes the
+    target record available to ``recipient``/``context`` expressions.
+    """
+    from hms.services.qf_i18n import I18nError, send_notification, t
+    record = None
+    if spec.get('model'):
+        model = _model(spec['model'])
+        lookup = spec.get('lookup') or {}
+        lookup_value = _command_value(
+            lookup or {'field': f'{model.__name__.lower()}_id'},
+            data, params, context)
+        if lookup_value not in (None, ''):
+            try:
+                record = db.session.get(model, int(lookup_value))
+            except (TypeError, ValueError):
+                record = None
+        if record is None and spec.get('not_found'):
+            raise QFLanguageError(t(spec['not_found']))
+    scope_extra = {'record': record}
+    template = spec.get('template') or spec.get('template_key') or ''
+    if isinstance(template, dict):
+        template = _command_value(template, data, params, context, scope_extra)
+    if not template:
+        raise QFLanguageError(t('Notification template is required.'))
+    recipient_spec = spec.get('recipient')
+    recipient = (_command_value(recipient_spec, data, params, context,
+                                scope_extra)
+                 if recipient_spec not in (None, '') else None)
+    if isinstance(recipient_spec, str) and recipient_spec in ('', None):
+        recipient = None
+    channel = spec.get('channel') or 'email'
+    if isinstance(channel, dict):
+        channel = _command_value(channel, data, params, context, scope_extra)
+    locale = spec.get('locale')
+    if isinstance(locale, dict) or (isinstance(locale, str)
+                                    and locale.startswith(('$', '='))):
+        locale = _command_value(locale, data, params, context, scope_extra)
+    if locale in ('', None):
+        locale = None
+    resolved_context = {}
+    for key, source in (spec.get('context') or {}).items():
+        resolved_context[key] = _command_value(source, data, params, context,
+                                               scope_extra)
+    for key, source in (spec.get('params') or {}).items():
+        resolved_context.setdefault(
+            key, _command_value(source, data, params, context, scope_extra))
+    try:
+        return send_notification(
+            str(template), recipient=recipient, locale=locale,
+            channel=str(channel or 'email'), context=resolved_context,
+            actor=context.get('actor'))
+    except I18nError as exc:
+        raise QFLanguageError(str(exc)) from exc
+
+
 def run_command_spec(spec: dict, context: dict, data: dict,
                      _skip_service: bool = False,
                      _skip_repeat: bool = False) -> dict:
     """Execute a generic create/update/transition/delete command."""
     from hms.services.qf_permissions import command_permitted
     if not command_permitted(spec, context.get('actor')):
-        raise QFLanguageError('You do not have permission to perform this action.')
+        raise QFLanguageError(_translate('You do not have permission to perform this action.'))
     bulk = spec.get('bulk') or {}
     if bulk:
         items = run_query_spec(bulk.get('from') or {}, context, data) or []
@@ -2510,13 +2613,15 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                    if data.get(name) in (None, '')]
         if missing:
             raise QFLanguageError(
-                'Missing required fields: ' + ', '.join(missing) + '.')
+                _translate('Missing required fields: {fields}.',
+                           fields=', '.join(missing)))
         validate_scope = expression_scope(data=data, params=params,
                                           context=context)
         validate_scope.update(related)
         for rule in spec.get('validate') or []:
             if not safe_eval(rule.get('expr'), validate_scope):
-                raise QFLanguageError(rule.get('message', 'Validation failed.'))
+                raise QFLanguageError(
+                    _translate(rule.get('message', 'Validation failed.')))
         from hms.services.qf_domain import is_domain, resolve as resolve_domain
         if is_domain(service):
             name = spec.get('service_name') or spec.get('name') or ''
@@ -2529,6 +2634,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         result = func(context, data) or {}
         return result if isinstance(result, dict) else {'result': result}
     operation = spec.get('operation', 'create')
+    if operation in ('notify', 'notification', 'email'):
+        return _run_notify_spec(spec, context, data, params)
     if operation == 'settings':
         from hms.services.qf_models import get_model
         SystemSetting = get_model('SystemSetting')
@@ -2608,7 +2715,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             except (TypeError, ValueError):
                 record = None
         if record is None and operation != 'create':
-            raise QFLanguageError(spec.get('not_found', 'Record not found.'))
+            raise QFLanguageError(_translate(spec.get('not_found', 'Record not found.')))
     related = {}
     for name, relation in (spec.get('related') or {}).items():
         value = params.get(relation.get('param'))
@@ -2620,7 +2727,9 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     missing = [name for name in (spec.get('required') or [])
                if data.get(name) in (None, '')]
     if missing:
-        raise QFLanguageError('Missing required fields: ' + ', '.join(missing) + '.')
+        raise QFLanguageError(
+            _translate('Missing required fields: {fields}.',
+                       fields=', '.join(missing)))
     validate_row = {k: getattr(record, k, None)
                     for k in (spec.get('validate_fields') or [])}
     validate_scope = expression_scope(data=data, params=params,
@@ -2628,7 +2737,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     validate_scope.update(related)
     for rule in spec.get('validate') or []:
         if not safe_eval(rule.get('expr'), validate_scope):
-            raise QFLanguageError(rule.get('message', 'Validation failed.'))
+            raise QFLanguageError(
+                _translate(rule.get('message', 'Validation failed.')))
 
     if operation in ('delete', 'soft_delete'):
         if record is None:
@@ -2713,7 +2823,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             filters[field_name] = value
         existing = model.query.filter_by(**filters).first()
         if existing is not None and (record.id is None or existing.id != record.id):
-            raise QFLanguageError(spec.get('unique_error', 'Record already exists.'))
+            raise QFLanguageError(_translate(spec.get('unique_error', 'Record already exists.')))
     if created:
         db.session.add(record)
     db.session.flush()

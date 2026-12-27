@@ -13,8 +13,11 @@ An imported/builder project lives under its project folder (or under
 ```text
 my_erp/
   qf/
-    app.yaml                  app identity (name, tagline, login copy)
+    app.yaml                  app identity, default_locale, locales
     navigation.yaml           sidebar groups/items
+    locales/
+      en.yaml                 source catalog (messages, emails, notifications)
+      ar.yaml                 target locale (direction/rtl, fallback, ...)
     db/
       manifest.yaml           table/relation packs
       tables/*.yaml           declarative tables
@@ -306,6 +309,87 @@ with `cd qf/bend && bend PROOF.bend`.
 If Bend is unavailable, writes fail closed unless `QF_BEND_REQUIRED=0` is set
 explicitly for a degraded environment.
 
+## 6b. Localization, i18n and RTL
+
+Declare the locale contract in `qf/app.yaml`:
+
+```yaml
+app:
+  default_locale: en
+  locales: [en, ar]
+```
+
+Add one catalog per locale under `qf/locales/<locale>.yaml`:
+
+```yaml
+locale: ar
+name: Arabic
+native_name: العربية
+direction: rtl          # or rtl: true
+fallback: en
+digits: arabic
+currency_symbol: ر.س
+currency_position: after
+date_format: DD/MM/YYYY
+messages:
+  Items: الأصناف
+  "No items yet.": لا توجد أصناف بعد
+  item_count: {one: "عنصر واحد", other: "{count} عناصر"}
+emails:
+  item_low:
+    subject: "انخفاض مخزون {item}"
+    body: "الصنف {item} وصل إلى {quantity}."
+notifications:
+  item_low:
+    title: "انخفاض مخزون"
+    message: "الصنف {item} وصل إلى {quantity}."
+```
+
+- **Automatic extraction**: page/view/field/column/filter/action/widget labels,
+  `help`, `placeholder`, `empty`, `submit`, action `message`, validation
+  messages, `all_label`, option labels and navigation labels use the source
+  string as the translation key. Missing keys fall back through the locale's
+  `fallback` chain to the app default and then to the source string.
+- **Explicit keys / localized maps**: any display field may use
+  `label_key: nav.items` (or `title_key`, `message_key`, ...), or an inline
+  locale map `title: {en: Items, ar: الأصناف}`.
+- **Negotiation**: `?lang=ar`, session, signed-in `User.locale` preference,
+  `Accept-Language`, then the app default. Switching via `?lang=` is remembered
+  in the session; posting `locale` to `/q/api/locale` persists the user's
+  preferred locale. The navbar and profile page expose working language
+  pickers.
+- **Notifications/emails**: a native QF command with `operation: notify`
+  renders the localized template and records/delivers it:
+
+  ```yaml
+  commands:
+    item.low_stock_notify:
+      operation: notify
+      model: Items
+      lookup: {param: item_id, field: id}
+      permission: manage_data
+      template: item_low
+      channel: email
+      recipient: {expr: "record.supplier_email"}
+      context: {item: {expr: "record.name"}, quantity: {expr: "record.quantity"}}
+  ```
+
+  Without `MAIL_SERVER` configured the notification is persisted to the audit
+  outbox (`table_name: notifications`, action `SEND`) so nothing is lost.
+- **Formatting**: Jinja filters/globals and safe-expression helpers
+  `format_number`, `format_money`, `format_date`, `format_datetime`, `t`,
+  `translate`, `pluralize`/`ngettext` use the active locale (Arabic-Indic
+  digits, locale dates/currency). Page definitions may also use `format:
+  money/number/date/datetime/bool` in rows/details.
+- **RTL**: RTL catalogs set `<html lang="ar" dir="rtl">` and load
+  `bootstrap.rtl.min.css`; the sidebar, navigation, tables, forms, comboboxes
+  and builder shells mirror via Bootstrap RTL plus logical CSS properties in
+  `static/css/custom.css`.
+- **Missing-key report**: `hms.services.qf_i18n.missing_key_report(locale)` and
+  the builder Languages screen list untranslated messages/emails/notifications
+  compared with the source locale. Validation lives in
+  `validate_catalog_data` / `qf_builder.validate_project`.
+
 ## 7. Builder workflow (Page Studio)
 
 Open the standalone builder (`/builder`, usually on port 5001 in dev), sign in
@@ -335,7 +419,13 @@ as an admin, and create or import a project. Then:
 5. **Raw YAML** — edit the whole page document directly at any time.
 6. **Validate page** — checks queries, commands, actions, tabs and views.
 7. **Migrations** — generate a baseline or apply declared migrations.
-8. **Language** — shows the manifest, vocabulary and parity gaps.
+8. **Language** — shows the manifest, vocabulary, localization catalog
+   contract and parity gaps.
+9. **Languages** (per project) — side-by-side translation editor against the
+   default locale source strings, metadata/direction/fallback form, full catalog
+   YAML editor (plural forms, `emails`, `notifications`), create/import/export/
+   delete catalog actions and missing-key badges. The default locale cannot be
+   deleted. See `qf/locales/` in the exported project ZIP.
 
 Unknown YAML keys are preserved when editing through structured forms or
 full-YAML mode, so newer language features round-trip safely.

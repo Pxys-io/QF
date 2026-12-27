@@ -11,8 +11,8 @@
       {% if instance %}
       <div class="mt-2 small">
         <span class="badge text-bg-{{ 'success' if instance.status == 'completed' else 'primary' }}">{{ instance.status }}</span>
-        <span class="ms-2">Step: <strong>{{ instance.current_step }}</strong></span>
-        {% if instance.patient %}<span class="ms-2">Patient: <strong>{{ instance.patient.first_name }} {{ instance.patient.last_name }}</strong></span>{% endif %}
+        <span class="ms-2">{{ t('Step:') }} <strong>{{ instance.current_step }}</strong></span>
+        {% if instance.patient %}<span class="ms-2">{{ t('Patient:') }} <strong>{{ instance.patient.first_name }} {{ instance.patient.last_name }}</strong></span>{% endif %}
       </div>
       {% endif %}
     </div>
@@ -37,7 +37,7 @@
   This workflow is {{ instance.status }}. No pending task.
 </div>
 <div class="card">
-  <div class="card-header"><strong>Timeline</strong></div>
+  <div class="card-header"><strong>{{ t('Timeline') }}</strong></div>
   <div class="list-group list-group-flush">
     {% for event in instance.events %}
     <div class="list-group-item small">
@@ -46,7 +46,7 @@
       {% if event.from_step or event.to_step %}<span class="ms-2">{{ event.from_step or '—' }} → {{ event.to_step or '—' }}</span>{% endif %}
     </div>
     {% else %}
-    <div class="list-group-item text-muted">No events yet.</div>
+    <div class="list-group-item text-muted">{{ t('No events yet.') }}</div>
     {% endfor %}
   </div>
 </div>
@@ -54,5 +54,5 @@
 {% include 'pages/views/form.html' %}
 {% endif %}
 {% else %}
-<div class="alert alert-warning mb-0">This workflow view has no published definition.</div>
+<div class="alert alert-warning mb-0">{{ t('This workflow view has no published definition.') }}</div>
 {% endif %}

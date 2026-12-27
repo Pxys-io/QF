@@ -19,15 +19,15 @@
   {% endfor %}
   {% if search %}
   <div class="col">
-    <label class="form-label small text-muted mb-1">{{ search.get('label', 'Search') }}</label>
+    <label class="form-label small text-muted mb-1">{{ t(search.get('label', 'Search')) }}</label>
     <input type="search" class="form-control" name="{{ search_param }}"
            value="{{ request.args.get(search_param, '') }}"
-           placeholder="{{ search.get('placeholder', 'Search…') }}">
+           placeholder="{{ t(search.get('placeholder', 'Search…')) }}">
   </div>
   {% endif %}
   {% for filter in filters %}
   <div class="col-md-{{ filter.get('col', 2) }}">
-    <label class="form-label small text-muted mb-1">{{ filter.label }}</label>
+    <label class="form-label small text-muted mb-1">{{ t(filter.label) }}</label>
     {% if filter.get('type') == 'select' %}
     <select class="form-select" name="{{ filter.param }}">
       {% for option in filter.get('options', []) %}
@@ -44,11 +44,11 @@
   </div>
   {% endfor %}
   <div class="col-auto">
-    <button class="btn btn-primary" type="submit"><i class="fas fa-filter me-1"></i>Apply</button>
+    <button class="btn btn-primary" type="submit"><i class="fas fa-filter me-1"></i>{{ t('Apply') }}</button>
   </div>
   {% if request.args.get(search_param) or filters %}
   <div class="col-auto">
-    <a class="btn btn-outline-secondary" href="{{ request.path }}">Reset</a>
+    <a class="btn btn-outline-secondary" href="{{ request.path }}">{{ t('Reset') }}</a>
   </div>
   {% endif %}
 </form>
@@ -66,7 +66,7 @@
         <div class="small border rounded p-2 mt-1 bg-body text-body" style="max-width: 22rem">{{ chip.get('details', '') }}</div>
       </details>
       {% else %}
-      <span class="text-muted small">None recorded</span>
+      <span class="text-muted small">{{ t('None recorded') }}</span>
       {% endfor %}
     </div>
   </div>
@@ -96,7 +96,7 @@
 <div class="card mb-3">
   {% if group_field %}
   <div class="card-header d-flex justify-content-between align-items-center bg-body-tertiary">
-    <strong><i class="fas fa-hospital me-2 text-muted"></i>{{ group_name or 'Other' }}</strong>
+    <strong><i class="fas fa-hospital me-2 text-muted"></i>{{ group_name or t('Other') }}</strong>
     {% set group_unit = view.get('group_unit', 'patient') %}
     <span class="badge text-bg-secondary">{{ group_rows|length }} {{ group_unit }}{{ '' if group_rows|length == 1 else 's' }}</span>
   </div>
@@ -155,7 +155,7 @@
   </div>
 </div>
 {% else %}
-<div class="alert alert-secondary mb-0">{{ view.get('empty', 'No records found.') }}</div>
+<div class="alert alert-secondary mb-0">{{ t(view.get('empty', 'No records found.')) }}</div>
 {% endfor %}
 {% else %}
 <div class="card">
@@ -165,7 +165,7 @@
         <tr>
           {% if expandable %}<th style="width:2.25rem;"></th>{% endif %}
           {% for column in columns %}<th>{{ column.label }}</th>{% endfor %}
-          {% if view.get('row_page') or view.get('row_endpoint') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">Actions</th>{% endif %}
+          {% if view.get('row_page') or view.get('row_endpoint') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">{{ t('Actions') }}</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -177,7 +177,7 @@
             <button class="btn btn-sm btn-link p-0 text-body" type="button"
                     data-details-toggle="details-{{ page.key }}-{{ loop.index }}"
                     aria-expanded="{{ 'true' if expanded else 'false' }}"
-                    aria-label="Show history">
+                    aria-label="{{ t('Show history') }}">
               <i class="fas fa-chevron-{{ 'down' if expanded else 'right' }}"></i>
             </button>
             {% endif %}
@@ -194,7 +194,7 @@
             {% if column.get('type') == 'badge' %}
               <span class="badge text-bg-{{ column.get('variant', 'secondary') }}">{{ value|summarize if value not in (none, '') else '—' }}</span>
             {% elif column.get('type') == 'link' %}
-              {% if value %}<a class="btn btn-sm btn-outline-primary" href="{{ value }}">{{ column.get('text', 'Open') }}</a>{% else %}<span class="text-muted">—</span>{% endif %}
+              {% if value %}<a class="btn btn-sm btn-outline-primary" href="{{ value }}">{{ t(column.get('text', 'Open')) }}</a>{% else %}<span class="text-muted">—</span>{% endif %}
             {% elif column.get('truncate') %}
               <span class="d-inline-block text-truncate align-middle" style="max-width: {{ column.get('truncate') }}ch" title="{{ value }}">{{ value }}</span>
             {% elif value in (none, '') %}
@@ -210,7 +210,7 @@
           <td class="text-end">
             {% if row.get('_url') %}
             <a class="btn btn-sm btn-outline-primary" href="{{ row._url }}{{ '&' if '?' in row._url else '?' }}next={{ request.full_path|urlencode }}">
-              {{ view.get('row_label', 'Open') }}
+              {{ t(view.get('row_label', 'Open')) }}
             </a>
             {% endif %}
             {% for link in row.get('_links', []) %}
@@ -294,7 +294,7 @@
         </tr>
         {% endif %}
       {% else %}
-        <tr><td colspan="{{ columns|length + 1 + (1 if expandable else 0) }}" class="text-center text-muted py-4">{{ view.get('empty', 'No records found.') }}</td></tr>
+        <tr><td colspan="{{ columns|length + 1 + (1 if expandable else 0) }}" class="text-center text-muted py-4">{{ t(view.get('empty', 'No records found.')) }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -305,7 +305,7 @@
     <nav>
       <ul class="pagination pagination-sm mb-0">
         <li class="page-item {{ 'disabled' if pagination.get('page', 1) <= 1 }}">
-          <a class="page-link" href="?page={{ pagination.get('page', 1) - 1 }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">Previous</a>
+          <a class="page-link" href="?page={{ pagination.get('page', 1) - 1 }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">{{ t('Previous') }}</a>
         </li>
         {% for number in range(1, pagination.get('pages', 1) + 1) %}
         <li class="page-item {{ 'active' if number == pagination.get('page', 1) }}">
@@ -313,7 +313,7 @@
         </li>
         {% endfor %}
         <li class="page-item {{ 'disabled' if pagination.get('page', 1) >= pagination.get('pages', 1) }}">
-          <a class="page-link" href="?page={{ pagination.get('page', 1) + 1 }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">Next</a>
+          <a class="page-link" href="?page={{ pagination.get('page', 1) + 1 }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">{{ t('Next') }}</a>
         </li>
       </ul>
     </nav>
