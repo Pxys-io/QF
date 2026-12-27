@@ -81,6 +81,13 @@ If a migration needs a new QF primitive:
 | Post filters | Delivered | `post_filters` with `param`/`default`/`skip`/`expr` filters rendered rows (e.g. due-only worklists) |
 | Command children | Delivered | `children` creates conditional related records after the primary write (`model`, `when`, `fields`) |
 | JSON/Decimal/Datetime helpers | Delivered | `to_json(value, indent)`, `decimal(value, label)` (raises `WorkflowError`), `datetime(date, time)` (raises on invalid) |
+| Repeater/parallel-array rows | Delivered | `rows_from_fields` primitive zips repeated form arrays (`line_*[]`/`lines_*[]`) or parses JSON `lines` into step rows, sharing one shape with Bend validation |
+| Sequence numbers | Delivered | `next_sequence` primitive scans a model field for a prefix and returns the next zero-padded number (e.g. `JE-0001`, `INV-0001`) |
+| Group sums | Delivered | `group` step accepts `sums: {out_key: field}` to accumulate multiple numeric fields per bucket alongside `sum` |
+| Null filters | Delivered | `op: null` and `op: not_null` on query filters (including relation paths), used by aging due-date filters |
+| Nested query params | Delivered | `query` steps inherit the outer step data params and let explicit `params:` override them, so report date filters flow through service wrappers |
+| Negative U32 refusal | Delivered | Bend command validation and `check_law` reject negative integers (and real-calendar period dates) instead of clamping to zero |
+| Accounting/money expression helpers | Delivered | `from_json(value, default)` parses JSON form values (raises on invalid), `round_money(value, mode, places)` rounds with explicit `half_up`/`half_even`/`up`/`down` modes, `cents(value, mode)` returns integer cents for Bend laws |
 | Any filter group | Delivered | `filters: [{any: [...]}]` ORs several column predicates from one parameter |
 | Single counts/computed | Delivered | `single` specs accept `counts` and `computed`; expressions see `record` (parent relations readable) |
 | Single resolve | Delivered | `single.resolve: [{param, field}]` plus `order` finds the record when the lookup id is absent |

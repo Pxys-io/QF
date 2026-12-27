@@ -358,3 +358,78 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Generic accounting kernel (E1)
+
+The accounting kernel is a reusable QF pack: declarative tables/relations and
+permissions in `qf/db`, services in `qf/services/accounting.yaml`, a Qrokflow
+page in `hms/pages/definitions/accounting_core.yaml`, Bend laws in
+`qf/bend/laws/accounting.bend` (+ `proofs/accounting.bend`) and an end-to-end
+test in `tests/accounting_core.py`.
+
+### Tables and invariants
+
+`qf/db/tables/core.yaml` adds 14 tenant-scoped tables:
+`accounting_accounts` (hierarchical chart of accounts/types),
+`accounting_fiscal_periods`, `accounting_currencies`,
+`accounting_exchange_rates`, `accounting_tax_codes`, `accounting_tax_rules`,
+`accounting_cost_centres`, `accounting_dimensions`,
+`accounting_journal_entries`, `accounting_journal_lines`,
+`accounting_ar_invoices`, `accounting_ap_bills`, `accounting_payments` and
+`accounting_payment_allocations`. Migration `0007-accounting` creates them.
+
+The kernel is defined by QF services and Bend guards:
+
+- **Balanced journals** — `accounting.journal.create` accepts JSON `lines` or
+  repeater arrays (`line_account_id[]`, `line_debit[]`, `line_credit[]`,
+  `line_description[]`), rejects unbalanced entries, lines with both/neither
+  side, closed/locked periods and base-currency imbalance. Draft entries can be
+  posted with `accounting.journal.post`; posted entries are reversed by a
+  balanced mirror entry (`accounting.journal.reverse`) or voided
+  (`accounting.journal.void`). Reports include `posted` and `reversed` entries
+  (so a reversal and its original net to zero) and exclude `draft`/`voided`.
+- **Periods** — `accounting.period.create` validates real dates and
+  `start <= end`; `accounting.period.close`/`.lock` block backdated journal,
+  invoice, bill and payment postings until a period covering the date is open.
+- **Tax** — code creation supports inclusive/exclusive kinds and explicit
+  rounding (`half_up`, `half_even`, `up`, `down`); `accounting.tax.calculate`
+  returns reconciled net/tax/gross. AR/AP invoices and bills compute and post
+  tax automatically.
+- **AR/AP** — `accounting.ar.invoice.create` / `accounting.ap.bill.create`
+  post the balanced journal and create open documents.
+  `accounting.payment.create` supports customer receipts, supplier payments,
+  customer deposits/credits and supplier advances; `accounting.payment.allocate`
+  applies a payment to an invoice/bill (explicit amount or automatic minimum)
+  and refuses over-allocation. Aging (`accounting.ar_aging`/`ap_aging`) and
+  statements (`customer_statement`/`supplier_statement`) are query services.
+- **Multi-currency** — dated `accounting.exchange_rates`,
+  `accounting.fx.convert` and a basic open-AR `accounting.fx.revaluation`.
+
+### Qrokflow page
+
+`accounting.core` (sidebar Revenue → Accounting) provides tabs/subtabs for the
+dashboard, chart of accounts, journals list/detail/new, fiscal periods,
+receivables, payables, payments, allocation forms, trial balance, P&L, balance
+sheet, AR/AP aging, customer/supplier statements, FX revaluation and setup for
+tax codes/rules, currencies, exchange rates, cost centres and dimensions. Every
+form/action calls a declared page command wrapper (`service_name:
+accounting.*`); no custom Flask route or template is used.
+
+### Warehouse integration
+
+`warehouse.accounting.seed_demo`, `warehouse.accounting.post_sale` and
+`warehouse.accounting.post_purchase` in `qf/services/accounting.yaml` reuse the
+kernel from the warehouse example: a warehouse sales order posts Dr 1100
+Accounts Receivable / Cr 4000 Sales Revenue and a purchase order posts
+Dr 1200 Inventory / Cr 2000 Accounts Payable through
+`accounting.journal.create`. The warehouse run script sets
+`QF_SERVICES_DIR` to the shared core services, and `tests/warehouse_erp.py`
+asserts the posted journals balance.
+
+### New QF primitives used
+
+`rows_from_fields` normalises JSON or repeated form arrays into step rows;
+`next_sequence` generates prefixed document numbers; `group` supports multiple
+`sums` fields; `op: null`/`not_null` filters and nested `query` step params
+are supported; Bend validation rejects negative integer arguments. All are
+covered by `tests/qf_language.py` and `tests/accounting_core.py`.

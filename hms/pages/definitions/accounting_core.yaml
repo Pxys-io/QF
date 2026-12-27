@@ -1,0 +1,1006 @@
+key: accounting.core
+version: 1
+status: published
+name: Accounting
+description: Qrokflow accounting kernel — chart of accounts, journals, AR/AP, payments, tax, FX and financial reports.
+page:
+  title: Accounting
+  icon: fas fa-calculator
+  context_params: [account_id, entry_id, invoice_id, bill_id, payment_id]
+  actions:
+    - {type: link, label: New journal, icon: 'fas fa-plus', page: accounting.core, tab: journal-new, variant: primary, permission: manage_data}
+    - {type: link, label: New invoice, icon: 'fas fa-file-invoice-dollar', page: accounting.core, tab: invoice-new, variant: outline-primary, permission: manage_data}
+    - {type: link, label: New bill, icon: 'fas fa-file-invoice', page: accounting.core, tab: bill-new, variant: outline-primary, permission: manage_data}
+    - {type: link, label: New payment, icon: 'fas fa-money-bill-transfer', page: accounting.core, tab: payment-new, variant: outline-primary, permission: manage_data}
+    - {type: link, label: New account, icon: 'fas fa-sitemap', page: accounting.core, tab: account-new, variant: outline-secondary, permission: manage_data}
+    - {type: link, label: New period, icon: 'fas fa-calendar-plus', page: accounting.core, tab: period-new, variant: outline-secondary, permission: manage_data}
+    - {type: link, label: New tax code, icon: 'fas fa-percent', page: accounting.core, tab: tax-code-new, variant: outline-secondary, permission: manage_data}
+    - {type: command, label: Seed demo chart, icon: 'fas fa-seedling', action: accounting.seed_demo, variant: outline-secondary, permission: manage_data}
+  tabs:
+    - key: overview
+      label: Overview
+      icon: fas fa-gauge-high
+      view: accounting.overview
+      permission: view_dashboard
+      default: true
+    - key: accounts
+      label: Chart of accounts
+      icon: fas fa-sitemap
+      view: accounting.accounts.list
+      permission: view_dashboard
+    - key: journals
+      label: Journals
+      icon: fas fa-book-journal-whills
+      view: accounting.journals.list
+      permission: view_dashboard
+    - key: periods
+      label: Fiscal periods
+      icon: fas fa-calendar-days
+      view: accounting.periods.list
+      permission: view_dashboard
+    - key: receivables
+      label: Receivables
+      icon: fas fa-hand-holding-dollar
+      view: accounting.ar_invoices.list
+      permission: view_dashboard
+    - key: payables
+      label: Payables
+      icon: fas fa-file-invoice
+      view: accounting.ap_bills.list
+      permission: view_dashboard
+    - key: payments
+      label: Payments
+      icon: fas fa-money-bill-transfer
+      view: accounting.payments.list
+      permission: view_dashboard
+    - key: reports
+      label: Reports
+      icon: fas fa-chart-pie
+      view: accounting.reports.trial_balance
+      permission: view_dashboard
+      subtabs:
+        - {key: trial-balance, label: Trial balance, view: accounting.reports.trial_balance}
+        - {key: pnl, label: Profit & loss, view: accounting.reports.pnl}
+        - {key: balance-sheet, label: Balance sheet, view: accounting.reports.balance_sheet}
+        - {key: ar-aging, label: AR aging, view: accounting.reports.ar_aging}
+        - {key: ap-aging, label: AP aging, view: accounting.reports.ap_aging}
+        - {key: customer-statement, label: Customer statement, view: accounting.reports.customer_statement}
+        - {key: supplier-statement, label: Supplier statement, view: accounting.reports.supplier_statement}
+        - {key: fx-revaluation, label: FX revaluation, view: accounting.reports.fx_revaluation}
+    - key: setup
+      label: Setup
+      icon: fas fa-sliders
+      view: accounting.setup.tax_codes
+      permission: view_dashboard
+      subtabs:
+        - {key: tax-codes, label: Tax codes, view: accounting.setup.tax_codes}
+        - {key: tax-rules, label: Tax rules, view: accounting.setup.tax_rules}
+        - {key: currencies, label: Currencies, view: accounting.setup.currencies}
+        - {key: fx-rates, label: Exchange rates, view: accounting.setup.fx_rates}
+        - {key: cost-centres, label: Cost centres, view: accounting.setup.cost_centres}
+        - {key: dimensions, label: Dimensions, view: accounting.setup.dimensions}
+    - key: account
+      label: Account
+      icon: fas fa-sitemap
+      view: accounting.account.detail
+      permission: view_dashboard
+      hidden: true
+      context_params: [account_id]
+    - key: account-new
+      label: New account
+      icon: fas fa-plus
+      view: accounting.account.new
+      permission: manage_data
+      hidden: true
+    - key: journal
+      label: Journal entry
+      icon: fas fa-book
+      view: accounting.journal.detail
+      permission: view_dashboard
+      hidden: true
+      context_params: [entry_id]
+    - key: journal-new
+      label: New journal
+      icon: fas fa-plus
+      view: accounting.journal.new
+      permission: manage_data
+      hidden: true
+    - key: period-new
+      label: New fiscal period
+      icon: fas fa-plus
+      view: accounting.period.new
+      permission: manage_data
+      hidden: true
+    - key: invoice
+      label: AR invoice
+      icon: fas fa-file-invoice-dollar
+      view: accounting.invoice.detail
+      permission: view_dashboard
+      hidden: true
+      context_params: [invoice_id]
+    - key: invoice-new
+      label: New AR invoice
+      icon: fas fa-plus
+      view: accounting.invoice.new
+      permission: manage_data
+      hidden: true
+    - key: allocate-ar
+      label: Allocate receipt
+      icon: fas fa-link
+      view: accounting.allocate_ar
+      permission: manage_data
+      hidden: true
+      context_params: [invoice_id, payment_id]
+    - key: bill
+      label: AP bill
+      icon: fas fa-file-invoice
+      view: accounting.bill.detail
+      permission: view_dashboard
+      hidden: true
+      context_params: [bill_id]
+    - key: bill-new
+      label: New AP bill
+      icon: fas fa-plus
+      view: accounting.bill.new
+      permission: manage_data
+      hidden: true
+    - key: allocate-ap
+      label: Allocate payment
+      icon: fas fa-link
+      view: accounting.allocate_ap
+      permission: manage_data
+      hidden: true
+      context_params: [bill_id, payment_id]
+    - key: payment
+      label: Payment
+      icon: fas fa-money-bill-transfer
+      view: accounting.payment.detail
+      permission: view_dashboard
+      hidden: true
+      context_params: [payment_id]
+    - key: payment-new
+      label: New payment
+      icon: fas fa-plus
+      view: accounting.payment.new
+      permission: manage_data
+      hidden: true
+    - key: tax-code-new
+      label: New tax code
+      icon: fas fa-plus
+      view: accounting.tax_code.new
+      permission: manage_data
+      hidden: true
+    - key: tax-rule-new
+      label: New tax rule
+      icon: fas fa-plus
+      view: accounting.tax_rule.new
+      permission: manage_data
+      hidden: true
+    - key: currency-new
+      label: New currency
+      icon: fas fa-plus
+      view: accounting.currency.new
+      permission: manage_data
+      hidden: true
+    - key: rate-new
+      label: New exchange rate
+      icon: fas fa-plus
+      view: accounting.rate.new
+      permission: manage_data
+      hidden: true
+    - key: cost-centre-new
+      label: New cost centre
+      icon: fas fa-plus
+      view: accounting.cost_centre.new
+      permission: manage_data
+      hidden: true
+    - key: dimension-new
+      label: New dimension
+      icon: fas fa-plus
+      view: accounting.dimension.new
+      permission: manage_data
+      hidden: true
+views:
+  accounting.overview:
+    type: dashboard
+    query: accounting.dashboard
+    widgets:
+      - kpi_accounts
+      - kpi_ar
+      - kpi_ap
+      - kpi_journals
+      - quick_actions
+      - recent_journals
+      - recent_invoices
+      - recent_bills
+  accounting.accounts.list:
+    type: list
+    query: accounting.accounts
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: type_label, label: Type}
+      - {key: parent, label: Parent}
+      - {key: currency_code, label: Currency}
+      - {key: is_active, label: Active}
+    search: {param: q, placeholder: Search code or name}
+    filters:
+      - {label: Type, param: account_type, type: select, col: 2, default: all, options: [{value: all, label: All types}, {value: asset, label: Asset}, {value: liability, label: Liability}, {value: equity, label: Equity}, {value: income, label: Income}, {value: expense, label: Expense}]}
+    expandable: true
+    details:
+      summary:
+        - {label: Code, field: code}
+        - {label: Account, field: name}
+        - {label: Type, field: type_label}
+        - {label: Parent, field: parent}
+        - {label: Currency, field: currency_code}
+        - {label: Description, field: description}
+    row_page: accounting.core
+    row_tab: account
+    row_param: account_id
+    row_key: account_id
+    row_label: Open
+    empty: No accounts yet. Seed the demo chart or create an account.
+  accounting.account.detail:
+    type: detail
+    query: accounting.account
+    empty: Select an account from the chart of accounts.
+  accounting.periods.list:
+    type: list
+    query: accounting.periods
+    columns:
+      - {key: name, label: Period}
+      - {key: start_date, label: Starts}
+      - {key: end_date, label: Ends}
+      - {key: status, label: Status, type: badge}
+      - {key: closed_at, label: Closed at}
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All statuses}, {value: open, label: Open}, {value: closed, label: Closed}, {value: locked, label: Locked}]}
+    row_actions:
+      - {label: Close, action: accounting.period.close, params: {period_id: id}, variant: outline-secondary, permission: manage_data}
+      - {label: Lock, action: accounting.period.lock, params: {period_id: id}, variant: outline-danger, permission: manage_data}
+    expandable: true
+    details:
+      summary:
+        - {label: Period, field: name}
+        - {label: Starts, field: start_date}
+        - {label: Ends, field: end_date}
+        - {label: Status, field: status}
+        - {label: Closed at, field: closed_at}
+    empty: No fiscal periods yet. Create a period before posting journals.
+  accounting.journals.list:
+    type: list
+    query: accounting.journals
+    columns:
+      - {key: entry_number, label: Entry}
+      - {key: entry_date, label: Date}
+      - {key: description, label: Description}
+      - {key: source_type, label: Source}
+      - {key: status, label: Status, type: badge}
+      - {key: total_debit, label: Debit}
+      - {key: total_credit, label: Credit}
+    search: {param: q, placeholder: Search entry number or description}
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All statuses}, {value: draft, label: Draft}, {value: posted, label: Posted}, {value: reversed, label: Reversed}, {value: voided, label: Voided}]}
+    row_actions:
+      - {label: Post, action: accounting.journal.post, params: {entry_id: entry_id}, variant: outline-success, permission: manage_data}
+      - {label: Reverse, action: accounting.journal.reverse, params: {entry_id: entry_id}, variant: outline-warning, permission: manage_data}
+      - {label: Void, action: accounting.journal.void, params: {entry_id: entry_id}, variant: outline-danger, permission: manage_data}
+    expandable: true
+    details:
+      summary:
+        - {label: Entry, field: entry_number}
+        - {label: Date, field: entry_date}
+        - {label: Description, field: description}
+        - {label: Reference, field: reference}
+        - {label: Period, field: period_name}
+        - {label: Status, field: status}
+        - {label: Debit, field: total_debit}
+        - {label: Credit, field: total_credit}
+    row_page: accounting.core
+    row_tab: journal
+    row_param: entry_id
+    row_key: entry_id
+    row_label: Open
+    empty: No journal entries match this filter.
+  accounting.journal.detail:
+    type: detail
+    query: accounting.journal
+    empty: Select a journal entry from the journal list.
+  accounting.journal.new:
+    type: form
+    action: accounting.journal.create
+    submit: Post journal entry
+    cancel_page: accounting.core
+    description: Debits and credits must balance. A closed or locked period refuses new entries.
+    fields:
+      - {key: entry_date, label: Entry date, type: date, col: 3, section: Journal, icon: 'fas fa-calendar-day'}
+      - {key: reference, label: Reference, type: text, col: 3, section: Journal, icon: 'fas fa-hashtag'}
+      - {key: currency_code, label: Currency, type: select, col: 3, section: Journal, icon: 'fas fa-coins', options_query: accounting.currency_options, options_value: code, options_label: label, value: USD}
+      - {key: exchange_rate, label: Exchange rate, type: number, col: 3, section: Journal, icon: 'fas fa-arrow-right-arrow-left', value: 1}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 8, section: Journal, icon: 'fas fa-pen'}
+      - {key: status, label: Status, type: select, col: 4, section: Journal, icon: 'fas fa-circle-check', value: posted, edit_permission: manage_data, options: [{value: posted, label: Posted}, {value: draft, label: Draft}]}
+      - {key: lines, label: Journal lines, type: repeater, section: Lines, icon: 'fas fa-list-ol', fields: [{key: account_id, name: 'line_account_id[]', label: Account, col: 5, type: autocomplete, options_query: accounting.account_options, value_field: id, label_field: label, free_text: false, live: true}, {key: debit, name: 'line_debit[]', label: Debit, col: 2, type: number}, {key: credit, name: 'line_credit[]', label: Credit, col: 2, type: number}, {key: description, name: 'line_description[]', label: Description, col: 3}]}
+  accounting.invoice.new:
+    type: form
+    action: accounting.ar.invoice.create
+    submit: Create AR invoice
+    cancel_page: accounting.core
+    description: 'The invoice posts a balanced journal: receivable debit, revenue credit and tax payable.'
+    fields:
+      - {key: customer_name, label: Customer, type: text, required: true, col: 6, section: Invoice, icon: 'fas fa-user'}
+      - {key: issue_date, label: Issue date, type: date, col: 3, section: Invoice, icon: 'fas fa-calendar-day'}
+      - {key: due_date, label: Due date, type: date, col: 3, section: Invoice, icon: 'fas fa-calendar-check'}
+      - {key: currency_code, label: Currency, type: select, col: 3, section: Invoice, icon: 'fas fa-coins', options_query: accounting.currency_options, options_value: code, options_label: label, value: USD}
+      - {key: exchange_rate, label: Exchange rate, type: number, col: 3, section: Invoice, icon: 'fas fa-arrow-right-arrow-left', value: 1}
+      - {key: tax_code_id, label: Tax code, type: select, col: 3, section: Invoice, icon: 'fas fa-percent', options_query: accounting.tax_code_options, options_value: id, options_label: label, placeholder: No tax}
+      - {key: subtotal, label: Net amount, type: number, col: 3, section: Invoice, icon: 'fas fa-money-bill', help: Leave blank when lines are supplied.}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Invoice, icon: 'fas fa-pen'}
+      - {key: lines, label: Invoice lines, type: repeater, section: Lines, icon: 'fas fa-list', fields: [{key: description, name: 'line_description[]', label: Description, col: 5}, {key: quantity, name: 'line_quantity[]', label: Qty, col: 2, type: number, value: 1}, {key: unit_price, name: 'line_unit_price[]', label: Unit price, col: 2, type: number}, {key: amount, name: 'line_amount[]', label: Line amount, col: 3, type: number, edit_permission: manage_data}]}
+  accounting.invoice.detail:
+    type: detail
+    query: accounting.ar_invoice
+    empty: Select an invoice from the receivables list.
+  accounting.ar_invoices.list:
+    type: list
+    query: accounting.ar_invoices
+    columns:
+      - {key: invoice_number, label: Invoice}
+      - {key: customer_name, label: Customer}
+      - {key: issue_date, label: Issued}
+      - {key: due_date, label: Due}
+      - {key: currency_code, label: Currency}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status, type: badge}
+    search: {param: q, placeholder: Search invoice or customer}
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All statuses}, {value: open, label: Open}, {value: partial, label: Partial}, {value: paid, label: Paid}]}
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+    row_links:
+      - {label: Allocate, field: invoice_id, param: invoice_id, page: accounting.core, tab: allocate-ar, variant: outline-secondary, permission: manage_data}
+    expandable: true
+    details:
+      summary:
+        - {label: Invoice, field: invoice_number}
+        - {label: Customer, field: customer_name}
+        - {label: Total, field: total_amount}
+        - {label: Paid, field: paid_amount}
+        - {label: Outstanding, field: outstanding}
+        - {label: Status, field: status}
+        - {label: Description, field: description}
+      tables:
+        - title: Invoice lines
+          rows: lines
+          columns:
+            - {key: description, label: Description}
+            - {key: quantity, label: Qty}
+            - {key: unit_price, label: Unit price}
+            - {key: amount, label: Amount}
+    row_page: accounting.core
+    row_tab: invoice
+    row_param: invoice_id
+    row_key: invoice_id
+    row_label: Open
+    empty: No AR invoices yet.
+  accounting.allocate_ar:
+    type: form
+    action: accounting.payment.allocate
+    submit: Allocate receipt
+    cancel_page: accounting.core
+    description: Apply an unallocated customer receipt to an open invoice.
+    fields:
+      - {key: invoice_type, label: '', type: hidden, value: ar}
+      - {key: payment_id, label: Receipt, type: select, required: true, col: 6, section: Allocation, icon: 'fas fa-money-bill-transfer', options_query: accounting.payment_options, options_value: id, options_label: label}
+      - {key: invoice_id, label: Invoice, type: select, required: true, col: 6, section: Allocation, icon: 'fas fa-file-invoice-dollar', options_query: accounting.invoice_options, options_value: id, options_label: label}
+      - {key: amount, label: Amount (optional), type: number, col: 4, section: Allocation, icon: 'fas fa-money-bill', help: Leave blank to apply the smaller of the outstanding balance and the receipt balance., edit_permission: manage_data}
+  accounting.bill.new:
+    type: form
+    action: accounting.ap.bill.create
+    submit: Create AP bill
+    cancel_page: accounting.core
+    description: 'The bill posts a balanced journal: expense debit, input tax debit and payable credit.'
+    fields:
+      - {key: supplier_name, label: Supplier, type: text, required: true, col: 6, section: Bill, icon: 'fas fa-truck'}
+      - {key: bill_date, label: Bill date, type: date, col: 3, section: Bill, icon: 'fas fa-calendar-day'}
+      - {key: due_date, label: Due date, type: date, col: 3, section: Bill, icon: 'fas fa-calendar-check'}
+      - {key: currency_code, label: Currency, type: select, col: 3, section: Bill, icon: 'fas fa-coins', options_query: accounting.currency_options, options_value: code, options_label: label, value: USD}
+      - {key: exchange_rate, label: Exchange rate, type: number, col: 3, section: Bill, icon: 'fas fa-arrow-right-arrow-left', value: 1}
+      - {key: tax_code_id, label: Tax code, type: select, col: 3, section: Bill, icon: 'fas fa-percent', options_query: accounting.tax_code_options, options_value: id, options_label: label, placeholder: No tax}
+      - {key: subtotal, label: Net amount, type: number, col: 3, section: Bill, icon: 'fas fa-money-bill', help: Leave blank when lines are supplied.}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Bill, icon: 'fas fa-pen'}
+      - {key: lines, label: Bill lines, type: repeater, section: Lines, icon: 'fas fa-list', fields: [{key: description, name: 'line_description[]', label: Description, col: 5}, {key: quantity, name: 'line_quantity[]', label: Qty, col: 2, type: number, value: 1}, {key: unit_price, name: 'line_unit_price[]', label: Unit price, col: 2, type: number}, {key: amount, name: 'line_amount[]', label: Line amount, col: 3, type: number, edit_permission: manage_data}]}
+  accounting.bill.detail:
+    type: detail
+    query: accounting.ap_bill
+    empty: Select a bill from the payables list.
+  accounting.ap_bills.list:
+    type: list
+    query: accounting.ap_bills
+    columns:
+      - {key: bill_number, label: Bill}
+      - {key: supplier_name, label: Supplier}
+      - {key: bill_date, label: Dated}
+      - {key: due_date, label: Due}
+      - {key: currency_code, label: Currency}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status, type: badge}
+    search: {param: q, placeholder: Search bill or supplier}
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All statuses}, {value: open, label: Open}, {value: partial, label: Partial}, {value: paid, label: Paid}]}
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+    row_links:
+      - {label: Allocate, field: bill_id, param: bill_id, page: accounting.core, tab: allocate-ap, variant: outline-secondary, permission: manage_data}
+    expandable: true
+    details:
+      summary:
+        - {label: Bill, field: bill_number}
+        - {label: Supplier, field: supplier_name}
+        - {label: Total, field: total_amount}
+        - {label: Paid, field: paid_amount}
+        - {label: Outstanding, field: outstanding}
+        - {label: Status, field: status}
+        - {label: Description, field: description}
+      tables:
+        - title: Bill lines
+          rows: lines
+          columns:
+            - {key: description, label: Description}
+            - {key: quantity, label: Qty}
+            - {key: unit_price, label: Unit price}
+            - {key: amount, label: Amount}
+    row_page: accounting.core
+    row_tab: bill
+    row_param: bill_id
+    row_key: bill_id
+    row_label: Open
+    empty: No AP bills yet.
+  accounting.allocate_ap:
+    type: form
+    action: accounting.payment.allocate
+    submit: Allocate payment
+    cancel_page: accounting.core
+    description: Apply an unallocated supplier payment to an open bill.
+    fields:
+      - {key: invoice_type, label: '', type: hidden, value: ap}
+      - {key: payment_id, label: Payment, type: select, required: true, col: 6, section: Allocation, icon: 'fas fa-money-bill-transfer', options_query: accounting.payment_options, options_value: id, options_label: label}
+      - {key: invoice_id, label: Bill, type: select, required: true, col: 6, section: Allocation, icon: 'fas fa-file-invoice', options_query: accounting.bill_options, options_value: id, options_label: label}
+      - {key: amount, label: Amount (optional), type: number, col: 4, section: Allocation, icon: 'fas fa-money-bill', help: Leave blank to apply the smaller of the outstanding balance and the payment balance., edit_permission: manage_data}
+  accounting.payment.new:
+    type: form
+    action: accounting.payment.create
+    submit: Post payment
+    cancel_page: accounting.core
+    fields:
+      - {key: payment_type, label: Type, type: select, required: true, col: 4, section: Payment, icon: 'fas fa-tags', value: receipt, options: [{value: receipt, label: Customer receipt}, {value: payment, label: Supplier payment}, {value: customer_deposit, label: Customer deposit / credit}, {value: supplier_deposit, label: Supplier advance}]}
+      - {key: partner_name, label: Partner name, type: text, required: true, col: 5, section: Payment, icon: 'fas fa-user'}
+      - {key: payment_date, label: Payment date, type: date, col: 3, section: Payment, icon: 'fas fa-calendar-day'}
+      - {key: amount, label: Amount, type: number, required: true, col: 3, section: Payment, icon: 'fas fa-money-bill', edit_permission: manage_data}
+      - {key: currency_code, label: Currency, type: select, col: 3, section: Payment, icon: 'fas fa-coins', options_query: accounting.currency_options, options_value: code, options_label: label, value: USD}
+      - {key: exchange_rate, label: Exchange rate, type: number, col: 3, section: Payment, icon: 'fas fa-arrow-right-arrow-left', value: 1}
+      - {key: method, label: Method, type: select, col: 3, section: Payment, icon: 'fas fa-wallet', value: cash, options: [{value: cash, label: Cash}, {value: bank, label: Bank transfer}, {value: cheque, label: Cheque}, {value: card, label: Card}]}
+      - {key: reference, label: Reference, type: text, col: 6, section: Payment, icon: 'fas fa-hashtag'}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 6, section: Payment, icon: 'fas fa-pen'}
+  accounting.payment.detail:
+    type: detail
+    query: accounting.payment
+    empty: Select a payment from the payments list.
+  accounting.payments.list:
+    type: list
+    query: accounting.payments
+    columns:
+      - {key: payment_number, label: Payment}
+      - {key: payment_type, label: Type}
+      - {key: partner_name, label: Partner}
+      - {key: payment_date, label: Date}
+      - {key: currency_code, label: Currency}
+      - {key: amount, label: Amount}
+      - {key: unallocated_amount, label: Unallocated}
+      - {key: method, label: Method}
+      - {key: status, label: Status, type: badge}
+    search: {param: q, placeholder: Search payment or partner}
+    filters:
+      - {label: Type, param: payment_type, type: select, col: 2, default: all, options: [{value: all, label: All types}, {value: receipt, label: Customer receipt}, {value: payment, label: Supplier payment}, {value: customer_deposit, label: Customer deposit}, {value: supplier_deposit, label: Supplier advance}]}
+    expandable: true
+    details:
+      summary:
+        - {label: Payment, field: payment_number}
+        - {label: Type, field: payment_type}
+        - {label: Partner, field: partner_name}
+        - {label: Date, field: payment_date}
+        - {label: Amount, field: amount}
+        - {label: Unallocated, field: unallocated_amount}
+        - {label: Method, field: method}
+        - {label: Reference, field: reference}
+    row_page: accounting.core
+    row_tab: payment
+    row_param: payment_id
+    row_key: payment_id
+    row_label: Open
+    empty: No payments recorded yet.
+  accounting.account.new:
+    type: form
+    action: accounting.account.create
+    submit: Create account
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Account, icon: 'fas fa-hashtag'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Account, icon: 'fas fa-tag'}
+      - {key: account_type, label: Type, type: select, required: true, col: 4, section: Account, icon: 'fas fa-layer-group', options: [{value: asset, label: Asset}, {value: liability, label: Liability}, {value: equity, label: Equity}, {value: income, label: Income}, {value: expense, label: Expense}]}
+      - {key: normal_balance, label: Normal balance, type: select, col: 3, section: Account, icon: 'fas fa-scale-balanced', value: debit, options: [{value: debit, label: Debit}, {value: credit, label: Credit}]}
+      - {key: parent_id, label: Parent account, type: select, col: 5, section: Account, icon: 'fas fa-sitemap', options_query: accounting.account_options, options_value: id, options_label: label, placeholder: No parent}
+      - {key: currency_code, label: Currency, type: select, col: 4, section: Account, icon: 'fas fa-coins', options_query: accounting.currency_options, options_value: code, options_label: label, value: USD}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Account, icon: 'fas fa-pen'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 3, section: Account, icon: 'fas fa-circle-check', edit_permission: manage_data}
+  accounting.period.new:
+    type: form
+    action: accounting.period.create
+    submit: Create fiscal period
+    cancel_page: accounting.core
+    fields:
+      - {key: name, label: Period name, type: text, required: true, col: 4, section: Period, icon: 'fas fa-calendar'}
+      - {key: start_date, label: Start date, type: date, required: true, col: 4, section: Period, icon: 'fas fa-calendar-day'}
+      - {key: end_date, label: End date, type: date, required: true, col: 4, section: Period, icon: 'fas fa-calendar-day'}
+      - {key: status, label: Status, type: select, col: 4, section: Period, icon: 'fas fa-lock', value: open, edit_permission: manage_data, options: [{value: open, label: Open}, {value: closed, label: Closed}, {value: locked, label: Locked}]}
+  accounting.reports.trial_balance:
+    type: report
+    query: accounting.trial_balance_report
+    filters:
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+    empty: No posted journals in this period.
+  accounting.reports.pnl:
+    type: report
+    query: accounting.pnl_report
+    filters:
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+    empty: No income or expenses in this period.
+  accounting.reports.balance_sheet:
+    type: report
+    query: accounting.balance_sheet_report
+    filters:
+      - {label: As at, param: end_date, type: date, col: 2}
+    empty: No posted balances yet.
+  accounting.reports.ar_aging:
+    type: report
+    query: accounting.ar_aging
+    filters:
+      - {label: As at, param: as_of, type: date, col: 2}
+    empty: No open invoices.
+  accounting.reports.ap_aging:
+    type: report
+    query: accounting.ap_aging
+    filters:
+      - {label: As at, param: as_of, type: date, col: 2}
+    empty: No open bills.
+  accounting.reports.customer_statement:
+    type: report
+    query: accounting.customer_statement
+    filters:
+      - {label: Customer, param: customer_name, type: text, col: 3, placeholder: Enter a customer name}
+    empty: Enter a customer name to build a statement.
+  accounting.reports.supplier_statement:
+    type: report
+    query: accounting.supplier_statement
+    filters:
+      - {label: Supplier, param: supplier_name, type: text, col: 3, placeholder: Enter a supplier name}
+    empty: Enter a supplier name to build a statement.
+  accounting.reports.fx_revaluation:
+    type: report
+    query: accounting.fx.revaluation
+    filters:
+      - {label: As at, param: as_of, type: date, col: 2}
+    empty: No open foreign-currency balances to revalue.
+  accounting.setup.tax_codes:
+    type: list
+    query: accounting.tax_codes
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Tax}
+      - {key: rate_percent, label: Rate %}
+      - {key: kind, label: Kind}
+      - {key: rounding, label: Rounding}
+      - {key: account_label, label: Tax account}
+      - {key: is_active, label: Active}
+    expandable: true
+    details:
+      summary:
+        - {label: Code, field: code}
+        - {label: Tax, field: name}
+        - {label: Rate, field: rate_percent}
+        - {label: Kind, field: kind}
+        - {label: Rounding, field: rounding}
+        - {label: Account, field: account_label}
+    empty: No tax codes yet.
+  accounting.setup.tax_rules:
+    type: list
+    query: accounting.tax_rules
+    columns:
+      - {key: name, label: Rule}
+      - {key: tax_code_label, label: Tax code}
+      - {key: applies_to, label: Applies to}
+      - {key: region, label: Region}
+      - {key: priority, label: Priority}
+      - {key: is_active, label: Active}
+    empty: No tax rules yet.
+  accounting.setup.currencies:
+    type: list
+    query: accounting.currencies
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Currency}
+      - {key: symbol, label: Symbol}
+      - {key: decimal_places, label: Decimals}
+      - {key: is_base, label: Base}
+      - {key: is_active, label: Active}
+    empty: No currencies configured.
+  accounting.setup.fx_rates:
+    type: list
+    query: accounting.exchange_rates
+    columns:
+      - {key: currency_code, label: Currency}
+      - {key: rate_date, label: Date}
+      - {key: rate, label: Rate to base}
+    filters:
+      - {label: Currency, param: currency_code, type: select, col: 2, default: all, options_query: accounting.currency_options, options_value: code, options_label: code, include_all: '1', all_value: all, all_label: 'All currencies'}
+    empty: No exchange rates recorded.
+  accounting.setup.cost_centres:
+    type: list
+    query: accounting.cost_centres
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Cost centre}
+      - {key: parent_name, label: Parent}
+      - {key: is_active, label: Active}
+    empty: No cost centres yet.
+  accounting.setup.dimensions:
+    type: list
+    query: accounting.dimensions
+    columns:
+      - {key: key, label: Key}
+      - {key: name, label: Dimension}
+      - {key: dimension_type, label: Type}
+      - {key: is_active, label: Active}
+    empty: No dimensions yet.
+  accounting.tax_code.new:
+    type: form
+    action: accounting.tax_code.create
+    submit: Create tax code
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Tax code, icon: 'fas fa-hashtag'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Tax code, icon: 'fas fa-tag'}
+      - {key: rate_percent, label: Rate (%), type: number, required: true, col: 4, section: Tax code, icon: 'fas fa-percent'}
+      - {key: kind, label: Computation, type: select, col: 4, section: Tax code, icon: 'fas fa-calculator', value: exclusive, options: [{value: exclusive, label: Exclusive (added to net)}, {value: inclusive, label: Inclusive (contained in gross)}]}
+      - {key: rounding, label: Rounding, type: select, col: 4, section: Tax code, icon: 'fas fa-circle-half-stroke', value: half_up, options: [{value: half_up, label: Half up}, {value: half_even, label: Half even}, {value: up, label: Up}, {value: down, label: Down}]}
+      - {key: account_id, label: Tax account, type: select, col: 4, section: Tax code, icon: 'fas fa-sitemap', options_query: accounting.account_options, options_value: id, options_label: label, placeholder: Default tax account}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 3, section: Tax code, icon: 'fas fa-circle-check', edit_permission: manage_data}
+  accounting.tax_rule.new:
+    type: form
+    action: accounting.tax_rule.create
+    submit: Create tax rule
+    cancel_page: accounting.core
+    fields:
+      - {key: name, label: Rule name, type: text, required: true, col: 4, section: Tax rule, icon: 'fas fa-tag'}
+      - {key: tax_code_id, label: Tax code, type: select, required: true, col: 4, section: Tax rule, icon: 'fas fa-percent', options_query: accounting.tax_code_options, options_value: id, options_label: label}
+      - {key: applies_to, label: Applies to, type: select, col: 4, section: Tax rule, icon: 'fas fa-tags', value: sales, options: [{value: sales, label: Sales}, {value: purchases, label: Purchases}]}
+      - {key: region, label: Region, type: text, col: 4, section: Tax rule, icon: 'fas fa-location-dot'}
+      - {key: priority, label: Priority, type: number, col: 4, section: Tax rule, icon: 'fas fa-sort', value: 0}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 3, section: Tax rule, icon: 'fas fa-circle-check', edit_permission: manage_data}
+  accounting.currency.new:
+    type: form
+    action: accounting.currency.create
+    submit: Create currency
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Currency, icon: 'fas fa-hashtag'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Currency, icon: 'fas fa-tag'}
+      - {key: symbol, label: Symbol, type: text, col: 4, section: Currency, icon: 'fas fa-dollar-sign'}
+      - {key: decimal_places, label: Decimal places, type: number, col: 4, section: Currency, icon: 'fas fa-1', value: 2}
+      - {key: is_base, label: Base currency, type: checkbox, col: 4, section: Currency, icon: 'fas fa-star'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 4, section: Currency, icon: 'fas fa-circle-check', edit_permission: manage_data}
+  accounting.rate.new:
+    type: form
+    action: accounting.exchange_rate.set
+    submit: Save exchange rate
+    cancel_page: accounting.core
+    fields:
+      - {key: currency_code, label: Currency, type: select, required: true, col: 4, section: Exchange rate, icon: 'fas fa-coins', options_query: accounting.currency_options, options_value: code, options_label: label}
+      - {key: rate_date, label: Effective date, type: date, col: 4, section: Exchange rate, icon: 'fas fa-calendar-day'}
+      - {key: rate, label: Rate to base currency, type: number, required: true, col: 4, section: Exchange rate, icon: 'fas fa-arrow-right-arrow-left'}
+  accounting.cost_centre.new:
+    type: form
+    action: accounting.cost_centre.create
+    submit: Create cost centre
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 4, section: Cost centre, icon: 'fas fa-hashtag'}
+      - {key: name, label: Name, type: text, required: true, col: 8, section: Cost centre, icon: 'fas fa-tag'}
+      - {key: parent_id, label: Parent cost centre, type: select, col: 6, section: Cost centre, icon: 'fas fa-sitemap', options_query: accounting.cost_centre_options, options_value: id, options_label: label, placeholder: No parent}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 3, section: Cost centre, icon: 'fas fa-circle-check', edit_permission: manage_data}
+  accounting.dimension.new:
+    type: form
+    action: accounting.dimension.create
+    submit: Create dimension
+    cancel_page: accounting.core
+    fields:
+      - {key: key, label: Key, type: text, required: true, col: 4, section: Dimension, icon: 'fas fa-key'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Dimension, icon: 'fas fa-tag'}
+      - {key: dimension_type, label: Type, type: select, col: 3, section: Dimension, icon: 'fas fa-layer-group', value: text, options: [{value: text, label: Text}, {value: number, label: Number}, {value: date, label: Date}]}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 3, section: Dimension, icon: 'fas fa-circle-check', edit_permission: manage_data}
+widgets:
+  kpi_accounts:
+    type: metric
+    title: Ledger accounts
+    subtitle: Chart of accounts
+    icon: fas fa-sitemap
+    col: 3
+    variant: primary
+    permission: view_dashboard
+    query: accounting.dashboard
+    value: accounts
+    format: number
+    empty: No accounts yet
+    link: accounting.core
+  kpi_ar:
+    type: metric
+    title: AR outstanding
+    subtitle: Open customer invoices
+    icon: fas fa-hand-holding-dollar
+    col: 3
+    variant: warning
+    permission: view_dashboard
+    query: accounting.dashboard
+    value: ar_outstanding
+    format: money
+    empty: No outstanding invoices
+    link: accounting.core
+  kpi_ap:
+    type: metric
+    title: AP outstanding
+    subtitle: Open supplier bills
+    icon: fas fa-file-invoice
+    col: 3
+    variant: info
+    permission: view_dashboard
+    query: accounting.dashboard
+    value: ap_outstanding
+    format: money
+    empty: No outstanding bills
+    link: accounting.core
+  kpi_journals:
+    type: metric
+    title: Posted journals
+    subtitle: Posted and reversed entries
+    icon: fas fa-book-journal-whills
+    col: 3
+    variant: success
+    permission: view_dashboard
+    query: accounting.dashboard
+    value: journals
+    format: number
+    empty: No journals yet
+    link: accounting.core
+  quick_actions:
+    type: quick_actions
+    title: Quick actions
+    subtitle: Common accounting tasks
+    icon: fas fa-bolt
+    col: 12
+    permission: view_dashboard
+    actions:
+      - {label: New journal, icon: 'fas fa-plus', page: accounting.core, tab: journal-new, variant: primary, permission: manage_data}
+      - {label: New invoice, icon: 'fas fa-file-invoice-dollar', page: accounting.core, tab: invoice-new, variant: outline-primary, permission: manage_data}
+      - {label: New bill, icon: 'fas fa-file-invoice', page: accounting.core, tab: bill-new, variant: outline-primary, permission: manage_data}
+      - {label: New payment, icon: 'fas fa-money-bill-transfer', page: accounting.core, tab: payment-new, variant: outline-primary, permission: manage_data}
+      - {label: New account, icon: 'fas fa-sitemap', page: accounting.core, tab: account-new, variant: outline-secondary, permission: manage_data}
+      - {label: Trial balance, icon: 'fas fa-scale-balanced', page: accounting.core, tab: reports, variant: outline-secondary, permission: view_dashboard}
+  recent_journals:
+    type: list
+    title: Recent journals
+    subtitle: Latest posted or draft entries
+    icon: fas fa-book
+    col: 6
+    permission: view_dashboard
+    query: accounting.journals
+    columns:
+      - {key: entry_number, label: Entry}
+      - {key: entry_date, label: Date}
+      - {key: description, label: Description}
+      - {key: status, label: Status}
+      - {key: total_debit, label: Debit, format: money}
+    limit: 6
+    row_page: accounting.core
+    row_tab: journal
+    row_param: entry_id
+    row_key: entry_id
+    empty: No journal entries yet.
+    link: accounting.core
+  recent_invoices:
+    type: list
+    title: Recent invoices
+    subtitle: Accounts receivable
+    icon: fas fa-file-invoice-dollar
+    col: 6
+    permission: view_dashboard
+    query: accounting.ar_invoices
+    columns:
+      - {key: invoice_number, label: Invoice}
+      - {key: customer_name, label: Customer}
+      - {key: total_amount, label: Total, format: money}
+      - {key: outstanding, label: Outstanding, format: money}
+      - {key: status, label: Status}
+    limit: 6
+    row_page: accounting.core
+    row_tab: invoice
+    row_param: invoice_id
+    row_key: invoice_id
+    empty: No invoices yet.
+    link: accounting.core
+  recent_bills:
+    type: list
+    title: Recent bills
+    subtitle: Accounts payable
+    icon: fas fa-file-invoice
+    col: 12
+    permission: view_dashboard
+    query: accounting.ap_bills
+    columns:
+      - {key: bill_number, label: Bill}
+      - {key: supplier_name, label: Supplier}
+      - {key: total_amount, label: Total, format: money}
+      - {key: outstanding, label: Outstanding, format: money}
+      - {key: status, label: Status}
+    limit: 6
+    row_page: accounting.core
+    row_tab: bill
+    row_param: bill_id
+    row_key: bill_id
+    empty: No bills yet.
+    link: accounting.core
+queries:
+  accounting.dashboard: {permission: view_dashboard, service_name: accounting.dashboard}
+  accounting.accounts: {permission: view_dashboard, service_name: accounting.accounts}
+  accounting.account: {permission: view_dashboard, service_name: accounting.account}
+  accounting.account_options: {permission: view_dashboard, service_name: accounting.account_options}
+  accounting.periods: {permission: view_dashboard, service_name: accounting.periods}
+  accounting.period_options: {permission: view_dashboard, service_name: accounting.period_options}
+  accounting.currencies: {permission: view_dashboard, service_name: accounting.currencies}
+  accounting.currency_options: {permission: view_dashboard, service_name: accounting.currency_options}
+  accounting.exchange_rates: {permission: view_dashboard, service_name: accounting.exchange_rates}
+  accounting.tax_codes: {permission: view_dashboard, service_name: accounting.tax_codes}
+  accounting.tax_code_options: {permission: view_dashboard, service_name: accounting.tax_code_options}
+  accounting.tax_rules: {permission: view_dashboard, service_name: accounting.tax_rules}
+  accounting.cost_centres: {permission: view_dashboard, service_name: accounting.cost_centres}
+  accounting.cost_centre_options: {permission: view_dashboard, service_name: accounting.cost_centre_options}
+  accounting.dimensions: {permission: view_dashboard, service_name: accounting.dimensions}
+  accounting.dimension_options: {permission: view_dashboard, service_name: accounting.dimension_options}
+  accounting.journals: {permission: view_dashboard, service_name: accounting.journals}
+  accounting.journal: {permission: view_dashboard, service_name: accounting.journal}
+  accounting.ar_invoices: {permission: view_dashboard, service_name: accounting.ar_invoices}
+  accounting.ar_invoice: {permission: view_dashboard, service_name: accounting.ar_invoice}
+  accounting.invoice_options: {permission: view_dashboard, service_name: accounting.invoice_options}
+  accounting.ap_bills: {permission: view_dashboard, service_name: accounting.ap_bills}
+  accounting.ap_bill: {permission: view_dashboard, service_name: accounting.ap_bill}
+  accounting.bill_options: {permission: view_dashboard, service_name: accounting.bill_options}
+  accounting.payments: {permission: view_dashboard, service_name: accounting.payments}
+  accounting.payment: {permission: view_dashboard, service_name: accounting.payment}
+  accounting.payment_options: {permission: view_dashboard, service_name: accounting.payment_options}
+  accounting.trial_balance: {permission: view_dashboard, service_name: accounting.trial_balance}
+  accounting.trial_balance_report: {permission: view_dashboard, service_name: accounting.trial_balance_report}
+  accounting.pnl_report: {permission: view_dashboard, service_name: accounting.pnl_report}
+  accounting.balance_sheet_report: {permission: view_dashboard, service_name: accounting.balance_sheet_report}
+  accounting.ar_aging: {permission: view_dashboard, service_name: accounting.ar_aging}
+  accounting.ap_aging: {permission: view_dashboard, service_name: accounting.ap_aging}
+  accounting.customer_statement: {permission: view_dashboard, service_name: accounting.customer_statement}
+  accounting.supplier_statement: {permission: view_dashboard, service_name: accounting.supplier_statement}
+  accounting.fx.revaluation: {permission: view_dashboard, service_name: accounting.fx.revaluation}
+  accounting.fx.convert: {permission: view_dashboard, service_name: accounting.fx.convert}
+commands:
+  accounting.seed_demo: {permission: manage_data, service_name: accounting.seed_demo}
+  accounting.account.create: {permission: manage_data, service_name: accounting.account.create}
+  accounting.period.create: {permission: manage_data, service_name: accounting.period.create}
+  accounting.period.close: {permission: manage_data, service_name: accounting.period.close}
+  accounting.period.lock: {permission: manage_data, service_name: accounting.period.lock}
+  accounting.journal.create: {permission: manage_data, service_name: accounting.journal.create}
+  accounting.journal.post: {permission: manage_data, service_name: accounting.journal.post}
+  accounting.journal.reverse: {permission: manage_data, service_name: accounting.journal.reverse}
+  accounting.journal.void: {permission: manage_data, service_name: accounting.journal.void}
+  accounting.ar.invoice.create: {permission: manage_data, service_name: accounting.ar.invoice.create}
+  accounting.ap.bill.create: {permission: manage_data, service_name: accounting.ap.bill.create}
+  accounting.payment.create: {permission: manage_data, service_name: accounting.payment.create}
+  accounting.payment.allocate: {permission: manage_data, service_name: accounting.payment.allocate}
+  accounting.tax_code.create: {permission: manage_data, service_name: accounting.tax_code.create}
+  accounting.tax_rule.create: {permission: manage_data, service_name: accounting.tax_rule.create}
+  accounting.currency.create: {permission: manage_data, service_name: accounting.currency.create}
+  accounting.exchange_rate.set: {permission: manage_data, service_name: accounting.exchange_rate.set}
+  accounting.cost_centre.create: {permission: manage_data, service_name: accounting.cost_centre.create}
+  accounting.dimension.create: {permission: manage_data, service_name: accounting.dimension.create}
+actions:
+  accounting.seed_demo:
+    command: accounting.seed_demo
+    permission: manage_data
+    redirect: {page: accounting.core}
+  accounting.account.create:
+    command: accounting.account.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: accounts}
+  accounting.period.create:
+    command: accounting.period.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: periods}
+  accounting.period.close:
+    command: accounting.period.close
+    permission: manage_data
+    required: [period_id]
+    redirect: {page: accounting.core, tab: periods}
+  accounting.period.lock:
+    command: accounting.period.lock
+    permission: manage_data
+    required: [period_id]
+    redirect: {page: accounting.core, tab: periods}
+  accounting.journal.create:
+    command: accounting.journal.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: journal, params: {entry_id: '$entry_id'}}
+  accounting.journal.post:
+    command: accounting.journal.post
+    permission: manage_data
+    required: [entry_id]
+    redirect: {page: accounting.core, tab: journal, params: {entry_id: '$entry_id'}}
+  accounting.journal.reverse:
+    command: accounting.journal.reverse
+    permission: manage_data
+    required: [entry_id]
+    redirect: {page: accounting.core, tab: journal, params: {entry_id: '$entry_id'}}
+  accounting.journal.void:
+    command: accounting.journal.void
+    permission: manage_data
+    required: [entry_id]
+    redirect: {page: accounting.core, tab: journal, params: {entry_id: '$entry_id'}}
+  accounting.ar.invoice.create:
+    command: accounting.ar.invoice.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: invoice, params: {invoice_id: '$invoice_id'}}
+  accounting.ap.bill.create:
+    command: accounting.ap.bill.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: bill, params: {bill_id: '$bill_id'}}
+  accounting.payment.create:
+    command: accounting.payment.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: payment, params: {payment_id: '$payment_id'}}
+  accounting.payment.allocate:
+    command: accounting.payment.allocate
+    permission: manage_data
+    redirect: {page: accounting.core, tab: receivables}
+  accounting.tax_code.create:
+    command: accounting.tax_code.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: setup}
+  accounting.tax_rule.create:
+    command: accounting.tax_rule.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: setup}
+  accounting.currency.create:
+    command: accounting.currency.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: setup}
+  accounting.exchange_rate.set:
+    command: accounting.exchange_rate.set
+    permission: manage_data
+    redirect: {page: accounting.core, tab: setup}
+  accounting.cost_centre.create:
+    command: accounting.cost_centre.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: setup}
+  accounting.dimension.create:
+    command: accounting.dimension.create
+    permission: manage_data
+    redirect: {page: accounting.core, tab: setup}

@@ -25,6 +25,7 @@ ENV = {
     'QF_DB_DIR': str(PROJECT / 'qf' / 'db'),
     'QF_DB_MANIFEST': str(PROJECT / 'qf' / 'db' / 'manifest.yaml'),
     'QF_PAGES_DIR': str(PROJECT / 'pages'),
+    'QF_SERVICES_DIR': str(ROOT / 'qf' / 'services'),
     'QF_PACKS': 'core_platform',
     'QF_SEED_PROFILE': 'warehouse',
     'DATABASE_URL': f'sqlite:///{DB}',
@@ -142,6 +143,7 @@ PurchaseOrders = get_model('PurchaseOrders')
 with app.app_context():
     po = PurchaseOrders.query.filter_by(po_number='PO-1').one()
     assert po.total_amount == 100
+    po_id = po.id
 print('OK native purchase_order.create')
 
 post('/q/warehouse.sales_orders/action/warehouse.sales_order.create', {
@@ -168,8 +170,56 @@ with app.app_context():
         text("select name from sqlite_master where type='table'"))]
     assert 'clinics' not in tables, 'healthcare pack must not be loaded'
     assert 'warehouses' in tables and 'items' in tables
-    assert len(tables) == 37, tables
+    assert 'accounting_journal_entries' in tables
+    assert len(tables) == 51, tables
 print('OK native shipment.create')
+
+# The generic accounting kernel is reused by the warehouse demo: a sale and a
+# purchase post balanced double-entry journals to the GL.
+from hms.services import qf_services  # noqa: E402
+from hms.models import User  # noqa: E402
+
+with app.app_context():
+    admin = User.query.filter_by(username='admin').one()
+    context = {'actor': admin, 'session': {}}
+    seed = qf_services.run_command('warehouse.accounting.seed_demo', context,
+                                   {})
+    db.session.commit()
+    assert seed['accounts'] == 13 and seed['periods'] == 1, seed
+    sale = qf_services.run_command('warehouse.accounting.post_sale', context,
+                                   {'so_id': so_id})
+    purchase = qf_services.run_command('warehouse.accounting.post_purchase',
+                                       context, {'po_id': po_id})
+    db.session.commit()
+    assert sale['status'] == 'posted' and sale['amount'] == 60, sale
+    assert purchase['status'] == 'posted' and purchase['amount'] == 100, purchase
+    Entries = get_model('AccountingJournalEntries')
+    Lines = get_model('AccountingJournalLines')
+    Accounts = get_model('AccountingAccounts')
+    entries = {entry.entry_number: entry for entry in Entries.query.all()}
+    assert len(entries) == 2, entries
+    sale_entry = Entries.query.filter_by(source_type='warehouse_sale').one()
+    purchase_entry = Entries.query.filter_by(
+        source_type='warehouse_purchase').one()
+    assert sale_entry.source_id == so_id and sale_entry.status == 'posted'
+    assert purchase_entry.source_id == po_id
+    assert purchase_entry.status == 'posted'
+    sale_lines = Lines.query.filter_by(entry_id=sale_entry.id).all()
+    purchase_lines = Lines.query.filter_by(entry_id=purchase_entry.id).all()
+    account_code = {account.id: account.code for account in Accounts.query.all()}
+    assert {(account_code[line.account_id], line.debit, line.credit)
+            for line in sale_lines} == {('1100', 60.0, 0.0),
+                                       ('4000', 0.0, 60.0)}
+    assert {(account_code[line.account_id], line.debit, line.credit)
+            for line in purchase_lines} == {('1200', 100.0, 0.0),
+                                           ('2000', 0.0, 100.0)}
+    assert round(sum(line.debit for line in sale_lines), 2) == 60.0
+    assert round(sum(line.credit for line in sale_lines), 2) == 60.0
+    assert round(sum(line.debit for line in purchase_lines), 2) == 100.0
+    assert round(sum(line.credit for line in purchase_lines), 2) == 100.0
+    assert sale_entry.total_debit == sale_entry.total_credit == 60.0
+    assert purchase_entry.total_debit == purchase_entry.total_credit == 100.0
+print('OK warehouse sale and purchase post balanced GL journals')
 
 # No warehouse Python connector was needed.
 from hms.services.qf_domain import resolve  # noqa: E402

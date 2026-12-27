@@ -20,6 +20,7 @@ The legacy implementation is preserved on the `legacy-stable` branch.
 - **Clinical** — appointments (create/edit, slot API), medical records, lab orders
   and result entry.
 - **Financial** — bills, services, partial payments, printable invoice, financial report.
+- **Accounting core** — QF accounting kernel with chart of accounts, fiscal periods, currencies/exchange rates, tax codes/rules (inclusive/exclusive + rounding), cost centres/dimensions, balanced double-entry journals with reversal/void and period locks, AR/AP invoices/bills, payments/deposits/allocations, aging/statements, trial balance/P&L/balance sheet and basic FX revaluation. See [`docs/qf-erp-guide.md`](docs/qf-erp-guide.md).
 - **Staff** — users, create/edit, activation, password reset; roles and granular
   permission management.
 - **Reporting** — dashboard, financial, patient activity, appointments, audit trail,
@@ -87,9 +88,9 @@ app's Administration → **QF pages** tab lists every published QF page.
 Services used by pages live in the project at `qf/services/*.yaml`. A service
 can be `provider: qf` (executed entirely by the QF language) or
 `provider: connector` (reserved for an external system). The builder's
-**Services** tab lists, edits, builds and runs them. The HMS project has 112
-declarative services, 2 external connectors and **0 internal services running
-Python**.
+**Services** tab lists, edits, builds and runs them. The HMS project has 174
+declarative services (including the generic accounting kernel), 2 external
+connectors and **0 internal services running Python**.
 
 ## Architecture
 

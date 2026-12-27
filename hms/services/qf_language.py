@@ -491,6 +491,49 @@ def _decimal(value, label='Value'):
         raise WorkflowError(f'{label} must be a number.') from exc
 
 
+def _from_json(value, default=None):
+    """Parse a JSON form value, tolerating already-decoded lists/dicts."""
+    if isinstance(value, (list, dict)):
+        return value
+    if value in (None, ''):
+        return [] if default is None else default
+    import json
+    try:
+        return json.loads(str(value))
+    except (TypeError, ValueError) as exc:
+        raise WorkflowError('The value must be valid JSON.') from exc
+
+
+def _round_money(value, mode='half_up', places=2):
+    """Round a money amount with an explicit, auditable rounding mode."""
+    from decimal import (Decimal, InvalidOperation, ROUND_DOWN,
+                         ROUND_HALF_EVEN, ROUND_HALF_UP, ROUND_UP)
+    modes = {
+        'half_up': ROUND_HALF_UP,
+        'half_even': ROUND_HALF_EVEN,
+        'bankers': ROUND_HALF_EVEN,
+        'up': ROUND_UP,
+        'ceil': ROUND_UP,
+        'down': ROUND_DOWN,
+        'floor': ROUND_DOWN,
+        'truncate': ROUND_DOWN,
+    }
+    try:
+        amount = Decimal(str(value if value not in (None, '') else 0))
+        quant = Decimal('1').scaleb(-int(places))
+        return float(amount.quantize(
+            quant, rounding=modes.get(str(mode or 'half_up').lower(),
+                                      ROUND_HALF_UP)))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise WorkflowError('Amount must be a valid number.') from exc
+
+
+def _cents(value, mode='half_up'):
+    """Convert a money amount to integer cents for Bend laws."""
+    amount = _round_money(value, mode, 2)
+    return int(round(amount * 100))
+
+
 def _age(value):
     """Whole years between a date of birth and today."""
     born = _as_date(value)
@@ -625,13 +668,13 @@ EXPRESSION_FUNCTIONS = {
     'days_between': _days_between, 'deposit_balance': _deposit_balance,
     'elapsed': _elapsed,
     'enabled_keys': _enabled_keys,
-    'first_where': _first_where, 'flatten_dict': _flatten_dict, 'float': float, 'int': int,
+    'cents': _cents, 'first_where': _first_where, 'flatten_dict': _flatten_dict, 'float': float, 'from_json': _from_json, 'int': int,
     'join_parts': _join_parts, 'join_with': _join_with, 'len': len, 'list': list,
     'lower': lambda value: str(value or '').lower(),
     'max': max, 'medication_summary': _medication_summary,
     'min': min, 'minutes_since': _minutes_since,
     'money': _money, 'now': datetime.now, 'number_series': _number_series,
-    'round': round,
+    'round': round, 'round_money': _round_money,
     'isinstance': isinstance, 'sorted': sorted, 'timedelta': timedelta,
     'any': any, 'all': all,
     'join': lambda separator, values: separator.join(str(v) for v in values),
@@ -1449,6 +1492,11 @@ def _filter_clause(item: dict, model, context: dict, params: dict):
         column = _path(model, field_name)
         if column is None:
             return None
+    if item.get('op') in ('null', 'not_null'):
+        not_null = item.get('op') == 'not_null'
+        return _relation_clause(
+            model, field_name,
+            lambda column: column.isnot(None) if not_null else column.is_(None))
     if item.get('op') in ('column_lte', 'column_gte'):
         other = getattr(model, item.get('other'), None)
         if other is None:

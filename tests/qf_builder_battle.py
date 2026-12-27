@@ -178,6 +178,6 @@ response = client.post('/builder/import-current',
                        follow_redirects=False)
 assert response.status_code == 302
 assert qf_builder.validate_project('battle-hms')['ok']
-assert qf_builder.project_summary('battle-hms')['pages'] == 42
+assert qf_builder.project_summary('battle-hms')['pages'] == 43
 print('OK current HMS QF app imports through the UI route')
 print('QF BUILDER BATTLE TEST PASSED')

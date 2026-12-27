@@ -1,0 +1,19 @@
+# Generic accounting kernel (E1): chart of accounts, fiscal periods, currencies,
+# tax, cost centres/dimensions, double-entry journal, AR/AP and allocations.
+id: 0007-accounting
+description: Generic accounting kernel tables (GL, periods, tax, AR/AP)
+operations:
+  - {type: create_table, table: accounting_accounts}
+  - {type: create_table, table: accounting_fiscal_periods}
+  - {type: create_table, table: accounting_currencies}
+  - {type: create_table, table: accounting_exchange_rates}
+  - {type: create_table, table: accounting_tax_codes}
+  - {type: create_table, table: accounting_tax_rules}
+  - {type: create_table, table: accounting_cost_centres}
+  - {type: create_table, table: accounting_dimensions}
+  - {type: create_table, table: accounting_journal_entries}
+  - {type: create_table, table: accounting_journal_lines}
+  - {type: create_table, table: accounting_ar_invoices}
+  - {type: create_table, table: accounting_ap_bills}
+  - {type: create_table, table: accounting_payments}
+  - {type: create_table, table: accounting_payment_allocations}

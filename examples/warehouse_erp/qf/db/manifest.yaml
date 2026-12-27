@@ -9,7 +9,7 @@ paths:
 packs:
   core:
     tables: [core.yaml]
-    relations: []
+    relations: [accounting.yaml]
   warehouse:
     tables: [warehouse.yaml]
     relations: [warehouse.yaml]

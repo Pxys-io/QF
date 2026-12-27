@@ -19,7 +19,7 @@ is no warehouse Python connector; the QF engine plus the `core_platform` pack
 
 ```text
 examples/warehouse_erp/
-  qf/db/tables/core.yaml          generic tables (users, roles, pages, forms...)
+  qf/db/tables/core.yaml          generic tables (users, roles, pages, forms, accounting...)
   qf/db/tables/warehouse.yaml     11 warehouse tables
   qf/db/relations/warehouse.yaml  named relations
   qf/db/permissions/crud.yaml     table-level CRUD contract
@@ -38,6 +38,7 @@ examples/warehouse_erp/
 - Purchase orders
 - Sales orders
 - Shipments + status
+- Accounting kernel demo: `warehouse.accounting.seed_demo`, `warehouse.accounting.post_sale` and `warehouse.accounting.post_purchase` commands post balanced GL journals through the generic `accounting.*` services
 
 ## Widgets and guide
 
@@ -70,12 +71,14 @@ OK native stock.adjust upsert + movement child
 OK native purchase_order.create
 OK native sales_order.create
 OK native shipment.create
+OK warehouse sale and purchase post balanced GL journals
 OK warehouse commands are pure QF (no Python connector)
 WAREHOUSE ERP TESTS PASSED
 ```
 
-- 37 tables created (26 core + 11 warehouse); no `clinics` table is created,
+- 51 tables created (26 base core + 14 accounting + 11 warehouse); no `clinics` table is created,
   because the healthcare pack is not loaded.
 - ORM models are generated from `qf/db/tables/warehouse.yaml`.
 - Every warehouse command resolves to no Python connector.
+- The warehouse app loads the shared core accounting services via `QF_SERVICES_DIR`; its sale (Dr receivable / Cr revenue) and purchase (Dr inventory / Cr payable) commands post balanced journals to the GL.
 - The test is part of `tests/run_all.sh`.

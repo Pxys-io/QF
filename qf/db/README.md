@@ -67,7 +67,7 @@ bypass a rule, and a coarse deny here is final.
 
 Every table declares all four operations, even when a list is empty. An empty
 list is an explicit deny (for example a log with no user write path). Tables
-are sorted alphabetically and cover all 67 registry tables.
+are sorted alphabetically and cover all 97 registry tables.
 
 Roles: `Admin`, `Doctor`, `Nurse`, `Receptionist`, `Lab Technician`,
 `Blood Bank Doctor`, `Pharmacist`, `User`.
