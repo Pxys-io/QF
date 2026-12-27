@@ -55,9 +55,10 @@ def _signature(folder: Path) -> tuple:
     for path in sorted(folder.glob('*.yaml')) + sorted(folder.glob('*.yml')):
         try:
             stat = path.stat()
-            parts.append((str(path), stat.st_mtime_ns, stat.st_size))
+            parts.append((str(path), stat.st_mtime_ns, stat.st_size,
+                          stat.st_ctime_ns))
         except OSError:
-            parts.append((str(path), 0, 0))
+            parts.append((str(path), 0, 0, 0))
     return tuple(parts)
 
 

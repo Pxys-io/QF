@@ -32,9 +32,29 @@ class QFDBError(Exception):
     """Raised for a missing manifest file, duplicate entry or bad reference."""
 
 
-DEFAULT_MANIFEST = Path(os.environ.get(
-    'QF_DB_MANIFEST',
-    Path(__file__).resolve().parents[2] / 'qf' / 'db' / 'manifest.yaml'))
+def default_manifest() -> Path:
+    try:
+        from hms.services.qf_releases import active_runtime_paths
+        override = active_runtime_paths()
+        if override and override.get('manifest'):
+            return Path(override['manifest']).resolve()
+    except ImportError:
+        pass
+    if os.environ.get('QF_DB_MANIFEST'):
+        return Path(os.environ['QF_DB_MANIFEST']).resolve()
+    if os.environ.get('QF_DB_DIR'):
+        return Path(os.environ['QF_DB_DIR']).resolve() / 'manifest.yaml'
+    if os.environ.get('QF_APP_DIR'):
+        base = Path(os.environ['QF_APP_DIR']).resolve()
+        if (base / 'qf' / 'db' / 'manifest.yaml').is_file():
+            return base / 'qf' / 'db' / 'manifest.yaml'
+        if (base / 'db' / 'manifest.yaml').is_file():
+            return base / 'db' / 'manifest.yaml'
+    return (Path(__file__).resolve().parents[2] / 'qf' / 'db' /
+            'manifest.yaml')
+
+
+DEFAULT_MANIFEST = default_manifest()
 
 RELATION_TYPES = frozenset({'belongs_to', 'has_many', 'many_to_many'})
 NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
@@ -87,10 +107,12 @@ def _resolve_manifest(manifest: dict | str | Path | None,
                       path: str | Path | None) -> tuple[dict, Path]:
     """Return ``(manifest dict, qf/db base directory)``."""
     if isinstance(manifest, dict):
-        base = Path(path).parent if path is not None else DEFAULT_MANIFEST.parent
+        base = (Path(path).parent if path is not None
+                else default_manifest().parent)
         return manifest, base
 
-    candidate = manifest if manifest is not None else (path or DEFAULT_MANIFEST)
+    candidate = manifest if manifest is not None else (
+        path or default_manifest())
     candidate = Path(candidate)
     if candidate.is_dir():
         candidate = candidate / 'manifest.yaml'
@@ -151,7 +173,7 @@ def _pack_files(manifest: dict, base: Path,
 
 def load_manifest(path: str | Path | None = None) -> dict:
     """Load and shape-check the registry manifest."""
-    manifest_path = Path(path) if path is not None else DEFAULT_MANIFEST
+    manifest_path = Path(path) if path is not None else default_manifest()
     if manifest_path.is_dir():
         manifest_path = manifest_path / 'manifest.yaml'
     if not manifest_path.is_file():

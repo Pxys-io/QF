@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,6 +69,18 @@ DEFAULT_MIGRATIONS_DIR = (
     Path(__file__).resolve().parents[2] / 'qf' / 'db' / 'migrations'
 )
 DEFAULT_TABLES_DIR = Path(__file__).resolve().parents[2] / 'qf' / 'db' / 'tables'
+
+
+def _default_migrations_dir() -> Path:
+    if os.environ.get('QF_DB_DIR'):
+        return Path(os.environ['QF_DB_DIR']).resolve() / 'migrations'
+    return DEFAULT_MIGRATIONS_DIR
+
+
+def _default_tables_dir() -> Path:
+    if os.environ.get('QF_DB_DIR'):
+        return Path(os.environ['QF_DB_DIR']).resolve() / 'tables'
+    return DEFAULT_TABLES_DIR
 
 MIGRATION_ID_RE = re.compile(r'^(?P<number>\d{4})-(?P<slug>[a-z0-9][a-z0-9-]*)$')
 NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
@@ -303,7 +316,7 @@ def load_migrations(directory: str | Path | None = None) -> list[Migration]:
     Raises ``QFMigrationError`` for a non-YAML id, a file/id mismatch, a
     duplicate id, a gap in the id sequence, or a malformed operation.
     """
-    base = Path(directory) if directory is not None else DEFAULT_MIGRATIONS_DIR
+    base = Path(directory) if directory is not None else _default_migrations_dir()
     if not base.is_dir():
         raise QFMigrationError(f'migration directory not found: {base}')
     files = sorted(base.glob('*.yaml'))
@@ -389,7 +402,7 @@ def load_table_specs(definitions_dir: str | Path | None = None,
         specs = load_schema(definitions_dir)
     except QFSchemaError as exc:
         raise QFMigrationError(f'table registry unavailable: {exc}') from exc
-    qf_dir = Path(tables_dir) if tables_dir is not None else DEFAULT_TABLES_DIR
+    qf_dir = Path(tables_dir) if tables_dir is not None else _default_tables_dir()
     if qf_dir.is_dir() and any(qf_dir.glob('*.yaml')):
         try:
             specs.update(load_schema(qf_dir))

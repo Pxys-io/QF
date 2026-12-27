@@ -69,6 +69,10 @@ BUILDER_ENDPOINTS = {
         'builder.validate', 'builder.data_table',
         'builder.data_insert', 'builder.data_update', 'builder.data_delete',
         'builder.api_validate', 'builder.api_diff', 'builder_redirect',
+        'builder.releases', 'builder.release_detail',
+        'builder.release_environment_save', 'builder.release_publish',
+        'builder.release_promote', 'builder.release_rollback',
+        'builder.release_rollback_form',
     )}
 
 
