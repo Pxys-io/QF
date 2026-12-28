@@ -40,7 +40,9 @@ FRAMEWORK_ENDPOINTS = {
     'auth.login', 'auth.logout', 'auth.profile', 'auth.register',
     'auth.change_password', 'health', 'favicon', 'uploaded_file',
     'pages.theme', 'pages.upload', 'pages.download_attachment',
-    'pages.download_file',
+    'pages.download_file', 'pages.job_status', 'pages.job_download',
+    'pages.export_async', 'pages.invalidate_cache', 'pages.create_schedule',
+    'pages.run_schedule',
 }
 QF_ENDPOINTS = {
     'pages.page', 'pages.tab', 'pages.subtab', 'pages.action', 'pages.export',

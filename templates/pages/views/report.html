@@ -23,7 +23,13 @@
 </form>
 {% endif %}
 {% if data %}
-<div class="d-flex justify-content-end mb-2 no-print">
+<div class="d-flex justify-content-end gap-2 mb-2 no-print">
+  {% if view.get('drill_down') or view.get('drilldown') %}
+  {% set dd = view.get('drill_down') or view.get('drilldown') %}
+  <a class="btn btn-sm btn-outline-primary" href="{{ dd.get('url') or '#' }}">
+    <i class="fas fa-arrow-down-right-dots me-1"></i>{{ dd.get('label', 'Drill down') }}
+  </a>
+  {% endif %}
   <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">
     <i class="fas fa-print me-1"></i>Print / PDF
   </button>

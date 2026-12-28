@@ -51,6 +51,80 @@ class CatalogItem(db.Model):
     )
 
 
+class ReportJob(db.Model):
+    """Asynchronous report/export job with status and download metadata."""
+    __tablename__ = 'report_jobs'
+
+    id = Column(Integer, primary_key=True)
+    page_key = Column(String(120), nullable=False, index=True)
+    export_key = Column(String(120), nullable=False, index=True)
+    format = Column(String(20), default='csv', nullable=False)
+    params = Column(JSON)
+    status = Column(String(20), default='queued', nullable=False, index=True)
+    progress = Column(Integer, default=0)
+    message = Column(Text)
+    file_path = Column(String(500))
+    filename = Column(String(255))
+    mimetype = Column(String(120))
+    size_bytes = Column(Integer)
+    cache_key = Column(String(255))
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    started_at = Column(TIMESTAMP)
+    completed_at = Column(TIMESTAMP)
+    expires_at = Column(TIMESTAMP)
+    error = Column(Text)
+
+
+class ReportSchedule(db.Model):
+    """Scheduled report definition and run cursor."""
+    __tablename__ = 'report_schedules'
+
+    id = Column(Integer, primary_key=True)
+    page_key = Column(String(120), nullable=False, index=True)
+    export_key = Column(String(120), nullable=False)
+    cron = Column(String(120), default='daily')
+    recipients = Column(JSON)
+    format = Column(String(20), default='csv')
+    filters = Column(JSON)
+    active = Column(Boolean, default=True)
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    last_run_at = Column(TIMESTAMP)
+    next_run_at = Column(TIMESTAMP)
+    last_job_id = Column(Integer, db.ForeignKey('report_jobs.id'))
+
+
+class ReportDelivery(db.Model):
+    """Delivery entry produced by a scheduled report run."""
+    __tablename__ = 'report_deliveries'
+
+    id = Column(Integer, primary_key=True)
+    schedule_id = Column(Integer, db.ForeignKey('report_schedules.id'), index=True)
+    job_id = Column(Integer, db.ForeignKey('report_jobs.id'), index=True)
+    recipient = Column(String(255))
+    channel = Column(String(40), default='email')
+    status = Column(String(20), default='queued')
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    sent_at = Column(TIMESTAMP)
+    error = Column(Text)
+
+
+class ReportCache(db.Model):
+    """Materialized/cached report result for expensive reports."""
+    __tablename__ = 'report_cache'
+
+    id = Column(Integer, primary_key=True)
+    cache_key = Column(String(255), unique=True, nullable=False, index=True)
+    page_key = Column(String(120))
+    export_key = Column(String(120))
+    params = Column(JSON)
+    payload = Column(Text)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    expires_at = Column(TIMESTAMP)
+    invalidated_at = Column(TIMESTAMP)
+
+
 class MetaTable(db.Model):
     __tablename__ = 'meta_tables'
     
