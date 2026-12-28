@@ -1,0 +1,144 @@
+# Typed settings and feature-flag registry.
+#
+# Precedence (highest wins): env (QF_SETTING_<KEY>) > user override > tenant override
+# > system SystemSetting value > schema default.
+#
+# Env override: set QF_SETTING_<UPPER_SNAKE_KEY> (dots/dashes become underscores),
+# e.g. QF_SETTING_WAITING_ALARM_MINUTES=15. Secret values may also be provided by env.
+
+settings:
+  - key: waiting_alarm_minutes
+    type: int
+    default: 30
+    min: 0
+    scope: system
+    group: Operations
+    label: Waiting-room alarm after (minutes)
+    help: Minutes before a waiting patient triggers the alarm.
+    permission: manage_system
+
+  - key: task_before_minutes
+    type: int
+    default: 30
+    min: 0
+    scope: system
+    group: Operations
+    label: Task warning before due (minutes)
+    permission: manage_system
+
+  - key: task_after_minutes
+    type: int
+    default: 30
+    min: 0
+    scope: system
+    group: Operations
+    label: Task overdue after (minutes)
+    permission: manage_system
+
+  - key: procedure_warning_minutes
+    type: int
+    default: 60
+    min: 0
+    scope: system
+    group: Operations
+    label: Procedure advance warning (minutes)
+    permission: manage_system
+
+  - key: timezone
+    type: string
+    default: UTC
+    scope: system
+    group: Organisation
+    label: Organisation time zone
+    help: IANA time zone name, e.g. Africa/Addis_Ababa.
+    permission: manage_system
+
+  - key: hospital_name
+    type: string
+    default: HealthOS Hospital
+    scope: system
+    group: Organisation
+    label: Hospital name
+    permission: manage_system
+
+  - key: country
+    type: string
+    default: Ethiopia
+    scope: system
+    group: Organisation
+    label: Country
+    permission: manage_system
+
+  - key: phone
+    type: string
+    default: ''
+    scope: system
+    group: Organisation
+    label: Central phone
+    permission: manage_system
+
+  - key: address
+    type: string
+    default: ''
+    scope: system
+    group: Organisation
+    label: Address
+    permission: manage_system
+
+  - key: bed_count
+    type: int
+    default: 0
+    min: 0
+    scope: system
+    group: Organisation
+    label: Number of beds
+    permission: manage_system
+
+  - key: mrn_first_number
+    type: int
+    default: 80000000
+    min: 0
+    scope: system
+    group: Organisation
+    label: First MRN number
+    permission: manage_system
+
+  - key: mrn_digits
+    type: int
+    default: 8
+    min: 1
+    max: 20
+    scope: system
+    group: Organisation
+    label: MRN digits
+    permission: manage_system
+
+  # Example secret setting (encrypted at rest, masked in UI/API).
+  - key: integrations.sms_api_key
+    type: secret
+    default: ''
+    scope: system
+    group: Integrations
+    label: SMS API key
+    help: Stored encrypted; never shown in plain text.
+    permission: manage_system
+
+feature_flags:
+  - key: new_patient_workspace
+    label: New patient workspace
+    description: Gradually roll out the new patient workspace.
+    owner: platform
+    default: false
+    kill_switch: false
+    percentage: 0
+    rollout_subject: tenant
+
+  - key: ai_triage_assist
+    label: AI triage assist
+    description: Enable AI-assisted triage suggestions for eligible roles.
+    owner: clinical
+    default: false
+    kill_switch: false
+    allow_roles: [Admin, Doctor, Nurse]
+    percentage: 0
+    rollout_subject: user

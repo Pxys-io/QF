@@ -127,6 +127,10 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Typed settings registry | Delivered | `qf/settings/*.yaml` declares typed settings (`bool/int/string/secret/json/enum`, default, validation, scope, permissions, env override `QF_SETTING_<KEY>`). Resolver precedence env > user > tenant > system > default; secrets encrypted (`enc:v1:`) and masked in admin/expressions. |
+| Feature flags | Delivered | `feature_flags` in `qf/settings/*.yaml`; deterministic percentage rollout (sha256 bucket by subject), role/tenant/user allow/deny, kill switch, scheduled start/end, audit/override via `feature_flag.<key>` setting. |
+| Settings/flag expressions | Delivered | `setting()` returns typed value (secrets masked), plus `setting_bool/setting_int/setting_json/flag/feature_flag`. |
+| Settings/flag query+command primitives | Delivered | query `source: settings_registry` / `feature_flags`; commands `operation: setting_set` and `operation: flag_set`; `operation: settings` validates typed registry values. |
 
 ## 6. Primitive requests
 

@@ -670,6 +670,12 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  setting_overrides:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   users:
     read:
       - Admin

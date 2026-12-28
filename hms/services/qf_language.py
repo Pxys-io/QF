@@ -363,10 +363,51 @@ def _user_name(user_id):
 
 
 def _setting(key, default=None):
-    from hms.services.qf_models import get_model
-    SystemSetting = get_model('SystemSetting')
-    row = SystemSetting.query.filter_by(key=key).first()
-    return row.value if row is not None and row.value not in (None, '') else default
+    from hms.services.qf_typed_settings import get_setting_spec, _load_system_row, resolve_setting
+    spec = get_setting_spec(key)
+    if spec is None:
+        row = _load_system_row(key)
+        # preserve legacy qf_language behavior: empty string falls back to default
+        return row.value if row is not None and row.value not in (None, '') else default
+    value = resolve_setting(key, default=default)
+    if value is None:
+        return default
+    stype = (spec.get('type') or 'string').lower()
+    if stype == 'bool':
+        return 'true' if bool(value) else 'false'
+    if stype == 'int':
+        return str(int(value))
+    if stype == 'json':
+        import json as _json
+        return _json.dumps(value, ensure_ascii=False)
+    if stype == 'secret':
+        # never expose secret plaintext to expressions/templates by default
+        from hms.services.qf_typed_settings import mask_secret
+        return mask_secret(value, spec)
+    return str(value)
+
+def _setting_bool(key, default=False):
+    from hms.services.qf_typed_settings import get_bool
+    return get_bool(key, default)
+
+
+def _setting_int(key, default=0):
+    from hms.services.qf_typed_settings import get_int
+    return get_int(key, default)
+
+
+def _setting_json(key, default=None):
+    from hms.services.qf_typed_settings import get_json
+    return get_json(key, default)
+
+
+def _flag_enabled(key, default=False):
+    from hms.services.qf_typed_settings import evaluate_flag, get_flag_spec
+    spec = get_flag_spec(key)
+    if spec is None:
+        return bool(default)
+    return evaluate_flag(key, default=default)
+
 
 
 def _join_parts(*values) -> str:
@@ -637,7 +678,9 @@ EXPRESSION_FUNCTIONS = {
     'join': lambda separator, values: separator.join(str(v) for v in values),
     'page_url': _page_url,
     'summary': _summary_text,
-    'setting': _setting, 'split_list': _split_list, 'str': str,
+    'setting': _setting, 'setting_bool': _setting_bool, 'setting_int': _setting_int,
+    'setting_json': _setting_json, 'flag': _flag_enabled, 'feature_flag': _flag_enabled,
+    'split_list': _split_list, 'str': str,
     'sum': _sum, 'title': _title, 'to_json': _to_json,
     'today': date.today,
     'upper': lambda value: str(value or '').upper(),
@@ -1597,6 +1640,25 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     elif seeder:
         from hms.services.qf_seeders import run_seeder
         run_seeder(seeder)
+    if spec.get('source') == 'settings_registry' or spec.get('kind') == 'settings_registry':
+        from hms.services.qf_typed_settings import list_settings_for_admin
+        rows = list_settings_for_admin(group=spec.get('group'), scope=spec.get('scope'),
+                                       context=context)
+        if spec.get('key'):
+            rows = [r for r in rows if r.get('key') == spec.get('key')]
+        if spec.get('rows_only'):
+            return rows
+        return {'rows': rows, 'count': len(rows)}
+
+    if spec.get('source') == 'feature_flags' or spec.get('kind') == 'feature_flags':
+        from hms.services.qf_typed_settings import list_flags_for_admin
+        rows = list_flags_for_admin(actor=context.get('actor'), context=context)
+        if spec.get('key'):
+            rows = [r for r in rows if r.get('key') == spec.get('key')]
+        if spec.get('rows_only'):
+            return rows
+        return {'rows': rows, 'count': len(rows)}
+
     if spec.get('constant'):
         result = {}
         for key, source in spec['constant'].items():
@@ -2529,32 +2591,95 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         result = func(context, data) or {}
         return result if isinstance(result, dict) else {'result': result}
     operation = spec.get('operation', 'create')
+    if operation == 'setting_set':
+        from hms.services.qf_typed_settings import set_setting, SettingError
+        key = spec.get('key') or data.get('key') or params.get('key')
+        if not key:
+            raise QFLanguageError('Setting key is required.')
+        value = data.get('value', data.get(key))
+        scope = spec.get('scope') or data.get('scope') or 'system'
+        tenant_id = data.get('tenant_id') or params.get('tenant_id')
+        user_id = data.get('user_id') or params.get('user_id')
+        try:
+            result = set_setting(key, value,
+                                 actor_id=getattr(context.get('actor'), 'id', None),
+                                 tenant_id=tenant_id, user_id=user_id, scope=scope)
+        except SettingError as exc:
+            raise QFLanguageError(str(exc)) from exc
+        return result
+
+    if operation == 'flag_set':
+        from hms.services.qf_typed_settings import set_flag_override, SettingError
+        key = spec.get('key') or data.get('key') or params.get('key')
+        if not key:
+            raise QFLanguageError('Feature flag key is required.')
+        enabled = data.get('enabled', data.get('value'))
+        scope = spec.get('scope') or data.get('scope') or 'system'
+        tenant_id = data.get('tenant_id') or params.get('tenant_id')
+        user_id = data.get('user_id') or params.get('user_id')
+        try:
+            result = set_flag_override(key, enabled,
+                                       actor_id=getattr(context.get('actor'), 'id', None),
+                                       scope=scope, tenant_id=tenant_id, user_id=user_id)
+        except SettingError as exc:
+            raise QFLanguageError(str(exc)) from exc
+        return result
+
     if operation == 'settings':
         from hms.services.qf_models import get_model
+        from hms.services.qf_typed_settings import (
+            get_setting_spec, coerce_setting_value, serialize_setting_value,
+            _display_value, _load_system_row, _audit as _setting_audit,
+            SettingError)
         SystemSetting = get_model('SystemSetting')
         saved = {}
         for item in spec.get('settings') or []:
             key = item.get('key')
             if not key:
                 continue
-            value = data.get(key)
-            if value in (None, ''):
+            if key not in data and item.get('optional_missing', False):
                 continue
-            value = str(value).strip()
+            value = data.get(key)
+            # booleans/false/0 are valid values; only skip truly missing/empty strings for legacy behavior
+            if value is None or (isinstance(value, str) and value.strip() == '' and not item.get('allow_empty')):
+                # allow explicit false for bool types
+                spec0 = get_setting_spec(key) or {}
+                stype0 = (spec0.get('type') or ('int' if item.get('integer') else 'string')).lower()
+                if stype0 == 'bool' and value in (False, 0, '0', 'false', 'False'):
+                    pass
+                else:
+                    continue
+            spec_def = get_setting_spec(key) or {'key': key, 'type': 'int' if item.get('integer') else (item.get('type') or 'string')}
+            # command-level overrides
             if item.get('integer'):
-                try:
-                    value = str(max(int(value), 0))
-                except (TypeError, ValueError) as exc:
-                    label = item.get('label') or key.replace('_', ' ').title()
-                    raise QFLanguageError(
-                        f'{label} must be a whole number.') from exc
+                spec_def = {**spec_def, 'type': 'int'}
+            if item.get('type'):
+                spec_def = {**spec_def, 'type': item['type']}
+            if 'default' in item and 'default' not in spec_def:
+                spec_def = {**spec_def, 'default': item['default']}
+            try:
+                coerced = coerce_setting_value(value, spec_def, validate=True)
+                stored = serialize_setting_value(coerced, spec_def)
+            except SettingError as exc:
+                label = item.get('label') or spec_def.get('label') or key.replace('_', ' ').title()
+                raise QFLanguageError(str(exc) or f'{label} is invalid.') from exc
+            except (TypeError, ValueError) as exc:
+                label = item.get('label') or key.replace('_', ' ').title()
+                raise QFLanguageError(f'{label} must be a whole number.') from exc
+            if stored is None:
+                continue
             row = SystemSetting.query.filter_by(key=key).first()
+            old_value = row.value if row is not None else None
             if row is None:
                 row = SystemSetting(key=key)
                 db.session.add(row)
-            row.value = value
+            row.value = stored
             row.updated_by = getattr(context.get('actor'), 'id', None)
-            saved[key] = value
+            saved[key] = _display_value(stored, spec_def)
+            _setting_audit('system_settings', 0, 'UPDATE',
+                           {'key': key, 'value': _display_value(old_value, spec_def) if old_value is not None else None, 'scope': 'system'},
+                           {'key': key, 'value': _display_value(stored, spec_def), 'scope': 'system'},
+                           user_id=getattr(context.get('actor'), 'id', None))
         db.session.flush()
         if spec.get('audit'):
             from hms.utils import log_audit_event

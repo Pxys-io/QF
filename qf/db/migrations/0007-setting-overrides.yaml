@@ -1,0 +1,5 @@
+# Scoped typed setting / feature-flag overrides.
+id: 0007-setting-overrides
+description: Tenant/user scoped setting overrides for typed settings and feature flags
+operations:
+  - {type: create_table, table: setting_overrides}
