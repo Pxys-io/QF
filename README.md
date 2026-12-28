@@ -204,3 +204,30 @@ Bend availability. `tests/bend_booking.py` runs `PROOF.bend`, proves unsafe
 booking/money/bed/vitals/dispense payloads are refused, races six bookings for
 one slot, and verifies the missing-Bend failure.
 
+
+## Installable packs (issue #4)
+
+Packs are versioned modules described by `pack.yaml` (or `qf/pack.yaml`):
+
+```yaml
+name: my_pack
+version: 1.0.0
+qf_compat: ">=1.0.0"
+dependencies: [core_platform>=1.0.0]
+tables: [core.yaml]
+```
+
+CLI (run from repo root):
+
+- `python manage.py pack-list --root <dir>` — list installed packs
+- `python manage.py pack-validate --root <dir>` — validate manifests/dependencies/lockfile
+- `python manage.py pack-lock --root <dir>` — regenerate `qf/packs.lock.yaml`
+- `python manage.py pack-install --root <dir> --path <dir-or-archive> [--name X] [--force]`
+- `python manage.py pack-install --root <dir> --url <url>`
+- `python manage.py pack-uninstall --root <dir> --name X [--force]`
+- `python manage.py pack-upgrade --root <dir> --name X --path <src>`
+- `python manage.py pack-export --path <pack-dir> --output <file.zip>`
+- `python manage.py pack-import --root <dir> --path <file.zip>`
+
+Python API: `hms.services.qf_packs` (`discover_packs`, `load_manifest_file`,
+`install_pack`, `uninstall_pack`, `resolve_dependencies`, etc.).

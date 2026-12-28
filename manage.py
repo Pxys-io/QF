@@ -15,6 +15,7 @@ Usage:
 
 import argparse
 import os
+from pathlib import Path
 import sys
 
 from hms import create_app
@@ -464,11 +465,25 @@ def main():
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'create-admin', 'shell',
+        'pack-list', 'pack-validate', 'pack-install', 'pack-uninstall',
+        'pack-upgrade', 'pack-lock', 'pack-export', 'pack-import',
+        'pack',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
+    parser.add_argument('--root', default=None, help='project/packs root')
+    parser.add_argument('--name', default=None, help='pack name')
+    parser.add_argument('--path', default=None, help='local path/archive to install or export source')
+    parser.add_argument('--url', default=None, help='URL to install from')
+    parser.add_argument('--output', default=None, help='output path for export')
+    parser.add_argument('--version', default=None, help='version constraint/filter')
+    parser.add_argument('--format', default='zip', help='archive format')
+    parser.add_argument('--force', action='store_true', help='force overwrite')
+    parser.add_argument('subcommand', nargs='?', default=None, help='pack subcommand')
     args = parser.parse_args()
+    if args.command == 'pack' and args.subcommand:
+        args.command = 'pack-' + args.subcommand
 
     if args.command == 'init-db':
         init_db(reset=False)
@@ -497,6 +512,84 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command.startswith('pack-'):
+        from pathlib import Path
+        from hms.services import qf_packs as QP
+        root = args.root or '.'
+        if args.command == 'pack-list':
+            packs_root = Path(root) / 'packs' if (Path(root) / 'packs').is_dir() else Path(root)
+            found = QP.discover_packs(packs_root)
+            if not found:
+                found = QP.installed_packs(root)
+            print('Installed packs:')
+            for name in found:
+                try:
+                    m = QP.load_manifest_file(packs_root / name if (packs_root / name).is_dir() else Path(root) / name)
+                    print(f'  {name} {m.get("version")}')
+                except Exception as exc:
+                    print(f'  {name} (manifest error: {exc})')
+            lock = QP.read_lockfile(root)
+            if lock.get('packs'):
+                print('Lockfile:')
+                for name, entry in sorted(lock['packs'].items()):
+                    print(f'  {name} {entry.get("version")} {entry.get("checksum")}')
+        elif args.command == 'pack-validate':
+            result = QP.validate_installation(root)
+            print('OK' if result['ok'] else 'INVALID')
+            for err in result.get('errors', []):
+                print('  -', err)
+            if not result['ok']:
+                return 1
+        elif args.command == 'pack-lock':
+            packs_root = Path(root) / 'packs' if (Path(root) / 'packs').is_dir() else Path(root)
+            found = QP.discover_packs(packs_root)
+            if not found:
+                found = QP.installed_packs(root)
+            for name in found:
+                src_dir = packs_root / name
+                if not src_dir.is_dir():
+                    src_dir = Path(root) / name
+                try:
+                    m = QP.load_manifest_file(src_dir)
+                except Exception as exc:
+                    print(f'  skip {name}: {exc}')
+                    continue
+                checksum = QP.compute_checksum(src_dir) if src_dir.exists() else None
+                QP.update_lockfile(root, name, m.get('version', '0.0.0'),
+                                   source=str(src_dir), checksum=checksum)
+            print(f'Lockfile written: {QP._lockfile_path(root)}')
+        elif args.command == 'pack-install':
+            source = args.url or args.path
+            if not source:
+                print('pack-install requires --path or --url')
+                return 2
+            result = QP.install_pack(root, source, name=args.name, force=args.force)
+            print(result)
+        elif args.command == 'pack-uninstall':
+            if not args.name:
+                print('pack-uninstall requires --name')
+                return 2
+            result = QP.uninstall_pack(root, args.name, force=args.force)
+            print(result)
+        elif args.command == 'pack-upgrade':
+            if not args.name or not (args.path or args.url):
+                print('pack-upgrade requires --name and --path/--url')
+                return 2
+            result = QP.upgrade_pack(root, args.name, args.url or args.path, force=True)
+            print(result)
+        elif args.command == 'pack-export':
+            if not args.path or not args.output:
+                print('pack-export requires --path and --output')
+                return 2
+            out = QP.export_pack(args.path, args.output, fmt=args.format)
+            print(f'exported: {out}')
+        elif args.command == 'pack-import':
+            source = args.url or args.path
+            if not source:
+                print('pack-import requires --path/--url')
+                return 2
+            result = QP.import_pack(root, source, name=args.name, force=args.force)
+            print(result)
     return 0
 
 

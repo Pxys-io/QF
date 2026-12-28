@@ -1,0 +1,10 @@
+version: 1
+packs:
+  core_platform:
+    version: 1.0.0
+    source: /home/runner/workspace/GoodWill/work/focus-pxys-io-qf-4-r2/repo/packs/core_platform
+    checksum: sha256:95cd4784ef165acf1d4c1010e5b60cca58e9d2bcc948f7943791ce46d48fc74c
+  healthcare:
+    version: 1.0.0
+    source: /home/runner/workspace/GoodWill/work/focus-pxys-io-qf-4-r2/repo/packs/healthcare
+    checksum: sha256:e647475b83fae12aae46c396a8fef43f2f18f46c3e0f641283a6223f48e56226
