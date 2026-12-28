@@ -28,17 +28,41 @@ _DEFAULT_PAGE_DIR = os.path.join(
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
+_WORKSPACE_PAGE_DIRS = [
     part for part in os.environ.get('QF_PAGES_DIR', '').replace(
         os.pathsep, ',').split(',') if part.strip()
 ] or [_DEFAULT_PAGE_DIR]
+
+
+def _release_env_active() -> bool:
+    env = str(os.environ.get('QF_RELEASE_ENV') or os.environ.get('QF_ENV') or '').strip().lower()
+    return bool(env and env != 'dev')
+
+
+def _active_page_dirs() -> list[str]:
+    dirs = list(_WORKSPACE_PAGE_DIRS)
+    try:
+        from hms.services.qf_releases import resolve_page_dirs
+        return resolve_page_dirs(dirs) or dirs
+    except Exception:
+        # Fail closed for active release envs; fall back only for draft/dev.
+        if _release_env_active():
+            env = str(os.environ.get('QF_RELEASE_ENV') or os.environ.get('QF_ENV') or '').strip().lower()
+            tenant = str(os.environ.get('QF_RELEASE_TENANT') or os.environ.get('QF_TENANT') or '*').strip() or '*'
+            return [os.path.join(d, '__missing_release_snapshot__', env, tenant) for d in dirs] or dirs
+        return dirs
+
+
+# Backward-compatible names: default to workspace; runtime callers should use
+# _active_page_dirs() so release pointers govern served metadata.
+PAGE_DIRS = list(_WORKSPACE_PAGE_DIRS)
 PAGE_DIR = PAGE_DIRS[0]
 
 
-def _merged_library() -> LibraryDefinitions:
+def _merged_library(page_dirs: list[str] | None = None) -> LibraryDefinitions:
     definitions = {}
     widgets = {}
-    for directory in PAGE_DIRS:
+    for directory in (page_dirs or _active_page_dirs()):
         library = load_library_definitions(directory)
         definitions.update(library)
         widgets.update(getattr(library, 'widgets', None) or {})
@@ -77,9 +101,9 @@ def load_page_file(path: str) -> dict:
     return data
 
 
-def page_files() -> list[str]:
+def page_files(page_dirs: list[str] | None = None) -> list[str]:
     files = []
-    for directory in PAGE_DIRS:
+    for directory in (page_dirs or _active_page_dirs()):
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -89,10 +113,10 @@ def page_files() -> list[str]:
     return sorted(files)
 
 
-def global_runtime_files() -> list[str]:
+def global_runtime_files(page_dirs: list[str] | None = None) -> list[str]:
     """Shared ``_*.yaml`` files that may declare global queries/commands."""
     files = []
-    for directory in PAGE_DIRS:
+    for directory in (page_dirs or _active_page_dirs()):
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -102,22 +126,23 @@ def global_runtime_files() -> list[str]:
     return sorted(files)
 
 
-def register_page_runtime() -> list[dict]:
+def register_page_runtime(page_dirs: list[str] | None = None) -> list[dict]:
     """Register QF-native queries and commands on every application start.
 
     This is deliberately independent of the database: a fresh database has no
     synced page rows yet, but its definitions must still be executable.
     """
-    library = _merged_library()
+    dirs = page_dirs or _active_page_dirs()
+    library = _merged_library(dirs)
     # Global queries/commands live in shared ``_*.yaml`` files. Register them
     # first so a page can reuse a global spec without declaring it twice.
-    for path in global_runtime_files():
+    for path in global_runtime_files(dirs):
         with open(path, encoding='utf-8') as handle:
             shared = yaml.load(handle, Loader=_YAML_LOADER) or {}
         if shared.get('queries') or shared.get('commands'):
             _register_document_runtime(shared)
     documents = []
-    for path in page_files():
+    for path in page_files(dirs):
         with open(path, encoding='utf-8') as handle:
             raw = yaml.load(handle, Loader=_YAML_LOADER) or {}
         documents.append(resolve_document(raw, library))
@@ -133,14 +158,14 @@ def register_page_runtime() -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def _declared_page_queries() -> set:
-    """Query names declared in any page/shared YAML under ``PAGE_DIRS``.
+    """Query names declared in any page/shared YAML under active page dirs.
 
     Used only when a widget references a query not yet in the live registry so
     loading one page does not fail merely because its widget (or a shared
     widget) uses a query declared in another page or global file.
     """
     names = set()
-    for directory in PAGE_DIRS:
+    for directory in _active_page_dirs():
         if not os.path.isdir(directory):
             continue
         try:
@@ -924,7 +949,58 @@ def sync_pages(actor_id: int | None = None):
     return pages
 
 
+class _SnapshotPage:
+    """Lightweight page object served from a release snapshot."""
+    def __init__(self, data: dict):
+        self.key = data.get('key')
+        self.version = int(data.get('version') or 1)
+        self.name = data.get('name')
+        self.description = data.get('description')
+        self.status = data.get('status', 'published')
+        self.definition = data
+
+
+def _release_snapshot_active() -> bool:
+    return _release_env_active()
+
+
+def _published_page_from_snapshot(key: str):
+    if not _release_snapshot_active():
+        return None
+    dirs = _active_page_dirs()
+    if not dirs:
+        return None
+    # If active dirs are the same as workspace dirs, no snapshot is active.
+    if dirs == list(_WORKSPACE_PAGE_DIRS):
+        return None
+    library = _merged_library(dirs)
+    best = None
+    for path in page_files(dirs):
+        try:
+            with open(path, encoding='utf-8') as handle:
+                raw = yaml.load(handle, Loader=_YAML_LOADER) or {}
+            if raw.get('key') != key:
+                continue
+            data = resolve_document(raw, library)
+            status = data.get('status', 'published')
+            if status != 'published':
+                continue
+            version = int(data.get('version') or 1)
+            if best is None or version > best.version:
+                best = _SnapshotPage(data)
+        except Exception:
+            continue
+    return best
+
+
 def published_page(key: str):
+    snapshot_page = _published_page_from_snapshot(key)
+    if snapshot_page is not None:
+        return snapshot_page
+    # When a release env is active but the page is missing from the snapshot,
+    # fail closed (do not fall back to workspace draft files).
+    if _release_snapshot_active() and _active_page_dirs() != list(_WORKSPACE_PAGE_DIRS):
+        return None
     from hms.services.qf_models import get_model
     QrokflowPage = get_model('QrokflowPage')
     if QrokflowPage is None:
@@ -1153,29 +1229,55 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     apply_catalog_options(page_def)
     view_data = None
     if view.get('type') == 'page_index':
-        from hms.services.qf_models import get_model
-        QrokflowPage = get_model('QrokflowPage')
         rows = []
         seen = set()
-        if QrokflowPage is not None:
-            for item in (QrokflowPage.query
-                         .filter_by(status='published')
-                         .order_by(QrokflowPage.name).all()):
-                if item.key in seen:
+        if _release_snapshot_active() and _active_page_dirs() != list(_WORKSPACE_PAGE_DIRS):
+            library = _merged_library(_active_page_dirs())
+            for path in page_files(_active_page_dirs()):
+                try:
+                    with open(path, encoding='utf-8') as handle:
+                        raw = yaml.load(handle, Loader=_YAML_LOADER) or {}
+                    data = resolve_document(raw, library)
+                except Exception:
                     continue
-                seen.add(item.key)
-                definition = item.definition or {}
-                page_part = definition.get('page') or {}
+                key = data.get('key')
+                if not key or key in seen or data.get('status', 'published') != 'published':
+                    continue
+                seen.add(key)
+                page_part = data.get('page') or {}
                 rows.append({
-                    'key': item.key,
-                    'name': item.name,
-                    'description': item.description or '',
-                    'status': item.status,
-                    'version': item.version,
+                    'key': key,
+                    'name': data.get('name') or key,
+                    'description': data.get('description') or '',
+                    'status': data.get('status', 'published'),
+                    'version': int(data.get('version') or 1),
                     'tabs': len(page_part.get('tabs') or []),
-                    'views': len(definition.get('views') or {}),
-                    '_url': url_for('pages.page', key=item.key),
+                    'views': len(data.get('views') or {}),
+                    '_url': url_for('pages.page', key=key),
                 })
+            rows.sort(key=lambda row: row.get('name') or '')
+        else:
+            from hms.services.qf_models import get_model
+            QrokflowPage = get_model('QrokflowPage')
+            if QrokflowPage is not None:
+                for item in (QrokflowPage.query
+                             .filter_by(status='published')
+                             .order_by(QrokflowPage.name).all()):
+                    if item.key in seen:
+                        continue
+                    seen.add(item.key)
+                    definition = item.definition or {}
+                    page_part = definition.get('page') or {}
+                    rows.append({
+                        'key': item.key,
+                        'name': item.name,
+                        'description': item.description or '',
+                        'status': item.status,
+                        'version': item.version,
+                        'tabs': len(page_part.get('tabs') or []),
+                        'views': len(definition.get('views') or {}),
+                        '_url': url_for('pages.page', key=item.key),
+                    })
         view_data = {'rows': rows, 'total': len(rows)}
     elif view.get('query'):
         try:

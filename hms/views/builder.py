@@ -1674,6 +1674,130 @@ def data_delete(slug, table, row_id):
     return redirect(url_for('builder.data_table', slug=slug, table=table))
 
 
+# ---------------------------------------------------------------------------
+# Releases / environments / promotion
+# ---------------------------------------------------------------------------
+
+def _release_root(slug: str):
+    return qf_builder._project_path(slug)
+
+
+@builder_bp.route('/<slug>/releases')
+def releases(slug):
+    from hms.services import qf_releases
+    root = _release_root(slug)
+    env = (request.args.get('env') or 'dev').strip().lower()
+    tenant = (request.args.get('tenant') or '*').strip() or '*'
+    qf_releases.ensure_environments(root)
+    data = qf_releases.status(root, env=env, tenant=tenant)
+    current = data.get('current_pointer') or {}
+    current_id = current.get('release_id')
+    diff = None
+    if current_id:
+        try:
+            diff = qf_releases.diff_workspace_against_release(root, current_id)
+        except Exception as exc:
+            diff = {'error': str(exc)}
+    else:
+        try:
+            diff = qf_releases.diff_workspace_against_release(root, None)
+        except Exception:
+            diff = None
+    audit = []
+    audit_path = root / 'releases' / 'audit.jsonl'
+    if audit_path.is_file():
+        for line in audit_path.read_text(encoding='utf-8').splitlines()[-30:]:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                audit.append(json.loads(line))
+            except Exception:
+                continue
+        audit.reverse()
+    return render_template('builder/releases.html', project=_project(slug),
+                           release_status=data, diff=diff, audit=audit,
+                           env=env, tenant=tenant)
+
+
+@builder_bp.route('/<slug>/releases/publish', methods=['POST'])
+def releases_publish(slug):
+    from hms.services import qf_releases
+    root = _release_root(slug)
+    env = (request.form.get('env') or 'dev').strip().lower()
+    tenant = (request.form.get('tenant') or '*').strip() or '*'
+    note = (request.form.get('note') or '').strip()
+    allow_migrations = bool(request.form.get('allow_migrations'))
+    try:
+        result = qf_releases.publish(root, env, tenant=tenant,
+                                     author=getattr(current_user, 'username', '') or 'builder',
+                                     note=note, allow_migrations=allow_migrations)
+        if result.get('noop'):
+            flash(result.get('message') or 'No changes to publish.', 'success')
+        else:
+            rel = result.get('release') or {}
+            flash(f"Published {rel.get('id')} to {env} ({tenant}).", 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug, env=env, tenant=tenant))
+
+
+@builder_bp.route('/<slug>/releases/rollback', methods=['POST'])
+def releases_rollback(slug):
+    from hms.services import qf_releases
+    root = _release_root(slug)
+    env = (request.form.get('env') or 'dev').strip().lower()
+    tenant = (request.form.get('tenant') or '*').strip() or '*'
+    release_id = (request.form.get('release_id') or '').strip()
+    note = (request.form.get('note') or '').strip()
+    try:
+        result = qf_releases.rollback(root, env, release_id=release_id, tenant=tenant,
+                                      author=getattr(current_user, 'username', '') or 'builder',
+                                      note=note)
+        if result.get('noop'):
+            flash(result.get('message') or 'Already on that release.', 'success')
+        else:
+            flash(f"Rolled back {env} ({tenant}) to {release_id}.", 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug, env=env, tenant=tenant))
+
+
+@builder_bp.route('/<slug>/releases/diff')
+def releases_diff(slug):
+    from hms.services import qf_releases
+    root = _release_root(slug)
+    before = (request.args.get('before') or '').strip()
+    after = (request.args.get('after') or '').strip()
+    try:
+        if before and after:
+            report = qf_releases.diff_releases(root, before, after)
+        else:
+            env = (request.args.get('env') or 'dev').strip().lower()
+            tenant = (request.args.get('tenant') or '*').strip() or '*'
+            current = qf_releases.get_pointer(root, env, tenant) or {}
+            target = before or current.get('release_id')
+            report = qf_releases.diff_workspace_against_release(root, target)
+        return jsonify(report)
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 400
+
+
+@builder_bp.route('/<slug>/releases/envs/add', methods=['POST'])
+def releases_add_env(slug):
+    from hms.services import qf_releases
+    root = _release_root(slug)
+    name = (request.form.get('name') or '').strip().lower()
+    description = (request.form.get('description') or '').strip()
+    protected = bool(request.form.get('protected'))
+    try:
+        qf_releases.add_environment(root, name, description=description, protected=protected)
+        flash(f'Environment {name} added.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug, env=name or 'dev'))
+
+
 @builder_bp.route('/api/<slug>/validate')
 def api_validate(slug):
     return jsonify(qf_builder.validate_project(slug))

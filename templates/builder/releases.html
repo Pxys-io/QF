@@ -1,0 +1,193 @@
+{% extends 'builder/base.html' %}
+{% block builder %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card shadow-sm mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="fas fa-rocket me-2"></i>Publish draft workspace</span>
+        <span class="badge text-bg-secondary">{{ env }}</span>
+      </div>
+      <div class="card-body">
+        <form method="get" action="{{ url_for('builder.releases', slug=project.slug) }}" class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small text-muted">Environment</label>
+            <select name="env" class="form-select form-select-sm">
+              {% for e in release_status.environments %}
+              <option value="{{ e.name }}" {% if e.name == env %}selected{% endif %}>{{ e.name }}{% if e.protected %} (protected){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted">Tenant</label>
+            <input name="tenant" class="form-control form-control-sm" value="{{ tenant }}" placeholder="* (all tenants)">
+          </div>
+          <div class="col-12">
+            <button class="btn btn-outline-secondary btn-sm" type="submit">Switch context</button>
+          </div>
+        </form>
+
+        <div class="small text-muted mb-2">
+          Current pointer:
+          {% if release_status.current_pointer %}
+            <code>{{ release_status.current_pointer.release_id }}</code>
+            <span class="ms-1">({{ release_status.current_pointer.updated_at }})</span>
+          {% else %}
+            <span class="text-warning">No published snapshot (workspace draft is active)</span>
+          {% endif %}
+        </div>
+
+        <form method="post" action="{{ url_for('builder.releases_publish', slug=project.slug) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="env" value="{{ env }}">
+          <input type="hidden" name="tenant" value="{{ tenant }}">
+          <div class="mb-2">
+            <label class="form-label small text-muted">Release note</label>
+            <input name="note" class="form-control form-control-sm" placeholder="What changed in this publish">
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="allow_migrations" id="allow_migrations" value="1">
+            <label class="form-check-label small" for="allow_migrations">Approve migration/table changes (required when migrations changed)</label>
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit"><i class="fas fa-upload me-1"></i>Validate &amp; publish to {{ env }}</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-header"><i class="fas fa-globe me-2"></i>Environments</div>
+      <div class="card-body">
+        <ul class="list-group list-group-flush mb-3">
+          {% for e in release_status.environments %}
+          <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+            <div>
+              <strong>{{ e.name }}</strong>
+              <span class="small text-muted ms-2">{{ e.description }}</span>
+            </div>
+            {% if e.protected %}<span class="badge text-bg-warning">protected</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        <form method="post" action="{{ url_for('builder.releases_add_env', slug=project.slug) }}" class="row g-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-4"><input name="name" class="form-control form-control-sm" placeholder="new-env"></div>
+          <div class="col-5"><input name="description" class="form-control form-control-sm" placeholder="Description"></div>
+          <div class="col-3"><button class="btn btn-outline-secondary btn-sm w-100" type="submit">Add</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header"><i class="fas fa-clock-rotate-left me-2"></i>Audit log</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped mb-0 small">
+            <thead><tr><th>Time</th><th>Action</th><th>Env</th><th>Release</th><th>By</th></tr></thead>
+            <tbody>
+            {% for a in audit %}
+              <tr>
+                <td class="text-nowrap">{{ a.ts }}</td>
+                <td>{{ a.action }}</td>
+                <td>{{ a.env or '' }}{% if a.tenant and a.tenant != '*' %} / {{ a.tenant }}{% endif %}</td>
+                <td class="text-truncate" style="max-width:220px"><code>{{ a.release_id or '' }}</code></td>
+                <td>{{ a.author or '' }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-muted p-3">No release activity yet.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card shadow-sm mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="fas fa-code-compare me-2"></i>Draft diff vs active {{ env }} release</span>
+        {% if diff and diff.counts %}
+          <span class="small text-muted">+{{ diff.counts.added }} ~{{ diff.counts.changed }} -{{ diff.counts.removed }}</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {% if diff and diff.error %}
+          <div class="alert alert-warning py-2">{{ diff.error }}</div>
+        {% endif %}
+        {% if diff and diff.has_changes %}
+          {% if diff.added %}
+            <div class="mb-2"><strong class="small">Added</strong>
+              <ul class="small mb-0">{% for p in diff.added %}<li><code>{{ p }}</code></li>{% endfor %}</ul>
+            </div>
+          {% endif %}
+          {% if diff.changed %}
+            <div class="mb-2"><strong class="small">Changed</strong>
+              <ul class="small mb-0">
+                {% for c in diff.changed %}
+                  <li><code>{{ c.path if c.path is defined else c }}</code>
+                    {% if c.summary is defined and c.summary %}
+                      <ul>{% for s in c.summary %}<li>{{ s }}</li>{% endfor %}</ul>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+          {% if diff.removed %}
+            <div class="mb-2"><strong class="small">Removed</strong>
+              <ul class="small mb-0">{% for p in diff.removed %}<li><code>{{ p }}</code></li>{% endfor %}</ul>
+            </div>
+          {% endif %}
+          {% if diff.impact %}
+            <div class="small text-muted mt-2">
+              Impact:
+              {% for k in ['pages','tables','permissions','relations','migrations','services','navigation','app'] %}
+                {% if diff.impact[k] %}<span class="badge text-bg-light border me-1">{{ k }} {{ diff.impact[k]|length }}</span>{% endif %}
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% elif diff %}
+          <div class="text-muted small">No draft changes vs the active release.</div>
+        {% else %}
+          <div class="text-muted small">No diff available.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header"><i class="fas fa-clock-rotate-left me-2"></i>Release history</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 small">
+            <thead><tr><th>Release</th><th>Env</th><th>Tenant</th><th>Files</th><th>Created</th><th>Author</th><th>Note</th><th></th></tr></thead>
+            <tbody>
+            {% for r in release_status.releases %}
+              <tr class="{% if release_status.current_pointer and r.id == release_status.current_pointer.release_id %}table-success{% endif %}">
+                <td><code>{{ r.id }}</code>{% if release_status.current_pointer and r.id == release_status.current_pointer.release_id %} <span class="badge text-bg-success">active</span>{% endif %}</td>
+                <td>{{ r.env }}</td>
+                <td>{{ r.tenant or '*' }}</td>
+                <td>{{ r.file_count }}</td>
+                <td class="text-nowrap">{{ r.created_at }}</td>
+                <td>{{ r.author or '' }}</td>
+                <td>{{ r.note or '' }}</td>
+                <td class="text-end">
+                  <form method="post" action="{{ url_for('builder.releases_rollback', slug=project.slug) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="env" value="{{ env }}">
+                    <input type="hidden" name="tenant" value="{{ tenant }}">
+                    <input type="hidden" name="release_id" value="{{ r.id }}">
+                    <input type="hidden" name="note" value="Rollback from builder UI">
+                    <button class="btn btn-outline-warning btn-sm" type="submit" {% if r.env != env %}disabled title="Rollback only within same environment"{% endif %}>Rollback</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="8" class="text-muted p-3">No releases yet. Publish the draft workspace to create the first snapshot.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
