@@ -769,14 +769,14 @@ QUERY_KEYS = (
     'relation_aggregates', 'computed', 'chips', 'dynamic', 'row_class',
     'prepend_rows', 'extra_rows', 'post_filters', 'fallback',
     'fallback_when', 'ensure', 'group_by', 'key', 'index',
-    'dynamic_fields',
+    'dynamic_fields', 'facets',
 )
 QUERY_MANAGED_KEYS = (
     'model', 'permission', 'service', 'service_name', 'search_param',
     'search', 'limit', 'paginate', 'rows_only', 'distinct', 'rows',
     'filters', 'order', 'single', 'summary', 'compose', 'switch', 'series',
     'union', 'board', 'expand', 'aggregate', 'context', 'constant',
-    'dynamic_fields',
+    'dynamic_fields', 'facets',
 )
 
 COMMAND_KEYS = (

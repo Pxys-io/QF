@@ -2077,6 +2077,53 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         if clauses:
             query = query.filter(or_(*clauses))
     total = query.count()
+    # Facet counts (declarative)
+    facet_result = None
+    facet_specs = spec.get('facets') or []
+    if facet_specs:
+        from sqlalchemy import func as _func
+        facet_result = []
+        for facet in facet_specs:
+            if not isinstance(facet, dict):
+                continue
+            field_name = facet.get('field')
+            if not field_name:
+                continue
+            column = _path(model, field_name)
+            if column is None:
+                continue
+            facet_q = query.with_entities(column, _func.count().label('c')).group_by(column)
+            counts = []
+            for value, count in facet_q.all():
+                counts.append({
+                    'value': '' if value is None else str(value),
+                    'label': ('' if value is None else str(value)),
+                    'count': int(count or 0),
+                })
+            # apply catalog labels if configured
+            options = facet.get('options')
+            if isinstance(options, dict) and options.get('catalog'):
+                try:
+                    from hms.services.qf_catalogs import ensure_catalogs
+                    from hms.services.qf_models import get_model as _gm
+                    ensure_catalogs()
+                    Catalog = _gm('Catalog')
+                    cat = Catalog.query.filter_by(key=options.get('catalog')).first() if Catalog else None
+                    if cat:
+                        by_val = {}
+                        for item in cat.items:
+                            v = (item.code or item.name) if str(options.get('use_code')).lower() in ('1','true','yes','on') else item.name
+                            by_val[str(v)] = item.name
+                        for c in counts:
+                            c['label'] = by_val.get(c['value'], c['label'])
+                except Exception:
+                    pass
+            facet_result.append({
+                'field': field_name,
+                'label': facet.get('label') or field_name.replace('_', ' ').title(),
+                'param': facet.get('param') or field_name,
+                'counts': counts,
+            })
     for order in spec.get('order') or []:
         column = _path(model, order.get('field')) if isinstance(order, dict) else None
         if column is not None:
@@ -2257,9 +2304,14 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                 {'params': params, 'context': context}):
             return run_query_spec(spec['fallback'], context, params)
     if spec.get('paginate') is False or spec.get('rows_only'):
+        if facet_result is not None:
+            return {'rows': rows, 'total': total, 'facets': facet_result}
         return rows
-    return {'rows': rows, 'total': total, 'page': page,
-            'pages': max((total + size - 1) // size, 1)}
+    result = {'rows': rows, 'total': total, 'page': page,
+              'pages': max((total + size - 1) // size, 1)}
+    if facet_result is not None:
+        result['facets'] = facet_result
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -2348,6 +2400,19 @@ def _command_value(source, data: dict, params: dict, context: dict,
     return source
 
 
+def _sync_search(spec, record, operation, record_id=None):
+    try:
+        from hms.services.qf_search import sync_for_command
+        result = {'id': record_id or getattr(record, 'id', None)}
+        sync_for_command(spec, result, {}, operation, record=record, commit=False)
+    except Exception:
+        # indexing must not break writes
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+
+
 def run_command_spec(spec: dict, context: dict, data: dict,
                      _skip_service: bool = False,
                      _skip_repeat: bool = False) -> dict:
@@ -2363,6 +2428,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         bulk_model = _model(spec['model'])
         bulk_as = bulk.get('as') or 'item'
         updated = 0
+        updated_ids = []
         for item in items:
             item_data = dict(data)
             item_data[bulk_as] = item
@@ -2375,6 +2441,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                     value = _transform(value, source.get('transform'), source)
                 setattr(record, attribute, value)
             updated += 1
+            updated_ids.append(record.id)
         header = bulk.get('header')
         if header:
             header_model = _model(header['model'])
@@ -2388,6 +2455,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                         value = _transform(value, source.get('transform'), source)
                     setattr(header_record, attribute, value)
         db.session.flush()
+        for rid in updated_ids:
+            _sync_search(spec, None, 'update', record_id=rid)
         return {'updated': updated}
 
     repeat = spec.get('repeat') or {}
@@ -2527,7 +2596,10 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if func is None:
             raise QFLanguageError(f'Unknown QF command service {service!r}.')
         result = func(context, data) or {}
-        return result if isinstance(result, dict) else {'result': result}
+        result = result if isinstance(result, dict) else {'result': result}
+        _sync_search(spec, None, spec.get('operation', 'create'),
+                     record_id=(result.get('id') if isinstance(result, dict) else None))
+        return result
     operation = spec.get('operation', 'create')
     if operation == 'settings':
         from hms.services.qf_models import get_model
@@ -2634,19 +2706,24 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if record is None:
             return {}
         _db_rule_guard(spec, context, 'delete', resource=record, data=data)
+        record_id = record.id
         if operation == 'soft_delete':
             setattr(record, spec.get('active_field', 'is_active'), False)
+            db.session.flush()
+            _sync_search(spec, record, operation, record_id=record_id)
         else:
+            # remove from index before delete
+            _sync_search(spec, record, operation, record_id=record_id)
             db.session.delete(record)
         if spec.get('audit'):
             from hms.utils import log_audit_event
             audit = spec['audit']
             log_audit_event(
-                audit.get('table') or model.__tablename__, record.id,
+                audit.get('table') or model.__tablename__, record_id,
                 audit.get('action') or 'DELETE',
                 new_values={spec.get('active_field', 'is_active'): False},
                 user_id=getattr(context.get('actor'), 'id', None))
-        return {'deleted': True, 'id': record.id}
+        return {'deleted': True, 'id': record_id}
 
     key_spec = spec.get('key')
     generated_key = None
@@ -2815,4 +2892,5 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             record.id, audit.get('action') or ('CREATE' if created else 'UPDATE'),
             new_values=audit_values,
             user_id=getattr(context.get('actor'), 'id', None))
+    _sync_search(spec, record, 'create' if created else 'update', record_id=record.id)
     return result

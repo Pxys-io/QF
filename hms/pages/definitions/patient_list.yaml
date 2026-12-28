@@ -3,6 +3,16 @@ version: 1
 status: published
 name: Patients
 description: Qrokflow patient directory, registration and edit forms.
+search:
+  key: patients
+  model: Patient
+  label: Patients
+  permission: view_patients
+  title: "{{ first_name }} {{ last_name }}"
+  subtitle: "{{ patient_number }} {{ phone }}"
+  page: patient.workspace
+  params: {patient_id: id}
+  fields: [first_name, last_name, patient_number, phone, email, mrn]
 page:
   title: Patients
   actions:

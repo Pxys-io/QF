@@ -16,6 +16,7 @@ The legacy implementation is preserved on the `legacy-stable` branch.
 
 - **Auth** — login/logout, profile, password change, admin user registration.
 - **Patients** — search, create, view, edit, deactivate, per-patient appointments,
+- **Global search** — metadata-driven indexed search (`/q/api/search`) with permission/tenant filtering, autocomplete suggestions, and declarative list facets.
   medical records, and related dynamic records.
 - **Clinical** — appointments (create/edit, slot API), medical records, lab orders
   and result entry.

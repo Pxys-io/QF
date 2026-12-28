@@ -106,6 +106,50 @@ def query_api(name):
     return jsonify(data)
 
 
+@pages_bp.route('/api/search')
+@login_required
+def search_api():
+    """Generic global search endpoint (metadata-driven indexes)."""
+    from hms.services.qf_search import search as qf_search
+    q = (request.args.get('q') or '').strip()
+    limit = request.args.get('limit') or 20
+    tenant = request.args.get('tenant')
+    keys = request.args.get('keys')
+    index_keys = [k.strip() for k in keys.split(',') if k.strip()] if keys else None
+    try:
+        limit = max(1, min(int(limit), 50))
+    except Exception:
+        limit = 20
+    data = qf_search(q, actor=current_user, limit=limit, index_keys=index_keys, tenant=tenant)
+    return jsonify(data)
+
+
+@pages_bp.route('/api/search/suggest')
+@login_required
+def search_suggest_api():
+    """Autocomplete suggestions for global search."""
+    from hms.services.qf_search import suggest as qf_suggest
+    q = (request.args.get('q') or '').strip()
+    limit = request.args.get('limit') or 8
+    tenant = request.args.get('tenant')
+    try:
+        limit = max(1, min(int(limit), 20))
+    except Exception:
+        limit = 8
+    return jsonify(qf_suggest(q, actor=current_user, limit=limit, tenant=tenant))
+
+
+@pages_bp.route('/api/search/status')
+@login_required
+def search_status_api():
+    """Search index health/status (admin-visible)."""
+    from hms.services.qf_search import status as qf_status
+    from hms.utils import has_permission
+    if not has_permission(current_user, 'manage_data'):
+        return jsonify({'error': 'Forbidden'}), 403
+    return jsonify(qf_status())
+
+
 @pages_bp.route('/attachments/<int:attachment_id>')
 @login_required
 def download_attachment(attachment_id):
