@@ -1,6 +1,6 @@
 """Global QF query registry regressions (Q1).
 
-Every query in ``hms/pages/definitions/_global.yaml`` must be QF-owned at
+Every query in pack-owned ``_global.yaml`` files must be QF-owned at
 runtime: either a declarative spec or a ``service:`` spec that wraps the
 Python connector. This test proves the registered shape and the permission
 contract on an isolated database (``/tmp/qf-q1.db``).
@@ -22,12 +22,21 @@ from hms.services.qf_queries import PYTHON_QUERIES, QUERIES, run_query
 from hms.extensions import db
 from hms.models import Billing, Claim, MetaTable, Patient, QrokflowWidget, User
 from hms.services.qf_language import QFLanguageError, run_query_spec
+from hms.services.pages import resolve_page_dirs
 
 app.config['WTF_CSRF_ENABLED'] = False
-DEFINITIONS = os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), 'hms', 'pages', 'definitions', '_global.yaml')
-with open(DEFINITIONS, encoding='utf-8') as handle:
-    SPECS = (yaml.safe_load(handle) or {}).get('queries') or {}
+SPECS = {}
+for _dir in resolve_page_dirs():
+    path = os.path.join(_dir, '_global.yaml')
+    if os.path.isfile(path):
+        with open(path, encoding='utf-8') as handle:
+            SPECS.update((yaml.safe_load(handle) or {}).get('queries') or {})
+if not SPECS:
+    # legacy fallback
+    path = os.path.join(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))), 'hms', 'pages', 'definitions', '_global.yaml')
+    with open(path, encoding='utf-8') as handle:
+        SPECS = (yaml.safe_load(handle) or {}).get('queries') or {}
 
 assert len(SPECS) == 46, f'expected 46 global queries, got {len(SPECS)}'
 

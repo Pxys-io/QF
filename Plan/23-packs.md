@@ -106,13 +106,22 @@ qf/db/
 A multiagent fleet (D1 tables/relations, D2 migrations, D3 CRUD, D4 rules) is
 filling it now.
 
-## 7. Remaining template work
+## 7. Page split (done)
 
-- Move healthcare page YAML into `packs/healthcare/pages` and make the page
-  loader pack-aware.
-- Split generic ERP builders (core/forms/staff/system/workflows) into a
-  `packs/core_admin` pack so the template core plus generic admin can run
-  without the healthcare vertical.
+- Healthcare page YAML lives in `packs/healthcare/pages/` (33 pages + global +
+  shared). Generic admin/platform pages live in `packs/core_platform/pages/`
+  (9 pages + global). `hms/pages/definitions/` is no longer the source of
+  truth.
+- The page loader resolves directories from enabled packs in `QF_PACKS` order
+  (`packs/<name>/pages`). Explicit `QF_PAGES_DIR` overrides pack resolution.
+  Legacy `hms/pages/definitions/` is used only when no pack page dir exists.
+  Duplicate page basenames across resolved dirs are rejected.
+- Navigation is merged from `packs/<name>/navigation.yaml` fragments in pack
+  order; explicit `QF_NAVIGATION` or a custom `QF_APP_DIR` project navigation
+  overrides pack fragments.
+
+## 8. Remaining template work
+
 - Generate ORM models dynamically from `qf/db/tables` if the generic ORM
   mapping itself must leave Python.
 

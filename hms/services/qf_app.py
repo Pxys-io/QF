@@ -60,9 +60,76 @@ def load_app_config() -> dict:
     return config
 
 
+def _merge_navigation(groups: list, extra: list) -> list:
+    by_label = {g.get('label'): g for g in groups if isinstance(g, dict)}
+    order = [g.get('label') for g in groups if isinstance(g, dict)]
+    for group in extra or []:
+        if not isinstance(group, dict):
+            continue
+        label = group.get('label')
+        if label in by_label:
+            existing = by_label[label]
+            existing.setdefault('items', [])
+            existing['items'].extend(group.get('items') or [])
+            if not existing.get('icon') and group.get('icon'):
+                existing['icon'] = group['icon']
+        else:
+            groups.append(group)
+            by_label[label] = group
+            order.append(label)
+    return groups
+
+
+def _pack_navigation_files() -> list[Path]:
+    try:
+        from hms.services.qf_connectors import configured_packs
+        names = configured_packs()
+    except Exception:
+        names = []
+    files = []
+    for name in names:
+        candidate = ROOT / 'packs' / name / 'navigation.yaml'
+        if candidate.is_file():
+            files.append(candidate)
+    return files
+
+
 def load_navigation() -> dict:
-    path = Path(os.environ.get('QF_NAVIGATION') or qf_dir() / 'navigation.yaml')
-    data = _read(path)
+    """Load navigation, preferring explicit env then pack fragments.
+
+    Precedence: ``QF_NAVIGATION`` env (full override) > custom
+    ``QF_APP_DIR``/``QF_DB_DIR`` project ``navigation.yaml`` > merged
+    ``packs/<name>/navigation.yaml`` fragments in ``QF_PACKS`` order >
+    legacy ``qf/navigation.yaml``.
+    """
+    explicit = os.environ.get('QF_NAVIGATION')
+    if explicit:
+        data = _read(Path(explicit))
+        nav = data.get('navigation') or data
+        groups = (nav or {}).get('groups') if isinstance(nav, dict) else []
+        return {'groups': groups if isinstance(groups, list) else []}
+
+    # Custom projects own their navigation file.
+    if os.environ.get('QF_APP_DIR') or os.environ.get('QF_DB_DIR'):
+        data = _read(qf_dir() / 'navigation.yaml')
+        nav = data.get('navigation') or data
+        if isinstance(nav, dict):
+            groups = nav.get('groups') or []
+            if isinstance(groups, list) and groups:
+                return {'groups': groups}
+
+    merged = []
+    for path in _pack_navigation_files():
+        data = _read(path)
+        nav = data.get('navigation') or data
+        if isinstance(nav, dict):
+            _merge_navigation(merged, nav.get('groups') or [])
+
+    if merged:
+        return {'groups': merged}
+
+    # Legacy fallback
+    data = _read(qf_dir() / 'navigation.yaml')
     nav = data.get('navigation') or data
     if not isinstance(nav, dict):
         return {'groups': []}
