@@ -35,6 +35,20 @@ my_erp/
 Run `manage.py reset-db` after changing `qf/db/**` to create the tables and
 regenerate ORM models, then sync/validate the pages.
 
+
+## Reporting platform (QF-native)
+
+Reports are QF `type: report` views. A report view may declare:
+- `filters`/`parameters` (GET params preserved across drill-down/export)
+- `metrics` (legacy) or `sections` (metrics/table/chart/text)
+- table `columns` with `label/key/format/link|drill_down` and `totals`
+- section/row drill-down links (`page/tab/subtab/params/preserve`) resolved server-side
+- `export_key` + `export_formats` for CSV/XLSX/PDF/print
+
+Exports are declared under `exports:` and served by the generic `/q/<page>/export/<key>?format=csv|xlsx|pdf|print`.
+`async=1` enqueues a DB-backed `qf_jobs` record and returns JSON status; workers run `run_next_job()`/CLI.
+Schedules (`qf_report_schedules`) create runs (`qf_report_runs`) and test-adapter deliveries (`qf_report_deliveries`).
+Query specs may set `cache: {ttl_seconds: N}` for DB-backed cached results.
 ## 2. Page YAML skeleton
 
 Every page document is a YAML map:

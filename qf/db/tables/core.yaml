@@ -505,3 +505,102 @@ tables:
       - {columns: ["assigned_to"], target: "users.id"}
       - {columns: ["completed_by"], target: "users.id"}
       - {columns: ["instance_id"], target: "workflow_instances.id"}
+
+  qf_jobs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      kind: {type: "string(80)", nullable: false}
+      status: {type: "string(20)", nullable: false, default: "queued"}
+      payload: {type: "json"}
+      result: {type: "json"}
+      error: {type: "text"}
+      actor_id: {type: "integer"}
+      page_key: {type: "string(200)"}
+      permission: {type: "string(120)"}
+      filename: {type: "string(255)"}
+      content_type: {type: "string(120)"}
+      file_path: {type: "string(500)"}
+      size_bytes: {type: "integer"}
+      progress: {type: "integer", default: 0}
+      attempts: {type: "integer", default: 0}
+      max_attempts: {type: "integer", default: 1}
+      expires_at: {type: "timestamp"}
+      started_at: {type: "timestamp"}
+      finished_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_qf_jobs_kind_status", columns: ["kind", "status"]}
+      - {name: "ix_qf_jobs_actor_id", columns: ["actor_id"]}
+      - {name: "ix_qf_jobs_expires_at", columns: ["expires_at"]}
+
+  qf_report_cache:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      cache_key: {type: "string(200)", nullable: false}
+      page_key: {type: "string(200)"}
+      query_name: {type: "string(200)"}
+      params_hash: {type: "string(128)"}
+      payload: {type: "json"}
+      row_count: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      expires_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_qf_report_cache_key", columns: ["cache_key"], unique: true}
+      - {name: "ix_qf_report_cache_expires_at", columns: ["expires_at"]}
+
+  qf_report_schedules:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      page_key: {type: "string(200)", nullable: false}
+      export_key: {type: "string(120)", nullable: false}
+      format: {type: "string(20)", default: "csv"}
+      params: {type: "json"}
+      cron: {type: "string(120)"}
+      recipients: {type: "json"}
+      channel: {type: "string(40)", default: "email"}
+      enabled: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      last_run_at: {type: "timestamp"}
+      next_run_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_qf_report_schedules_enabled", columns: ["enabled"]}
+
+  qf_report_runs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      schedule_id: {type: "integer"}
+      page_key: {type: "string(200)", nullable: false}
+      export_key: {type: "string(120)", nullable: false}
+      format: {type: "string(20)", default: "csv"}
+      params: {type: "json"}
+      status: {type: "string(20)", nullable: false, default: "queued"}
+      job_id: {type: "integer"}
+      actor_id: {type: "integer"}
+      delivery_status: {type: "string(20)"}
+      recipients: {type: "json"}
+      error: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      finished_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_qf_report_runs_schedule_id", columns: ["schedule_id"]}
+      - {name: "ix_qf_report_runs_status", columns: ["status"]}
+
+  qf_report_deliveries:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      run_id: {type: "integer"}
+      channel: {type: "string(40)", nullable: false, default: "email"}
+      recipient: {type: "string(255)", nullable: false}
+      subject: {type: "string(255)"}
+      status: {type: "string(20)", nullable: false, default: "pending"}
+      payload: {type: "json"}
+      error: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      sent_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_qf_report_deliveries_run_id", columns: ["run_id"]}
+      - {name: "ix_qf_report_deliveries_status", columns: ["status"]}

@@ -6,6 +6,8 @@ description: Qrokflow reporting dashboard, financial, activity, appointment and 
 page:
   title: Reports
   actions:
+    - {type: link, label: New schedule, icon: 'fas fa-plus', page: reports.overview, tab: schedule-new, variant: primary, permission: manage_system}
+    - {type: action, label: Run due schedules, icon: 'fas fa-play', action: report.schedule.run_due, variant: outline-secondary, permission: manage_system}
     - {type: link, label: Export patients, icon: 'fas fa-file-csv', endpoint: pages.export, params: {key: '=reports.overview', export_key: '=patients'}, variant: outline-secondary, permission: export_data}
     - {type: link, label: Export appointments, icon: 'fas fa-file-csv', endpoint: pages.export, params: {key: '=reports.overview', export_key: '=appointments'}, variant: outline-secondary, permission: export_data}
     - {type: link, label: Export billing, icon: 'fas fa-file-csv', endpoint: pages.export, params: {key: '=reports.overview', export_key: '=billing'}, variant: outline-secondary, all_permissions: [export_data, view_financial_reports]}
@@ -64,6 +66,27 @@ page:
       icon: fas fa-tools
       view: reports.builder
       permission: create_reports
+    - key: schedules
+      label: Schedules
+      icon: fas fa-clock
+      view: reports.schedules
+      permission: manage_system
+    - key: runs
+      label: Run history
+      icon: fas fa-history
+      view: reports.runs
+      permission: view_reports
+    - key: jobs
+      label: Export jobs
+      icon: fas fa-tasks
+      view: reports.jobs
+      permission: view_reports
+    - key: schedule-new
+      label: New schedule
+      icon: fas fa-plus
+      view: reports.schedule_new
+      permission: manage_system
+      hidden: true
 views:
   reports.dashboard:
     type: report
@@ -107,9 +130,38 @@ views:
   reports.appointments:
     type: report
     query: reports.appointment_report
+    export_key: appointments
+    export_formats: [csv, xlsx, pdf]
     filters:
       - {label: From, param: start_date, type: date, col: 2}
       - {label: To, param: end_date, type: date, col: 2}
+    sections:
+      - type: metrics
+        title: Summary
+        metrics:
+          - {key: total_appointments, label: Total appointments}
+      - type: chart
+        title: Daily counts
+        rows_key: daily_counts
+        chart: {kind: bar, x: date, y: count}
+      - type: table
+        title: By status
+        rows_key: status_breakdown
+        columns:
+          - {key: status, label: Status}
+          - {key: count, label: Count}
+        totals: [count]
+        drill_down:
+          page: clinical.appointments
+          tab: list
+          preserve: [start_date, end_date]
+      - type: table
+        title: By type
+        rows_key: type_breakdown
+        columns:
+          - {key: type, label: Type}
+          - {key: count, label: Count}
+        totals: [count]
   reports.certificates:
     type: list
     query: certificates.list
@@ -157,6 +209,67 @@ views:
       - {label: Filter value, param: filter_value, type: text, col: 2}
       - {label: Sort field, param: sort_field, type: text, col: 2}
       - {label: Order, param: sort_order, type: select, col: 1, default: ASC, options: [{value: ASC, label: Asc}, {value: DESC, label: Desc}]}
+  reports.schedules:
+    type: list
+    query: reports.schedules_list
+    columns:
+      - {key: name, label: Name}
+      - {key: page_key, label: Page}
+      - {key: export_key, label: Export}
+      - {key: format, label: Format}
+      - {key: cron, label: Cron}
+      - {key: recipients, label: Recipients}
+      - {key: enabled, label: Enabled, type: badge}
+      - {key: last_run_at, label: Last run}
+      - {key: next_run_at, label: Next run}
+    row_actions:
+      - {label: Run now, action: report.schedule.run, params: {schedule_id: '$id'}, variant: outline-primary, permission: manage_system}
+    empty: No report schedules.
+  reports.schedule_new:
+    type: form
+    action: report.schedule.create
+    submit: Create schedule
+    cancel_page: reports.overview
+    fields:
+      - {key: name, label: Schedule name, type: text, required: true, col: 4, section: Schedule}
+      - {key: page_key, label: Page key, type: text, required: true, col: 4, section: Schedule, placeholder: reports.overview}
+      - {key: export_key, label: Export key, type: text, required: true, col: 4, section: Schedule, placeholder: kpis}
+      - {key: format, label: Format, type: select, col: 3, section: Schedule, options: [{value: csv, label: CSV}, {value: xlsx, label: XLSX}, {value: pdf, label: PDF}]}
+      - {key: cron, label: Cron, type: text, col: 3, section: Schedule, value: '@daily', help: '@hourly, @daily, @weekly, or */N * * * *'}
+      - {key: channel, label: Channel, type: select, col: 3, section: Schedule, options: [{value: email, label: Email (test adapter)}, {value: inbox, label: Inbox}]}
+      - {key: enabled, label: Enabled, type: select, col: 3, section: Schedule, options: [{value: '1', label: Enabled}, {value: '0', label: Disabled}]}
+      - {key: recipients, label: Recipients (comma separated), type: text, col: 12, section: Delivery}
+  reports.runs:
+    type: list
+    query: reports.runs_list
+    columns:
+      - {key: id, label: Run}
+      - {key: schedule_id, label: Schedule}
+      - {key: page_key, label: Page}
+      - {key: export_key, label: Export}
+      - {key: format, label: Format}
+      - {key: status, label: Status, type: badge}
+      - {key: delivery_status, label: Delivery}
+      - {key: job_id, label: Job}
+      - {key: created_at, label: Created}
+      - {key: finished_at, label: Finished}
+      - {key: error, label: Error}
+    empty: No report runs.
+  reports.jobs:
+    type: list
+    query: reports.jobs_list
+    columns:
+      - {key: id, label: Job}
+      - {key: kind, label: Kind}
+      - {key: status, label: Status, type: badge}
+      - {key: page_key, label: Page}
+      - {key: filename, label: File}
+      - {key: size_bytes, label: Size}
+      - {key: progress, label: Progress}
+      - {key: created_at, label: Created}
+      - {key: finished_at, label: Finished}
+      - {key: error, label: Error}
+    empty: No export jobs.
   reports.audit:
     type: list
     query: reports.audit
@@ -225,6 +338,20 @@ actions:
     permission: create_reports
     required: [patient_id, certificate_type]
     redirect: {page: reports.overview, tab: certificates}
+  report.schedule.create:
+    command: report.schedule.create
+    permission: manage_system
+    required: [name, page_key, export_key]
+    redirect: {page: reports.overview, tab: schedules}
+  report.schedule.run:
+    command: report.schedule.run
+    permission: manage_system
+    required: [schedule_id]
+    redirect: {page: reports.overview, tab: runs}
+  report.schedule.run_due:
+    command: report.schedule.run_due
+    permission: manage_system
+    redirect: {page: reports.overview, tab: runs}
 
 
 # ---------------------------------------------------------------------------
@@ -396,6 +523,59 @@ queries:
             - {param: end_date, field: appointment_date, op: lte, default_expr: "today()"}
           rows: {date: {expr: "str(group)"}, count: count}
           order: [{field: date, dir: asc}]
+
+  reports.schedules_list:
+    permission: view_reports
+    model: QfReportSchedules
+    rows:
+      id: id
+      name: name
+      page_key: page_key
+      export_key: export_key
+      format: {field: format, default: csv}
+      cron: cron
+      recipients: {expr: "', '.join(value) if isinstance(value, list) else (value or '')", value: recipients}
+      enabled: {expr: "'Yes' if value else 'No'", value: enabled}
+      last_run_at: {field: last_run_at, format: datetime}
+      next_run_at: {field: next_run_at, format: datetime}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  reports.runs_list:
+    permission: view_reports
+    model: QfReportRuns
+    rows:
+      id: id
+      schedule_id: schedule_id
+      page_key: page_key
+      export_key: export_key
+      format: {field: format, default: csv}
+      status: status
+      delivery_status: {field: delivery_status, default: ''}
+      job_id: job_id
+      created_at: {field: created_at, format: datetime}
+      finished_at: {field: finished_at, format: datetime}
+      error: {field: error, default: ''}
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  reports.jobs_list:
+    permission: view_reports
+    model: QfJobs
+    rows:
+      id: id
+      kind: kind
+      status: status
+      page_key: {field: page_key, default: ''}
+      filename: {field: filename, default: ''}
+      size_bytes: {field: size_bytes, default: 0}
+      progress: {field: progress, default: 0}
+      created_at: {field: created_at, format: datetime}
+      finished_at: {field: finished_at, format: datetime}
+      expires_at: {field: expires_at, format: datetime}
+      error: {field: error, default: ''}
+    order: [{field: id, dir: desc}]
+    paginate: false
 
 commands:
   certificate.issue:

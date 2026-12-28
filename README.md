@@ -22,7 +22,7 @@ The legacy implementation is preserved on the `legacy-stable` branch.
 - **Financial** — bills, services, partial payments, printable invoice, financial report.
 - **Staff** — users, create/edit, activation, password reset; roles and granular
   permission management.
-- **Reporting** — dashboard, financial, patient activity, appointments, audit trail,
+- **Reporting** — multi-section reports (metrics/tables/charts/drill-down), CSV/XLSX/PDF/print exports, async export jobs with status/download, scheduled report runs/deliveries (test adapter), audit trail,
   report builder, CSV export.
 - **Core** — dynamic table builder, metadata fields, relationships, dynamic CRUD,
   record view, physical-table sync, table-tree API.

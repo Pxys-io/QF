@@ -17,6 +17,7 @@ from hms.extensions import db
 from hms.services.pages import (PageError, build_page_context, redirect_for,
                                 run_page_action, run_page_export)
 from hms.services.qf_language import QFLanguageError
+from hms.utils import has_permission
 
 pages_bp = Blueprint('pages', __name__)
 
@@ -234,33 +235,107 @@ def workflow_complete(key):
 @login_required
 def export(key, export_key):
     params = request.args.to_dict()
+    fmt = (params.pop('format', None) or 'csv').lower()
+    async_mode = str(params.pop('async', '0')).lower() in ('1', 'true', 'yes')
     try:
         spec, rows = run_page_export(key, export_key, current_user, params)
     except PageError as exc:
+        wants_json = request.headers.get('X-Requested-With') == 'fetch' or 'application/json' in (request.headers.get('Accept') or '')
+        if wants_json:
+            return jsonify({'error': str(exc)}), 400
         flash(str(exc), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
-    output = io.StringIO()
-    writer = csv.writer(output)
-    columns = spec.get('columns')
-    if columns:
-        writer.writerow([column.get('label', column['key']) if isinstance(column, dict)
-                         else column for column in columns])
-        keys = [column['key'] if isinstance(column, dict) else column
-                for column in columns]
-    else:
-        keys = list(rows[0].keys()) if rows else []
-        writer.writerow(keys)
-    for row in rows:
-        values = []
-        for key_name in keys:
-            value = row.get(key_name, '') if isinstance(row, dict) else ''
-            if isinstance(value, (dict, list)):
-                value = json.dumps(value)
-            values.append(value)
-        writer.writerow(values)
-    filename = spec.get('filename') or f'{export_key}.csv'
-    return Response(output.getvalue(), mimetype='text/csv',
-                    headers={'Content-Disposition': f'attachment; filename={filename}'})
+
+    wants_json = request.headers.get('X-Requested-With') == 'fetch' or 'application/json' in (request.headers.get('Accept') or '')
+    if async_mode:
+        from hms.services.qf_jobs import enqueue_job, run_next_job, get_job, serialize_job
+        job = enqueue_job(kind='report.export',
+                          payload={'page_key': key, 'export_key': export_key,
+                                   'format': fmt, 'params': params,
+                                   'actor_id': current_user.id},
+                          actor_id=current_user.id, page_key=key,
+                          permission=spec.get('permission'),
+                          filename=(spec.get('filename') or f'{export_key}.{fmt}'),
+                          content_type=None)
+        db.session.commit()
+        if os.environ.get('QF_JOBS_INLINE') == '1':
+            run_next_job(kind='report.export', actor_id=current_user.id)
+            job_row = get_job(job['id'])
+            job = serialize_job(job_row)
+        return jsonify({'job_id': job['id'], 'status': job['status'],
+                        'download_url': url_for('pages.job_download', job_id=job['id'])}), 202
+
+    if fmt == 'csv':
+        output = io.StringIO()
+        writer = csv.writer(output)
+        columns = spec.get('columns')
+        if columns:
+            writer.writerow([column.get('label', column['key']) if isinstance(column, dict)
+                             else column for column in columns])
+            keys = [column['key'] if isinstance(column, dict) else column
+                    for column in columns]
+        else:
+            keys = list(rows[0].keys()) if rows else []
+            writer.writerow(keys)
+        for row in rows:
+            values = []
+            for key_name in keys:
+                value = row.get(key_name, '') if isinstance(row, dict) else ''
+                if isinstance(value, (dict, list)):
+                    value = json.dumps(value)
+                values.append(value)
+            writer.writerow(values)
+        filename = spec.get('filename') or f'{export_key}.csv'
+        return Response(output.getvalue(), mimetype='text/csv; charset=utf-8',
+                        headers={'Content-Disposition': f'attachment; filename={filename}'})
+
+    from hms.services.qf_jobs import render_export_rows
+    spec2 = dict(spec or {})
+    spec2.setdefault('key', export_key)
+    content, content_type, filename = render_export_rows(spec=spec2, rows=rows, fmt=fmt, page_key=key, params=params)
+    headers = {'Content-Disposition': f"attachment; filename={filename}"}
+    if fmt in ('print', 'html'):
+        headers = {'Content-Disposition': f"inline; filename={filename}"}
+    return Response(content, mimetype=content_type, headers=headers)
+
+
+@pages_bp.route('/api/jobs/<int:job_id>')
+@login_required
+def job_status(job_id):
+    from hms.services.qf_jobs import get_job, serialize_job, cleanup_expired_jobs
+    cleanup_expired_jobs()
+    job = get_job(job_id)
+    if job is None:
+        return jsonify({'error': 'Job not found.'}), 404
+    # permission: owner or admin/manage permission
+    if job.actor_id and job.actor_id != current_user.id and not has_permission(current_user, 'manage_system'):
+        return jsonify({'error': 'Forbidden.'}), 403
+    data = serialize_job(job)
+    data['download_url'] = url_for('pages.job_download', job_id=job_id)
+    return jsonify(data)
+
+
+@pages_bp.route('/api/jobs/<int:job_id>/download')
+@login_required
+def job_download(job_id):
+    from hms.services.qf_jobs import get_job, cleanup_expired_jobs
+    cleanup_expired_jobs()
+    job = get_job(job_id)
+    if job is None:
+        return jsonify({'error': 'Job not found.'}), 404
+    if job.actor_id and job.actor_id != current_user.id and not has_permission(current_user, 'manage_system'):
+        return jsonify({'error': 'Forbidden.'}), 403
+    if job.status == 'expired':
+        return jsonify({'error': 'Export has expired.'}), 410
+    if job.status != 'succeeded' or not job.file_path:
+        return jsonify({'error': 'Export is not ready.', 'status': job.status}), 409
+    path = job.file_path
+    if not os.path.exists(path):
+        return jsonify({'error': 'Export file is missing.'}), 410
+    return send_from_directory(os.path.dirname(path), os.path.basename(path),
+                               as_attachment=True,
+                               download_name=job.filename or os.path.basename(path),
+                               mimetype=job.content_type)
 
 
 @pages_bp.route('/<key>/action/<action_key>', methods=['POST'])
