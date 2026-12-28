@@ -59,4 +59,91 @@
     </div>
   </div>
 </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-8">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span class="fw-semibold">Translation catalogs</span>
+          <div class="d-flex flex-wrap gap-1">
+            {% for cat in catalogs %}
+            <a class="btn btn-sm {{ 'btn-primary' if cat.code == selected_locale else 'btn-outline-secondary' }}"
+               href="{{ url_for('builder.language', locale=cat.code) }}"
+               title="{{ cat.keys }} keys">
+              {{ cat.label }} <span class="badge text-bg-light border ms-1">{{ cat.missing }} missing</span>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="small text-muted mb-2">
+            Locale <code>{{ selected_locale }}</code> · {{ catalog_report.keys }} keys ·
+            {{ catalog_report.missing|length }} missing vs {{ catalog_report.base }}
+            {% if catalog_report.extra %}· {{ catalog_report.extra|length }} extra{% endif %}
+          </div>
+          <form method="POST" action="{{ url_for('builder.locale_save') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="locale" value="{{ selected_locale }}">
+            <div class="mb-2">
+              <label class="form-label fw-semibold" for="catalog-editor">Catalog YAML ({{ selected_locale }})</label>
+              <textarea class="form-control font-monospace" id="catalog-editor" name="catalog"
+                        rows="18" spellcheck="false">{{ catalog_text }}</textarea>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk me-1"></i>Save catalog</button>
+              <a class="btn btn-outline-secondary" href="{{ url_for('builder.locale_export', locale=selected_locale) }}">
+                <i class="fas fa-download me-1"></i>Export YAML
+              </a>
+            </div>
+          </form>
+          <hr>
+          <form method="POST" action="{{ url_for('builder.locale_import') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-2">
+              <label class="form-label small" for="import-locale">Locale</label>
+              <input class="form-control form-control-sm" id="import-locale" name="locale" placeholder="e.g. ar" value="{{ selected_locale }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small" for="import-file">Import YAML file</label>
+              <input class="form-control form-control-sm" id="import-file" type="file" name="catalog_file" accept=".yaml,.yml">
+            </div>
+            <div class="col-md-2">
+              <div class="form-check mb-1">
+                <input class="form-check-input" type="checkbox" id="import-merge" name="merge" value="1" checked>
+                <label class="form-check-label small" for="import-merge">Merge with existing</label>
+              </div>
+            </div>
+            <div class="col-md-2 d-grid">
+              <button class="btn btn-sm btn-outline-primary" type="submit"><i class="fas fa-upload me-1"></i>Import</button>
+            </div>
+            <div class="col-12">
+              <label class="form-label small" for="import-text">Or paste YAML to import</label>
+              <textarea class="form-control form-control-sm font-monospace" id="import-text" name="catalog" rows="3" spellcheck="false"></textarea>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card mb-3">
+        <div class="card-header fw-semibold">Missing keys: {{ selected_locale }}</div>
+        <div class="card-body small">
+          {% if catalog_report.missing %}
+          <div class="d-flex flex-wrap gap-1">
+            {% for key in catalog_report.missing %}<code class="small">{{ key }}</code>{% endfor %}
+          </div>
+          {% else %}
+          <span class="text-muted">No missing keys in this catalog.</span>
+          {% endif %}
+          {% if catalog_report.runtime_missing %}
+          <hr>
+          <div class="fw-semibold mb-1">Runtime missing keys</div>
+          <div class="d-flex flex-wrap gap-1">
+            {% for key in catalog_report.runtime_missing %}<code class="small">{{ key }}</code>{% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
 {% endblock %}

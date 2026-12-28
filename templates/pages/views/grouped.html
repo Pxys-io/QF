@@ -7,8 +7,8 @@
   <summary class="area-head">
     <span class="area-chevron"><i class="fas fa-chevron-right"></i></span>
     <span class="area-text">
-      <span class="area-title">{{ group or view.get('empty_group', 'Unassigned') }}</span>
-      <span class="area-sub">{{ items|length }} {{ view.get('count_label', 'patients') }}</span>
+      <span class="area-title">{{ t(group or view.get('empty_group', 'Unassigned')) }}</span>
+      <span class="area-sub">{{ items|length }} {{ t(view.get('count_label', 'patients')) }}</span>
     </span>
   </summary>
   <div class="area-body">
@@ -16,8 +16,8 @@
       <table class="table table-hover align-middle mb-0">
         <thead>
           <tr>
-            {% for column in columns %}<th>{{ column.label }}</th>{% endfor %}
-            {% if view.get('row_page') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">Actions</th>{% endif %}
+            {% for column in columns %}<th>{{ t(column.label) }}</th>{% endfor %}
+            {% if view.get('row_page') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">{{ t('Actions') }}</th>{% endif %}
           </tr>
         </thead>
         <tbody>
@@ -40,10 +40,10 @@
             {% if view.get('row_page') or view.get('row_actions') or view.get('row_links') %}
             <td class="text-end">
               {% if row.get('_url') %}
-              <a class="btn btn-sm btn-primary" href="{{ row._url }}{{ '&' if '?' in row._url else '?' }}next={{ request.full_path|urlencode }}">{{ view.get('row_label', 'Open') }}</a>
+              <a class="btn btn-sm btn-primary" href="{{ row._url }}{{ '&' if '?' in row._url else '?' }}next={{ request.full_path|urlencode }}">{{ t(view.get('row_label', 'Open')) }}</a>
               {% endif %}
               {% for link in row.get('_links', []) %}
-              <a class="btn btn-sm btn-{{ link.variant }}" href="{{ link.url }}{{ '&' if '?' in link.url else '?' }}next={{ request.full_path|urlencode }}">{{ link.label }}</a>
+              <a class="btn btn-sm btn-{{ link.variant }}" href="{{ link.url }}{{ '&' if '?' in link.url else '?' }}next={{ request.full_path|urlencode }}">{{ t(link.label) }}</a>
               {% endfor %}
               {% for action in row.get('_actions', []) %}
               <form method="post" action="{{ url_for('pages.action', key=page.key, action_key=action.action) }}" class="d-inline">
@@ -51,7 +51,7 @@
                 {% for name, value in action.get('params', {}).items() %}
                 <input type="hidden" name="{{ name }}" value="{{ value if value is not none else '' }}">
                 {% endfor %}
-                <button class="btn btn-sm btn-{{ action.get('variant', 'outline-secondary') }}" type="submit">{{ action.label }}</button>
+                <button class="btn btn-sm btn-{{ action.get('variant', 'outline-secondary') }}" type="submit">{{ t(action.label) }}</button>
               </form>
               {% endfor %}
             </td>
@@ -64,5 +64,5 @@
   </div>
 </details>
 {% else %}
-<div class="text-muted py-3">{{ view.get('empty', 'Nothing here.') }}</div>
+<div class="text-muted py-3">{{ t(view.get('empty', 'Nothing here.')) }}</div>
 {% endfor %}

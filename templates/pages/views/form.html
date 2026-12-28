@@ -6,7 +6,7 @@
 <input class="form-control form-control-sm" type="text"
        data-options-list="repeater-{{ field.key }}-{{ sub.key }}-options"
        value="{{ current_value }}"
-       placeholder="{{ sub.get('label', sub.key) }}"
+       placeholder="{{ t(sub.get('label', sub.key)) }}"
        autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
        data-row-autocomplete="{{ field.key }}__{{ sub.key }}"
        data-autocomplete-free="{{ '1' if sub.get('free_text') else '0' }}"
@@ -23,18 +23,18 @@
 {% elif sub.get('type') == 'select' %}
 <select class="form-select form-select-sm" data-row-field="{{ sub.key }}"
         name="{{ sub.get('name', field.key ~ '_' ~ sub.key ~ '[]') }}">
-  <option value="">{{ sub.get('placeholder', 'Select…') }}</option>
+  <option value="">{{ t(sub.get('placeholder', 'Select…')) }}</option>
   {% for option in sub.get('options', []) %}
     {% set opt_value = option.value if option is mapping else option %}
     {% set opt_label = option.label if option is mapping else option %}
-    <option value="{{ opt_value }}" {{ 'selected' if current_value|string == opt_value|string else '' }}>{{ opt_label }}</option>
+    <option value="{{ opt_value }}" {{ 'selected' if current_value|string == opt_value|string else '' }}>{{ t(opt_label) }}</option>
   {% endfor %}
 </select>
 {% else %}
 <input class="form-control form-control-sm" type="{{ sub.get('type', 'text') }}"
        data-row-field="{{ sub.key }}"
        name="{{ sub.get('name', field.key ~ '_' ~ sub.key ~ '[]') }}"
-       value="{{ current_value }}" placeholder="{{ sub.get('label', sub.key) }}">
+       value="{{ current_value }}" placeholder="{{ t(sub.get('label', sub.key)) }}">
 {% endif %}
 {% endmacro %}
 <style>
@@ -51,12 +51,12 @@
 </style>
 <div class="card">
   <div class="card-body">
-    {% if view.get('description') %}<p class="text-muted">{{ view.description }}</p>{% endif %}
+    {% if view.get('description') %}<p class="text-muted">{{ t(view.get('description')) }}</p>{% endif %}
     {% if view.get('preview') %}
     <div class="card mb-3" data-qf-preview='{{ view.preview|tojson }}'>
-      <div class="card-header"><strong>{{ view.preview.get('title', 'Preview') }}</strong></div>
+      <div class="card-header"><strong>{{ t(view.preview.get('title', 'Preview')) }}</strong></div>
       <div class="card-body p-0" data-qf-preview-body>
-        <div class="p-3 text-muted small">Select a regimen and enter height/weight to preview calculated doses.</div>
+        <div class="p-3 text-muted small">{{ t('Select a regimen and enter height/weight to preview calculated doses.') }}</div>
       </div>
     </div>
     {% endif %}
@@ -64,7 +64,7 @@
     <div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
       <i class="fas fa-triangle-exclamation mt-1"></i>
       <div>
-        <strong>Recorded allergies</strong> — check before prescribing:
+        <strong>{{ t('Recorded allergies') }}</strong> — {{ t('check before prescribing:') }}
         {% for item in view.banner %}
         <span class="badge text-bg-danger ms-1">{{ item.name }}{% if item.severity %} · {{ item.severity }}{% endif %}</span>
         {% endfor %}
@@ -76,7 +76,7 @@
       <input type="hidden" name="_next" value="{{ request.form.get('_next') or request.args.get('next', '') }}">
       <div data-form-error hidden>{{ form_error or '' }}</div>
       <div class="small text-warning d-none mb-2" data-dirty-indicator>
-        <i class="fas fa-circle-exclamation me-1"></i>Unsaved changes
+        <i class="fas fa-circle-exclamation me-1"></i>{{ t('Unsaved changes') }}
       </div>
       {% for field in fields if field.get('type') == 'hidden' %}
       <input type="hidden" name="{{ field.key }}" value="{{ record.get(field.key, request.form.get(field.key, request.args.get(field.key, (view.get('context_values') or {}).get(field.key, field.get('value', ''))))) }}">
@@ -94,7 +94,7 @@
           {% if ns.section %}</div></div>{% endif %}
           <div class="card bg-body-tertiary border-0 mb-3">
             <div class="card-body">
-              <h5 class="mb-3"><i class="{{ field.get('icon', 'fas fa-circle-info') }} me-2"></i>{{ section }}</h5>
+              <h5 class="mb-3"><i class="{{ field.get('icon', 'fas fa-circle-info') }} me-2"></i>{{ t(section) }}</h5>
           {% set ns.section = section %}
         {% elif not section and ns.section %}
           </div></div>
@@ -104,7 +104,7 @@
         <div class="row">
           <div class="col-md-{{ field.get('col', 6) }} mb-3">
             <label class="form-label" for="field-{{ field.key }}">
-              {{ field.label }}{% if field.get('required') %}<span class="text-danger"> *</span>{% endif %}
+              {{ t(field.label or field.key) }}{% if field.get('required') %}<span class="text-danger"> *</span>{% endif %}
             </label>
             {% if field.get('type') == 'static' %}
             <div class="form-control-plaintext border rounded px-2 py-2 bg-body-tertiary"
@@ -112,13 +112,13 @@
             {% elif field.get('type') == 'autocomplete' %}
             {% set current = namespace(label='', found=false) %}
             {% for option in field.get('options', []) %}
-              {% if option.value|string == value|string %}{% set current.label = option.label %}{% set current.found = true %}{% endif %}
+              {% if option.value|string == value|string %}{% set current.label = t(option.label) %}{% set current.found = true %}{% endif %}
             {% endfor %}
             {% if not current.found and value not in (none, '') %}{% set current.label = value %}{% endif %}
             <input class="form-control" type="text" id="field-{{ field.key }}-label"
                    data-options-list="field-{{ field.key }}-options"
                    value="{{ current.label }}"
-                   placeholder="{{ field.get('placeholder', 'Type to search…') }}"
+                   placeholder="{{ t(field.get('placeholder', 'Type to search…')) }}"
                    autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
                    {{ 'required' if field.get('required') else '' }}
                    data-autocomplete="field-{{ field.key }}"
@@ -138,22 +138,22 @@
               <option value="{{ value }}" data-value="{{ value }}"></option>
               {% endif %}
               {% for option in field.get('options', []) %}
-              <option value="{{ option.label }}" data-value="{{ option.value }}"
+              <option value="{{ t(option.label) }}" data-value="{{ option.value }}"
                 {% for key, item in (option.get('data') or {}).items() %} data-fill-{{ key }}="{{ item }}"{% endfor %}></option>
               {% endfor %}
             </datalist>
             <div class="form-text qf-autocomplete-status" data-autocomplete-status="field-{{ field.key }}"></div>
             {% elif field.get('type') == 'selection_rows' %}
             <input type="search" class="form-control form-control-sm mb-2"
-                   placeholder="{{ field.get('search_placeholder', 'Search…') }}"
+                   placeholder="{{ t(field.get('search_placeholder', 'Search…')) }}"
                    data-selection-filter="{{ field.key }}">
             <div class="table-responsive border rounded">
               <table class="table table-sm align-middle mb-0">
                 <thead>
                   <tr>
                     <th style="width:2.5rem;"></th>
-                    <th>{{ field.get('label_column', 'Item') }}</th>
-                    {% for column in field.get('row_inputs', []) %}<th>{{ column.label }}</th>{% endfor %}
+                    <th>{{ t(field.get('label_column', 'Item')) }}</th>
+                    {% for column in field.get('row_inputs', []) %}<th>{{ t(column.label) }}</th>{% endfor %}
                   </tr>
                 </thead>
                 <tbody data-selection-rows="{{ field.key }}">
@@ -164,12 +164,12 @@
                     <td class="selection-check">
                       <input class="form-check-input" type="checkbox"
                              id="{{ field.key }}-select-{{ row }}"
-                             aria-label="Select {{ option.label }}"
+                             aria-label="{{ t('Select') }} {{ t(option.label) }}"
                              name="{{ field.key }}__selected[]" value="{{ row }}">
                     </td>
                     <td>
                       <label class="selection-label mb-0" for="{{ field.key }}-select-{{ row }}">
-                        {{ option.label }}
+                        {{ t(option.label) }}
                       </label>
                       <input type="hidden" name="{{ field.key }}__value_{{ row }}"
                              value="{{ option.value }}">
@@ -180,13 +180,13 @@
                       <select class="form-select form-select-sm"
                               name="{{ field.key }}__{{ column.key }}_{{ row }}">
                         {% for choice in column.get('options', []) %}
-                        <option value="{{ choice.value if choice is mapping else choice }}">{{ choice.label if choice is mapping else choice }}</option>
+                        <option value="{{ choice.value if choice is mapping else choice }}">{{ t(choice.label if choice is mapping else choice) }}</option>
                         {% endfor %}
                       </select>
                       {% else %}
                       <input class="form-control form-control-sm" type="{{ column.get('type', 'text') }}"
                              name="{{ field.key }}__{{ column.key }}_{{ row }}"
-                             placeholder="{{ column.get('placeholder', '') }}">
+                             placeholder="{{ t(column.get('placeholder', '')) }}">
                       {% endif %}
                     </td>
                     {% endfor %}
@@ -202,11 +202,11 @@
                     {% if field.get('options_query') %}data-options-query="{{ field.options_query }}" data-options-params='{{ (field.get('options_params') or {})|tojson }}' data-options-value="{{ field.get('options_value', 'id') }}" data-options-label="{{ field.get('options_label', 'name') }}"{% endif %}
                     {% if field.get('fills') %}data-fill-targets='{{ field.fills|tojson }}'{% endif %}
                     {% if field.get('depends_on') %}data-depends="{{ field.depends_on|join(',') }}"{% endif %}>
-              <option value="">{{ field.get('placeholder', 'Select…') }}</option>
+              <option value="">{{ t(field.get('placeholder', 'Select…')) }}</option>
               {% for option in field.get('options', []) %}
                 {% set opt_value = option.value if option is mapping else option %}
                 {% set opt_label = option.label if option is mapping else option %}
-                <option value="{{ opt_value }}" {{ 'selected' if value|string == opt_value|string else '' }}>{{ opt_label }}</option>
+                <option value="{{ opt_value }}" {{ 'selected' if value|string == opt_value|string else '' }}>{{ t(opt_label) }}</option>
               {% endfor %}
               {% if field.get('options_query') and value not in (none, '') %}
               <option value="{{ value }}" selected>{{ record.get(field.get('options_label', 'name'), value) }}</option>
@@ -214,7 +214,7 @@
             </select>
             {% elif field.get('type') == 'file' %}
             <input class="form-control" type="file" id="field-{{ field.key }}" name="{{ field.key }}" {{ 'multiple' if field.get('multiple') else '' }}>
-            {% if record.get(field.key) %}<div class="form-text">Current: {{ record.get(field.key) }}</div>{% endif %}
+            {% if record.get(field.key) %}<div class="form-text">{{ t('Current:') }} {{ record.get(field.key) }}</div>{% endif %}
             {% elif field.get('type') == 'textarea' %}
             <textarea class="form-control" id="field-{{ field.key }}" name="{{ field.key }}" rows="{{ field.get('rows', 3) }}" {{ 'required' if field.get('required') else '' }} {{ 'readonly' if field.get('readonly') else '' }}>{{ value or '' }}</textarea>
             {% elif field.get('type') == 'checkbox_group' %}
@@ -234,14 +234,14 @@
                          value="{{ opt_value if field.get('name') else 'y' }}"
                          {{ 'disabled' if field.get('readonly') else '' }}
                          {{ 'checked' if (opt_value|string in selected_strings) or (opt_value|string in posted_strings) or (not field.get('name') and request.form.get(field.get('name_prefix', '') ~ opt_value)) else '' }}>
-                  <label class="form-check-label" for="field-{{ field.key }}-{{ loop.index }}">{{ opt_label }}</label>
+                  <label class="form-check-label" for="field-{{ field.key }}-{{ loop.index }}">{{ t(opt_label) }}</label>
                 </div>
               {% endfor %}
             </div>
             {% elif field.get('type') == 'checkbox' %}
             <div class="form-check mt-2">
               <input class="form-check-input" type="checkbox" id="field-{{ field.key }}" name="{{ field.key }}" value="{{ field.get('value', 'y') }}" {{ 'checked' if value else '' }} {{ 'disabled' if field.get('readonly') else '' }}>
-              <label class="form-check-label" for="field-{{ field.key }}">{{ field.get('help', 'Enabled') }}</label>
+              <label class="form-check-label" for="field-{{ field.key }}">{{ t(field.get('help', 'Enabled')) }}</label>
             </div>
             {% elif field.get('type') == 'repeater' %}
             {% set existing = record.get(field.key) if record.get(field.key) is sequence and record.get(field.key) is not string and record.get(field.key) is not mapping else [] %}
@@ -249,7 +249,7 @@
               {% for sub in field.get('fields', []) if sub.get('type') == 'autocomplete' %}
               <datalist id="repeater-{{ field.key }}-{{ sub.key }}-options">
                 {% for option in sub.get('options', []) %}
-                <option value="{{ option.label }}" data-value="{{ option.value }}"
+                <option value="{{ t(option.label) }}" data-value="{{ option.value }}"
                   {% for key, item in (option.get('data') or {}).items() %} data-fill-{{ key }}="{{ item }}"{% endfor %}></option>
                 {% endfor %}
               </datalist>
@@ -276,16 +276,16 @@
                   <div class="col-auto"><button type="button" class="btn btn-sm btn-outline-danger" data-remove-row><i class="fas fa-minus"></i></button></div>
                 </div>
               </template>
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-add-row><i class="fas fa-plus me-1"></i>Add row</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-add-row><i class="fas fa-plus me-1"></i>{{ t('Add row') }}</button>
             </div>
             {% else %}
             <input class="form-control" type="{{ field.get('type', 'text') }}" id="field-{{ field.key }}"
                    name="{{ field.key }}" value="{{ value or '' }}"
-                   placeholder="{{ field.get('placeholder', '') }}"
+                   placeholder="{{ t(field.get('placeholder', '')) }}"
                    {{ 'required' if field.get('required') else '' }}
                    {{ 'readonly' if field.get('readonly') else '' }}>
             {% endif %}
-            {% if field.get('help') and field.get('type') != 'checkbox' %}<div class="form-text">{{ field.help }}</div>{% endif %}
+            {% if field.get('help') and field.get('type') != 'checkbox' %}<div class="form-text">{{ t(field.get('help')) }}</div>{% endif %}
           </div>
         </div>
       {% endfor %}
@@ -293,10 +293,10 @@
 
       <div class="d-flex gap-2 align-items-center">
         <button class="btn btn-primary" type="submit">
-          <i class="fas fa-floppy-disk me-1"></i>{{ view.get('submit', 'Save') }}
+          <i class="fas fa-floppy-disk me-1"></i>{{ t(view.get('submit', 'Save')) }}
         </button>
         {% if view.get('cancel_page') %}
-        <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.cancel_page) }}">Cancel</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.cancel_page) }}">{{ t('Cancel') }}</a>
         {% endif %}
       </div>
     </form>
@@ -305,6 +305,18 @@
 
 <script>
 (function () {
+  const QF_I18N = {
+    noMatch: {{ t('No match. Type a free value or change the search.')|tojson }},
+    typeToSearch: {{ t('Type to search…')|tojson }},
+    newValue: {{ t('New value — saved as typed.')|tojson }},
+    selectValue: {{ t('Select a value from the list.')|tojson }},
+    chooseValue: {{ t('Choose a value from the list.')|tojson }},
+    searching: {{ t('Searching…')|tojson }},
+    matchOne: {{ t('match')|tojson }},
+    matchMany: {{ t('matches')|tojson }},
+    localDictionary: {{ t('(local dictionary)')|tojson }},
+    saving: {{ t('Saving…')|tojson }},
+  };
   const form = document.getElementById('qrokflow-form');
   if (!form) return;
 
@@ -499,8 +511,8 @@
       const empty = document.createElement('div');
       empty.className = 'qf-combobox-empty';
       empty.textContent = term.length >= 2
-        ? 'No match. Type a free value or change the search.'
-        : 'Type to search…';
+        ? QF_I18N.noMatch
+        : QF_I18N.typeToSearch;
       comboboxMenu.appendChild(empty);
     } else {
       comboboxItems.forEach(function (option) {
@@ -534,7 +546,7 @@
     if (!visible && !empty) {
       const node = document.createElement('div');
       node.className = 'qf-combobox-empty';
-      node.textContent = 'No match. Type a free value or change the search.';
+      node.textContent = QF_I18N.noMatch;
       comboboxMenu.appendChild(node);
     } else if (visible && empty) {
       empty.remove();
@@ -655,14 +667,14 @@
       if (hidden) hidden.value = input.value;
       input.classList.remove('is-invalid');
       input.setCustomValidity('');
-      autocompleteStatus(input, input.value ? 'New value — saved as typed.' : '', 'muted');
+      autocompleteStatus(input, input.value ? QF_I18N.newValue : '', 'muted');
       return;
     }
     if (hidden) hidden.value = '';
     const typed = (input.value || '').trim().length > 0;
     input.classList.toggle('is-invalid', typed);
-    input.setCustomValidity(typed ? 'Select a value from the list.' : '');
-    autocompleteStatus(input, typed ? 'Choose a value from the list.' : '',
+    input.setCustomValidity(typed ? QF_I18N.selectValue : '');
+    autocompleteStatus(input, typed ? QF_I18N.chooseValue : '',
                        typed ? 'danger' : '');
   }
 
@@ -742,12 +754,13 @@
       if (term.length < 2) return;
       const sequence = (input._autocompleteSeq || 0) + 1;
       input._autocompleteSeq = sequence;
-      autocompleteStatus(input, 'Searching…', 'muted');
+      autocompleteStatus(input, QF_I18N.searching, 'muted');
       requestAutocomplete(input, term, false, sequence, false).then(function (local) {
         if (sequence !== input._autocompleteSeq) return;
         if (local.length) {
-          autocompleteStatus(input, local.length + ' match' +
-                             (local.length === 1 ? '' : 'es') + ' (local dictionary).',
+          autocompleteStatus(input, local.length + ' ' +
+                             (local.length === 1 ? QF_I18N.matchOne : QF_I18N.matchMany) +
+                             ' ' + QF_I18N.localDictionary,
                              'muted');
         }
       });
@@ -831,7 +844,8 @@
       button.disabled = true;
       if (button.tagName === 'BUTTON') {
         button.dataset.originalHtml = button.innerHTML;
-        button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+        button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' +
+          QF_I18N.saving;
       }
     });
   });

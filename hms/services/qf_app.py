@@ -8,6 +8,7 @@ rendered from this data, never from hardcoded hospital links.
 from __future__ import annotations
 
 import os
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -39,14 +40,23 @@ def qf_dir() -> Path:
     return ROOT / 'qf'
 
 
-def _read(path: Path) -> dict:
-    if not path.is_file():
-        return {}
+@lru_cache(maxsize=32)
+def _read_cached(path_str: str, mtime_ns: int, size: int) -> dict:
     try:
-        data = yaml.safe_load(path.read_text(encoding='utf-8')) or {}
-    except yaml.YAMLError:
+        data = yaml.safe_load(Path(path_str).read_text(encoding='utf-8')) or {}
+    except (OSError, yaml.YAMLError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def _read(path: Path) -> dict:
+    try:
+        if not path.is_file():
+            return {}
+        info = path.stat()
+    except OSError:
+        return {}
+    return _read_cached(str(path), info.st_mtime_ns, info.st_size)
 
 
 def load_app_config() -> dict:
@@ -96,6 +106,7 @@ def _allowed(item: dict, actor) -> bool:
 
 
 def navigation_for(actor) -> dict:
+    from hms.services.qf_locale import t as _t
     groups = []
     for group in load_navigation().get('groups') or []:
         if not isinstance(group, dict):
@@ -106,9 +117,67 @@ def navigation_for(actor) -> dict:
                 continue
             resolved = dict(item)
             resolved['href'] = _item_href(item)
+            resolved['label'] = _t(item.get('label', ''))
             items.append(resolved)
         if items:
-            groups.append({'label': group.get('label', ''),
+            groups.append({'label': _t(group.get('label', '')),
                            'icon': group.get('icon', ''),
                            'items': items})
     return {'groups': groups}
+
+
+def default_locale() -> str:
+    from hms.services.qf_locale import default_locale as _fn
+    return _fn()
+
+
+def enabled_locales() -> list[str]:
+    from hms.services.qf_locale import enabled_locales as _fn
+    return _fn()
+
+
+def supported_locales() -> list[str]:
+    return enabled_locales()
+
+
+def rtl_locales() -> set[str]:
+    from hms.services.qf_locale import rtl_locales as _fn
+    return _fn()
+
+
+def is_rtl_locale(locale=None) -> bool:
+    from hms.services.qf_locale import is_rtl
+    return is_rtl(locale)
+
+
+def locale_fallback_chain(locale=None):
+    from hms.services.qf_locale import fallback_chain
+    return fallback_chain(locale)
+
+
+def t(*args, **kwargs):
+    from hms.services.qf_locale import t as _t
+    return _t(*args, **kwargs)
+
+
+translate = t
+
+
+def render_email(template, locale=None, **context):
+    from hms.services.qf_locale import render_email as _fn
+    return _fn(template, locale=locale, **context)
+
+
+def render_notification(template, locale=None, **context):
+    from hms.services.qf_locale import render_notification as _fn
+    return _fn(template, locale=locale, **context)
+
+
+def localize_definition(value, locale=None):
+    from hms.services.qf_locale import localize_definition as _fn
+    return _fn(value, locale=locale)
+
+
+def supported_locale(locale):
+    from hms.services.qf_locale import supported_locale as _fn
+    return _fn(locale)

@@ -51,6 +51,18 @@ VIEW_TYPES = {
 }
 
 
+def _tr(key, default=None, **kwargs):
+    try:
+        from hms.services.qf_locale import t as _t
+        return _t(key, default=default if default is not None else key, **kwargs)
+    except Exception:
+        template = default if default is not None else key
+        try:
+            return template.format(**kwargs) if kwargs else template
+        except Exception:
+            return template
+
+
 class PageError(Exception):
     """A Qrokflow page definition or lookup is invalid."""
 
@@ -1091,7 +1103,21 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     if page is None:
         raise PageError(f'Qrokflow page {key!r} is not published.')
 
-    definition = page.definition or {}
+    raw_definition = page.definition or {}
+    definition = dict(raw_definition)
+    try:
+        from hms.services.qf_locale import localize_definition
+        for part in ('page', 'views', 'actions', 'widgets'):
+            if part in raw_definition:
+                definition[part] = localize_definition(raw_definition[part])
+        if 'description' in raw_definition or 'description_key' in raw_definition:
+            localized = localize_definition({
+                'description': raw_definition.get('description'),
+                'description_key': raw_definition.get('description_key'),
+            })
+            definition['description'] = localized.get('description')
+    except Exception:
+        pass
     page_def = definition.get('page') or {}
     views = definition.get('views') or {}
     actions = definition.get('actions') or {}
@@ -1101,7 +1127,8 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     for tab in page_def.get('tabs', []):
         if not _permitted(tab, actor):
             if tab_key and tab.get('key') == tab_key:
-                raise PageError('You do not have permission to view this tab.')
+                raise PageError(_tr('error.permission_tab',
+                                    default='You do not have permission to view this tab.'))
             continue
         item = dict(tab)
         item['subtabs'] = []
@@ -1109,11 +1136,13 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
             if _permitted(sub, actor):
                 item['subtabs'].append(sub)
             elif subtab_key and sub.get('key') == subtab_key:
-                raise PageError('You do not have permission to view this subtab.')
+                raise PageError(_tr('error.permission_subtab',
+                                    default='You do not have permission to view this subtab.'))
         allowed_tabs.append(item)
 
     if not allowed_tabs:
-        raise PageError('No tabs are available for this user.')
+        raise PageError(_tr('error.no_tabs',
+                            default='No tabs are available for this user.'))
     nav_tabs = [tab for tab in allowed_tabs if not tab.get('hidden')]
 
     active_tab = next((tab for tab in allowed_tabs if tab.get('key') == tab_key), None)
@@ -1256,14 +1285,16 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                     view['fields'] = []
                 hidden['task_id'] = task.id
                 hidden['_instance'] = instance.id
-                view['submit'] = 'Complete task'
+                view['submit'] = _tr('workflow.complete_task',
+                                     default='Complete task')
             else:
                 view['fields'] = []
             view['hidden'] = hidden
         else:
             view['fields'] = []
             view['hidden'] = hidden
-            view['submit'] = 'Start workflow'
+            view['submit'] = _tr('workflow.start_workflow',
+                                 default='Start workflow')
             view['action_url'] = url_for('pages.workflow_start', key=key)
 
     if view.get('fields_query'):
@@ -1272,6 +1303,8 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
             if isinstance(extra, dict) and view.get('fields_path'):
                 extra = extra.get(view['fields_path'])
             if isinstance(extra, list):
+                from hms.services.qf_locale import localize_definition
+                extra = localize_definition(extra)
                 view['fields'] = extra + list(view.get('fields') or [])
         except (QueryError, QFLanguageError):
             pass
@@ -1368,6 +1401,13 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                     else:
                         normalised.append({'value': option, 'label': option})
                 if normalised:
+                    try:
+                        from hms.services.qf_locale import t as _t
+                        for opt in normalised:
+                            if isinstance(opt.get('label'), str):
+                                opt['label'] = _t(opt['label'])
+                    except Exception:
+                        pass
                     field['options'] = normalised
         for sub in field.get('fields') or []:
             if isinstance(sub, dict):
@@ -1439,6 +1479,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     return {
         'page': page,
         'page_def': page_def,
+        'page_description': definition.get('description') or page.description,
         'tabs': nav_tabs,
         'active_tab': active_tab,
         'subtabs': active_tab.get('subtabs', []),
@@ -1463,12 +1504,17 @@ def run_page_action(key: str, action_key: str, actor, data: dict) -> tuple[dict,
     page = published_page(key)
     if page is None:
         raise PageError(f'Qrokflow page {key!r} is not published.')
-    definition = page.definition or {}
+    try:
+        from hms.services.qf_locale import localize_definition
+        definition = localize_definition(page.definition or {})
+    except Exception:
+        definition = page.definition or {}
     action = (definition.get('actions') or {}).get(action_key)
     if action is None:
         raise PageError(f'Qrokflow page {key!r} has no action {action_key!r}.')
     if not _permitted(action, actor):
-        raise PageError('You do not have permission to perform this action.')
+        from hms.services.qf_locale import t as _t
+        raise PageError(_t('error.permission_action', default='You do not have permission to perform this action.'))
     command_name = action.get('command')
     if action.get('command_spec'):
         if not command_name:
@@ -1512,8 +1558,11 @@ def run_page_action(key: str, action_key: str, actor, data: dict) -> tuple[dict,
     if action.get('required'):
         missing = [field for field in action['required'] if not data.get(field)]
         if missing:
-            raise WorkflowError(
-                'Missing required fields: ' + ', '.join(missing) + '.')
+            from hms.services.qf_locale import t as _t
+            raise WorkflowError(_t(
+                'validation.missing_required',
+                default='Missing required fields: {fields}.',
+                fields=', '.join(missing)))
     from flask import request
     context = {'actor': actor, 'files': request.files if has_request_context() else {}}
     if action.get('command_spec'):
@@ -1531,13 +1580,18 @@ def run_page_export(key: str, export_key: str, actor, params: dict):
     export = ((page.definition or {}).get('exports') or {}).get(export_key)
     if export is None:
         raise PageError(f'Qrokflow page {key!r} has no export {export_key!r}.')
+    try:
+        from hms.services.qf_locale import localize_definition
+        export = localize_definition(export)
+    except Exception:
+        pass
     if not _permitted(export, actor):
-        raise PageError('You do not have permission to export this data.')
+        raise PageError(_tr('error.permission_export', default='You do not have permission to export this data.'))
     try:
         data = run_query(export['query'],
                          {'actor': actor, 'session': session}, params)
     except (QueryError, QFLanguageError) as exc:
-        raise PageError('You do not have permission to export this data.') from exc
+        raise PageError(_tr('error.permission_export', default='You do not have permission to export this data.')) from exc
     rows = data
     if isinstance(data, dict):
         rows = data.get(export.get('rows_key', 'rows'), [])

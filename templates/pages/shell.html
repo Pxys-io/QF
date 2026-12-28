@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ page_def.get('title', page.name) }} - {{ app_config.name }}{% endblock %}
+{% block title %}{{ t(page_def.get('title', page.name)) }} - {{ t('app.name', default=app_config.name) }}{% endblock %}
 {% block content %}
 <div class="container-fluid">
   {% set shell_view_type = view.get('type', 'detail') %}
@@ -8,13 +8,13 @@
   {% endif %}
   <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
     <div>
-      <h2 class="mb-1">{{ page_def.get('title', page.name) }}{% if view.get('title') %} <span class="text-muted fs-5">· {{ view.title }}</span>{% endif %}</h2>
-      {% if page.description %}<p class="text-muted mb-0">{{ page.description }}</p>{% endif %}
+      <h2 class="mb-1">{{ t(page_def.get('title', page.name)) }}{% if view.get('title') %} <span class="text-muted fs-5">· {{ t(view.title) }}</span>{% endif %}</h2>
+      {% if page_description %}<p class="text-muted mb-0">{{ page_description }}</p>{% endif %}
     </div>
     {% if page_actions %}
     <div class="dropdown">
       <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-        <i class="fas fa-bolt me-1"></i>Actions
+        <i class="fas fa-bolt me-1"></i>{{ t('Actions') }}
       </button>
       <ul class="dropdown-menu dropdown-menu-end">
         {% for action in page_actions %}
@@ -26,14 +26,14 @@
               <input type="hidden" name="{{ name }}" value="{{ value }}">
               {% endfor %}
               <button type="submit" class="dropdown-item">
-                {% if action.get('icon') %}<i class="{{ action.icon }} me-2"></i>{% endif %}{{ action.label }}
+                {% if action.get('icon') %}<i class="{{ action.icon }} me-2"></i>{% endif %}{{ t(action.label) }}
               </button>
             </form>
           </li>
           {% else %}
           <li>
             <a class="dropdown-item" href="{{ action._url }}{{ '&' if '?' in action._url else '?' }}next={{ request.full_path|urlencode }}">
-              {% if action.get('icon') %}<i class="{{ action.icon }} me-2"></i>{% endif %}{{ action.label }}
+              {% if action.get('icon') %}<i class="{{ action.icon }} me-2"></i>{% endif %}{{ t(action.label) }}
             </a>
           </li>
           {% endif %}
@@ -51,13 +51,13 @@
     {% if patient_context.age %}<span class="chip">{{ patient_context.age }}y · {{ patient_context.gender }}</span>{% endif %}
     <span class="chip">{{ patient_context.number }}</span>
     {% if patient_context.encounter_number %}
-    <span class="badge text-bg-primary">Visit {{ patient_context.encounter_number }}</span>
-    <span class="badge text-bg-{{ 'success' if patient_context.encounter_status == 'active' else 'secondary' }}">{{ patient_context.encounter_status }}</span>
-    <span class="text-muted small">{{ patient_context.encounter_type|replace('_', ' ') }}</span>
+    <span class="badge text-bg-primary">{{ t('Visit') }} {{ patient_context.encounter_number }}</span>
+    <span class="badge text-bg-{{ 'success' if patient_context.encounter_status == 'active' else 'secondary' }}">{{ t(patient_context.encounter_status) }}</span>
+    <span class="text-muted small">{{ t(patient_context.encounter_type|replace('_', ' ')) }}</span>
     {% endif %}
     <a class="btn btn-sm btn-outline-secondary ms-auto"
        href="{{ patient_context.get('url') or url_for('pages.page', key='patient.workspace', patient_id=patient_context.id) }}">
-      <i class="fas fa-folder-open me-1"></i>Open chart
+      <i class="fas fa-folder-open me-1"></i>{{ t('Open chart') }}
     </a>
   </div>
   {% endif %}
@@ -65,15 +65,15 @@
   {% if selection_context %}
   <div class="selection-context-bar d-flex align-items-center flex-wrap gap-2 mb-3 px-3 py-2 border rounded bg-body-tertiary">
     <i class="fas fa-crosshairs text-primary"></i>
-    <span class="badge text-bg-dark">{{ selection_context.get('label', 'Selected') }}</span>
+    <span class="badge text-bg-dark">{{ t(selection_context.get('label', 'Selected')) }}</span>
     <strong>{{ selection_context.get('value', '') }}</strong>
     {% for item in selection_context.get('meta', []) %}
-    <span class="text-muted small">{{ item.get('label') }}:</span>
+    <span class="text-muted small">{{ t(item.get('label')) }}:</span>
     <span class="small">{{ item.get('value') }}</span>
     {% endfor %}
     <a class="btn btn-sm btn-outline-secondary ms-auto"
        href="{{ url_for('pages.tab', key=page.key, tab_key=active_tab.key) }}">
-      <i class="fas fa-xmark me-1"></i>Clear
+      <i class="fas fa-xmark me-1"></i>{{ t('Clear') }}
     </a>
   </div>
   {% endif %}
@@ -89,7 +89,7 @@
     <li class="nav-item">
       <a class="nav-link {{ 'active' if active_tab.key == tab.key else '' }}"
          href="{{ url_for('pages.tab', key=page.key, tab_key=tab.key) }}{{ tab.get('_qs', '') }}">
-        {% if tab.get('icon') %}<i class="{{ tab.icon }} me-1"></i>{% endif %}{{ tab.label }}
+        {% if tab.get('icon') %}<i class="{{ tab.icon }} me-1"></i>{% endif %}{{ t(tab.label) }}
         {% if tab.get('badge') %}<span class="badge text-bg-secondary ms-1">{{ tab.badge }}</span>{% endif %}
       </a>
     </li>
@@ -102,7 +102,7 @@
     <li class="nav-item">
       <a class="nav-link {{ 'active' if active_subtab and active_subtab.key == sub.key else '' }}"
          href="{{ url_for('pages.subtab', key=page.key, tab_key=active_tab.key, subtab_key=sub.key) }}{{ sub.get('_qs', '') }}">
-        {{ sub.label }}
+        {{ t(sub.label) }}
       </a>
     </li>
     {% endfor %}
@@ -182,7 +182,7 @@
   {% set item_path = (item.get('href') or '').split('?')[0] %}
   {% set active = (page and item.get('page') and page.key == item.get('page')) or (item_path and request.path == item_path) %}
   <a class="{{ 'active' if active else '' }}" href="{{ item.href }}">
-    <i class="{{ item.get('icon') or 'fas fa-circle' }}"></i><span>{{ item.get('label') or item.get('page') or 'Open' }}</span>
+    <i class="{{ item.get('icon') or 'fas fa-circle' }}"></i><span>{{ t(item.get('label') or item.get('page') or 'Open') }}</span>
   </a>
   {% endfor %}
 </nav>

@@ -358,3 +358,24 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Localization and RTL
+
+- Declare `default_locale`, `enabled_locales` and `rtl_locales` in
+  `qf/app.yaml`. Catalogs live in `qf/locales/<locale>.yaml`; see
+  `qf/locales/en.yaml` and `qf/locales/ar.yaml` for the key conventions.
+- Page/view/field/action labels are translated automatically through the
+  catalog (falling back to the original string). Use a localized map
+  `label: {en: ..., ar: ...}` or `label_key: some.key` for explicit keys.
+- Every YAML page/tab/subtab/column/field also supports `label_key` / `title_key`
+  / `help_key` / `placeholder_key`.
+- Validation and command messages use `validation.*` keys; auth, flash and error
+  pages use `auth.*`, `flash.*` and `error.*`. Email/notification templates use
+  `email.<template>.subject/body` and `notification.<template>.title/body` and
+  are rendered with `render_email()`/`render_notification()`.
+- Open `/builder/language` to edit catalogs, import/export YAML and review
+  missing keys. A user's preferred locale is stored in `users.preferred_locale`
+  and editable from `/auth/profile`.
+- Locale negotiation follows URL `?lang=`, session (explicit choices only), user
+  preference, `Accept-Language`, then app default. RTL locales switch `dir=rtl`,
+  load Bootstrap RTL CSS and mirror layout via CSS logical properties.

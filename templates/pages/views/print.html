@@ -7,14 +7,14 @@
 {% macro render_value(value, key='') %}
   {% if value is mapping %}
     {% for sub_key, sub_value in value.items() %}
-      <div><span class="text-muted">{{ sub_key|replace('_', ' ')|title }}:</span> {{ sub_value }}</div>
+      <div><span class="text-muted">{{ t(sub_key|replace('_', ' ')|title) }}:</span> {{ sub_value }}</div>
     {% endfor %}
   {% elif value is sequence and value is not string %}
     {% if value and value[0] is mapping %}
       <div class="table-responsive mt-2">
         <table class="table table-sm table-bordered mb-0">
           <thead>
-            <tr>{% for column in value[0].keys() %}<th class="text-capitalize">{{ column|replace('_', ' ')|title }}</th>{% endfor %}</tr>
+            <tr>{% for column in value[0].keys() %}<th class="text-capitalize">{{ t(column|replace('_', ' ')|title) }}</th>{% endfor %}</tr>
           </thead>
           <tbody>
             {% for row in value %}
@@ -42,23 +42,23 @@
   {% endif %}
 {% endmacro %}
 <div class="d-flex justify-content-end gap-2 mb-3 no-print">
-  <button class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print me-1"></i>Print</button>
+  <button class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print me-1"></i>{{ t('Print') }}</button>
   {% if view.get('back_page') %}
-  <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.back_page, **request.args) }}">Back</a>
+  <a class="btn btn-outline-secondary" href="{{ url_for('pages.page', key=view.back_page, **request.args) }}">{{ t('Back') }}</a>
   {% endif %}
 </div>
 <div class="card">
   <div class="card-body">
-    {% if view.get('title') %}<h3 class="mb-3">{{ view.title }}</h3>{% endif %}
+    {% if view.get('title') %}<h3 class="mb-3">{{ t(view.title) }}</h3>{% endif %}
     {% if record %}
     <dl class="row mb-0">
       {% for key, value in record.items() %}
-      <dt class="col-sm-3 text-capitalize text-muted fw-normal">{{ key|replace('_', ' ') }}</dt>
+      <dt class="col-sm-3 text-capitalize text-muted fw-normal">{{ t(key|replace('_', ' ')) }}</dt>
       <dd class="col-sm-9">{{ render_value(value, key) }}</dd>
       {% endfor %}
     </dl>
     {% else %}
-    <p class="text-muted mb-0">{{ view.get('empty', 'No data.') }}</p>
+    <p class="text-muted mb-0">{{ t(view.get('empty', 'No data.')) }}</p>
     {% endif %}
   </div>
 </div>

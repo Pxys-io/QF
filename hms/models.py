@@ -23,6 +23,7 @@ class User(UserMixin, db.Model):
     employee_id = Column(String(50), unique=True)
     department_id = Column(Integer)  # clinic id
     doctor_level = Column(String(30), default='specialist')
+    preferred_locale = Column(String(16))
     role_id = Column(Integer, db.ForeignKey('roles.id'))
     active = Column(Boolean, default=True)
     last_login = Column(TIMESTAMP)

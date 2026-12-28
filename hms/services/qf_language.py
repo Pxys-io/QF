@@ -26,6 +26,19 @@ from hms.capabilities.registry import WorkflowError
 from hms.extensions import db
 
 
+def _tr(key, default=None, **kwargs):
+    """Translate a runtime message, falling back to its English template."""
+    template = default if default is not None else key
+    try:
+        from hms.services.qf_locale import t as _t
+        return _t(key, default=template, **kwargs)
+    except Exception:
+        try:
+            return template.format(**kwargs) if kwargs else template
+        except Exception:
+            return template
+
+
 class QFLanguageError(WorkflowError):
     """A Qrokflow 1.1 definition is invalid or cannot be executed."""
 
@@ -488,7 +501,7 @@ def _decimal(value, label='Value'):
     try:
         return Decimal(str(value).strip())
     except (InvalidOperation, TypeError, ValueError) as exc:
-        raise WorkflowError(f'{label} must be a number.') from exc
+        raise WorkflowError(_tr('validation.number', default='{label} must be a number.', label=label)) from exc
 
 
 def _age(value):
@@ -587,7 +600,7 @@ def _combine_datetime(date_value, time_value, label='Date and time'):
         except (TypeError, ValueError):
             clock = None
     if day is None or clock is None:
-        raise WorkflowError(f'{label} must be a valid date and time.')
+        raise WorkflowError(_tr('validation.datetime', default='{label} must be a valid date and time.', label=label))
     return datetime.combine(day, clock)
 
 
@@ -1568,7 +1581,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     params = params or {}
     from hms.services.qf_permissions import query_permitted
     if not query_permitted(spec.get('key') or '', context.get('actor'), spec):
-        raise QFLanguageError('You do not have permission to run this query.')
+        raise QFLanguageError(_tr('error.permission_query', default='You do not have permission to run this query.'))
     _db_crud_guard(spec, context, 'read')
     if not _skip_service:
         from hms.services.qf_services import query_override
@@ -2354,7 +2367,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     """Execute a generic create/update/transition/delete command."""
     from hms.services.qf_permissions import command_permitted
     if not command_permitted(spec, context.get('actor')):
-        raise QFLanguageError('You do not have permission to perform this action.')
+        raise QFLanguageError(_tr('error.permission_action', default='You do not have permission to perform this action.'))
     bulk = spec.get('bulk') or {}
     if bulk:
         items = run_query_spec(bulk.get('from') or {}, context, data) or []
@@ -2477,8 +2490,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             raise QFLanguageError(str(exc)) from exc
         if not allowed:
             raise QFLanguageError(
-                spec.get('law_message')
-                or 'The domain law refused this write.')
+                _tr(spec.get('law_message') or 'The domain law refused this write.',
+                       default=spec.get('law_message') or 'The domain law refused this write.'))
     operation = spec.get('operation', 'create')
     db_operation = ('create' if operation in ('create', 'upsert')
                     else 'update' if operation == 'update'
@@ -2509,14 +2522,16 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         missing = [name for name in (spec.get('required') or [])
                    if data.get(name) in (None, '')]
         if missing:
-            raise QFLanguageError(
-                'Missing required fields: ' + ', '.join(missing) + '.')
+            raise QFLanguageError(_tr(
+                'validation.missing_required',
+                default='Missing required fields: {fields}.',
+                fields=', '.join(missing)))
         validate_scope = expression_scope(data=data, params=params,
                                           context=context)
         validate_scope.update(related)
         for rule in spec.get('validate') or []:
             if not safe_eval(rule.get('expr'), validate_scope):
-                raise QFLanguageError(rule.get('message', 'Validation failed.'))
+                raise QFLanguageError(_tr(rule.get('message') or 'Validation failed.', default=rule.get('message') or 'Validation failed.'))
         from hms.services.qf_domain import is_domain, resolve as resolve_domain
         if is_domain(service):
             name = spec.get('service_name') or spec.get('name') or ''
@@ -2546,8 +2561,10 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                     value = str(max(int(value), 0))
                 except (TypeError, ValueError) as exc:
                     label = item.get('label') or key.replace('_', ' ').title()
-                    raise QFLanguageError(
-                        f'{label} must be a whole number.') from exc
+                    raise QFLanguageError(_tr(
+                        'validation.whole_number',
+                        default='{label} must be a whole number.',
+                        label=label)) from exc
             row = SystemSetting.query.filter_by(key=key).first()
             if row is None:
                 row = SystemSetting(key=key)
@@ -2608,7 +2625,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             except (TypeError, ValueError):
                 record = None
         if record is None and operation != 'create':
-            raise QFLanguageError(spec.get('not_found', 'Record not found.'))
+            raise QFLanguageError(_tr(spec.get('not_found') or 'Record not found.', default=spec.get('not_found') or 'Record not found.'))
     related = {}
     for name, relation in (spec.get('related') or {}).items():
         value = params.get(relation.get('param'))
@@ -2620,7 +2637,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     missing = [name for name in (spec.get('required') or [])
                if data.get(name) in (None, '')]
     if missing:
-        raise QFLanguageError('Missing required fields: ' + ', '.join(missing) + '.')
+        raise QFLanguageError(_tr('validation.missing_required', default='Missing required fields: {fields}.', fields=', '.join(missing)))
     validate_row = {k: getattr(record, k, None)
                     for k in (spec.get('validate_fields') or [])}
     validate_scope = expression_scope(data=data, params=params,
@@ -2628,7 +2645,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     validate_scope.update(related)
     for rule in spec.get('validate') or []:
         if not safe_eval(rule.get('expr'), validate_scope):
-            raise QFLanguageError(rule.get('message', 'Validation failed.'))
+            raise QFLanguageError(_tr(rule.get('message') or 'Validation failed.', default=rule.get('message') or 'Validation failed.'))
 
     if operation in ('delete', 'soft_delete'):
         if record is None:
@@ -2713,7 +2730,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             filters[field_name] = value
         existing = model.query.filter_by(**filters).first()
         if existing is not None and (record.id is None or existing.id != record.id):
-            raise QFLanguageError(spec.get('unique_error', 'Record already exists.'))
+            raise QFLanguageError(_tr(spec.get('unique_error') or 'Record already exists.', default=spec.get('unique_error') or 'Record already exists.'))
     if created:
         db.session.add(record)
     db.session.flush()

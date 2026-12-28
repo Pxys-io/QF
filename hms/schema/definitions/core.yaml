@@ -254,6 +254,7 @@ tables:
       employee_id: {type: "string(50)", unique: true}
       department_id: {type: "integer"}
       doctor_level: {type: "string(30)", default: "specialist"}
+      preferred_locale: {type: "string(16)"}
       role_id: {type: "integer"}
       active: {type: "boolean", default: true}
       last_login: {type: "timestamp"}

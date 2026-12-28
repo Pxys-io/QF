@@ -19,36 +19,36 @@
   {% endfor %}
   {% if search %}
   <div class="col">
-    <label class="form-label small text-muted mb-1">{{ search.get('label', 'Search') }}</label>
+    <label class="form-label small text-muted mb-1">{{ t(search.get('label', 'Search')) }}</label>
     <input type="search" class="form-control" name="{{ search_param }}"
            value="{{ request.args.get(search_param, '') }}"
-           placeholder="{{ search.get('placeholder', 'Search…') }}">
+           placeholder="{{ t(search.get('placeholder', 'Search…')) }}">
   </div>
   {% endif %}
   {% for filter in filters %}
   <div class="col-md-{{ filter.get('col', 2) }}">
-    <label class="form-label small text-muted mb-1">{{ filter.label }}</label>
+    <label class="form-label small text-muted mb-1">{{ t(filter.label) }}</label>
     {% if filter.get('type') == 'select' %}
     <select class="form-select" name="{{ filter.param }}">
       {% for option in filter.get('options', []) %}
         {% set opt_value = option.value if option is mapping else option %}
         {% set opt_label = option.label if option is mapping else option %}
-        <option value="{{ opt_value }}" {{ 'selected' if request.args.get(filter.param, filter.get('default'))|string == opt_value|string else '' }}>{{ opt_label }}</option>
+        <option value="{{ opt_value }}" {{ 'selected' if request.args.get(filter.param, filter.get('default'))|string == opt_value|string else '' }}>{{ t(opt_label) }}</option>
       {% endfor %}
     </select>
     {% else %}
     <input class="form-control" type="{{ filter.get('type', 'text') }}" name="{{ filter.param }}"
            value="{{ request.args.get(filter.param, filter.get('default', '')) }}"
-           placeholder="{{ filter.get('placeholder', '') }}">
+           placeholder="{{ t(filter.get('placeholder', '')) }}">
     {% endif %}
   </div>
   {% endfor %}
   <div class="col-auto">
-    <button class="btn btn-primary" type="submit"><i class="fas fa-filter me-1"></i>Apply</button>
+    <button class="btn btn-primary" type="submit"><i class="fas fa-filter me-1"></i>{{ t('Apply') }}</button>
   </div>
   {% if request.args.get(search_param) or filters %}
   <div class="col-auto">
-    <a class="btn btn-outline-secondary" href="{{ request.path }}">Reset</a>
+    <a class="btn btn-outline-secondary" href="{{ request.path }}">{{ t('Reset') }}</a>
   </div>
   {% endif %}
 </form>
@@ -59,14 +59,14 @@
   {% for group in view_chips %}
   <div class="col-md-6 col-xl-4">
     <div class="border rounded p-2 h-100">
-      <div class="small text-uppercase text-muted mb-1">{{ group.get('label') }}</div>
+      <div class="small text-uppercase text-muted mb-1">{{ t(group.get('label')) }}</div>
       {% for chip in group.get('items', []) %}
       <details class="d-inline-block me-1 mb-1 align-top">
         <summary class="badge text-bg-{{ chip.get('variant', 'secondary') }}" style="cursor:pointer">{{ chip.get('name') }}</summary>
         <div class="small border rounded p-2 mt-1 bg-body text-body" style="max-width: 22rem">{{ chip.get('details', '') }}</div>
       </details>
       {% else %}
-      <span class="text-muted small">None recorded</span>
+      <span class="text-muted small">{{ t('None recorded') }}</span>
       {% endfor %}
     </div>
   </div>
@@ -80,7 +80,7 @@
   {% for key, value in view_summary.items() %}
   <div class="{{ summary_layout }}">
     <div class="card card-body">
-      <div class="text-muted small text-uppercase">{{ key|replace('_', ' ') }}</div>
+      <div class="text-muted small text-uppercase">{{ t(key|replace('_', ' ')) }}</div>
       <div class="fs-4 fw-semibold">{{ value }}</div>
     </div>
   </div>
@@ -96,9 +96,11 @@
 <div class="card mb-3">
   {% if group_field %}
   <div class="card-header d-flex justify-content-between align-items-center bg-body-tertiary">
-    <strong><i class="fas fa-hospital me-2 text-muted"></i>{{ group_name or 'Other' }}</strong>
+    <strong><i class="fas fa-hospital me-2 text-muted"></i>{{ t(group_name or 'Other') }}</strong>
     {% set group_unit = view.get('group_unit', 'patient') %}
-    <span class="badge text-bg-secondary">{{ group_rows|length }} {{ group_unit }}{{ '' if group_rows|length == 1 else 's' }}</span>
+    {% set unit_singular = t(group_unit) %}
+    {% set unit_plural = t(group_unit ~ 's') %}
+    <span class="badge text-bg-secondary">{{ group_rows|length }} {{ unit_singular if group_rows|length == 1 else (unit_plural if unit_plural != group_unit ~ 's' else unit_singular ~ 's') }}</span>
   </div>
   {% endif %}
   <div class="card-body">
@@ -132,7 +134,7 @@
               {% if value not in (none, '') %}
               <div class="small text-body-secondary mt-2">
                 {% if icon %}<i class="{{ icon }} me-1 text-muted"></i>{% endif %}
-                {% if label %}<span class="text-muted">{{ label }}:</span> {% endif %}{{ value }}
+                {% if label %}<span class="text-muted">{{ t(label) }}:</span> {% endif %}{{ value }}
               </div>
               {% endif %}
             {% endfor %}
@@ -140,12 +142,12 @@
             {% if chips %}
             <div class="d-flex flex-wrap gap-1 mt-2">
               {% for chip in chips %}
-              <span class="badge text-bg-{{ chip.get('variant', 'light') }} border">{{ chip.get('label') }}</span>
+              <span class="badge text-bg-{{ chip.get('variant', 'light') }} border">{{ t(chip.get('label')) }}</span>
               {% endfor %}
             </div>
             {% endif %}
             {% if card.get('footnote') and row.get(card.get('footnote')) %}
-            <div class="small text-muted mt-2">{{ row.get(card.get('footnote')) }}</div>
+            <div class="small text-muted mt-2">{{ t(row.get(card.get('footnote'))) }}</div>
             {% endif %}
           </div>
         </div>
@@ -155,7 +157,7 @@
   </div>
 </div>
 {% else %}
-<div class="alert alert-secondary mb-0">{{ view.get('empty', 'No records found.') }}</div>
+<div class="alert alert-secondary mb-0">{{ t(view.get('empty', 'No records found.')) }}</div>
 {% endfor %}
 {% else %}
 <div class="card">
@@ -164,8 +166,8 @@
       <thead>
         <tr>
           {% if expandable %}<th style="width:2.25rem;"></th>{% endif %}
-          {% for column in columns %}<th>{{ column.label }}</th>{% endfor %}
-          {% if view.get('row_page') or view.get('row_endpoint') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">Actions</th>{% endif %}
+          {% for column in columns %}<th>{{ t(column.label) }}</th>{% endfor %}
+          {% if view.get('row_page') or view.get('row_endpoint') or view.get('row_actions') or view.get('row_links') %}<th class="text-end">{{ t('Actions') }}</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -177,7 +179,7 @@
             <button class="btn btn-sm btn-link p-0 text-body" type="button"
                     data-details-toggle="details-{{ page.key }}-{{ loop.index }}"
                     aria-expanded="{{ 'true' if expanded else 'false' }}"
-                    aria-label="Show history">
+                    aria-label="{{ t('Show history') }}">
               <i class="fas fa-chevron-{{ 'down' if expanded else 'right' }}"></i>
             </button>
             {% endif %}
@@ -194,7 +196,7 @@
             {% if column.get('type') == 'badge' %}
               <span class="badge text-bg-{{ column.get('variant', 'secondary') }}">{{ value|summarize if value not in (none, '') else '—' }}</span>
             {% elif column.get('type') == 'link' %}
-              {% if value %}<a class="btn btn-sm btn-outline-primary" href="{{ value }}">{{ column.get('text', 'Open') }}</a>{% else %}<span class="text-muted">—</span>{% endif %}
+              {% if value %}<a class="btn btn-sm btn-outline-primary" href="{{ value }}">{{ t(column.get('text', 'Open')) }}</a>{% else %}<span class="text-muted">—</span>{% endif %}
             {% elif column.get('truncate') %}
               <span class="d-inline-block text-truncate align-middle" style="max-width: {{ column.get('truncate') }}ch" title="{{ value }}">{{ value }}</span>
             {% elif value in (none, '') %}
@@ -210,11 +212,11 @@
           <td class="text-end">
             {% if row.get('_url') %}
             <a class="btn btn-sm btn-outline-primary" href="{{ row._url }}{{ '&' if '?' in row._url else '?' }}next={{ request.full_path|urlencode }}">
-              {{ view.get('row_label', 'Open') }}
+              {{ t(view.get('row_label', 'Open')) }}
             </a>
             {% endif %}
             {% for link in row.get('_links', []) %}
-            <a class="btn btn-sm btn-{{ link.variant }}" href="{{ link.url }}{{ '&' if '?' in link.url else '?' }}next={{ request.full_path|urlencode }}">{{ link.label }}</a>
+            <a class="btn btn-sm btn-{{ link.variant }}" href="{{ link.url }}{{ '&' if '?' in link.url else '?' }}next={{ request.full_path|urlencode }}">{{ t(link.label) }}</a>
             {% endfor %}
             {% for action in row.get('_actions', []) %}
             <form method="post" action="{{ url_for('pages.action', key=page.key, action_key=action.action) }}" class="d-inline">
@@ -222,7 +224,7 @@
               {% for name, value in action.get('params', {}).items() %}
               <input type="hidden" name="{{ name }}" value="{{ value if value is not none else '' }}">
               {% endfor %}
-              <button class="btn btn-sm btn-{{ action.get('variant', 'outline-secondary') }}" type="submit">{{ action.label }}</button>
+              <button class="btn btn-sm btn-{{ action.get('variant', 'outline-secondary') }}" type="submit">{{ t(action.label) }}</button>
             </form>
             {% endfor %}
           </td>
@@ -238,7 +240,7 @@
                 <div class="row g-2 mb-2">
                   {% for item in detail_data.summary %}
                   <div class="col-6 col-md-3">
-                    <div class="text-muted small text-uppercase">{{ item.label }}</div>
+                    <div class="text-muted small text-uppercase">{{ t(item.label) }}</div>
                     <div class="fw-semibold">{{ item.value if item.value not in (none, '') else '—' }}</div>
                   </div>
                   {% endfor %}
@@ -246,12 +248,12 @@
                 {% endif %}
                 {% for table in detail_data.get('tables', []) %}
                   {% if table.rows %}
-                  <div class="small fw-semibold mt-2 mb-1">{{ table.title }}</div>
+                  <div class="small fw-semibold mt-2 mb-1">{{ t(table.title) }}</div>
                   <div class="table-responsive">
                     <table class="table table-sm table-bordered mb-2">
                       <thead><tr>
                         {% for column in table.get('columns', table.rows[0].keys()) %}
-                        <th class="text-capitalize">{{ column.label if column is mapping else column|replace('_', ' ') }}</th>
+                        <th class="text-capitalize">{% if column is mapping %}{{ t(column.label) }}{% else %}{{ t(column|replace('_', ' ')) }}{% endif %}</th>
                         {% endfor %}
                       </tr></thead>
                       <tbody>
@@ -276,7 +278,7 @@
                 {% for detail in detail_data %}
                 <div class="border-bottom py-1 small">
                   {% for key, value in detail.items() %}
-                    <span class="text-muted">{{ key|replace('_', ' ')|title }}:</span>
+                    <span class="text-muted">{{ t(key|replace('_', ' ')|title) }}:</span>
                     <span class="me-3">{{ value }}</span>
                   {% endfor %}
                 </div>
@@ -284,7 +286,7 @@
               {% else %}
                 <div class="small">
                   {% for key, value in row.items() if not key.startswith('_') and key not in ('id',) %}
-                  <span class="text-muted">{{ key|replace('_', ' ')|title }}:</span>
+                  <span class="text-muted">{{ t(key|replace('_', ' ')|title) }}:</span>
                   <span class="me-3">{{ value|summarize }}</span>
                   {% endfor %}
                 </div>
@@ -294,18 +296,18 @@
         </tr>
         {% endif %}
       {% else %}
-        <tr><td colspan="{{ columns|length + 1 + (1 if expandable else 0) }}" class="text-center text-muted py-4">{{ view.get('empty', 'No records found.') }}</td></tr>
+        <tr><td colspan="{{ columns|length + 1 + (1 if expandable else 0) }}" class="text-center text-muted py-4">{{ t(view.get('empty', 'No records found.')) }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
   {% if pagination and pagination.get('pages', 1) > 1 %}
   <div class="card-footer d-flex justify-content-between align-items-center">
-    <span class="small text-muted">{{ pagination.get('total', 0) }} records · page {{ pagination.get('page', 1) }} of {{ pagination.get('pages', 1) }}</span>
+    <span class="small text-muted">{{ pagination.get('total', 0) }} {{ t('records') }} · {{ t('page') }} {{ pagination.get('page', 1) }} {{ t('of') }} {{ pagination.get('pages', 1) }}</span>
     <nav>
       <ul class="pagination pagination-sm mb-0">
         <li class="page-item {{ 'disabled' if pagination.get('page', 1) <= 1 }}">
-          <a class="page-link" href="?page={{ pagination.get('page', 1) - 1 }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">Previous</a>
+          <a class="page-link" href="?page={{ pagination.get('page', 1) - 1 }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">{{ t('Previous') }}</a>
         </li>
         {% for number in range(1, pagination.get('pages', 1) + 1) %}
         <li class="page-item {{ 'active' if number == pagination.get('page', 1) }}">
@@ -313,7 +315,7 @@
         </li>
         {% endfor %}
         <li class="page-item {{ 'disabled' if pagination.get('page', 1) >= pagination.get('pages', 1) }}">
-          <a class="page-link" href="?page={{ pagination.get('page', 1) + 1 }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">Next</a>
+          <a class="page-link" href="?page={{ pagination.get('page', 1) + 1 }}{% for key, value in request.args.items() if key != 'page' %}&{{ key }}={{ value|urlencode }}{% endfor %}">{{ t('Next') }}</a>
         </li>
       </ul>
     </nav>
