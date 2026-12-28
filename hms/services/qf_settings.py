@@ -4,10 +4,11 @@ from __future__ import annotations
 
 def setting(key, default=None):
     from hms.services.qf_models import get_model
+    from hms.services.qf_tenancy import scope_query
     SystemSetting = get_model('SystemSetting')
     if SystemSetting is None:
         return default
-    row = SystemSetting.query.filter_by(key=key).first()
+    row = scope_query(SystemSetting.query, SystemSetting).filter_by(key=key).first()
     return row.value if row is not None else default
 
 

@@ -39,12 +39,26 @@ def save_uploaded_file(file, folder='general'):
 
     return None
 
-def log_audit_event(table_name, record_id, action, old_values=None, new_values=None, user_id=None):
+def log_audit_event(table_name, record_id, action, old_values=None, new_values=None, user_id=None, tenant_id=None):
     from hms.services.qf_models import get_model
     AuditLog = get_model('AuditLog')
     """Log an audit event"""
     try:
-        audit_log = AuditLog(
+        resolved_tenant_id = tenant_id
+        if resolved_tenant_id is None:
+            try:
+                from hms.services.qf_tenancy import scoped_tenant_id
+                resolved_tenant_id = scoped_tenant_id()
+            except Exception:
+                resolved_tenant_id = None
+        if resolved_tenant_id is None and user_id is not None:
+            try:
+                User = get_model('User')
+                u = db.session.get(User, int(user_id)) if User else None
+                resolved_tenant_id = getattr(u, 'tenant_id', None)
+            except Exception:
+                resolved_tenant_id = None
+        audit_kwargs = dict(
             table_name=table_name,
             record_id=record_id,
             action=action,
@@ -55,6 +69,9 @@ def log_audit_event(table_name, record_id, action, old_values=None, new_values=N
             user_agent=(request.headers.get('User-Agent')
                         if has_request_context() else None)
         )
+        if resolved_tenant_id is not None and hasattr(AuditLog, 'tenant_id'):
+            audit_kwargs['tenant_id'] = resolved_tenant_id
+        audit_log = AuditLog(**audit_kwargs)
         db.session.add(audit_log)
         db.session.commit()
     except Exception as e:

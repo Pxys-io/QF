@@ -405,3 +405,11 @@ Remaining work is concentrated in patient audit, KPI/patient-activity reports,
 `core.foreign_options`, forms render/field builders, workflow widgets, and genuine
 domain commands (billing, RCM, pharmacy stock, appointments, encounters, staff
 credentials).
+
+## Tenancy (issue #3)
+
+- Tenant/organisation/facility are first-class hierarchy tables in `qf/db/tables/tenancy.yaml`.
+- `tenant_id` is added to tenant-owned business tables. Root `tenants` has no `tenant_id` (scope root). `users.username`/`users.email` remain globally unique to prevent ambiguous login; all business records (catalogs, roles, settings, clinical/financial rows) are tenant-scoped.
+- QF runtime resolves tenant only from the authenticated user (`hms/services/qf_tenancy.py`); request headers/query/form values are never trusted for tenant selection.
+- Native QF query/command specs auto-scope reads and stamp/validate writes by tenant; a request-context SQLAlchemy guard fails closed.
+- Provisioning: `python manage.py tenant-create --name ... [--slug ... --admin-username ... --admin-password ...]` creates tenant/org/facility, default roles/catalogs and tenant admin. `seed`/`reset-db` ensures a default tenant and backfills existing rows.

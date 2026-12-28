@@ -13,6 +13,7 @@ tables:
   surgery_cases:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       surgeon_id: {type: "integer"}
@@ -35,12 +36,14 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
       updated_by: {type: "integer"}
     indexes:
+      - {name: "ix_surgery_cases_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_surgery_cases_patient_id", columns: ["patient_id"]}
       - {name: "ix_surgery_cases_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_surgery_cases_scheduled_start", columns: ["scheduled_start"]}
       - {name: "ix_surgery_cases_status", columns: ["status"]}
       - {name: "ix_surgery_cases_room", columns: ["room"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["surgeon_id"], target: "users.id"}
@@ -51,22 +54,26 @@ tables:
   surgery_team:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       case_id: {type: "integer", nullable: false}
       user_id: {type: "integer", nullable: false}
       team_role: {type: "string(30)", nullable: false}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_surgery_team_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_surgery_team_case_id", columns: ["case_id"]}
       - {name: "ix_surgery_team_user_id", columns: ["user_id"]}
     unique_constraints:
       - {name: "uq_surgery_team_member", columns: ["case_id", "user_id", "team_role"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["case_id"], target: "surgery_cases.id"}
       - {columns: ["user_id"], target: "users.id"}
 
   surgery_checklist:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       case_id: {type: "integer", nullable: false}
       phase: {type: "string(20)", nullable: false}
       item: {type: "string(200)", nullable: false}
@@ -75,24 +82,29 @@ tables:
       completed_at: {type: "timestamp"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_surgery_checklist_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_surgery_checklist_case_id", columns: ["case_id"]}
       - {name: "ix_surgery_checklist_phase", columns: ["phase"]}
     unique_constraints:
       - {name: "uq_surgery_checklist_item", columns: ["case_id", "phase", "item"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["case_id"], target: "surgery_cases.id"}
       - {columns: ["completed_by"], target: "users.id"}
 
   surgery_notes:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       case_id: {type: "integer", nullable: false}
       note_type: {type: "string(30)", default: "operative"}
       author_id: {type: "integer"}
       body: {type: "text", nullable: false}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_surgery_notes_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_surgery_notes_case_id", columns: ["case_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["case_id"], target: "surgery_cases.id"}
       - {columns: ["author_id"], target: "users.id"}

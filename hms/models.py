@@ -13,14 +13,22 @@ _MODELS_READY = False
 
 class User(UserMixin, db.Model):
     __tablename__ = 'users'
-    
+    __table_args__ = (
+        db.Index('ix_users_tenant_id', 'tenant_id'),
+        db.Index('ix_users_org_id', 'organisation_id'),
+        db.Index('ix_users_facility_id', 'facility_id'),
+    )
+
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    organisation_id = Column(Integer, db.ForeignKey('organisations.id'))
+    facility_id = Column(Integer, db.ForeignKey('facilities.id'))
     username = Column(String(50), unique=True, nullable=False)
     email = Column(String(100), unique=True, nullable=False)
     password_hash = Column(String(256), nullable=False)
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
-    employee_id = Column(String(50), unique=True)
+    employee_id = Column(String(50))
     department_id = Column(Integer)  # clinic id
     doctor_level = Column(String(30), default='specialist')
     role_id = Column(Integer, db.ForeignKey('roles.id'))
@@ -52,9 +60,14 @@ class User(UserMixin, db.Model):
 
 class Role(db.Model):
     __tablename__ = 'roles'
+    __table_args__ = (
+        db.UniqueConstraint('tenant_id', 'name', name='uq_roles_tenant_name'),
+        db.Index('ix_roles_tenant_id', 'tenant_id'),
+    )
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(100), nullable=False)
     description = Column(Text)
     permissions = Column(JSON)  # General system permissions
     table_permissions = Column(JSON)  # Table-specific permissions
@@ -62,6 +75,7 @@ class Role(db.Model):
     is_system_role = Column(Boolean, default=False)
     is_db_admin = Column(Boolean, default=False)  # Full database access
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
 
 
 

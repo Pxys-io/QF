@@ -42,6 +42,8 @@ def create_app(config_name=None, auto_migrate=True):
     migrate.init_app(app, db)
     login_manager.init_app(app)
     csrf.init_app(app)
+    from hms.services.qf_tenancy import install_guards
+    install_guards(db)
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Please log in to access this page.'
     login_manager.login_message_category = 'info'
@@ -49,6 +51,21 @@ def create_app(config_name=None, auto_migrate=True):
     _register_filters(app)
     _register_blueprints(app)
     _register_system_routes(app)
+
+    @app.before_request
+    def _bind_tenant_context():
+        from flask_login import current_user
+        from hms.services.qf_tenancy import bind_request_tenant
+        actor = current_user if getattr(current_user, 'is_authenticated', False) else None
+        bind_request_tenant(actor)
+
+    @app.context_processor
+    def _inject_tenant_context():
+        try:
+            from hms.services.qf_tenancy import tenant_context
+            return {'qf_tenant_context': tenant_context()}
+        except Exception:
+            return {'qf_tenant_context': {}}
 
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs

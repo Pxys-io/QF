@@ -57,6 +57,21 @@ def load_app_config() -> dict:
     if isinstance(app, dict):
         config.update({key: value for key, value in app.items()
                        if value is not None})
+    # Per-tenant override (safe fallback to base config).
+    try:
+        from hms.services.qf_tenancy import current_tenant
+        tenant = current_tenant()
+        if tenant is not None:
+            tcfg = getattr(tenant, 'config', None) or {}
+            app_overrides = (tcfg.get('app') if isinstance(tcfg, dict) else None) or {}
+            if isinstance(app_overrides, dict):
+                for key in ('name', 'short_name', 'tagline', 'icon', 'login_title',
+                            'login_subtitle', 'show_patient_context', 'show_default_credentials',
+                            'theme', 'theme_css', 'skin', 'sidebar_patient_context'):
+                    if key in app_overrides and app_overrides[key] is not None:
+                        config[key] = app_overrides[key]
+    except Exception:
+        pass
     return config
 
 
@@ -65,9 +80,23 @@ def load_navigation() -> dict:
     data = _read(path)
     nav = data.get('navigation') or data
     if not isinstance(nav, dict):
-        return {'groups': []}
+        nav = {'groups': []}
     groups = nav.get('groups') or []
-    return {'groups': groups if isinstance(groups, list) else []}
+    result = {'groups': groups if isinstance(groups, list) else []}
+    # Per-tenant navigation override (safe fallback to base config).
+    try:
+        from hms.services.qf_tenancy import current_tenant
+        tenant = current_tenant()
+        if tenant is not None:
+            tcfg = getattr(tenant, 'config', None) or {}
+            tnav = tcfg.get('navigation') if isinstance(tcfg, dict) else None
+            if isinstance(tnav, dict) and isinstance(tnav.get('groups'), list):
+                result = {'groups': tnav['groups']}
+            elif isinstance(tnav, list):
+                result = {'groups': tnav}
+    except Exception:
+        pass
+    return result
 
 
 def _item_href(item: dict) -> str:

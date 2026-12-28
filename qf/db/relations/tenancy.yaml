@@ -1,0 +1,35 @@
+# Tenancy hierarchy relations.
+
+version: 1
+
+relations:
+  organisations_tenant:
+    type: belongs_to
+    from: organisations
+    to: tenants
+    foreign_key: tenant_id
+  facilities_tenant:
+    type: belongs_to
+    from: facilities
+    to: tenants
+    foreign_key: tenant_id
+  facilities_organisation:
+    type: belongs_to
+    from: facilities
+    to: organisations
+    foreign_key: organisation_id
+  users_tenant:
+    type: belongs_to
+    from: users
+    to: tenants
+    foreign_key: tenant_id
+  users_organisation:
+    type: belongs_to
+    from: users
+    to: organisations
+    foreign_key: organisation_id
+  users_facility:
+    type: belongs_to
+    from: users
+    to: facilities
+    foreign_key: facility_id

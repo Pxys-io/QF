@@ -358,3 +358,17 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+
+## Multi-tenancy
+
+QF supports row-level multi-tenancy. Tenant, organisation and facility are QF tables (`qf/db/tables/tenancy.yaml`).
+Tenant context is resolved only from the authenticated user (`hms/services/qf_tenancy.py`); request headers/query/form values are never trusted for tenant selection.
+Native QF queries and declarative commands are tenant-scoped automatically; the ORM guard fails closed for cross-tenant reads/writes and cross-tenant FK references.
+Provision a tenant with:
+
+```bash
+python manage.py tenant-create --name "Acme" --slug acme --admin-username acme-admin --admin-password 'ChangeMe123!'
+```
+
+`reset-db`/`seed` creates a default tenant and backfills existing single-tenant rows.

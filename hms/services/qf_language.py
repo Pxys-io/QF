@@ -365,7 +365,8 @@ def _user_name(user_id):
 def _setting(key, default=None):
     from hms.services.qf_models import get_model
     SystemSetting = get_model('SystemSetting')
-    row = SystemSetting.query.filter_by(key=key).first()
+    q = _tenant_scoped_query(SystemSetting, context=None)
+    row = q.filter(SystemSetting.key == key).first()
     return row.value if row is not None and row.value not in (None, '') else default
 
 
@@ -470,7 +471,13 @@ def _number_series(prefix, model_name=None, field='number', width=4):
     column = getattr(model, field, None)
     if column is None:
         return base
-    count = model.query.filter(column.like(f'{base}%')).count()
+    q = model.query.filter(column.like(f'{base}%'))
+    try:
+        from hms.services.qf_tenancy import scope_query
+        q = scope_query(q, model)
+    except Exception:
+        pass
+    count = q.count()
     return f'{base}-{count + 1:0{width}d}'
 
 
@@ -977,6 +984,27 @@ def _model(name: str):
     return model
 
 
+def _tenant_scoped_query(model, context=None):
+    from hms.services.qf_tenancy import scope_query
+    actor = (context or {}).get('actor')
+    return scope_query(db.session.query(model), model, actor=actor)
+
+
+def _tenant_get(model, record_id, context=None):
+    from hms.services.qf_tenancy import model_has_tenant, scope_query
+    if record_id in (None, '', False):
+        return None
+    try:
+        rid = int(record_id)
+    except (TypeError, ValueError):
+        return None
+    if not model_has_tenant(model):
+        return db.session.get(model, rid)
+    actor = (context or {}).get('actor')
+    q = scope_query(db.session.query(model), model, actor=actor)
+    return q.filter(getattr(model, 'id') == rid).first()
+
+
 def _table_for_spec(spec):
     """Resolve a spec's model name to its physical table, if declarative."""
     name = spec.get('model')
@@ -1100,13 +1128,13 @@ def _field_rows(table, flag):
             and getattr(field, flag, False)]
 
 
-def _lookup_record(model_name: str, lookup: dict, params: dict):
+def _lookup_record(model_name: str, lookup: dict, params: dict, context=None):
     """Resolve a single record from a lookup spec, tolerating bad ids."""
     value = params.get(lookup.get('param', 'id'))
     if value in (None, ''):
         return None
     try:
-        return db.session.get(_model(model_name), int(value))
+        return _tenant_get(_model(model_name), int(value), context=context)
     except (TypeError, ValueError):
         return None
 
@@ -1138,7 +1166,7 @@ def _dedupe_records(records, spec):
 def _row_lookup(source: dict, record, context: dict, params: dict) -> dict:
     """Resolve one latest related record for a list row."""
     model = _model(source['model'])
-    query = db.session.query(model)
+    query = _tenant_scoped_query(model, context)
     for field_name, row_field in (source.get('match') or {}).items():
         value = (_path(record, row_field) if isinstance(row_field, str)
                  else row_field)
@@ -1566,6 +1594,10 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     """Execute a generic ORM-backed Qrokflow query specification."""
     from sqlalchemy import or_
     params = params or {}
+    context = dict(context or {})
+    if 'tenant_id' not in context:
+        from hms.services.qf_tenancy import tenant_context
+        context.update(tenant_context(context.get('actor')))
     from hms.services.qf_permissions import query_permitted
     if not query_permitted(spec.get('key') or '', context.get('actor'), spec):
         raise QFLanguageError('You do not have permission to run this query.')
@@ -1676,7 +1708,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('series'):
         series_spec = spec['series']
         model = _model(series_spec['model'])
-        query = db.session.query(model)
+        query = _tenant_scoped_query(model, context)
         for item in series_spec.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         for order in series_spec.get('order') or []:
@@ -1756,7 +1788,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('board'):
         board = spec['board']
         model = _model(board['model'])
-        query = db.session.query(model)
+        query = _tenant_scoped_query(model, context)
         for item in board.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         group_by = board.get('group_by', 'zone')
@@ -1813,7 +1845,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('expand'):
         expand = spec['expand']
         model = _model(expand['model'])
-        query = db.session.query(model)
+        query = _tenant_scoped_query(model, context)
         for item in expand.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         for order in expand.get('order') or []:
@@ -1849,7 +1881,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
     if spec.get('aggregate'):
         aggregate = spec['aggregate']
         model = _model(aggregate['model'])
-        query = db.session.query(model)
+        query = _tenant_scoped_query(model, context)
         for item in aggregate.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         group_field = aggregate.get('group_by', 'id')
@@ -1963,7 +1995,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         record = None
         if value not in (None, ''):
             try:
-                record = db.session.get(model, int(value))
+                record = _tenant_get(model, int(value), context=context)
             except (TypeError, ValueError):
                 record = None
         if record is None and single.get('resolve'):
@@ -2058,7 +2090,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
             values[key] = safe_eval(expression, scope)
         return values
 
-    query = db.session.query(model)
+    query = _tenant_scoped_query(model, context)
     for item in spec.get('filters') or []:
         query = _query_filter(query, item, model, context, params)
     search = spec.get('search') or []
@@ -2352,6 +2384,10 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                      _skip_service: bool = False,
                      _skip_repeat: bool = False) -> dict:
     """Execute a generic create/update/transition/delete command."""
+    context = dict(context or {})
+    if 'tenant_id' not in context:
+        from hms.services.qf_tenancy import tenant_context
+        context.update(tenant_context(context.get('actor')))
     from hms.services.qf_permissions import command_permitted
     if not command_permitted(spec, context.get('actor')):
         raise QFLanguageError('You do not have permission to perform this action.')
@@ -2366,7 +2402,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         for item in items:
             item_data = dict(data)
             item_data[bulk_as] = item
-            record = db.session.get(bulk_model, int(item.get('id')))
+            record = _tenant_get(bulk_model, int(item.get('id')), context=context)
             if record is None:
                 continue
             for attribute, source in (bulk.get('fields') or {}).items():
@@ -2379,7 +2415,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if header:
             header_model = _model(header['model'])
             header_id = data.get(header.get('param') or 'id')
-            header_record = (db.session.get(header_model, int(header_id))
+            header_record = (_tenant_get(header_model, int(header_id), context=context)
                              if header_id not in (None, '') else None)
             if header_record is not None:
                 for attribute, source in (header.get('fields') or {}).items():
@@ -2501,7 +2537,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         related = {}
         for name, relation in (spec.get('related') or {}).items():
             value = params.get(relation.get('param'))
-            related[name] = (db.session.get(_model(relation['model']), int(value))
+            related[name] = (_tenant_get(_model(relation['model']), int(value), context=context)
                              if value not in (None, '') else None)
         for key, source in (spec.get('defaults') or {}).items():
             if data.get(key) in (None, ''):
@@ -2531,8 +2567,10 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     operation = spec.get('operation', 'create')
     if operation == 'settings':
         from hms.services.qf_models import get_model
+        from hms.services.qf_tenancy import scope_query, stamp_tenant
         SystemSetting = get_model('SystemSetting')
         saved = {}
+        tenant_actor = (context or {}).get('actor')
         for item in spec.get('settings') or []:
             key = item.get('key')
             if not key:
@@ -2548,9 +2586,15 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                     label = item.get('label') or key.replace('_', ' ').title()
                     raise QFLanguageError(
                         f'{label} must be a whole number.') from exc
-            row = SystemSetting.query.filter_by(key=key).first()
+            q = scope_query(SystemSetting.query, SystemSetting, actor=tenant_actor)
+            row = q.filter_by(key=key).first()
             if row is None:
                 row = SystemSetting(key=key)
+                if hasattr(SystemSetting, 'tenant_id'):
+                    from hms.services.qf_tenancy import scoped_tenant_id
+                    tid = scoped_tenant_id(tenant_actor)
+                    if tid is not None:
+                        row.tenant_id = tid
                 db.session.add(row)
             row.value = value
             row.updated_by = getattr(context.get('actor'), 'id', None)
@@ -2587,24 +2631,24 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             upsert_key = spec.get('upsert_key') or []
             if lookup_value not in (None, '') and not upsert_key:
                 try:
-                    record = db.session.get(model, int(lookup_value))
+                    record = _tenant_get(model, int(lookup_value), context=context)
                 except (TypeError, ValueError):
                     record = None
             if record is None and upsert_key:
                 filters = {name: data.get(name) for name in upsert_key
                            if data.get(name) not in (None, '')}
                 if len(filters) == len(upsert_key):
-                    record = model.query.filter_by(**filters).first()
+                    record = _tenant_scoped_query(model, context).filter_by(**filters).first()
             if record is None:
                 for field_name, source in (spec.get('unique') or {}).items():
-                    record = model.query.filter_by(
+                    record = _tenant_scoped_query(model, context).filter_by(
                         **{field_name: _command_value(
                             source, data, params, context)}).first()
                     if record is not None:
                         break
         elif lookup_value not in (None, ''):
             try:
-                record = db.session.get(model, int(lookup_value))
+                record = _tenant_get(model, int(lookup_value), context=context)
             except (TypeError, ValueError):
                 record = None
         if record is None and operation != 'create':
@@ -2612,7 +2656,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     related = {}
     for name, relation in (spec.get('related') or {}).items():
         value = params.get(relation.get('param'))
-        related[name] = (db.session.get(_model(relation['model']), int(value))
+        related[name] = (_tenant_get(_model(relation['model']), int(value), context=context)
                          if value not in (None, '') else None)
     for key, source in (spec.get('defaults') or {}).items():
         if data.get(key) in (None, ''):
@@ -2661,7 +2705,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         base = generated
         suffix = 2
         while True:
-            existing = model.query.filter(
+            existing = _tenant_scoped_query(model, context).filter(
                 getattr(model, key_field) == generated).first()
             if existing is None or (record is not None and existing.id == record.id):
                 break
@@ -2674,6 +2718,25 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     created = record is None
     if created:
         record = model()
+    # Tenant isolation: stamp tenant on create; never allow tenant_id to move.
+    if hasattr(model, 'tenant_id'):
+        from hms.services.qf_tenancy import scoped_tenant_id
+        actor = (context or {}).get('actor')
+        tid = scoped_tenant_id(actor)
+        if tid is None:
+            from flask import has_request_context
+            if has_request_context():
+                try:
+                    from flask_login import current_user
+                    authed = bool(current_user and getattr(current_user, 'is_authenticated', False))
+                except Exception:
+                    authed = False
+                if authed:
+                    raise QFLanguageError('Tenant context is required.')
+        else:
+            if not created and getattr(record, 'tenant_id', None) not in (None, tid):
+                raise QFLanguageError('Record not found.')
+            record.tenant_id = tid
     field_map = (spec.get('fields') if 'fields' in spec
                  else {k: k for k in data})
     for attribute, source in field_map.items():
@@ -2703,6 +2766,12 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                         k: getattr(record, k, None)
                         for k in (spec.get('expression_fields') or [])}))
         setattr(record, attribute, value)
+    # Enforce tenant isolation after all field mappings.
+    if hasattr(model, 'tenant_id'):
+        from hms.services.qf_tenancy import scoped_tenant_id
+        tid = scoped_tenant_id((context or {}).get('actor'))
+        if tid is not None:
+            record.tenant_id = tid
     unique = spec.get('unique') or {}
     if unique:
         filters = {}
@@ -2711,7 +2780,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             if isinstance(source, dict):
                 value = _transform(value, source.get('transform'), source)
             filters[field_name] = value
-        existing = model.query.filter_by(**filters).first()
+        existing = _tenant_scoped_query(model, context).filter_by(**filters).first()
         if existing is not None and (record.id is None or existing.id != record.id):
             raise QFLanguageError(spec.get('unique_error', 'Record already exists.'))
     if created:
@@ -2733,9 +2802,14 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             filters = {name: _command_value(
                 source, data, params, context, {**related, 'record': record})
                 for name, source in unique.items()}
-            if child_model.query.filter_by(**filters).first() is not None:
+            if _tenant_scoped_query(child_model, context).filter_by(**filters).first() is not None:
                 continue
         child_record = child_model()
+        if hasattr(child_model, 'tenant_id'):
+            from hms.services.qf_tenancy import scoped_tenant_id
+            tid = scoped_tenant_id((context or {}).get('actor'))
+            if tid is not None:
+                child_record.tenant_id = tid
         for attribute, source in (child.get('fields') or {}).items():
             value = _command_value(source, data, params, context,
                                    {**related, 'record': record})
@@ -2791,7 +2865,7 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                       else target_spec)
             if target in (None, ''):
                 continue
-            encounter = db.session.get(Encounter, int(target))
+            encounter = _tenant_get(Encounter, int(target), context=context)
             if encounter is None:
                 continue
             message = event.get('message')
