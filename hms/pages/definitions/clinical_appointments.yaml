@@ -3,6 +3,17 @@ version: 1
 status: published
 name: Appointments
 description: Qrokflow appointment schedule, booking and editing.
+search:
+  key: appointments
+  model: Appointment
+  label: Appointments
+  permission: view_appointments
+  title: "{{ patient.first_name }} {{ patient.last_name }}"
+  subtitle: "{{ appointment_date }} {{ status }}"
+  page: clinical.appointments
+  tab: schedule
+  params: {appointment_id: id}
+  fields: [status, appointment_type, notes, patient.first_name, patient.last_name, doctor.first_name, doctor.last_name]
 page:
   title: Appointments
   actions:
@@ -141,6 +152,9 @@ queries:
       - {param: status, field: status, op: eq, default: all, skip: [all]}
       - {param: date, field: appointment_date, op: period, default: today,
          all_if_patient_context: true}
+    facets:
+      - {field: status, label: Status, options: {catalog: appointment_statuses, use_code: true}}
+      - {field: appointment_type, label: Type}
     search: [patient.first_name, patient.last_name, doctor.first_name,
              doctor.last_name]
     order: [{field: appointment_date, dir: asc}]

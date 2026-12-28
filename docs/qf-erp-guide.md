@@ -246,6 +246,47 @@ actions:
     redirect: {page: warehouse.items}
 ```
 
+## 4.1. Global search and facets
+
+Declare a search index on a page/model:
+
+```yaml
+search:
+  key: patients
+  model: Patient
+  label: Patients
+  permission: view_patients
+  title: "{{ first_name }} {{ last_name }}"
+  subtitle: "{{ patient_number }} {{ phone }}"
+  page: patient.workspace
+  params: {patient_id: id}
+  fields: [first_name, last_name, patient_number, phone, email]
+  tenant_scope: tenant_id   # optional
+```
+
+- The index is stored in `qf_search_docs` with a SQLite FTS5 shadow table (`qf_search_fts`) when available; non-SQLite falls back to `LIKE` and PostgreSQL can use a `tsvector` GIN index.
+- QF declarative command writes (create/update/delete/soft_delete/bulk) sync the index automatically. Use the CLI for rebuilds.
+- Global search API: `GET /q/api/search?q=...&limit=...&tenant=...&keys=...` (permission-filtered, tenant-scoped, grouped).
+- Autocomplete: `GET /q/api/search/suggest?q=...`
+- Status/health: `GET /q/api/search/status` (requires `manage_data`) and `manage.py search-status` / `search-health`.
+- Rebuild: `manage.py search-reindex [--index <key>]`.
+- The base header includes a generic search widget that queries `/q/api/search`.
+
+Facets on list queries:
+
+```yaml
+queries:
+  appointment.search:
+    model: Appointment
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    facets:
+      - {field: status, label: Status, options: {catalog: appointment_statuses, use_code: true}}
+      - {field: appointment_type, label: Type}
+```
+
+Facet counts are returned in the query result (`facets`) and rendered by the generic list view.
+
 ## 5. Declarative tables, relations and permissions
 
 Tables are declared in `qf/db/tables/*.yaml` and listed by pack in

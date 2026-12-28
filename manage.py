@@ -458,13 +458,40 @@ def schema_migration_status():
         return 1
 
 
+def search_reindex(index_key=None):
+    """Rebuild search indexes from source records."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.qf_search import rebuild_index
+        result = rebuild_index(index_key=index_key)
+        print(f"  rebuilt: {result.get('total', 0)} document(s)")
+        for key, count in (result.get('rebuilt') or {}).items():
+            print(f'  {key}: {count}')
+        return 0
+
+
+def search_status():
+    """Print search index status/health."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.qf_search import status as search_status_report
+        report = search_status_report()
+        print(f"  backend: {report.get('backend')}")
+        print(f"  fts_available: {report.get('fts_available')}")
+        print(f"  total_documents: {report.get('total_documents')}")
+        for spec in report.get('specs') or []:
+            count = (report.get('counts') or {}).get(spec['key'], 0)
+            print(f"  {spec['key']}: {count} docs ({spec.get('model')})")
+        return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
+        'search-reindex', 'search-status', 'search-health',
         'create-admin', 'shell',
     ])
+    parser.add_argument('--index', help='Search index key (for search-reindex)')
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
@@ -482,6 +509,12 @@ def main():
             if result['applied']:
                 print(f"  schema: {result['applied']} change(s) applied")
             seed_all()
+            try:
+                from hms.services.qf_search import rebuild_index
+                sr = rebuild_index()
+                print(f"  search: {sr.get('total', 0)} document(s) indexed")
+            except Exception as exc:
+                print(f'  search: index rebuild skipped ({exc})')
     elif args.command == 'schema-check':
         return schema_check()
     elif args.command == 'schema-sync':
@@ -490,6 +523,10 @@ def main():
         return schema_migrate(destructive=args.destructive)
     elif args.command == 'schema-migration-status':
         return schema_migration_status()
+    elif args.command == 'search-reindex':
+        return search_reindex(index_key=getattr(args, 'index', None))
+    elif args.command in ('search-status', 'search-health'):
+        return search_status()
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
             seed_admin()

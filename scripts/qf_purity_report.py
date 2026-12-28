@@ -45,6 +45,7 @@ FRAMEWORK_ENDPOINTS = {
 QF_ENDPOINTS = {
     'pages.page', 'pages.tab', 'pages.subtab', 'pages.action', 'pages.export',
     'pages.query_api', 'pages.workflow_complete', 'pages.workflow_start',
+    'pages.search_api', 'pages.search_suggest_api', 'pages.search_status_api',
 }
 # The visual builder is engine tooling: it authors QF projects with the same
 # validators the runtime uses. It is not a vertical feature route.

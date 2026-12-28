@@ -54,6 +54,29 @@
 </form>
 {% endif %}
 
+{% if view_data is mapping and view_data.get('facets') %}
+<div class="row g-2 mb-3">
+  {% for facet in view_data.get('facets') or [] %}
+  <div class="col-md-4 col-lg-3">
+    <div class="border rounded p-2 h-100">
+      <div class="small text-uppercase text-muted mb-2">{{ facet.get('label') }}</div>
+      {% set active = request.args.get(facet.get('param') or facet.get('field'), '') %}
+      <div class="d-flex flex-wrap gap-1">
+        {% for item in facet.get('counts') or [] %}
+          {% set val = item.get('value','') %}
+          {% set is_active = (active|string == val|string and val != '') %}
+          <a class="badge rounded-pill text-decoration-none {{ 'text-bg-primary' if is_active else 'text-bg-light border' }}"
+             href="{{ request.path }}?{% for k,v in request.args.items() if k != (facet.get('param') or facet.get('field')) and k != 'page' %}{{ k }}={{ v|urlencode }}&{% endfor %}{% if not is_active %}{{ (facet.get('param') or facet.get('field')) }}={{ val|urlencode }}{% endif %}">
+            {{ item.get('label') or val or '—' }} <span class="ms-1">{{ item.get('count') }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if view_chips %}
 <div class="row g-2 mb-3">
   {% for group in view_chips %}

@@ -405,3 +405,11 @@ Remaining work is concentrated in patient audit, KPI/patient-activity reports,
 `core.foreign_options`, forms render/field builders, workflow widgets, and genuine
 domain commands (billing, RCM, pharmacy stock, appointments, encounters, staff
 credentials).
+
+## Search and facets (P1.6)
+
+- Page top-level `search:` (dict or list) declares a generic search index: `key`, `model`, `label`, `permission`, `tenant_scope`, `title`, `subtitle`, `page`, `tab`, `params`, `fields`.
+- Query specs support `facets:` list entries (`field`, `label`, `param`, `options` catalog) and return `facets` counts alongside rows.
+- Runtime: `hms/services/qf_search.py` (SQLite FTS5 + LIKE fallback; PostgreSQL tsvector index when available), auto-sync hooks from declarative command writes, rebuild/status helpers.
+- Generic API: `GET /q/api/search`, `GET /q/api/search/suggest`, `GET /q/api/search/status` (manage_data).
+- CLI: `manage.py search-reindex [--index <key>]`, `manage.py search-status`, `manage.py search-health`.
