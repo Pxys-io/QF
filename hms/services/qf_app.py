@@ -33,10 +33,19 @@ DEFAULT_APP = {
 
 def qf_dir() -> Path:
     if os.environ.get('QF_APP_DIR'):
-        return Path(os.environ['QF_APP_DIR']).resolve()
-    if os.environ.get('QF_DB_DIR'):
-        return Path(os.environ['QF_DB_DIR']).resolve().parent
-    return ROOT / 'qf'
+        base = Path(os.environ['QF_APP_DIR']).resolve()
+    elif os.environ.get('QF_DB_DIR'):
+        base = Path(os.environ['QF_DB_DIR']).resolve().parent
+    else:
+        base = ROOT / 'qf'
+    try:
+        from hms.services.qf_releases import resolve_qf_dir
+        return resolve_qf_dir(base)
+    except Exception:
+        env = str(os.environ.get('QF_RELEASE_ENV') or os.environ.get('QF_ENV') or '').strip().lower()
+        if env and env != 'dev':
+            return base / 'releases' / '_missing_snapshot' / env
+        return base
 
 
 def _read(path: Path) -> dict:

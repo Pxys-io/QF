@@ -164,6 +164,26 @@ billing lines, inventory allocation, audit/events, workflow/form/dynamic-table
 engines). `tests/qf_primitive_purity.py` blocks those legacy modules and enters
 all 107 internal services.
 
+## Releases / environment promotion
+
+`hms/services/qf_releases.py` manages immutable published snapshots per named
+environment and optional tenant. The draft workspace is the editable project
+files; publishing validates, captures a content-hashed snapshot, and atomically
+swaps the environment pointer. Rollback repoints to a prior snapshot.
+
+- Environments: `dev` (draft workspace), `staging`, `prod` by default; named
+  environments can be added.
+- Snapshot contents: pages, app/navigation, QF db tables/relations/permissions/
+  migrations/services metadata.
+- Gates: workspace validation must pass; migration/table changes require explicit
+  approval before publish.
+- Runtime: set `QF_RELEASE_ENV` (and optional `QF_RELEASE_TENANT`) so
+  `hms/services/pages.py` and `hms/services/qf_app.py` load from the active
+  snapshot instead of draft workspace files. `dev`/unset keeps draft behavior.
+- Builder UI: **Releases** tab shows env/tenant context, diff vs active release,
+  publish, release history, rollback and audit log.
+- CLI: `manage.py release status|envs|list|diff|publish|rollback --env ... --tenant ... --note ... --allow-migrations`.
+
 ## Engine
 
 `hms/services/qf_builder.py` provides project lifecycle, atomic YAML writes,

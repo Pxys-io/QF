@@ -458,13 +458,118 @@ def schema_migration_status():
         return 1
 
 
+def release_cmd(action, argv):
+    import argparse as _ap
+    from pathlib import Path as _Path
+    from hms.services import qf_releases
+    repo_root = _Path(__file__).resolve().parent
+    root = _Path(os.environ.get('QF_RELEASE_ROOT') or os.environ.get('QF_PROJECT_ROOT') or repo_root)
+    # If running inside a builder project context, use its root.
+    if os.environ.get('QF_APP_DIR'):
+        candidate = _Path(os.environ['QF_APP_DIR']).resolve()
+        if (candidate / 'pages').is_dir():
+            root = candidate
+        elif candidate.name == 'qf' and (candidate.parent / 'pages').is_dir():
+            root = candidate.parent
+    p = _ap.ArgumentParser(prog='manage.py release')
+    p.add_argument('action', choices=['status', 'envs', 'list', 'diff', 'publish', 'rollback', 'history'])
+    p.add_argument('--env', default=os.environ.get('QF_RELEASE_ENV') or 'dev')
+    p.add_argument('--tenant', default=os.environ.get('QF_RELEASE_TENANT') or '*')
+    p.add_argument('--to', dest='to_release', default='')
+    p.add_argument('--note', default='')
+    p.add_argument('--author', default=os.environ.get('USER') or 'cli')
+    p.add_argument('--allow-migrations', action='store_true')
+    p.add_argument('--skip-validation', action='store_true')
+    p.add_argument('--root', default=str(root))
+    a = p.parse_args([action] + list(argv))
+    root = _Path(a.root).resolve()
+
+    if a.action == 'envs':
+        envs = qf_releases.ensure_environments(root)
+        for env in envs:
+            mark = '*' if env['name'] == a.env else ' '
+            print(f" {mark} {env['name']:<12} protected={env['protected']}  {env.get('description','')}")
+        return 0
+    if a.action == 'status':
+        data = qf_releases.status(root, env=a.env, tenant=a.tenant)
+        print(f"  root: {data['root']}")
+        print(f"  env:  {data['active_env']}  tenant: {data['active_tenant']}")
+        current = data.get('current_pointer')
+        if current:
+            print(f"  current release: {current.get('release_id')} (by {current.get('updated_by')}, {current.get('updated_at')})")
+        else:
+            print("  current release: <workspace draft / no pointer>")
+        print(f"  releases: {data['release_count']}")
+        return 0
+    if a.action in ('list', 'history'):
+        items = qf_releases.list_snapshots(root, env=a.env if a.env != 'all' else None,
+                                           tenant=None if a.tenant == 'all' else a.tenant)
+        if not items:
+            print('No releases found.')
+            return 0
+        for item in items:
+            print(f"  {item['id']}  env={item.get('env')} tenant={item.get('tenant')} files={item.get('file_count')}  {item.get('created_at')}  {item.get('note','')}")
+        return 0
+    if a.action == 'diff':
+        current = qf_releases.get_pointer(root, a.env, a.tenant)
+        rel = a.to_release or ((current or {}).get('release_id'))
+        if not rel:
+            print('No release pointer to diff against; showing workspace summary.')
+            report = qf_releases.diff_workspace_against_release(root, None)
+        else:
+            report = qf_releases.diff_workspace_against_release(root, rel)
+        counts = report.get('counts') or {}
+        print(f"  diff: +{counts.get('added',0)} ~{counts.get('changed',0)} -{counts.get('removed',0)} ={counts.get('unchanged',0)}")
+        for name in report.get('added') or []:
+            print(f"    + {name}")
+        for item in report.get('changed') or []:
+            name = item['path'] if isinstance(item, dict) else item
+            print(f"    ~ {name}")
+            for s in (item.get('summary') or []) if isinstance(item, dict) else []:
+                print(f"      - {s}")
+        for name in report.get('removed') or []:
+            print(f"    - {name}")
+        impact = report.get('impact') or {}
+        for k in ('pages','tables','permissions','migrations','services','navigation'):
+            vals = impact.get(k) or []
+            if vals:
+                print(f"  impact.{k}: {len(vals)}")
+        return 0
+    if a.action == 'publish':
+        result = qf_releases.publish(root, a.env, tenant=a.tenant, author=a.author,
+                                     note=a.note, allow_migrations=a.allow_migrations,
+                                     skip_validation=a.skip_validation)
+        if result.get('noop'):
+            print(result.get('message') or 'No changes to publish.')
+            return 0
+        rel = result['release']
+        print(f"Published {rel['id']} to env={a.env} tenant={a.tenant}")
+        print(f"  hash: {rel['content_hash']}")
+        print(f"  files: {rel['file_count']}")
+        return 0
+    if a.action == 'rollback':
+        if not a.to_release:
+            print('--to <release_id> is required for rollback', file=sys.stderr)
+            return 2
+        result = qf_releases.rollback(root, a.env, release_id=a.to_release,
+                                      tenant=a.tenant, author=a.author, note=a.note)
+        if result.get('noop'):
+            print(result.get('message') or 'Already at release.')
+            return 0
+        print(f"Rolled back env={a.env} tenant={a.tenant} to {a.to_release}")
+        return 0
+    print(f'Unknown release action: {a.action}', file=sys.stderr)
+    return 2
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
-        'create-admin', 'shell',
+        'create-admin', 'shell', 'release',
     ])
+    parser.add_argument('command_args', nargs=argparse.REMAINDER)
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
@@ -493,6 +598,14 @@ def main():
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
             seed_admin()
+    elif args.command == 'release':
+        argv = list(args.command_args or [])
+        # argparse REMAINDER keeps a leading '--' sometimes
+        if argv and argv[0] == '--':
+            argv = argv[1:]
+        action = argv[0] if argv else 'status'
+        rest = argv[1:] if len(argv) > 1 else []
+        return release_cmd(action, rest)
     elif args.command == 'shell':
         import code
         with create_app(auto_migrate=False).app_context():
