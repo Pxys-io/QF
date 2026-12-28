@@ -34,7 +34,9 @@ queries:
       item:
         model: Items
         match: {id: item_id}
-        fields: {name: item_name}
+        fields: {name: name}
+    computed:
+      item_name: {expr: "item.get('name') if item else None"}
     order: [{field: quantity, dir: desc}]
     limit: 8
     paginate: false
@@ -98,6 +100,48 @@ widgets:
     empty: No sales orders
     link: warehouse.sales_orders
 
+  kpi_stock_value:
+    type: metric
+    title: Stock valuation
+    subtitle: Valuation layers at cost
+    icon: fas fa-coins
+    col: 3
+    variant: success
+    permission: view_dashboard
+    query: warehouse.valuation_report
+    value: valuation_value
+    format: money
+    empty: No stock value
+    link: warehouse.inventory
+
+  kpi_open_stocktakes:
+    type: metric
+    title: Open stocktakes
+    subtitle: Counting or awaiting approval
+    icon: fas fa-clipboard-check
+    col: 3
+    variant: info
+    permission: view_dashboard
+    query: warehouse.dashboard
+    value: open_stocktakes
+    format: number
+    empty: No open stocktakes
+    link: warehouse.stocktakes
+
+  kpi_in_transit:
+    type: metric
+    title: Transfers in transit
+    subtitle: Dispatched but not received
+    icon: fas fa-arrows-left-right
+    col: 3
+    variant: warning
+    permission: view_dashboard
+    query: warehouse.dashboard
+    value: in_transit_transfers
+    format: number
+    empty: Nothing in transit
+    link: warehouse.transfers
+
   quick_actions:
     type: quick_actions
     title: Quick actions
@@ -110,6 +154,12 @@ widgets:
       - {label: New warehouse, icon: 'fas fa-warehouse', page: warehouse.warehouses, tab: new, variant: outline-primary, permission: manage_data}
       - {label: New purchase order, icon: 'fas fa-file-invoice', page: warehouse.purchase_orders, tab: new, variant: outline-primary, permission: manage_data}
       - {label: New sales order, icon: 'fas fa-file-export', page: warehouse.sales_orders, tab: new, variant: outline-primary, permission: manage_data}
+      - {label: Receive stock, icon: 'fas fa-arrow-down', page: warehouse.stock, tab: receive, variant: outline-secondary, permission: manage_data}
+      - {label: Issue stock, icon: 'fas fa-arrow-up', page: warehouse.stock, tab: issue, variant: outline-secondary, permission: manage_data}
+      - {label: New transfer, icon: 'fas fa-arrows-left-right', page: warehouse.transfers, tab: new, variant: outline-secondary, permission: manage_data}
+      - {label: New stocktake, icon: 'fas fa-clipboard-check', page: warehouse.stocktakes, tab: new, variant: outline-secondary, permission: manage_data}
+      - {label: New return, icon: 'fas fa-rotate-left', page: warehouse.returns, tab: new, variant: outline-secondary, permission: manage_data}
+      - {label: Inventory reports, icon: 'fas fa-chart-line', page: warehouse.inventory, variant: outline-secondary, permission: view_dashboard}
       - {label: Adjust stock, icon: 'fas fa-sliders', page: warehouse.stock, tab: adjust, variant: outline-secondary, permission: manage_data}
       - {label: New shipment, icon: 'fas fa-shipping-fast', page: warehouse.shipments, tab: new, variant: outline-secondary, permission: manage_data}
 
@@ -133,6 +183,46 @@ widgets:
     empty: No items yet.
     link: warehouse.items
 
+  low_stock_list:
+    type: list
+    title: Low stock
+    subtitle: Items at or below reorder level
+    icon: fas fa-triangle-exclamation
+    col: 6
+    permission: view_dashboard
+    query: warehouse.low_stock
+    columns:
+      - {key: sku, label: SKU}
+      - {key: name, label: Item}
+      - {key: available, label: Available}
+      - {key: reorder_level, label: Reorder at}
+      - {key: suggested_qty, label: Suggested}
+    limit: 8
+    row_page: warehouse.inventory
+    row_tab: reorder
+    row_param: item_id
+    row_key: id
+    empty: No low-stock items.
+    link: warehouse.inventory
+
+  expiring_batches_list:
+    type: list
+    title: Expiring batches
+    subtitle: Within 90 days
+    icon: fas fa-calendar-day
+    col: 6
+    permission: view_dashboard
+    query: warehouse.expiring_batches
+    columns:
+      - {key: batch_no, label: Batch}
+      - {key: item_name, label: Item}
+      - {key: expiry_date, label: Expiry}
+      - {key: days_to_expiry, label: Days left}
+      - {key: remaining_quantity, label: Qty}
+    limit: 8
+    empty: No expiring batches.
+    link: warehouse.inventory
+
   stock_chart:
     type: chart
     title: Stock by item
@@ -152,9 +242,12 @@ views:
     widgets:
       - kpi_items
       - kpi_stock_units
-      - kpi_purchase_orders
-      - kpi_sales_orders
+      - kpi_stock_value
+      - kpi_open_stocktakes
+      - kpi_in_transit
       - quick_actions
       - recent_items
       - warehouse_recent_shipments
+      - low_stock_list
+      - expiring_batches_list
       - stock_chart

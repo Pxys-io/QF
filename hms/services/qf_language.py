@@ -801,7 +801,13 @@ def safe_eval(expression, scope: dict | None = None):
                         **{kw.arg: evaluate(kw.value) for kw in node.keywords})
         return None
 
-    return evaluate(tree)
+    try:
+        return evaluate(tree)
+    except WorkflowError:
+        raise
+    except (TypeError, ValueError, ZeroDivisionError, OverflowError) as exc:
+        raise QFLanguageError(
+            f'Invalid value in expression {expression!r}: {exc}') from exc
 
 
 def expression_scope(row: dict | None = None, data: dict | None = None,
@@ -2348,6 +2354,51 @@ def _command_value(source, data: dict, params: dict, context: dict,
     return source
 
 
+def _command_related(spec: dict, params: dict) -> dict:
+    related = {}
+    for name, relation in (spec.get('related') or {}).items():
+        value = params.get(relation.get('param'))
+        record = None
+        if value not in (None, ''):
+            try:
+                record_id = int(value)
+            except (TypeError, ValueError):
+                record_id = None
+            if record_id is not None:
+                record = db.session.get(_model(relation['model']), record_id)
+        related[name] = record
+    return related
+
+
+def _apply_command_defaults(spec: dict, context: dict, data: dict,
+                            params: dict) -> dict:
+    related = _command_related(spec, params)
+    for key, source in (spec.get('defaults') or {}).items():
+        if data.get(key) in (None, ''):
+            data[key] = _command_value(source, data, params, context, related)
+    params.update(data)
+    return related
+
+
+def _enforce_command_contract(spec: dict, context: dict, data: dict,
+                              params: dict) -> dict:
+    """Run defaults, related lookups, required and validate for a spec."""
+    _apply_command_defaults(spec, context, data, params)
+    related = _command_related(spec, params)
+    missing = [name for name in (spec.get('required') or [])
+               if data.get(name) in (None, '')]
+    if missing:
+        raise QFLanguageError(
+            'Missing required fields: ' + ', '.join(missing) + '.')
+    validate_scope = expression_scope(data=data, params=params,
+                                      context=context)
+    validate_scope.update(related)
+    for rule in spec.get('validate') or []:
+        if not safe_eval(rule.get('expr'), validate_scope):
+            raise QFLanguageError(rule.get('message', 'Validation failed.'))
+    return related
+
+
 def run_command_spec(spec: dict, context: dict, data: dict,
                      _skip_service: bool = False,
                      _skip_repeat: bool = False) -> dict:
@@ -2461,6 +2512,9 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                 output[key] = data.get(key)
         return output
     params = dict(data)
+    _apply_command_defaults(spec, context, data, params)
+    if spec.get('steps') or (spec.get('service') and not spec.get('validate_fields')):
+        _enforce_command_contract(spec, context, data, params)
     law = spec.get('law')
     if law:
         from hms.services.qf_bend import BendError, check_law
@@ -2497,26 +2551,8 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     service = spec.get('service')
     if service:
         # The QF spec owns the contract (permission, defaults, required and
-        # validate). The Python capability remains the domain connector.
-        related = {}
-        for name, relation in (spec.get('related') or {}).items():
-            value = params.get(relation.get('param'))
-            related[name] = (db.session.get(_model(relation['model']), int(value))
-                             if value not in (None, '') else None)
-        for key, source in (spec.get('defaults') or {}).items():
-            if data.get(key) in (None, ''):
-                data[key] = _command_value(source, data, params, context, related)
-        missing = [name for name in (spec.get('required') or [])
-                   if data.get(name) in (None, '')]
-        if missing:
-            raise QFLanguageError(
-                'Missing required fields: ' + ', '.join(missing) + '.')
-        validate_scope = expression_scope(data=data, params=params,
-                                          context=context)
-        validate_scope.update(related)
-        for rule in spec.get('validate') or []:
-            if not safe_eval(rule.get('expr'), validate_scope):
-                raise QFLanguageError(rule.get('message', 'Validation failed.'))
+        # validate), enforced above before laws run. The Python capability
+        # remains the domain connector.
         from hms.services.qf_domain import is_domain, resolve as resolve_domain
         if is_domain(service):
             name = spec.get('service_name') or spec.get('name') or ''

@@ -1,0 +1,76 @@
+key: warehouse.returns
+version: 1
+status: published
+name: Returns and RMA
+description: Customer returns, supplier returns and RMA receipt.
+page:
+  title: Returns
+  actions:
+    - {type: link, label: New return, icon: 'fas fa-plus', page: warehouse.returns, tab: new, variant: primary, permission: manage_data}
+    - {type: link, label: Receive RMA, icon: 'fas fa-arrow-down', page: warehouse.returns, tab: receive, variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Returns
+      view: returns.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New return
+      view: returns.new
+      permission: manage_data
+      hidden: true
+    - key: receive
+      label: Receive RMA
+      view: returns.receive
+      permission: manage_data
+      hidden: true
+views:
+  returns.list:
+    type: list
+    query: warehouse.stock_returns
+    columns:
+      - {key: return_number, label: RMA}
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: return_type, label: Type, type: badge}
+      - {key: quantity, label: Qty}
+      - {key: batch_no, label: Batch}
+      - {key: status, label: Status, type: badge}
+      - {key: reason, label: Reason}
+      - {key: received_at, label: Received}
+    empty: No returns yet.
+  returns.new:
+    type: form
+    action: warehouse.return.create
+    submit: Process return
+    cancel_page: warehouse.returns
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 4, section: Return, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 4, section: Return, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: return_type, label: Return type, type: select, col: 4, value: customer, section: Return, icon: 'fas fa-arrows-turn-to-dots', options: [{value: customer, label: Customer return}, {value: supplier, label: Supplier return}]}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Return, icon: 'fas fa-layer-group'}
+      - {key: unit_cost, label: Unit cost, type: number, col: 3, section: Return, icon: 'fas fa-tag'}
+      - {key: batch_no, label: Batch / lot, type: text, col: 3, section: Traceability, icon: 'fas fa-barcode'}
+      - {key: lot_no, label: Lot number, type: text, col: 3, section: Traceability, icon: 'fas fa-hashtag'}
+      - {key: serial_no, label: Serial number, type: text, col: 3, section: Traceability, icon: 'fas fa-fingerprint'}
+      - {key: expiry_date, label: Expiry date, type: date, col: 3, section: Traceability, icon: 'fas fa-calendar-day'}
+      - {key: reference, label: Reference, type: text, col: 5, section: Return, icon: 'fas fa-hashtag'}
+      - {key: reason, label: Reason, type: text, col: 4, section: Return, icon: 'fas fa-comment'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Return, icon: 'fas fa-note-sticky'}
+      - {key: defer, label: Save as requested RMA (do not receive yet), type: checkbox, section: Return, icon: 'fas fa-clock'}
+  returns.receive:
+    type: form
+    action: warehouse.return.receive
+    submit: Receive RMA
+    cancel_page: warehouse.returns
+    fields:
+      - {key: return_id, label: Requested RMA, type: select, required: true, col: 6, section: Receipt, icon: 'fas fa-rotate-left', options_query: warehouse.return_options, options_value: id, options_label: label}
+actions:
+  warehouse.return.create:
+    command: warehouse.return.create
+    permission: manage_data
+    redirect: {page: warehouse.returns}
+  warehouse.return.receive:
+    command: warehouse.return.receive
+    permission: manage_data
+    redirect: {page: warehouse.returns}

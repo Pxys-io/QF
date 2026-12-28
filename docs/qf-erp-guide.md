@@ -358,3 +358,123 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Inventory depth (E2 pack)
+
+The warehouse example extends the simple stock ledger into an ERP-grade
+inventory pack. Everything is still declarative QF YAML, steps and Bend laws —
+there is no warehouse Python connector.
+
+### 9.1 Schema
+
+`qf/db/tables/warehouse.yaml` adds item-master extensions (`track_batch`,
+`track_serial`, `track_expiry`, `costing_method`, `average_cost`,
+`reorder_quantity`), ledger dimensions on `stock_movements`
+(`warehouse_id`, `batch_id`, `unit_cost`, `total_cost`) and ten tables:
+
+| Table | Purpose |
+|---|---|
+| `uom_conversions` | item/global UoM conversion factors |
+| `stock_batches` | lot/serial/expiry traceability and quarantine status |
+| `valuation_layers` | FIFO receipt layers and weighted-average cost pools |
+| `stock_reservations` | active/released/fulfilled allocations |
+| `stock_transfers` | warehouse/bin transfers with dispatched/received in-transit state |
+| `stocktakes`, `stocktake_lines` | count sheets, expected/counted/variance and approval |
+| `stock_returns` | customer/supplier returns and requested/received RMA |
+| `purchase_requisitions` | reorder suggestions generated as draft requisitions |
+| `accounting_postings` | E1 accounting/COGS posting hook outbox (pending/posted) |
+
+### 9.2 Commands and invariants
+
+All E2 inventory commands declare `required`, `validate`, `law`, `law_args` and
+`law_message`, use the `with_lock` step primitive on the shared
+`inventory:ledger` lock and call `bend_law` state guards inside the lock.
+Negative quantities and costs, negative stocktake counts, over-reservation,
+over-issue, over-receipt, stocktake loss below active reservations or
+quarantined/expired stock and invalid quarantine transitions fail closed.
+Quarantined, status-expired and elapsed-expiry batches are excluded from
+available stock and FIFO consumption until released. Reservations can be
+fulfilled partially or fully (reservation quantity is decremented; release
+clears the remainder), and FIFO issues/transfers/returns consume matching
+batches and valuation layers in receipt order. Weighted-average pools revalue
+from each location's existing pool rather than a global item average. Unit
+conversion factors are reference data for the item's base UoM and reject
+duplicates.
+
+| Command | Effect | Top-level law + nested Bend guards |
+|---|---|---|
+| `warehouse.stock.receive` | create batch + valuation layer + receipt movement/posting, update stock | `inventory_receive_ok`; `inventory_tracking_ok`, `inventory_movement_ok`, `inventory_valuation_ok` |
+| `warehouse.stock.issue` | consume batches/layers FIFO, post COGS, fulfil optional reservation | `inventory_issue_ok`; `inventory_available_ok`, `inventory_movement_ok`, `inventory_batch_remaining_ok`, `inventory_valuation_ok`, `inventory_release_ok` |
+| `warehouse.stock.reserve` / `warehouse.stock.release` | allocate or release stock quantity | `inventory_issue_ok` / `id_ok`; `inventory_available_ok`, `inventory_reserve_ok` / `inventory_release_ok` |
+| `warehouse.transfer.create` / `warehouse.transfer.receive` | source -> in-transit -> destination with conserved valuation | `inventory_transfer_ok`; `inventory_available_ok`, `inventory_batch_remaining_ok`, `inventory_movement_ok`, `inventory_valuation_ok` |
+| `warehouse.stocktake.create` / `.count` / `.approve` | count sheet, non-negative counts, approval applies variance + posting | `inventory_stocktake_create_ok` / `inventory_count_ok` / `inventory_stocktake_approve_ok`; `inventory_stocktake_create_ok`, `inventory_variance_ok`, `inventory_movement_ok` |
+| `warehouse.return.create` / `.receive` | customer return inbound or supplier return outbound (RMA can be deferred) | `inventory_return_ok`; `inventory_tracking_ok`, `inventory_return_ok`, `inventory_movement_ok` |
+| `warehouse.reorder.generate` | low-stock item -> draft purchase requisition | `id_ok`; `inventory_reorder_ok` |
+| `warehouse.stock.quarantine` | available/quarantined/expired batch transition | `id_ok`; `inventory_quarantine_ok` |
+| `warehouse.uom.create` | validated item or global UoM conversion | `inventory_uom_ok`; `inventory_uom_ok` |
+
+`accounting_postings` records `inventory_receipt`, `cogs_issue`,
+`inventory_transfer_out`, `inventory_transfer_in`, `stocktake_adjustment`,
+`customer_return` and `return_to_supplier` hooks with debit/credit account
+hints, amount and source row for E1. E3-facing procurement/sales linkage is the
+draft `purchase_requisitions` (source/reorder, supplier and warehouse) and
+`stock_returns` (customer/supplier type, source reference and requested/received
+RMA status); external ERP posting itself remains out of scope.
+
+The legacy `warehouse.stock.adjust` command composes the safe receive/issue
+commands through the generic `command` step primitive so old forms still work
+without bypassing the ledger.
+
+### 9.3 Reports, pages and widgets
+
+Global queries in `pages/_global.yaml` provide `warehouse.stock_dimensions`
+(item/warehouse/location/bin), `warehouse.low_stock` (reorder suggestions),
+`warehouse.expiring_batches` (90-day default with `days` filter),
+`warehouse.stock_batches`, `warehouse.valuation_layers`,
+`warehouse.valuation_report` (stock vs ledger vs valuation variance),
+`warehouse.stock_ledger`, `warehouse.accounting_postings`,
+`warehouse.reservations`, `warehouse.stock_transfers` / `transfer_board`
+(board lanes), `warehouse.stocktakes` / `stocktake_lines`,
+`warehouse.stock_returns`, `warehouse.purchase_requisitions` and
+`warehouse.uom_conversions`, plus option/single helpers
+(`warehouse.batch_options`, `warehouse.reservation_options`,
+`warehouse.transfer_options`, `warehouse.stocktake_options`,
+`warehouse.stocktake_approve_options`, `warehouse.return_options`,
+`warehouse.stock_batch`, `warehouse.stocktake`, `warehouse.stock_return`,
+`warehouse.stock_transfer`).
+
+New pages are `warehouse.inventory` (stock by item, low stock, expiring
+batches, batches, valuation report, ledger, layers, accounting hooks,
+requisitions, UoM conversions and reorder form), `warehouse.transfers`
+(list/board/create/receive), `warehouse.stocktakes` (list/lines/create/count/
+approve) and `warehouse.returns` (list/create/receive). `warehouse.stock` gains
+receive/issue/reserve/release/quarantine forms. Home dashboard widgets include
+stock valuation, open stocktakes, transfers in transit, low-stock and expiring
+batch lists. The ten new tables are registered in `qf/db/permissions/crud.yaml`
+and `rules.yaml` (with field rules on quantities, statuses and valuation
+columns), and `qf/navigation.yaml` adds Inventory reports, Transfers, Stocktakes
+and Returns.
+
+### 9.4 Law proofs and tests
+
+Extend `qf/bend/laws/warehouse.bend` and `qf/bend/proofs/warehouse.bend`; verify:
+
+```bash
+(cd qf/bend && bend PROOF.bend)
+.venv/bin/python tests/qf_language.py
+.venv/bin/python tests/bend_warehouse.py
+.venv/bin/python tests/warehouse_inventory.py
+.venv/bin/python tests/warehouse_erp.py
+.venv/bin/python tests/qf_erp_widgets.py
+```
+
+`tests/warehouse_inventory.py` proves the full lifecycle, valuation/ledger/batch
+invariants (`stock_units == valuation_units == ledger_units == batch_units`),
+FIFO batch/layer COGS alignment and weighted-average per-location COGS and
+deferred returns, full/partial reservation fulfilment, tracked
+batch/serial/expiry validation, quarantine/status-expired/elapsed-expiry
+blocking, stocktake approval with reserved-stock protection, return/RMA
+idempotency for customer and supplier flows, reorder requisitions, item and
+global UoM conversions with duplicate refusal, low/expiring alerts,
+negative/over-allocation refusal and ten-way concurrent issue through the lock
+primitive.

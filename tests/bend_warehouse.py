@@ -78,9 +78,10 @@ law_cases = [
     ('warehouse_partner_ok', [('u32', 2), ('u32', 0)], False),
     # Stock adjustments.
     ('warehouse_stock_ok', [('u32', 100), ('u32', 0)], True),
-    ('warehouse_stock_ok', [('u32', 1000000000), ('u32', 3)], True),
+    ('warehouse_stock_ok', [('u32', 1000000000), ('u32', 2)], True),
     ('warehouse_stock_ok', [('u32', 0), ('u32', 0)], False),
     ('warehouse_stock_ok', [('u32', 1000000001), ('u32', 0)], False),
+    ('warehouse_stock_ok', [('u32', 100), ('u32', 3)], False),
     ('warehouse_stock_ok', [('u32', 100), ('u32', 4)], False),
     # Purchase orders.
     ('purchase_order_ok', [('u32', 1), ('u32', 2), ('u32', 3),
@@ -154,6 +155,223 @@ law_cases = [
     ('page_widget_ok', [('u32', 0), ('u32', 0), ('u32', 5)], False),
     ('page_widget_ok', [('u32', 0), ('u32', 13), ('u32', 5)], False),
     ('page_widget_ok', [('u32', 0), ('u32', 6), ('u32', 0)], False),
+    # Inventory receive.
+    ('inventory_receive_ok', [('u32', 100), ('u32', 0), ('bool', True)], True),
+    ('inventory_receive_ok', [('u32', 100000000), ('u32', 100000000),
+                              ('bool', True)], True),
+    ('inventory_receive_ok', [('u32', 0), ('u32', 100), ('bool', True)], False),
+    ('inventory_receive_ok', [('u32', 100000001), ('u32', 100),
+                              ('bool', True)], False),
+    ('inventory_receive_ok', [('u32', 100), ('u32', 100000001),
+                              ('bool', True)], False),
+    ('inventory_receive_ok', [('u32', 100), ('u32', 100), ('bool', False)],
+     False),
+    # Inventory issue.
+    ('inventory_issue_ok', [('u32', 1)], True),
+    ('inventory_issue_ok', [('u32', 100000000)], True),
+    ('inventory_issue_ok', [('u32', 0)], False),
+    ('inventory_issue_ok', [('u32', 100000001)], False),
+    # Inventory tracking.
+    ('inventory_tracking_ok', [('bool', False), ('bool', False),
+                              ('bool', False), ('bool', False),
+                              ('bool', False), ('bool', False),
+                              ('bool', False)], True),
+    ('inventory_tracking_ok', [('bool', True), ('bool', True),
+                              ('bool', True), ('bool', True),
+                              ('bool', True), ('bool', True),
+                              ('bool', True)], True),
+    ('inventory_tracking_ok', [('bool', True), ('bool', False),
+                              ('bool', False), ('bool', False),
+                              ('bool', False), ('bool', False),
+                              ('bool', False)], False),
+    ('inventory_tracking_ok', [('bool', False), ('bool', True),
+                              ('bool', True), ('bool', False),
+                              ('bool', False), ('bool', False),
+                              ('bool', False)], False),
+    ('inventory_tracking_ok', [('bool', False), ('bool', False),
+                              ('bool', True), ('bool', True),
+                              ('bool', False), ('bool', False),
+                              ('bool', False)], False),
+    ('inventory_tracking_ok', [('bool', False), ('bool', False),
+                              ('bool', False), ('bool', False),
+                              ('bool', True), ('bool', False),
+                              ('bool', False)], False),
+    ('inventory_tracking_ok', [('bool', False), ('bool', False),
+                              ('bool', False), ('bool', False),
+                              ('bool', False), ('bool', True),
+                              ('bool', False)], False),
+    # Inventory availability.
+    ('inventory_available_ok', [('u32', 100), ('u32', 100)], True),
+    ('inventory_available_ok', [('u32', 100), ('u32', 200)], True),
+    ('inventory_available_ok', [('u32', 0), ('u32', 100)], False),
+    ('inventory_available_ok', [('u32', 101), ('u32', 100)], False),
+    # Inventory reserve.
+    ('inventory_reserve_ok', [('u32', 100), ('u32', 0), ('u32', 50)], True),
+    ('inventory_reserve_ok', [('u32', 100), ('u32', 50), ('u32', 50)], True),
+    ('inventory_reserve_ok', [('u32', 100), ('u32', 0), ('u32', 0)], False),
+    ('inventory_reserve_ok', [('u32', 100000001), ('u32', 0),
+                              ('u32', 1)], False),
+    ('inventory_reserve_ok', [('u32', 100), ('u32', 80), ('u32', 21)], False),
+    # Inventory release.
+    ('inventory_release_ok', [('u32', 100), ('u32', 50), ('u32', 50)], True),
+    ('inventory_release_ok', [('u32', 100), ('u32', 100), ('u32', 1)], True),
+    ('inventory_release_ok', [('u32', 100), ('u32', 50), ('u32', 0)], False),
+    ('inventory_release_ok', [('u32', 100), ('u32', 50), ('u32', 51)], False),
+    ('inventory_release_ok', [('u32', 50), ('u32', 100), ('u32', 10)], False),
+    # Inventory movement.
+    ('inventory_movement_ok', [('u32', 100), ('u32', 30), ('u32', 70),
+                              ('bool', True)], True),
+    ('inventory_movement_ok', [('u32', 70), ('u32', 30), ('u32', 100),
+                              ('bool', False)], True),
+    ('inventory_movement_ok', [('u32', 100), ('u32', 0), ('u32', 100),
+                              ('bool', False)], False),
+    ('inventory_movement_ok', [('u32', 100000001), ('u32', 100000001),
+                              ('u32', 0), ('bool', True)], False),
+    ('inventory_movement_ok', [('u32', 100), ('u32', 30), ('u32', 80),
+                              ('bool', True)], False),
+    ('inventory_movement_ok', [('u32', 100), ('u32', 30), ('u32', 80),
+                              ('bool', False)], False),
+    # Inventory batch remaining.
+    ('inventory_batch_remaining_ok', [('u32', 100), ('u32', 60),
+                                      ('u32', 60)], True),
+    ('inventory_batch_remaining_ok', [('u32', 100000000),
+                                      ('u32', 100000000),
+                                      ('u32', 0)], True),
+    ('inventory_batch_remaining_ok', [('u32', 100), ('u32', 101),
+                                      ('u32', 10)], False),
+    ('inventory_batch_remaining_ok', [('u32', 100), ('u32', 50),
+                                      ('u32', 51)], False),
+    ('inventory_batch_remaining_ok', [('u32', 100000001), ('u32', 100),
+                                      ('u32', 10)], False),
+    # Inventory transfer.
+    ('inventory_transfer_ok', [('u32', 100), ('u32', 100), ('u32', 100)],
+     True),
+    ('inventory_transfer_ok', [('u32', 100), ('u32', 100), ('u32', 0)],
+     True),
+    ('inventory_transfer_ok', [('u32', 0), ('u32', 0), ('u32', 0)], False),
+    ('inventory_transfer_ok', [('u32', 100), ('u32', 101), ('u32', 0)],
+     False),
+    ('inventory_transfer_ok', [('u32', 100), ('u32', 50), ('u32', 51)],
+     False),
+    ('inventory_transfer_ok', [('u32', 100), ('u32', 50), ('u32', 10)],
+     False),
+    # Inventory count.
+    ('inventory_count_ok', [('u32', 0), ('bool', True)], True),
+    ('inventory_count_ok', [('u32', 100000000), ('bool', True)], True),
+    ('inventory_count_ok', [('u32', 100), ('bool', False)], False),
+    ('inventory_count_ok', [('u32', 100000001), ('bool', True)], False),
+    # Inventory variance.
+    ('inventory_variance_ok', [('u32', 100), ('u32', 70), ('u32', 30),
+                              ('bool', True)], True),
+    ('inventory_variance_ok', [('u32', 70), ('u32', 100), ('u32', 30),
+                              ('bool', False)], True),
+    ('inventory_variance_ok', [('u32', 100000001), ('u32', 0),
+                              ('u32', 100000001), ('bool', True)], False),
+    ('inventory_variance_ok', [('u32', 0), ('u32', 100000001),
+                              ('u32', 100000001), ('bool', False)], False),
+    ('inventory_variance_ok', [('u32', 100), ('u32', 70), ('u32', 40),
+                              ('bool', True)], False),
+    ('inventory_variance_ok', [('u32', 70), ('u32', 100), ('u32', 40),
+                              ('bool', False)], False),
+    ('inventory_variance_ok', [('u32', 70), ('u32', 100), ('u32', 30),
+                              ('bool', True)], False),
+    # Inventory return.
+    ('inventory_return_ok', [('u32', 10), ('u32', 0), ('u32', 10),
+                            ('bool', False)], True),
+    ('inventory_return_ok', [('u32', 10), ('u32', 100), ('u32', 10),
+                            ('bool', True)], True),
+    ('inventory_return_ok', [('u32', 0), ('u32', 100), ('u32', 0),
+                            ('bool', True)], False),
+    ('inventory_return_ok', [('u32', 100000001), ('u32', 100000001),
+                            ('u32', 0), ('bool', True)], False),
+    ('inventory_return_ok', [('u32', 10), ('u32', 100), ('u32', 11),
+                            ('bool', True)], False),
+    ('inventory_return_ok', [('u32', 10), ('u32', 9), ('u32', 5),
+                            ('bool', True)], False),
+    # Inventory reorder.
+    ('inventory_reorder_ok', [('u32', 10), ('u32', 5), ('u32', 10),
+                              ('u32', 20)], True),
+    ('inventory_reorder_ok', [('u32', 100000000), ('u32', 100000000),
+                              ('u32', 0), ('u32', 1)], True),
+    ('inventory_reorder_ok', [('u32', 100000001), ('u32', 0), ('u32', 0),
+                              ('u32', 1)], False),
+    ('inventory_reorder_ok', [('u32', 10), ('u32', 11), ('u32', 0),
+                              ('u32', 1)], False),
+    ('inventory_reorder_ok', [('u32', 10), ('u32', 5), ('u32', 4),
+                              ('u32', 1)], False),
+    ('inventory_reorder_ok', [('u32', 10), ('u32', 5), ('u32', 10),
+                              ('u32', 0)], False),
+    ('inventory_reorder_ok', [('u32', 10), ('u32', 5), ('u32', 10),
+                              ('u32', 100000001)], False),
+    # Inventory quarantine.
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 0),
+                                ('u32', 0)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 10), ('u32', 0),
+                                ('u32', 1)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 0),
+                                ('u32', 3)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 1),
+                                ('u32', 0)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 1),
+                                ('u32', 1)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 1),
+                                ('u32', 3)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 0), ('u32', 2),
+                                ('u32', 2)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 3),
+                                ('u32', 1)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 3),
+                                ('u32', 3)], True),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 11), ('u32', 0),
+                                ('u32', 1)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 0),
+                                ('u32', 2)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 1),
+                                ('u32', 2)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 2),
+                                ('u32', 0)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 2),
+                                ('u32', 1)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 2),
+                                ('u32', 3)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 3),
+                                ('u32', 0)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 3),
+                                ('u32', 2)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 4),
+                                ('u32', 0)], False),
+    ('inventory_quarantine_ok', [('u32', 10), ('u32', 5), ('u32', 0),
+                                ('u32', 4)], False),
+    # Inventory valuation.
+    ('inventory_valuation_ok', [('u32', 100), ('u32', 50), ('u32', 1000),
+                                ('u32', 50000)], True),
+    ('inventory_valuation_ok', [('u32', 100), ('u32', 1),
+                                ('u32', 100000000), ('u32', 100000000)], True),
+    ('inventory_valuation_ok', [('u32', 100000000), ('u32', 100000000),
+                                ('u32', 1), ('u32', 100000000)], True),
+    ('inventory_valuation_ok', [('u32', 100), ('u32', 101), ('u32', 1000),
+                                ('u32', 101000)], False),
+    ('inventory_valuation_ok', [('u32', 100000001), ('u32', 0),
+                                ('u32', 1000), ('u32', 0)], False),
+    ('inventory_valuation_ok', [('u32', 100), ('u32', 1),
+                                ('u32', 100000001), ('u32', 100000001)], False),
+    ('inventory_valuation_ok', [('u32', 100), ('u32', 50), ('u32', 1000),
+                                ('u32', 50100)], False),
+    # Inventory unit of measure.
+    ('inventory_uom_ok', [('u32', 1)], True),
+    ('inventory_uom_ok', [('u32', 100000000)], True),
+    ('inventory_uom_ok', [('u32', 0)], False),
+    ('inventory_uom_ok', [('u32', 100000001)], False),
+    # Inventory stocktake create.
+    ('inventory_stocktake_create_ok', [('u32', 1), ('u32', 0)], True),
+    ('inventory_stocktake_create_ok', [('u32', 5), ('u32', 2)], True),
+    ('inventory_stocktake_create_ok', [('u32', 0), ('u32', 0)], False),
+    ('inventory_stocktake_create_ok', [('u32', 1), ('u32', 3)], False),
+    # Inventory stocktake approve.
+    ('inventory_stocktake_approve_ok', [('u32', 1), ('bool', True)], True),
+    ('inventory_stocktake_approve_ok', [('u32', 100), ('bool', True)], True),
+    ('inventory_stocktake_approve_ok', [('u32', 0), ('bool', True)], False),
+    ('inventory_stocktake_approve_ok', [('u32', 1), ('bool', False)], False),
 ]
 for law, args, expected in law_cases:
     observed = qf_bend.check_law(law, args)
@@ -208,7 +426,37 @@ guarded = {
     'warehouse.sales_order.create': ('sales_order_ok', 6),
     'warehouse.shipment.create': ('shipment_ok', 3),
     'warehouse.shipment.status': ('shipment_ok', 3),
+    'warehouse.stock.receive': ('inventory_receive_ok', 3),
+    'warehouse.stock.issue': ('inventory_issue_ok', 1),
+    'warehouse.stock.reserve': ('inventory_issue_ok', 1),
+    'warehouse.stock.release': ('id_ok', 1),
+    'warehouse.transfer.create': ('inventory_transfer_ok', 3),
+    'warehouse.transfer.receive': ('inventory_transfer_ok', 3),
+    'warehouse.stocktake.create': ('inventory_stocktake_create_ok', 2),
+    'warehouse.stocktake.count': ('inventory_count_ok', 2),
+    'warehouse.stocktake.approve': ('inventory_stocktake_approve_ok', 2),
+    'warehouse.return.create': ('inventory_return_ok', 4),
+    'warehouse.return.receive': ('inventory_return_ok', 4),
+    'warehouse.reorder.generate': ('id_ok', 1),
+    'warehouse.stock.quarantine': ('id_ok', 1),
+    'warehouse.uom.create': ('inventory_uom_ok', 1),
 }
+inventory_commands = [
+    'warehouse.stock.receive', 'warehouse.stock.issue',
+    'warehouse.stock.reserve', 'warehouse.stock.release',
+    'warehouse.transfer.create', 'warehouse.transfer.receive',
+    'warehouse.stocktake.create', 'warehouse.stocktake.count',
+    'warehouse.stocktake.approve', 'warehouse.return.create',
+    'warehouse.return.receive', 'warehouse.reorder.generate',
+    'warehouse.stock.quarantine', 'warehouse.uom.create',
+]
+for name in inventory_commands:
+    spec = commands.get(name)
+    assert spec, f'missing inventory command {name}'
+    assert spec.get('required'), name
+    assert spec.get('validate'), name
+    assert spec.get('steps'), name
+    assert spec.get('law') in qf_bend.LAW_MODULE, (name, spec.get('law'))
 for name, (law, arity) in guarded.items():
     spec = commands.get(name)
     assert spec, f'missing warehouse command {name}'
@@ -295,6 +543,59 @@ assert guard_args('warehouse.shipment.status', {'shipment_id': '1',
 assert guard_args('warehouse.shipment.status', {'shipment_id': '1',
                                                 'status': 'bogus'})[-1] == (
     'u32', 4)
+# E2 inventory top-level payload laws refuse negative/zero quantities.
+assert guard_ok('warehouse.stock.receive', {
+    'quantity': '5', 'unit_cost': '10'}) is True
+assert guard_ok('warehouse.stock.receive', {
+    'quantity': '-5', 'unit_cost': '10'}) is False
+assert guard_ok('warehouse.stock.receive', {
+    'quantity': '5', 'unit_cost': '-1'}) is False
+assert guard_ok('warehouse.stock.issue', {'quantity': '5'}) is True
+assert guard_ok('warehouse.stock.issue', {'quantity': '-4'}) is False
+assert guard_ok('warehouse.stock.reserve', {'quantity': '-3'}) is False
+assert guard_ok('warehouse.transfer.create', {
+    'quantity': '3'}) is True
+assert guard_ok('warehouse.transfer.create', {
+    'quantity': '0'}) is False
+assert guard_ok('warehouse.stocktake.count', {
+    'counted_quantity': '0'}) is True
+assert guard_ok('warehouse.stocktake.count', {
+    'counted_quantity': '-4'}) is False
+assert guard_ok('warehouse.return.create', {
+    'quantity': '2', 'return_type': 'customer'}) is True
+assert guard_ok('warehouse.return.create', {
+    'quantity': '-5', 'return_type': 'customer'}) is False
+assert guard_ok('warehouse.uom.create', {'factor': '12'}) is True
+assert guard_ok('warehouse.uom.create', {'factor': '-2'}) is False
+assert guard_ok('warehouse.stocktake.approve', {
+    'stocktake_id': '1'}) is True
+assert guard_ok('warehouse.stocktake.approve', {
+    'stocktake_id': '0'}) is False
+def collect_inventory_laws(node, found=None):
+    found = found if found is not None else set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if (key == 'law' and isinstance(value, str)
+                    and value.startswith('inventory_')):
+                found.add(value)
+            else:
+                collect_inventory_laws(value, found)
+    elif isinstance(node, list):
+        for item in node:
+            collect_inventory_laws(item, found)
+    return found
+
+
+inventory_laws = [
+    law for law in qf_bend.LAW_MODULE
+    if law.startswith('inventory_') and law not in
+    {'inventory_ok'}
+]
+assert len(inventory_laws) >= 18, inventory_laws
+referenced_laws = collect_inventory_laws(commands)
+missing_laws = sorted(set(inventory_laws) - referenced_laws)
+assert not missing_laws, f'inventory laws not referenced in YAML: {missing_laws}'
 print(f'OK {len(guarded)} warehouse commands are guarded by matching Bend laws')
+print(f'OK all {len(inventory_laws)} E2 inventory laws are referenced by commands/steps')
 
 print('BEND WAREHOUSE LAWS PASSED')

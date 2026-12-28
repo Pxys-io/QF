@@ -1,0 +1,107 @@
+key: warehouse.stocktakes
+version: 1
+status: published
+name: Stocktakes
+description: Cycle counts with counting, approval and variance adjustment.
+page:
+  title: Stocktakes
+  actions:
+    - {type: link, label: New stocktake, icon: 'fas fa-plus', page: warehouse.stocktakes, tab: new, variant: primary, permission: manage_data}
+    - {type: link, label: Enter count, icon: 'fas fa-clipboard-check', page: warehouse.stocktakes, tab: count, variant: outline-primary, permission: manage_data}
+    - {type: link, label: Approve, icon: 'fas fa-stamp', page: warehouse.stocktakes, tab: approve, variant: outline-success, permission: manage_data}
+  tabs:
+    - key: list
+      label: Stocktakes
+      view: stocktakes.list
+      permission: view_dashboard
+      default: true
+    - key: lines
+      label: Count lines
+      view: stocktakes.lines
+      permission: view_dashboard
+    - key: new
+      label: New stocktake
+      view: stocktakes.new
+      permission: manage_data
+      hidden: true
+    - key: count
+      label: Enter count
+      view: stocktakes.count
+      permission: manage_data
+      hidden: true
+    - key: approve
+      label: Approve stocktake
+      view: stocktakes.approve
+      permission: manage_data
+      hidden: true
+views:
+  stocktakes.list:
+    type: list
+    query: warehouse.stocktakes
+    columns:
+      - {key: count_number, label: Stocktake}
+      - {key: location_name, label: Location}
+      - {key: status, label: Status, type: badge}
+      - {key: expected_total, label: Expected}
+      - {key: counted_total, label: Counted}
+      - {key: variance_total, label: Variance}
+      - {key: created_at, label: Created}
+      - {key: approved_at, label: Approved}
+    row_page: warehouse.stocktakes
+    row_tab: count
+    row_param: stocktake_id
+    row_key: id
+    row_label: Count
+    empty: No stocktakes yet.
+  stocktakes.lines:
+    type: list
+    query: warehouse.stocktake_lines
+    columns:
+      - {key: stocktake_number, label: Stocktake}
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: location_name, label: Location}
+      - {key: expected_quantity, label: Expected}
+      - {key: counted_quantity, label: Counted}
+      - {key: variance, label: Variance}
+    empty: No stocktake lines yet.
+  stocktakes.new:
+    type: form
+    action: warehouse.stocktake.create
+    submit: Start stocktake
+    cancel_page: warehouse.stocktakes
+    fields:
+      - {key: location_id, label: Location, type: select, required: true, col: 5, section: Count, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: item_id, label: Item, type: select, col: 4, section: Count, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name, placeholder: All stock at location}
+      - {key: count_number, label: Stocktake number, type: text, col: 3, section: Count, icon: 'fas fa-hashtag', placeholder: Automatic}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Count, icon: 'fas fa-note-sticky'}
+  stocktakes.count:
+    type: form
+    action: warehouse.stocktake.count
+    submit: Save count
+    cancel_page: warehouse.stocktakes
+    fields:
+      - {key: stocktake_id, label: Stocktake, type: select, required: true, col: 5, section: Count, icon: 'fas fa-clipboard-list', options_query: warehouse.stocktake_options, options_value: id, options_label: label}
+      - {key: item_id, label: Item, type: select, required: true, col: 4, section: Count, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name, help: 'Choose the item line to count.'}
+      - {key: counted_quantity, label: Counted quantity, type: number, required: true, col: 3, section: Count, icon: 'fas fa-hashtag'}
+  stocktakes.approve:
+    type: form
+    action: warehouse.stocktake.approve
+    submit: Approve and adjust stock
+    cancel_page: warehouse.stocktakes
+    fields:
+      - {key: stocktake_id, label: Stocktake, type: select, required: true, col: 6, section: Approval, icon: 'fas fa-clipboard-list', options_query: warehouse.stocktake_approve_options, options_value: id, options_label: label}
+      - {key: notes, label: Approval notes, type: textarea, rows: 2, col: 12, section: Approval, icon: 'fas fa-note-sticky'}
+actions:
+  warehouse.stocktake.create:
+    command: warehouse.stocktake.create
+    permission: manage_data
+    redirect: {page: warehouse.stocktakes}
+  warehouse.stocktake.count:
+    command: warehouse.stocktake.count
+    permission: manage_data
+    redirect: {page: warehouse.stocktakes, tab: lines}
+  warehouse.stocktake.approve:
+    command: warehouse.stocktake.approve
+    permission: manage_data
+    redirect: {page: warehouse.stocktakes}

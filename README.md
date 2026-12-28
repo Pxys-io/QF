@@ -67,7 +67,12 @@ The visual Page Studio edits page widgets under **Widgets**, view widget lists
 in the view form, and page header widgets under **Tabs & header**.
 
 See `docs/qf-erp-guide.md` and the widget-driven warehouse ERP example in
-`examples/warehouse_erp/`.
+`examples/warehouse_erp/`. The example also ships the E2 inventory-depth pack:
+valuation layers and COGS/accounting hooks, batches/lots/serials/expiry,
+transfers with an in-transit state, reservations, stocktakes with approval,
+returns/RMA and reorder requisitions, all guarded by Bend laws and QF steps
+(including a generic `command` step that composes one registered QF command from
+another with its full contract).
 
 ## QF Builder (standalone)
 

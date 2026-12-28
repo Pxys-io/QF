@@ -68,4 +68,5 @@ projects/
 
 # Bend generated booking guards and locks
 qf/bend/.guard-*.bend
+qf/bend/.law-*.bend
 instance/bend-locks/

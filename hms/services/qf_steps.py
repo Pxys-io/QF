@@ -35,6 +35,16 @@ class StepError(WorkflowError):
     """A declarative step failed."""
 
 
+def _mark_pending_write() -> None:
+    """Record that the shared session holds uncommitted mutating work.
+
+    ``with_lock`` refreshes a read-only SQLite snapshot before entering the
+    locked section; this marker prevents it from rolling back writes that were
+    already flushed by an earlier step in the same command.
+    """
+    db.session.info['qf_pending_writes'] = True
+
+
 # ---------------------------------------------------------------------------
 # Value resolution
 # ---------------------------------------------------------------------------
@@ -2360,9 +2370,10 @@ def _run_step(step, scope):
 
     kind = step.get('type') or step.get('op')
     for candidate in ('find', 'first', 'count', 'sum', 'create', 'update',
-                      'upsert', 'delete', 'soft_delete', 'service', 'query',
-                      'primitive', 'if', 'foreach', 'map', 'sort', 'filter', 'group', 'with_lock', 'set', 'assert', 'return',
-                      'session', 'each'):
+                      'upsert', 'delete', 'soft_delete', 'service', 'command',
+                      'query', 'primitive', 'if', 'foreach', 'map', 'sort',
+                      'filter', 'group', 'with_lock', 'set', 'assert',
+                      'return', 'session', 'each'):
         if candidate in step:
             kind = candidate
             config = step[candidate]
@@ -2455,6 +2466,7 @@ def _run_step(step, scope):
             setattr(record, key, resolve(source, scope))
         db.session.add(record)
         db.session.flush()
+        _mark_pending_write()
         result = _record_result(record, config, scope) if config.get('select') else record
         if as_name:
             scope.setdefault('steps', {})[as_name] = result
@@ -2491,6 +2503,7 @@ def _run_step(step, scope):
                 else:
                     db.session.delete(item)
             db.session.flush()
+            _mark_pending_write()
             result = {'deleted': len(records)}
             if as_name:
                 scope.setdefault('steps', {})[as_name] = result
@@ -2505,10 +2518,12 @@ def _run_step(step, scope):
             else:
                 db.session.delete(record)
             db.session.flush()
+            _mark_pending_write()
             result = {'id': record.id, 'deleted': True}
         else:
             _record_payload(record, config.get('fields') or config.get('set'), scope)
             db.session.flush()
+            _mark_pending_write()
             result = _record_result(record, config, scope) if config.get('select') else record
         if as_name:
             scope.setdefault('steps', {})[as_name] = result
@@ -2528,6 +2543,37 @@ def _run_step(step, scope):
             result = qf_services.run_command(name, context, params)
         else:
             result = qf_services.run_query(name, context, params)
+        if entry.get('kind', 'query') == 'command':
+            _mark_pending_write()
+        if as_name:
+            scope.setdefault('steps', {})[as_name] = result
+        return result
+
+    if kind == 'command':
+        from hms.capabilities.registry import run_command as registry_run
+        name = config.get('name') or config.get('command')
+        if not name:
+            raise StepError('command step needs a name')
+        raw_params = config.get('params') or {}
+        if isinstance(raw_params, dict):
+            params = {key: _value(value, scope)
+                      for key, value in raw_params.items()}
+        else:
+            params = _value(raw_params, scope)
+            if params is None:
+                params = {}
+            if not isinstance(params, dict):
+                raise StepError('command step params must be a mapping.')
+        stack = (context.setdefault('_command_stack', [])
+                 if isinstance(context, dict) else [])
+        if name in stack or len(stack) >= 8:
+            raise StepError(f'command step cycle or depth limit at {name!r}')
+        stack.append(name)
+        try:
+            result = registry_run(name, context, params)
+        finally:
+            stack.pop()
+        _mark_pending_write()
         if as_name:
             scope.setdefault('steps', {})[as_name] = result
         return result
@@ -2636,13 +2682,26 @@ def _run_step(step, scope):
         with lock_path.open('a+') as handle:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
             try:
+                # Drop any read-only snapshot opened before the lock (for
+                # example by current_user/session loading). SQLite WAL keeps a
+                # read transaction on a stale snapshot until it is ended, so
+                # the locked section must begin a fresh transaction to see the
+                # previous holder's commit and enforce no-negative-stock.
+                # Never roll back writes that an earlier step flushed.
+                pending_writes = bool(
+                    db.session.info.get('qf_pending_writes')
+                    or db.session.new or db.session.dirty or db.session.deleted)
+                if not pending_writes:
+                    db.session.rollback()
                 result = run_steps({'steps': config.get('steps') or []},
                                    context, data, scope)
                 if config.get('commit', True):
                     db.session.commit()
+                    db.session.info.pop('qf_pending_writes', None)
                 return result
             except Exception:
                 db.session.rollback()
+                db.session.info.pop('qf_pending_writes', None)
                 raise
             finally:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
