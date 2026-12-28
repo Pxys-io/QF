@@ -9,8 +9,8 @@ with open("requirements.txt", "r", encoding="utf-8") as fh:
     requirements = [line.strip() for line in fh if line.strip() and not line.startswith("#")]
 
 setup(
-    name="healthos",
-    version="1.0.0",
+    name="qf",
+    version="1.1.0",
     author="HealthOS Development Team",
     author_email="dev@healthos.com",
     description="Healthcare Operating System with dynamic forms and file upload capabilities",
@@ -30,6 +30,7 @@ setup(
     ],
     python_requires=">=3.11",
     install_requires=requirements,
+    entry_points={"console_scripts": ["qf=hms.cli:main"]},
     extras_require={
         "dev": [
             "pytest>=7.0.0",
