@@ -56,6 +56,11 @@ rules:
     create: "actor.has('manage_system')"
     update: "actor.has('manage_system')"
     delete: "actor.has('manage_system')"
+  storage_quotas:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
   audit_logs:
     read: "actor.has('manage_system')"
     create: "actor.has('manage_system')"
@@ -106,6 +111,11 @@ rules:
     create: "actor.has('submit_forms') or actor.has('create_patient') or actor.has('create_medical_record') or actor.has('manage_forms')"
     update: "actor.id == resource.uploaded_by or actor.has('manage_system')"
     delete: "actor.id == resource.uploaded_by or actor.has('manage_system')"
+  file_versions:
+    read: "actor.id == resource.created_by or actor.has('manage_system') or actor.has('manage_forms')"
+    create: "actor.has('submit_forms') or actor.has('create_patient') or actor.has('create_medical_record') or actor.has('manage_forms') or actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
   drawing_annotations:
     read: "actor.id == resource.created_by or actor.has('view_medical_records') or actor.has('manage_forms')"
     create: "actor.has('submit_forms') or actor.has('create_medical_record')"

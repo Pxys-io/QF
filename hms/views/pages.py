@@ -133,52 +133,78 @@ def theme():
 @login_required
 def upload():
     """Generic Qrokflow upload used by widgets and dynamic form fields."""
-    from hms.services.storage import save_uploaded_file
+    from hms.services.storage import store_upload, ImageValidationError, QuotaExceededError
     upload_file = request.files.get('file')
-    info = save_uploaded_file(upload_file)
+    if not upload_file or not upload_file.filename:
+        return jsonify({'error': 'No file supplied.'}), 400
+    tenant_key = 'default'
+    try:
+        info = store_upload(
+            upload_file,
+            folder=(request.form.get('folder') or 'uploads'),
+            tenant_key=tenant_key,
+            actor_id=getattr(current_user, 'id', None),
+            is_temporary=str(request.form.get('temporary') or '').lower() in ('1', 'true', 'yes'),
+            create_record=True,
+        )
+    except (ImageValidationError, QuotaExceededError, ValueError) as exc:
+        return jsonify({'error': str(exc)}), 400
+    except Exception:
+        current_app.logger.exception('Upload failed')
+        return jsonify({'error': 'Upload failed.'}), 500
     if not info:
         return jsonify({'error': 'No file supplied.'}), 400
-    from hms.services.qf_models import get_model
-    FileUpload = get_model('FileUpload')
-    record = FileUpload(
-        original_filename=info['original_filename'],
-        stored_filename=info['stored_filename'],
-        file_path=info['file_path'],
-        file_size=info['file_size'],
-        file_type=info['file_type'],
-        mime_type=info['mime_type'],
-        file_category=info['file_category'],
-        uploaded_by=current_user.id,
-        file_metadata=info.get('file_metadata'),
-    )
-    db.session.add(record)
-    db.session.commit()
-    return jsonify({'file_id': record.id, 'filename': record.original_filename,
-                    'stored_filename': record.stored_filename,
-                    'path': record.file_path,
-                    'url': url_for('pages.download_file', file_id=record.id,
-                                   filename=record.stored_filename)})
+    return jsonify({'file_id': info.get('file_id'), 'filename': info['original_filename'],
+                    'stored_filename': info['stored_filename'],
+                    'path': info['file_path'],
+                    'url': url_for('pages.download_file', file_id=info.get('file_id', 0),
+                                   filename=info['stored_filename'])})
 
 
 @pages_bp.route('/files/<int:file_id>/<filename>')
-@login_required
 def download_file(file_id, filename):
-    """Generic Qrokflow file download."""
+    """Generic Qrokflow file download (app-served, supports signed token)."""
     from hms.services.qf_models import get_model
+    from hms.services.storage import get_storage_adapter, verify_storage_token
     FileUpload = get_model('FileUpload')
     record = db.session.get(FileUpload, file_id)
     if record is None:
         return jsonify({'error': 'File not found.'}), 404
-    local_path = os.path.join(current_app.config['UPLOAD_FOLDER'], record.file_path)
-    if os.path.exists(local_path):
-        return send_from_directory(current_app.config['UPLOAD_FOLDER'],
-                                   record.file_path,
-                                   download_name=record.original_filename)
-    from hms.services.storage import r2_is_configured
-    if r2_is_configured():
-        from hms.services.r2 import generate_public_url
-        return redirect(generate_public_url(record.file_path))
-    return jsonify({'error': 'File missing from storage.'}), 404
+    key = getattr(record, 'storage_key', None) or record.file_path
+    backend = getattr(record, 'storage_backend', None) or 'local'
+    # Allow either authenticated session or a valid signed token.
+    token = request.args.get('token')
+    if not getattr(current_user, 'is_authenticated', False):
+        if not token or not verify_storage_token(key, token):
+            return jsonify({'error': 'Authentication required.'}), 401
+    elif token and not verify_storage_token(key, token):
+        return jsonify({'error': 'Invalid or expired link.'}), 403
+    adapter = get_storage_adapter(backend)
+    if not adapter.exists(key):
+        # legacy local fallback
+        local_path = os.path.join(current_app.config['UPLOAD_FOLDER'], record.file_path)
+        if os.path.exists(local_path):
+            return send_from_directory(current_app.config['UPLOAD_FOLDER'],
+                                       record.file_path,
+                                       download_name=record.original_filename)
+        return jsonify({'error': 'File missing from storage.'}), 404
+    local_path = adapter.local_path(key)
+    if local_path and os.path.exists(local_path):
+        resp = send_from_directory(os.path.dirname(local_path), os.path.basename(local_path),
+                                   download_name=record.original_filename,
+                                   mimetype=getattr(record, 'mime_type', None),
+                                   conditional=True)
+        return resp
+    # non-local: stream bytes
+    from flask import Response
+    from urllib.parse import quote
+    data = adapter.read_bytes(key)
+    mime = getattr(record, 'mime_type', None) or 'application/octet-stream'
+    safe_name = quote(getattr(record, 'original_filename', 'download') or 'download')
+    resp = Response(data, mimetype=mime)
+    resp.headers['Content-Disposition'] = f"attachment; filename*=UTF-8''{safe_name}"
+    resp.headers['Content-Length'] = str(len(data))
+    return resp
 
 
 @pages_bp.route('/<key>/workflow/start', methods=['POST'])

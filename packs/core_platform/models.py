@@ -300,7 +300,7 @@ class FormFieldValue(db.Model):
 
 class FileUpload(db.Model):
     __tablename__ = 'file_uploads'
-    
+
     id = Column(Integer, primary_key=True)
     original_filename = Column(String(255), nullable=False)
     stored_filename = Column(String(255), nullable=False)
@@ -314,12 +314,75 @@ class FileUpload(db.Model):
     form_field_id = Column(Integer, db.ForeignKey('form_fields.id'))
     is_temporary = Column(Boolean, default=False)  # For temporary uploads before form submission
     file_metadata = Column(JSON)  # Additional file metadata (dimensions, duration, etc.)
+    storage_backend = Column(String(50), default='local')
+    storage_key = Column(String(500))
+    sha256 = Column(String(64))
+    width = Column(Integer)
+    height = Column(Integer)
+    thumbnail_path = Column(String(500))
+    thumbnail_storage_key = Column(String(500))
+    tenant_id = Column(Integer)
+    entity_type = Column(String(100))
+    entity_id = Column(Integer)
+    expires_at = Column(TIMESTAMP)
+    version = Column(Integer, default=1)
+    is_current = Column(Boolean, default=True)
+    deleted_at = Column(TIMESTAMP)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
-    
+
     # Relationships
     uploader = db.relationship('User', foreign_keys=[uploaded_by], backref='uploaded_files')
     submission = db.relationship('FormSubmission', foreign_keys=[form_submission_id], backref='uploaded_files')
     field = db.relationship('FormField', foreign_keys=[form_field_id], backref='uploaded_files')
+    versions = db.relationship('FileVersion', backref='file_upload', cascade='all, delete-orphan')
+
+class FileVersion(db.Model):
+    __tablename__ = 'file_versions'
+
+    id = Column(Integer, primary_key=True)
+    file_upload_id = Column(Integer, db.ForeignKey('file_uploads.id', ondelete='CASCADE'), nullable=False)
+    version_number = Column(Integer, nullable=False, default=1)
+    storage_backend = Column(String(50), nullable=False, default='local')
+    storage_key = Column(String(500), nullable=False)
+    file_path = Column(String(500), nullable=False)
+    original_filename = Column(String(255))
+    file_size = Column(Integer, nullable=False, default=0)
+    mime_type = Column(String(100))
+    sha256 = Column(String(64))
+    width = Column(Integer)
+    height = Column(Integer)
+    thumbnail_path = Column(String(500))
+    thumbnail_storage_key = Column(String(500))
+    file_metadata = Column(JSON)
+    change_reason = Column(String(100))
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    creator = db.relationship('User', foreign_keys=[created_by])
+
+    __table_args__ = (
+        db.UniqueConstraint('file_upload_id', 'version_number'),
+        db.Index('ix_file_versions_file_upload_id', 'file_upload_id'),
+    )
+
+
+class StorageQuota(db.Model):
+    __tablename__ = 'storage_quotas'
+
+    id = Column(Integer, primary_key=True)
+    tenant_key = Column(String(100), nullable=False, default='default')
+    quota_bytes = Column(Integer, nullable=False, default=0)
+    used_bytes = Column(Integer, nullable=False, default=0)
+    max_files = Column(Integer)
+    file_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    __table_args__ = (
+        db.UniqueConstraint('tenant_key'),
+        db.Index('ix_storage_quotas_tenant_key', 'tenant_key'),
+    )
+
 
 class DrawingAnnotation(db.Model):
     __tablename__ = 'drawing_annotations'

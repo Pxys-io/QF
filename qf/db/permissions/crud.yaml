@@ -297,6 +297,28 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  file_versions:
+    read:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    create:
+      - Admin
+      - Doctor
+      - Nurse
+      - Receptionist
+      - Lab Technician
+      - Blood Bank Doctor
+      - Pharmacist
+      - User
+    update: [Admin]
+    delete: [Admin]
+
   form_field_values:
     read: [Admin, Doctor]
     create:
@@ -638,6 +660,12 @@ tables:
       - User
     create: [Admin, Doctor, Receptionist]
     update: [Admin, Doctor, Nurse, Receptionist]
+    delete: []
+
+  storage_quotas:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
     delete: []
 
   surgery_cases:
