@@ -1,0 +1,16 @@
+name: healthcare
+version: 1.0.0
+description: Healthcare vertical pack (patients, clinical, pharmacy, billing).
+qf_compat: ">=1.0.0"
+dependencies: [core_platform>=1.0.0]
+connectors: [healthcare]
+tables: [healthcare.yaml]
+relations: [healthcare.yaml]
+pages: []
+queries: []
+commands: []
+services: []
+seeds: []
+migrations: []
+permissions: []
+assets: []

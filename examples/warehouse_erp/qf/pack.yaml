@@ -1,0 +1,16 @@
+name: warehouse_erp
+version: 1.0.0
+description: Warehouse ERP starter pack.
+qf_compat: ">=1.0.0"
+dependencies: [core_platform>=1.0.0]
+connectors: []
+tables: [core.yaml, warehouse.yaml]
+relations: [warehouse.yaml]
+pages: []
+queries: []
+commands: []
+services: []
+seeds: []
+migrations: []
+permissions: []
+assets: []

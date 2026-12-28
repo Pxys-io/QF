@@ -1,0 +1,16 @@
+name: core_platform
+version: 1.0.0
+description: Generic ERP/admin platform pack (catalogs, meta tables, forms, workflows).
+qf_compat: ">=1.0.0"
+dependencies: []
+connectors: [core_platform]
+tables: [core.yaml]
+relations: []
+pages: []
+queries: []
+commands: []
+services: []
+seeds: []
+migrations: []
+permissions: []
+assets: []
