@@ -32,8 +32,8 @@ result = qf_builder.import_qf_app(ROOT, name='HealthOS QF', slug='healthos',
 summary = result['summary']
 validation = result['validation']
 assert validation['ok'], validation
-assert summary['tables'] == 83, summary
-assert summary['relations'] == 230, summary
+assert summary['tables'] == 86, summary
+assert summary['relations'] == 236, summary
 assert summary['pages'] == 42, summary
 assert summary['services'] == 114, summary
 source_pages = {path.name for path in

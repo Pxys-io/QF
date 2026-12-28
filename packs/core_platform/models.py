@@ -19,7 +19,8 @@ class Catalog(db.Model):
     __tablename__ = 'catalogs'
 
     id = Column(Integer, primary_key=True)
-    key = Column(String(80), unique=True, nullable=False, index=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    key = Column(String(80), nullable=False, index=True)
     name = Column(String(200), nullable=False)
     description = Column(String(500))
     scope = Column(String(40), default='clinical', index=True)
@@ -37,6 +38,7 @@ class CatalogItem(db.Model):
     __tablename__ = 'catalog_items'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     catalog_id = Column(Integer, db.ForeignKey('catalogs.id'), nullable=False,
                         index=True)
     name = Column(String(200), nullable=False)
@@ -55,7 +57,8 @@ class MetaTable(db.Model):
     __tablename__ = 'meta_tables'
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
     module_name = Column(String(100), nullable=False)
     description = Column(Text)
@@ -75,6 +78,7 @@ class MetaField(db.Model):
     __tablename__ = 'meta_fields'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     table_id = Column(Integer, db.ForeignKey('meta_tables.id', ondelete='CASCADE'), nullable=False)
     name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
@@ -107,6 +111,7 @@ class MetaRelationship(db.Model):
     __tablename__ = 'meta_relationships'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     name = Column(String(100), nullable=False)
     source_table_id = Column(Integer, db.ForeignKey('meta_tables.id'))
     target_table_id = Column(Integer, db.ForeignKey('meta_tables.id'))
@@ -123,7 +128,8 @@ class SystemSetting(db.Model):
     __tablename__ = 'system_settings'
 
     id = Column(Integer, primary_key=True)
-    key = Column(String(80), unique=True, nullable=False, index=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    key = Column(String(80), nullable=False, index=True)
     value = Column(Text)
     updated_by = Column(Integer, db.ForeignKey('users.id'))
     updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
@@ -134,6 +140,7 @@ class AuditLog(db.Model):
     __tablename__ = 'audit_logs'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     table_name = Column(String(100), nullable=False)
     record_id = Column(Integer, nullable=False)
     action = Column(String(20), nullable=False)  # CREATE, UPDATE, DELETE
@@ -149,7 +156,8 @@ class Module(db.Model):
     __tablename__ = 'modules'
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
     description = Column(Text)
     icon = Column(String(50))  # FontAwesome icon class
@@ -166,6 +174,7 @@ class QuickAction(db.Model):
     __tablename__ = 'quick_actions'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     name = Column(String(200), nullable=False)
     display_name = Column(String(200), nullable=False)
     icon = Column(String(50), default='fas fa-plus')
@@ -185,6 +194,7 @@ class MenuItem(db.Model):
     __tablename__ = 'menu_items'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     name = Column(String(200), nullable=False)
     display_name = Column(String(200), nullable=False)
     icon = Column(String(50), default='fas fa-circle')
@@ -209,7 +219,8 @@ class FormTemplate(db.Model):
     __tablename__ = 'form_templates'
     
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
     description = Column(Text)
     form_config = Column(JSON, nullable=False)  # Complete form configuration
@@ -231,6 +242,7 @@ class FormSection(db.Model):
     __tablename__ = 'form_sections'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     template_id = Column(Integer, db.ForeignKey('form_templates.id', ondelete='CASCADE'), nullable=False)
     name = Column(String(200), nullable=False)
     description = Column(Text)
@@ -246,6 +258,7 @@ class FormField(db.Model):
     __table_args__ = (db.UniqueConstraint('template_id', 'name'), {'extend_existing': True})
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     template_id = Column(Integer, db.ForeignKey('form_templates.id', ondelete='CASCADE'), nullable=False)
     section_id = Column(Integer, db.ForeignKey('form_sections.id', ondelete='SET NULL'))
     field_type = Column(String(50), nullable=False)  # text, email, number, date, file, dropdown, checkbox, radio, json_subform
@@ -272,6 +285,7 @@ class FormSubmission(db.Model):
     __tablename__ = 'form_submissions'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     template_id = Column(Integer, db.ForeignKey('form_templates.id'), nullable=False)
     submission_data = Column(JSON, nullable=False)  # All form data
     submitted_by = Column(Integer, db.ForeignKey('users.id'))
@@ -289,6 +303,7 @@ class FormFieldValue(db.Model):
     __tablename__ = 'form_field_values'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     submission_id = Column(Integer, db.ForeignKey('form_submissions.id', ondelete='CASCADE'), nullable=False)
     field_id = Column(Integer, db.ForeignKey('form_fields.id', ondelete='CASCADE'), nullable=False)
     value = Column(Text)  # Stored as text, converted based on field type
@@ -302,6 +317,7 @@ class FileUpload(db.Model):
     __tablename__ = 'file_uploads'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     original_filename = Column(String(255), nullable=False)
     stored_filename = Column(String(255), nullable=False)
     file_path = Column(String(500), nullable=False)
@@ -325,6 +341,7 @@ class DrawingAnnotation(db.Model):
     __tablename__ = 'drawing_annotations'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     form_submission_id = Column(Integer, db.ForeignKey('form_submissions.id', ondelete='CASCADE'), nullable=False)
     form_field_id = Column(Integer, db.ForeignKey('form_fields.id', ondelete='CASCADE'), nullable=False)
     base_image_id = Column(Integer, db.ForeignKey('file_uploads.id'))  # Reference to base image
@@ -351,6 +368,7 @@ class WorkflowDefinition(db.Model):
     __tablename__ = 'workflow_definitions'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     key = Column(String(120), nullable=False, index=True)
     version = Column(Integer, nullable=False, default=1)
     name = Column(String(200), nullable=False)
@@ -383,6 +401,7 @@ class WorkflowInstance(db.Model):
     __tablename__ = 'workflow_instances'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     definition_id = Column(Integer, db.ForeignKey('workflow_definitions.id'), nullable=False, index=True)
     workflow_key = Column(String(120), nullable=False, index=True)
     workflow_version = Column(Integer, nullable=False)
@@ -411,6 +430,7 @@ class WorkflowTask(db.Model):
     __tablename__ = 'workflow_tasks'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     instance_id = Column(Integer, db.ForeignKey('workflow_instances.id'), nullable=False, index=True)
     step_key = Column(String(120), nullable=False)
     title = Column(String(200), nullable=False)
@@ -435,6 +455,7 @@ class WorkflowEvent(db.Model):
     __tablename__ = 'workflow_events'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     instance_id = Column(Integer, db.ForeignKey('workflow_instances.id'), nullable=False, index=True)
     event_type = Column(String(60), nullable=False)
     from_step = Column(String(120))
@@ -454,7 +475,8 @@ class QrokflowWidget(db.Model):
     __tablename__ = 'qrokflow_widgets'
 
     id = Column(Integer, primary_key=True)
-    key = Column(String(120), nullable=False, unique=True, index=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    key = Column(String(120), nullable=False, index=True)
     name = Column(String(200), nullable=False)
     category = Column(String(80), default='general', index=True)
     description = Column(Text)
@@ -478,6 +500,7 @@ class WorkflowAttachment(db.Model):
     __tablename__ = 'workflow_attachments'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     instance_id = Column(Integer, db.ForeignKey('workflow_instances.id'), nullable=False, index=True)
     task_id = Column(Integer, db.ForeignKey('workflow_tasks.id'), index=True)
     field_name = Column(String(120), nullable=False)
@@ -501,6 +524,7 @@ class QrokflowPage(db.Model):
     __tablename__ = 'qrokflow_pages'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     key = Column(String(120), nullable=False, index=True)
     version = Column(Integer, nullable=False, default=1)
     name = Column(String(200), nullable=False)

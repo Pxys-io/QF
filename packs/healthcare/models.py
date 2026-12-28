@@ -14,7 +14,8 @@ class Clinic(db.Model):
     __tablename__ = 'clinics'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(100), nullable=False)
     display_name = Column(String(200), nullable=False)
     description = Column(Text)
     open_time = Column(String(5), default='09:00')
@@ -31,6 +32,7 @@ class ClinicHoliday(db.Model):
     __tablename__ = 'clinic_holidays'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     clinic_id = Column(Integer, db.ForeignKey('clinics.id'), nullable=False, index=True)
     holiday_date = Column(Date, nullable=False, index=True)
     name = Column(String(200))
@@ -48,6 +50,7 @@ class ClinicalCode(db.Model):
     __tablename__ = 'clinical_codes'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     system = Column(String(30), nullable=False, index=True)
     code = Column(String(50), nullable=False, index=True)
     description = Column(String(500), nullable=False)
@@ -69,11 +72,12 @@ class ChatRoom(db.Model):
     __tablename__ = 'chat_rooms'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     name = Column(String(200), nullable=False)
     room_type = Column(String(30), default='patient', index=True)
     patient_id = Column(Integer, db.ForeignKey('patients.id'), index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'),
-                          unique=True, index=True)
+                          index=True)
     created_by = Column(Integer, db.ForeignKey('users.id'))
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     last_message_at = Column(TIMESTAMP)
@@ -92,6 +96,7 @@ class ChatMessage(db.Model):
     __tablename__ = 'chat_messages'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     room_id = Column(Integer, db.ForeignKey('chat_rooms.id'), nullable=False,
                      index=True)
     user_id = Column(Integer, db.ForeignKey('users.id'))
@@ -106,6 +111,7 @@ class ChatParticipant(db.Model):
     __tablename__ = 'chat_participants'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     room_id = Column(Integer, db.ForeignKey('chat_rooms.id'), nullable=False,
                      index=True)
     user_id = Column(Integer, db.ForeignKey('users.id'), nullable=False,
@@ -123,7 +129,8 @@ class Medication(db.Model):
     __tablename__ = 'medications'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(200), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(200), nullable=False)
     generic_name = Column(String(200))
     form = Column(String(50))
     strength = Column(String(50))
@@ -137,6 +144,7 @@ class PharmacyStock(db.Model):
     __tablename__ = 'pharmacy_stock'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     medication_id = Column(Integer, db.ForeignKey('medications.id'), nullable=False,
                            index=True)
     dispensary = Column(String(100), default='Main pharmacy', index=True)
@@ -156,6 +164,7 @@ class PharmacyStockMovement(db.Model):
     __tablename__ = 'pharmacy_stock_movements'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     stock_id = Column(Integer, db.ForeignKey('pharmacy_stock.id'), index=True)
     medication_id = Column(Integer, db.ForeignKey('medications.id'), index=True)
     dispensary = Column(String(100))
@@ -175,6 +184,7 @@ class PharmacyDispense(db.Model):
     __tablename__ = 'pharmacy_dispenses'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False,
                         index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
@@ -217,6 +227,7 @@ class MedicationAdministration(db.Model):
     __tablename__ = 'medication_administrations'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False,
                         index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
@@ -245,7 +256,8 @@ class LabTestType(db.Model):
     __tablename__ = 'lab_test_types'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(200), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(200), nullable=False)
     code = Column(String(30))  # LOINC where available
     category = Column(String(100))
     specimen = Column(String(100))
@@ -261,7 +273,8 @@ class ServiceCatalog(db.Model):
     __tablename__ = 'service_catalog'
 
     id = Column(Integer, primary_key=True)
-    code = Column(String(30), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    code = Column(String(30), nullable=False)
     name = Column(String(200), nullable=False)
     category = Column(String(100))
     unit_price = Column(Numeric(12, 2), default=0)
@@ -274,8 +287,9 @@ class Payer(db.Model):
     __tablename__ = 'payers'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(200), unique=True, nullable=False)
-    code = Column(String(30), unique=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(200), nullable=False)
+    code = Column(String(30))
     contact = Column(String(200))
     is_active = Column(Boolean, default=True)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
@@ -286,6 +300,7 @@ class PriorAuthorization(db.Model):
     __tablename__ = 'prior_authorizations'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     payer_id = Column(Integer, db.ForeignKey('payers.id'))
     service_code = Column(String(30))
@@ -308,7 +323,8 @@ class Claim(db.Model):
     __tablename__ = 'claims'
 
     id = Column(Integer, primary_key=True)
-    claim_number = Column(String(50), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    claim_number = Column(String(50), nullable=False)
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     payer_id = Column(Integer, db.ForeignKey('payers.id'))
     billing_id = Column(Integer, db.ForeignKey('billing.id'))
@@ -336,6 +352,7 @@ class ClaimLine(db.Model):
     __tablename__ = 'claim_lines'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     claim_id = Column(Integer, db.ForeignKey('claims.id'), nullable=False, index=True)
     service_code = Column(String(30))
     description = Column(String(200), nullable=False)
@@ -351,6 +368,7 @@ class ClaimEvent(db.Model):
     __tablename__ = 'claim_events'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     claim_id = Column(Integer, db.ForeignKey('claims.id'), nullable=False, index=True)
     event_type = Column(String(40), nullable=False)
     status = Column(String(20))
@@ -366,7 +384,8 @@ class ChargeRule(db.Model):
     __tablename__ = 'charge_rules'
 
     id = Column(Integer, primary_key=True)
-    trigger_key = Column(String(120), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    trigger_key = Column(String(120), nullable=False)
     service_code = Column(String(30), nullable=False)
     requires_auth = Column(Boolean, default=False)
     is_active = Column(Boolean, default=True)
@@ -383,7 +402,8 @@ class Encounter(db.Model):
     __tablename__ = 'encounters'
 
     id = Column(Integer, primary_key=True)
-    encounter_number = Column(String(50), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    encounter_number = Column(String(50), nullable=False)
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     encounter_type = Column(String(30), nullable=False, index=True)
     status = Column(String(30), default='active', index=True)
@@ -427,6 +447,7 @@ class EncounterEvent(db.Model):
     __tablename__ = 'encounter_events'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), nullable=False, index=True)
     event_type = Column(String(40), nullable=False)
     message = Column(Text)
@@ -440,7 +461,8 @@ class Patient(db.Model):
     __tablename__ = 'patients'
     
     id = Column(Integer, primary_key=True)
-    patient_number = Column(String(50), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    patient_number = Column(String(50), nullable=False)
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
     date_of_birth = Column(Date, nullable=False)
@@ -450,7 +472,7 @@ class Patient(db.Model):
     address = Column(JSON)
     emergency_contact = Column(JSON)
     insurance_info = Column(JSON)
-    medical_record_number = Column(String(50), unique=True)
+    medical_record_number = Column(String(50))
     codeword = Column(String(80))
     registration_date = Column(TIMESTAMP, default=func.current_timestamp())
     is_active = Column(Boolean, default=True)
@@ -469,6 +491,7 @@ class VitalObservation(db.Model):
     __tablename__ = 'vital_observations'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False,
                         index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
@@ -497,6 +520,7 @@ class NursingOrder(db.Model):
     __tablename__ = 'nursing_orders'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False,
                         index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
@@ -520,6 +544,7 @@ class NursingOrderLog(db.Model):
     __tablename__ = 'nursing_order_logs'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     order_id = Column(Integer, db.ForeignKey('nursing_orders.id'),
                       nullable=False, index=True)
     action = Column(String(30), nullable=False)
@@ -540,6 +565,7 @@ class PatientProfileEntry(db.Model):
     __tablename__ = 'patient_profile_entries'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False,
                         index=True)
     category = Column(String(40), nullable=False, index=True)
@@ -563,6 +589,7 @@ class Appointment(db.Model):
     __tablename__ = 'appointments'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'))
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     doctor_id = Column(Integer, db.ForeignKey('users.id'))
@@ -589,6 +616,7 @@ class MedicalRecord(db.Model):
     __tablename__ = 'medical_records'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'))
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     doctor_id = Column(Integer, db.ForeignKey('users.id'))
@@ -614,6 +642,7 @@ class LaboratoryTest(db.Model):
     __tablename__ = 'laboratory_tests'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'))
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     ordered_by = Column(Integer, db.ForeignKey('users.id'))
@@ -638,9 +667,10 @@ class Billing(db.Model):
     __tablename__ = 'billing'
     
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'))
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
-    invoice_number = Column(String(50), unique=True, nullable=False)
+    invoice_number = Column(String(50), nullable=False)
     invoice_date = Column(Date, default=func.current_date())
     total_amount = Column(Numeric(12, 2), nullable=False)
     paid_amount = Column(Numeric(12, 2), default=0)
@@ -662,11 +692,12 @@ class Payment(db.Model):
     __tablename__ = 'payments'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False,
                         index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     bill_id = Column(Integer, db.ForeignKey('billing.id'), index=True)
-    receipt_number = Column(String(60), unique=True, nullable=False)
+    receipt_number = Column(String(60), nullable=False)
     direction = Column(String(20), default='payment', index=True)
     amount = Column(Numeric(12, 2), nullable=False)
     method = Column(String(30), default='cash', index=True)
@@ -690,6 +721,7 @@ class Referral(db.Model):
     __tablename__ = 'referrals'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     direction = Column(String(20), nullable=False, index=True)  # in, out, feedback
     patient_id = Column(Integer, db.ForeignKey('patients.id'), index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
@@ -719,6 +751,7 @@ class ServiceQueue(db.Model):
     __tablename__ = 'service_queues'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     service_area_id = Column(Integer, db.ForeignKey('clinics.id'), index=True)
@@ -741,6 +774,7 @@ class RadiologyExam(db.Model):
     __tablename__ = 'radiology_exams'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     name = Column(String(160), nullable=False)
     modality = Column(String(80), nullable=False)
     body_part = Column(String(120), nullable=False)
@@ -758,6 +792,7 @@ class RadiologyOrder(db.Model):
     __tablename__ = 'radiology_orders'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     exam_id = Column(Integer, db.ForeignKey('radiology_exams.id'), index=True)
@@ -785,6 +820,7 @@ class BloodRequest(db.Model):
     __tablename__ = 'blood_requests'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     blood_type = Column(String(10), nullable=False)
@@ -806,6 +842,7 @@ class ResultView(db.Model):
     __tablename__ = 'result_views'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), nullable=False, index=True)
     encounter_id = Column(Integer, db.ForeignKey('encounters.id'), index=True)
     result_type = Column(String(40), nullable=False)
@@ -826,7 +863,8 @@ class Ward(db.Model):
     __tablename__ = 'wards'
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(120), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
+    name = Column(String(120), nullable=False)
     department_id = Column(Integer, db.ForeignKey('clinics.id'), index=True)
     floor = Column(String(40))
     description = Column(String(300))
@@ -843,6 +881,7 @@ class Room(db.Model):
     __tablename__ = 'rooms'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     ward_id = Column(Integer, db.ForeignKey('wards.id'), nullable=False,
                      index=True)
     number = Column(String(40), nullable=False)
@@ -861,6 +900,7 @@ class Bed(db.Model):
     __tablename__ = 'beds'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     ward = Column(String(100), nullable=False, index=True)
     ward_id = Column(Integer, db.ForeignKey('wards.id'), index=True)
     room_id = Column(Integer, db.ForeignKey('rooms.id'), index=True)
@@ -885,6 +925,7 @@ class ClinicalCertificate(db.Model):
     __tablename__ = 'clinical_certificates'
 
     id = Column(Integer, primary_key=True)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'))
     patient_id = Column(Integer, db.ForeignKey('patients.id'), index=True)
     certificate_type = Column(String(80), nullable=False)
     content = Column(Text)

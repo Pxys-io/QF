@@ -56,6 +56,21 @@ rules:
     create: "actor.has('manage_system')"
     update: "actor.has('manage_system')"
     delete: "actor.has('manage_system')"
+  tenants:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  organisations:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  facilities:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
   audit_logs:
     read: "actor.has('manage_system')"
     create: "actor.has('manage_system')"

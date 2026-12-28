@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from hms.models import User
+from hms.models import User, Role
 from hms.webforms import LoginForm, UserForm
 from hms.extensions import db
 from hms.utils import log_audit_event
@@ -23,7 +23,9 @@ def login():
         if user and user.is_active and check_password_hash(user.password_hash, form.password.data):
             login_user(user)
             user.last_login = datetime.utcnow()
-            db.session.commit()
+            from hms.services.qf_tenancy import system_scope
+            with system_scope():
+                db.session.commit()
             
             log_audit_event('users', user.id, 'LOGIN', user_id=user.id)
             
@@ -71,7 +73,13 @@ def register():
             flash('Username or email already exists', 'error')
             return render_template('auth/register.html', form=form)
         
-        # Create new user
+        # Create new user (tenant-bound)
+        from hms.services.qf_tenancy import scoped_tenant_id
+        role = db.session.get(Role, form.role_id.data) if form.role_id.data else None
+        tenant_id = scoped_tenant_id(current_user)
+        if role and getattr(role, 'tenant_id', None) not in (None, tenant_id):
+            flash('Invalid role selection', 'error')
+            return render_template('auth/register.html', form=form)
         user = User(
             username=form.username.data,
             email=form.email.data,
@@ -80,7 +88,8 @@ def register():
             last_name=form.last_name.data,
             employee_id=form.employee_id.data,
             role_id=form.role_id.data,
-            active=form.is_active.data
+            active=form.is_active.data,
+            tenant_id=tenant_id,
         )
         
         db.session.add(user)

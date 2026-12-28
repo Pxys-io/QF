@@ -13,7 +13,8 @@ tables:
   clinics:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(100)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      name: {type: "string(100)", nullable: false}
       display_name: {type: "string(200)", nullable: false}
       description: {type: "text"}
       open_time: {type: "string(5)", default: "09:00"}
@@ -24,22 +25,32 @@ tables:
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
+    indexes:
+      - {name: "ix_clinics_tenant_id", columns: ["tenant_id"]}
+    unique_constraints:
+      - {name: "uq_clinics_tenant_name", columns: ["tenant_id", "name"]}
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   clinic_holidays:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       clinic_id: {type: "integer", nullable: false}
       holiday_date: {type: "date", nullable: false}
       name: {type: "string(200)"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_clinic_holidays_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_clinic_holidays_clinic_id", columns: ["clinic_id"]}
       - {name: "ix_clinic_holidays_holiday_date", columns: ["holiday_date"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["clinic_id"], target: "clinics.id"}
 
   clinical_codes:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       system: {type: "string(30)", nullable: false}
       code: {type: "string(50)", nullable: false}
       description: {type: "string(500)", nullable: false}
@@ -47,14 +58,18 @@ tables:
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_clinical_codes_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_clinical_codes_code", columns: ["code"]}
       - {name: "ix_clinical_codes_system", columns: ["system"]}
     unique_constraints:
       - {name: "uq_clinical_code_system_code", columns: ["system", "code"]}
 
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   appointments:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
       doctor_id: {type: "integer"}
@@ -69,8 +84,10 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
       updated_by: {type: "integer"}
     indexes:
+      - {name: "ix_appointments_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_appointments_encounter_id", columns: ["encounter_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["doctor_id"], target: "users.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
@@ -80,6 +97,7 @@ tables:
   beds:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       ward: {type: "string(100)", nullable: false}
       ward_id: {type: "integer"}
       room_id: {type: "integer"}
@@ -91,6 +109,7 @@ tables:
       encounter_id: {type: "integer"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_beds_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_beds_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_beds_patient_id", columns: ["patient_id"]}
       - {name: "ix_beds_room_id", columns: ["room_id"]}
@@ -100,6 +119,7 @@ tables:
     unique_constraints:
       - {name: "uq_bed_ward_number", columns: ["ward", "bed_number"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["room_id"], target: "rooms.id"}
@@ -108,6 +128,7 @@ tables:
   blood_requests:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       blood_type: {type: "string(10)", nullable: false}
@@ -120,10 +141,12 @@ tables:
       requested_by: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_blood_requests_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_blood_requests_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_blood_requests_patient_id", columns: ["patient_id"]}
       - {name: "ix_blood_requests_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["requested_by"], target: "users.id"}
@@ -131,6 +154,7 @@ tables:
   clinical_certificates:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer"}
       certificate_type: {type: "string(80)", nullable: false}
       content: {type: "text"}
@@ -139,29 +163,35 @@ tables:
       issued_at: {type: "timestamp", default: "current_timestamp"}
       created_by: {type: "integer"}
     indexes:
+      - {name: "ix_clinical_certificates_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_clinical_certificates_patient_id", columns: ["patient_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["patient_id"], target: "patients.id"}
 
   encounter_events:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       encounter_id: {type: "integer", nullable: false}
       event_type: {type: "string(40)", nullable: false}
       message: {type: "text"}
       user_id: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_encounter_events_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_encounter_events_encounter_id", columns: ["encounter_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["user_id"], target: "users.id"}
 
   encounters:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      encounter_number: {type: "string(50)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      encounter_number: {type: "string(50)", nullable: false}
       patient_id: {type: "integer", nullable: false}
       encounter_type: {type: "string(30)", nullable: false}
       status: {type: "string(30)", default: "active"}
@@ -188,10 +218,14 @@ tables:
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_encounters_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_encounters_encounter_type", columns: ["encounter_type"]}
       - {name: "ix_encounters_patient_id", columns: ["patient_id"]}
       - {name: "ix_encounters_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_encounters_tenant_encounter_number", columns: ["tenant_id", "encounter_number"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["department_id"], target: "clinics.id"}
       - {columns: ["doctor_id"], target: "users.id"}
@@ -201,7 +235,8 @@ tables:
   lab_test_types:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(200)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      name: {type: "string(200)", nullable: false}
       code: {type: "string(30)"}
       category: {type: "string(100)"}
       specimen: {type: "string(100)"}
@@ -211,9 +246,16 @@ tables:
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
+    indexes:
+      - {name: "ix_lab_test_types_tenant_id", columns: ["tenant_id"]}
+    unique_constraints:
+      - {name: "uq_lab_test_types_tenant_name", columns: ["tenant_id", "name"]}
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   laboratory_tests:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
       ordered_by: {type: "integer"}
@@ -227,8 +269,10 @@ tables:
       notes: {type: "text"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_laboratory_tests_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_laboratory_tests_encounter_id", columns: ["encounter_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["lab_technician_id"], target: "users.id"}
       - {columns: ["ordered_by"], target: "users.id"}
@@ -237,6 +281,7 @@ tables:
   medical_records:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
       doctor_id: {type: "integer"}
@@ -252,8 +297,10 @@ tables:
       attachments: {type: "json"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_medical_records_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_medical_records_encounter_id", columns: ["encounter_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["doctor_id"], target: "users.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["patient_id"], target: "patients.id"}
@@ -261,21 +308,25 @@ tables:
   nursing_order_logs:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       order_id: {type: "integer", nullable: false}
       action: {type: "string(30)", nullable: false}
       notes: {type: "text"}
       logged_by: {type: "integer"}
       logged_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_nursing_order_logs_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_nursing_order_logs_logged_at", columns: ["logged_at"]}
       - {name: "ix_nursing_order_logs_order_id", columns: ["order_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["logged_by"], target: "users.id"}
       - {columns: ["order_id"], target: "nursing_orders.id"}
 
   nursing_orders:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       title: {type: "string(200)", nullable: false}
@@ -287,10 +338,12 @@ tables:
       ordered_by: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_nursing_orders_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_nursing_orders_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_nursing_orders_patient_id", columns: ["patient_id"]}
       - {name: "ix_nursing_orders_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["ordered_by"], target: "users.id"}
       - {columns: ["patient_id"], target: "patients.id"}
@@ -298,6 +351,7 @@ tables:
   patient_profile_entries:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       category: {type: "string(40)", nullable: false}
       name: {type: "string(200)", nullable: false}
@@ -310,17 +364,20 @@ tables:
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_patient_profile_entries_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_patient_profile_entries_category", columns: ["category"]}
       - {name: "ix_patient_profile_entries_patient_id", columns: ["patient_id"]}
       - {name: "ix_patient_profile_entries_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["recorded_by"], target: "users.id"}
 
   patients:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      patient_number: {type: "string(50)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      patient_number: {type: "string(50)", nullable: false}
       first_name: {type: "string(100)", nullable: false}
       last_name: {type: "string(100)", nullable: false}
       date_of_birth: {type: "date", nullable: false}
@@ -330,7 +387,7 @@ tables:
       address: {type: "json"}
       emergency_contact: {type: "json"}
       insurance_info: {type: "json"}
-      medical_record_number: {type: "string(50)", unique: true}
+      medical_record_number: {type: "string(50)"}
       codeword: {type: "string(80)"}
       registration_date: {type: "timestamp", default: "current_timestamp"}
       is_active: {type: "boolean", default: true}
@@ -341,7 +398,13 @@ tables:
       is_deleted: {type: "boolean", default: false}
       deleted_at: {type: "timestamp"}
       deleted_by: {type: "integer"}
+    indexes:
+      - {name: "ix_patients_tenant_id", columns: ["tenant_id"]}
+    unique_constraints:
+      - {name: "uq_patients_tenant_patient_number", columns: ["tenant_id", "patient_number"]}
+      - {name: "uq_patients_tenant_medical_record_number", columns: ["tenant_id", "medical_record_number"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["deleted_by"], target: "users.id"}
       - {columns: ["updated_by"], target: "users.id"}
@@ -349,6 +412,7 @@ tables:
   radiology_exams:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       name: {type: "string(160)", nullable: false}
       modality: {type: "string(80)", nullable: false}
       body_part: {type: "string(120)", nullable: false}
@@ -357,12 +421,17 @@ tables:
       prep_instructions: {type: "text"}
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_radiology_exams_tenant_id", columns: ["tenant_id"]}
     unique_constraints:
       - {name: "uq_radiology_exam_name", columns: ["name"]}
 
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   radiology_orders:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       exam_id: {type: "integer"}
@@ -379,11 +448,13 @@ tables:
       created_at: {type: "timestamp", default: "current_timestamp"}
       reported_at: {type: "timestamp"}
     indexes:
+      - {name: "ix_radiology_orders_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_radiology_orders_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_radiology_orders_exam_id", columns: ["exam_id"]}
       - {name: "ix_radiology_orders_patient_id", columns: ["patient_id"]}
       - {name: "ix_radiology_orders_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["exam_id"], target: "radiology_exams.id"}
       - {columns: ["ordered_by"], target: "users.id"}
@@ -393,6 +464,7 @@ tables:
   referrals:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       direction: {type: "string(20)", nullable: false}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
@@ -413,11 +485,13 @@ tables:
       created_by: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_referrals_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_referrals_direction", columns: ["direction"]}
       - {name: "ix_referrals_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_referrals_patient_id", columns: ["patient_id"]}
       - {name: "ix_referrals_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["parent_referral_id"], target: "referrals.id"}
@@ -426,6 +500,7 @@ tables:
   result_views:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       result_type: {type: "string(40)", nullable: false}
@@ -437,9 +512,11 @@ tables:
       viewed_by: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_result_views_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_result_views_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_result_views_patient_id", columns: ["patient_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["viewed_by"], target: "users.id"}
@@ -447,6 +524,7 @@ tables:
   rooms:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       ward_id: {type: "integer", nullable: false}
       number: {type: "string(40)", nullable: false}
       room_type: {type: "string(30)", default: "general"}
@@ -454,15 +532,18 @@ tables:
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_rooms_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_rooms_ward_id", columns: ["ward_id"]}
     unique_constraints:
       - {name: "uq_room_ward_number", columns: ["ward_id", "number"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["ward_id"], target: "wards.id"}
 
   service_queues:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       service_area_id: {type: "integer"}
@@ -475,6 +556,7 @@ tables:
       completed_at: {type: "timestamp"}
       notes: {type: "text"}
     indexes:
+      - {name: "ix_service_queues_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_service_queues_arrival_time", columns: ["arrival_time"]}
       - {name: "ix_service_queues_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_service_queues_patient_id", columns: ["patient_id"]}
@@ -482,6 +564,7 @@ tables:
       - {name: "ix_service_queues_service_area_id", columns: ["service_area_id"]}
       - {name: "ix_service_queues_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["called_by"], target: "users.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["patient_id"], target: "patients.id"}
@@ -490,6 +573,7 @@ tables:
   vital_observations:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       measured_at: {type: "timestamp", default: "current_timestamp"}
@@ -507,10 +591,12 @@ tables:
       recorded_by: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_vital_observations_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_vital_observations_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_vital_observations_measured_at", columns: ["measured_at"]}
       - {name: "ix_vital_observations_patient_id", columns: ["patient_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["recorded_by"], target: "users.id"}
@@ -518,20 +604,26 @@ tables:
   wards:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(120)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      name: {type: "string(120)", nullable: false}
       department_id: {type: "integer"}
       floor: {type: "string(40)"}
       description: {type: "string(300)"}
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_wards_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_wards_department_id", columns: ["department_id"]}
+    unique_constraints:
+      - {name: "uq_wards_tenant_name", columns: ["tenant_id", "name"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["department_id"], target: "clinics.id"}
 
   medication_administrations:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       dispense_id: {type: "integer"}
@@ -545,12 +637,14 @@ tables:
       administered_at: {type: "timestamp", default: "current_timestamp"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_medication_administrations_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_medication_administrations_administered_at", columns: ["administered_at"]}
       - {name: "ix_medication_administrations_dispense_id", columns: ["dispense_id"]}
       - {name: "ix_medication_administrations_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_medication_administrations_patient_id", columns: ["patient_id"]}
       - {name: "ix_medication_administrations_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["administered_by"], target: "users.id"}
       - {columns: ["dispense_id"], target: "pharmacy_dispenses.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
@@ -559,7 +653,8 @@ tables:
   medications:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(200)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      name: {type: "string(200)", nullable: false}
       generic_name: {type: "string(200)"}
       form: {type: "string(50)"}
       strength: {type: "string(50)"}
@@ -567,9 +662,16 @@ tables:
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
+    indexes:
+      - {name: "ix_medications_tenant_id", columns: ["tenant_id"]}
+    unique_constraints:
+      - {name: "uq_medications_tenant_name", columns: ["tenant_id", "name"]}
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   pharmacy_dispenses:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       medical_record_id: {type: "integer"}
@@ -591,12 +693,14 @@ tables:
       notes: {type: "text"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_pharmacy_dispenses_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_pharmacy_dispenses_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_pharmacy_dispenses_medical_record_id", columns: ["medical_record_id"]}
       - {name: "ix_pharmacy_dispenses_medication_id", columns: ["medication_id"]}
       - {name: "ix_pharmacy_dispenses_patient_id", columns: ["patient_id"]}
       - {name: "ix_pharmacy_dispenses_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["dispensed_by"], target: "users.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["medical_record_id"], target: "medical_records.id"}
@@ -607,6 +711,7 @@ tables:
   pharmacy_stock:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       medication_id: {type: "integer", nullable: false}
       dispensary: {type: "string(100)", default: "Main pharmacy"}
       batch: {type: "string(80)"}
@@ -616,14 +721,17 @@ tables:
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_pharmacy_stock_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_pharmacy_stock_dispensary", columns: ["dispensary"]}
       - {name: "ix_pharmacy_stock_medication_id", columns: ["medication_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["medication_id"], target: "medications.id"}
 
   pharmacy_stock_movements:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       stock_id: {type: "integer"}
       medication_id: {type: "integer"}
       dispensary: {type: "string(100)"}
@@ -634,9 +742,11 @@ tables:
       user_id: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_pharmacy_stock_movements_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_pharmacy_stock_movements_medication_id", columns: ["medication_id"]}
       - {name: "ix_pharmacy_stock_movements_stock_id", columns: ["stock_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["medication_id"], target: "medications.id"}
       - {columns: ["stock_id"], target: "pharmacy_stock.id"}
       - {columns: ["user_id"], target: "users.id"}
@@ -644,9 +754,10 @@ tables:
   billing:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
-      invoice_number: {type: "string(50)", nullable: false, unique: true}
+      invoice_number: {type: "string(50)", nullable: false}
       invoice_date: {type: "date", default: "current_date"}
       total_amount: {type: "numeric(12,2)", nullable: false}
       paid_amount: {type: "numeric(12,2)", default: 0}
@@ -657,8 +768,12 @@ tables:
       created_at: {type: "timestamp", default: "current_timestamp"}
       created_by: {type: "integer"}
     indexes:
+      - {name: "ix_billing_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_billing_encounter_id", columns: ["encounter_id"]}
+    unique_constraints:
+      - {name: "uq_billing_tenant_invoice_number", columns: ["tenant_id", "invoice_number"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["patient_id"], target: "patients.id"}
@@ -666,15 +781,23 @@ tables:
   charge_rules:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      trigger_key: {type: "string(120)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      trigger_key: {type: "string(120)", nullable: false}
       service_code: {type: "string(30)", nullable: false}
       requires_auth: {type: "boolean", default: false}
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
+    indexes:
+      - {name: "ix_charge_rules_tenant_id", columns: ["tenant_id"]}
+    unique_constraints:
+      - {name: "uq_charge_rules_tenant_trigger_key", columns: ["tenant_id", "trigger_key"]}
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   claim_events:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       claim_id: {type: "integer", nullable: false}
       event_type: {type: "string(40)", nullable: false}
       status: {type: "string(20)"}
@@ -682,14 +805,17 @@ tables:
       user_id: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_claim_events_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_claim_events_claim_id", columns: ["claim_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["claim_id"], target: "claims.id"}
       - {columns: ["user_id"], target: "users.id"}
 
   claim_lines:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       claim_id: {type: "integer", nullable: false}
       service_code: {type: "string(30)"}
       description: {type: "string(200)", nullable: false}
@@ -698,14 +824,17 @@ tables:
       total: {type: "numeric(12,2)", default: 0}
       trigger_source: {type: "string(60)"}
     indexes:
+      - {name: "ix_claim_lines_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_claim_lines_claim_id", columns: ["claim_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["claim_id"], target: "claims.id"}
 
   claims:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      claim_number: {type: "string(50)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      claim_number: {type: "string(50)", nullable: false}
       patient_id: {type: "integer", nullable: false}
       payer_id: {type: "integer"}
       billing_id: {type: "integer"}
@@ -721,9 +850,13 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
       created_by: {type: "integer"}
     indexes:
+      - {name: "ix_claims_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_claims_patient_id", columns: ["patient_id"]}
       - {name: "ix_claims_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_claims_tenant_claim_number", columns: ["tenant_id", "claim_number"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["billing_id"], target: "billing.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["patient_id"], target: "patients.id"}
@@ -732,19 +865,28 @@ tables:
   payers:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(200)", nullable: false, unique: true}
-      code: {type: "string(30)", unique: true}
+      tenant_id: {type: "integer"}
+      name: {type: "string(200)", nullable: false}
+      code: {type: "string(30)"}
       contact: {type: "string(200)"}
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
+    indexes:
+      - {name: "ix_payers_tenant_id", columns: ["tenant_id"]}
+    unique_constraints:
+      - {name: "uq_payers_tenant_name", columns: ["tenant_id", "name"]}
+      - {name: "uq_payers_tenant_code", columns: ["tenant_id", "code"]}
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   payments:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
       bill_id: {type: "integer"}
-      receipt_number: {type: "string(60)", nullable: false, unique: true}
+      receipt_number: {type: "string(60)", nullable: false}
       direction: {type: "string(20)", default: "payment"}
       amount: {type: "numeric(12,2)", nullable: false}
       method: {type: "string(30)", default: "cash"}
@@ -755,13 +897,17 @@ tables:
       created_by: {type: "integer"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_payments_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_payments_bill_id", columns: ["bill_id"]}
       - {name: "ix_payments_created_at", columns: ["created_at"]}
       - {name: "ix_payments_direction", columns: ["direction"]}
       - {name: "ix_payments_encounter_id", columns: ["encounter_id"]}
       - {name: "ix_payments_method", columns: ["method"]}
       - {name: "ix_payments_patient_id", columns: ["patient_id"]}
+    unique_constraints:
+      - {name: "uq_payments_tenant_receipt_number", columns: ["tenant_id", "receipt_number"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["bill_id"], target: "billing.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
@@ -770,6 +916,7 @@ tables:
   prior_authorizations:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       payer_id: {type: "integer"}
       service_code: {type: "string(30)"}
@@ -783,9 +930,11 @@ tables:
       notes: {type: "text"}
       created_by: {type: "integer"}
     indexes:
+      - {name: "ix_prior_authorizations_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_prior_authorizations_patient_id", columns: ["patient_id"]}
       - {name: "ix_prior_authorizations_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["payer_id"], target: "payers.id"}
@@ -793,47 +942,61 @@ tables:
   service_catalog:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      code: {type: "string(30)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      code: {type: "string(30)", nullable: false}
       name: {type: "string(200)", nullable: false}
       category: {type: "string(100)"}
       unit_price: {type: "numeric(12,2)", default: 0}
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
+    indexes:
+      - {name: "ix_service_catalog_tenant_id", columns: ["tenant_id"]}
+    unique_constraints:
+      - {name: "uq_service_catalog_tenant_code", columns: ["tenant_id", "code"]}
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   chat_messages:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       room_id: {type: "integer", nullable: false}
       user_id: {type: "integer"}
       body: {type: "text", nullable: false}
       message_type: {type: "string(20)", default: "text"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_chat_messages_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_chat_messages_created_at", columns: ["created_at"]}
       - {name: "ix_chat_messages_room_id", columns: ["room_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["room_id"], target: "chat_rooms.id"}
       - {columns: ["user_id"], target: "users.id"}
 
   chat_participants:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       room_id: {type: "integer", nullable: false}
       user_id: {type: "integer", nullable: false}
       last_read_at: {type: "timestamp"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_chat_participants_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_chat_participants_room_id", columns: ["room_id"]}
       - {name: "ix_chat_participants_user_id", columns: ["user_id"]}
     unique_constraints:
       - {name: "uq_chat_participant", columns: ["room_id", "user_id"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["room_id"], target: "chat_rooms.id"}
       - {columns: ["user_id"], target: "users.id"}
 
   chat_rooms:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       name: {type: "string(200)", nullable: false}
       room_type: {type: "string(30)", default: "patient"}
       patient_id: {type: "integer"}
@@ -843,10 +1006,12 @@ tables:
       last_message_at: {type: "timestamp"}
       is_archived: {type: "boolean", default: false}
     indexes:
+      - {name: "ix_chat_rooms_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_chat_rooms_encounter_id", columns: ["encounter_id"], unique: true}
       - {name: "ix_chat_rooms_patient_id", columns: ["patient_id"]}
       - {name: "ix_chat_rooms_room_type", columns: ["room_type"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["created_by"], target: "users.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
       - {columns: ["patient_id"], target: "patients.id"}

@@ -14,10 +14,11 @@ tables:
   lab_specimens:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       laboratory_test_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
-      barcode: {type: "string(40)", nullable: false, unique: true}
+      barcode: {type: "string(40)", nullable: false}
       specimen_type: {type: "string(30)", default: "blood"}
       priority: {type: "string(20)", default: "routine"}
       status: {type: "string(20)", default: "pending"}
@@ -33,13 +34,16 @@ tables:
       notes: {type: "text"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_lab_specimens_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_lab_specimens_patient_id", columns: ["patient_id"]}
       - {name: "ix_lab_specimens_laboratory_test_id", columns: ["laboratory_test_id"]}
       - {name: "ix_lab_specimens_status", columns: ["status"]}
       - {name: "ix_lab_specimens_collected_at", columns: ["collected_at"]}
     unique_constraints:
+      - {name: "uq_lab_specimens_tenant_barcode", columns: ["tenant_id", "barcode"]}
       - {name: "uq_lab_specimen_barcode", columns: ["barcode"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["laboratory_test_id"], target: "laboratory_tests.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}

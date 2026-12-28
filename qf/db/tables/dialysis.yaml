@@ -12,7 +12,8 @@ tables:
   dialysis_machines:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      name: {type: "string(60)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      name: {type: "string(60)", nullable: false}
       location: {type: "string(100)"}
       status: {type: "string(30)", default: "available"}
       last_service_date: {type: "date"}
@@ -22,13 +23,18 @@ tables:
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_dialysis_machines_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_dialysis_machines_status", columns: ["status"]}
     unique_constraints:
+      - {name: "uq_dialysis_machines_tenant_name", columns: ["tenant_id", "name"]}
       - {name: "uq_dialysis_machine_name", columns: ["name"]}
 
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   dialysis_sessions:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       patient_id: {type: "integer", nullable: false}
       machine_id: {type: "integer"}
       encounter_id: {type: "integer"}
@@ -49,11 +55,13 @@ tables:
       updated_at: {type: "timestamp", default: "current_timestamp"}
       updated_by: {type: "integer"}
     indexes:
+      - {name: "ix_dialysis_sessions_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_dialysis_sessions_patient_id", columns: ["patient_id"]}
       - {name: "ix_dialysis_sessions_machine_id", columns: ["machine_id"]}
       - {name: "ix_dialysis_sessions_scheduled_start", columns: ["scheduled_start"]}
       - {name: "ix_dialysis_sessions_status", columns: ["status"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["machine_id"], target: "dialysis_machines.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}

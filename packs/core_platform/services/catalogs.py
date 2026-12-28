@@ -291,17 +291,33 @@ DEFAULT_CATALOGS = [
 ]
 
 
-def ensure_catalogs() -> None:
-    """Seed the default catalogs once; never overwrite tenant edits."""
+def _tenant_id(tenant_id=None):
+    if tenant_id is not None:
+        return tenant_id
     try:
+        from hms.services.qf_tenancy import scoped_tenant_id
+        return scoped_tenant_id()
+    except Exception:
+        return None
+
+
+def ensure_catalogs(tenant_id=None) -> None:
+    """Seed the default catalogs once per tenant; never overwrite edits."""
+    try:
+        tid = _tenant_id(tenant_id)
         created = False
         for order, spec in enumerate(DEFAULT_CATALOGS):
-            if Catalog.query.filter_by(key=spec['key']).first() is not None:
+            q = Catalog.query.filter_by(key=spec['key'])
+            if hasattr(Catalog, 'tenant_id'):
+                q = q.filter_by(tenant_id=tid)
+            if q.first() is not None:
                 continue
             catalog = Catalog(key=spec['key'], name=spec['name'],
                               description=spec.get('description'),
                               scope=spec.get('scope', 'clinical'),
                               sort_order=order, is_active=True)
+            if hasattr(Catalog, 'tenant_id'):
+                catalog.tenant_id = tid
             db.session.add(catalog)
             db.session.flush()
             for index, item in enumerate(spec['items']):
@@ -309,9 +325,12 @@ def ensure_catalogs() -> None:
                     name, code = item
                 else:
                     name, code = item, ''
-                db.session.add(CatalogItem(
+                row = CatalogItem(
                     catalog_id=catalog.id, name=name, code=code or '',
-                    sort_order=index, is_active=True))
+                    sort_order=index, is_active=True)
+                if hasattr(CatalogItem, 'tenant_id'):
+                    row.tenant_id = tid
+                db.session.add(row)
             created = True
         if created:
             db.session.commit()
@@ -322,7 +341,12 @@ def ensure_catalogs() -> None:
 
 def catalog_item_names(key: str) -> list[str]:
     ensure_catalogs()
-    catalog = Catalog.query.filter_by(key=key).first()
+    q = Catalog.query.filter_by(key=key)
+    if hasattr(Catalog, 'tenant_id'):
+        tid = _tenant_id()
+        if tid is not None:
+            q = q.filter_by(tenant_id=tid)
+    catalog = q.first()
     if catalog is None:
         return []
     return [item.name for item in catalog.items if item.is_active]

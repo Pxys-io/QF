@@ -34,6 +34,19 @@ _PATIENT_LOCK = threading.Lock()
 class StepError(WorkflowError):
     """A declarative step failed."""
 
+def _tget(model, ident):
+    from hms.services.qf_tenancy import scope_query, model_has_tenant
+    if ident in (None, '', False):
+        return None
+    try:
+        pk = int(ident)
+    except (TypeError, ValueError):
+        return None
+    if not model_has_tenant(model):
+        return _tget(model, pk)
+    return scope_query(db.session.query(model).filter(model.id == pk), model).first()
+
+
 
 # ---------------------------------------------------------------------------
 # Value resolution
@@ -454,7 +467,7 @@ def _truthy(value):
 def _meta_table(data):
     from hms.services.qf_models import get_model
     MetaTable = get_model('MetaTable')
-    table = (db.session.get(MetaTable, int(data['table_id']))
+    table = (_tget(MetaTable, int(data['table_id']))
              if data.get('table_id') else
              MetaTable.query.filter_by(name=data.get('table')).first())
     if table is None:
@@ -523,7 +536,8 @@ def _primitive(name, args, scope):
                              (args.get('data') or {}).items()}}
         encounter_id = payload.get('encounter_id') or resolve(args.get('encounter_id'), scope)
         if encounter_id:
-            encounter = db.session.get(Encounter, int(encounter_id))
+            from hms.services.qf_tenancy import scope_query
+            encounter = scope_query(Encounter.query.filter(Encounter.id == int(encounter_id)), Encounter).first()
             if encounter is None:
                 raise StepError('Encounter not found.')
             if encounter.patient_id != patient_id:
@@ -536,7 +550,8 @@ def _primitive(name, args, scope):
                          if department_id not in (None, '') else None)
         if args.get('reuse', True):
             active = ('active', 'triaged', 'in_consultation', 'admitted')
-            query = Encounter.query.filter(
+            from hms.services.qf_tenancy import scope_query
+            query = scope_query(Encounter.query, Encounter).filter(
                 Encounter.patient_id == patient_id,
                 Encounter.status.in_(active),
                 Encounter.encounter_type == encounter_type)
@@ -554,14 +569,15 @@ def _primitive(name, args, scope):
         prefix = prefixes.get(encounter_type, 'ENC')
         today = datetime.now().strftime('%Y%m%d')
         base = f'{prefix}-{today}-'
-        last = (Encounter.query.filter(Encounter.encounter_number.like(base + '%'))
+        from hms.services.qf_tenancy import scope_query
+        last = (scope_query(Encounter.query, Encounter).filter(Encounter.encounter_number.like(base + '%'))
                 .order_by(Encounter.id.desc()).first())
         sequence = 1
         if last:
             try:
                 sequence = int(last.encounter_number.rsplit('-', 1)[-1]) + 1
             except (ValueError, IndexError):
-                sequence = Encounter.query.count() + 1
+                sequence = scope_query(Encounter.query, Encounter).count() + 1
         encounter = Encounter(
             encounter_number=f'{base}{sequence:04d}',
             patient_id=patient_id, encounter_type=encounter_type,
@@ -585,7 +601,8 @@ def _primitive(name, args, scope):
         patient_id = int(resolve(args.get('patient_id'), scope))
         encounter_id = resolve(args.get('encounter_id'), scope)
         queue_type = resolve(args.get('queue_type'), scope) or 'opd'
-        existing = (ServiceQueue.query
+        from hms.services.qf_tenancy import scope_query
+        existing = (scope_query(ServiceQueue.query, ServiceQueue)
                     .filter(ServiceQueue.patient_id == patient_id,
                             ServiceQueue.encounter_id == encounter_id,
                             ServiceQueue.queue_type == queue_type,
@@ -617,7 +634,8 @@ def _primitive(name, args, scope):
             return generate_patient_number()
         today = datetime.now().strftime('%Y%m%d')
         base = f'{prefix}-{today}-'
-        last = (db.session.query(model)
+        from hms.services.qf_tenancy import scope_query
+        last = (scope_query(db.session.query(model), model)
                 .filter(getattr(model, field).like(base + '%'))
                 .order_by(model.id.desc()).first())
         sequence = 1
@@ -625,7 +643,7 @@ def _primitive(name, args, scope):
             try:
                 sequence = int(getattr(last, field).rsplit('-', 1)[-1]) + 1
             except (ValueError, IndexError):
-                sequence = db.session.query(model).count() + 1
+                sequence = scope_query(db.session.query(model), model).count() + 1
         return f'{base}{sequence:04d}'
 
     if name == 'auto_charge':
@@ -637,7 +655,7 @@ def _primitive(name, args, scope):
         patient_id = resolve(args.get('patient_id'), scope)
         if not patient_id:
             return {'charged': False}
-        patient = db.session.get(Patient, int(patient_id))
+        patient = _tget(Patient, int(patient_id))
         if patient is None:
             return {'charged': False}
         from hms.services.qf_seeders import run_seeder
@@ -727,7 +745,7 @@ def _primitive(name, args, scope):
         from hms.services.qf_models import get_model
         Encounter = get_model('Encounter')
         encounter_id = resolve(args.get('encounter_id'), scope)
-        encounter = (db.session.get(Encounter, int(encounter_id))
+        encounter = (_tget(Encounter, int(encounter_id))
                      if encounter_id else None)
         if encounter is not None:
             record_event(encounter, resolve(args.get('type'), scope) or 'event',
@@ -756,8 +774,8 @@ def _primitive(name, args, scope):
     if name == 'merge_patients':
         from hms.services.qf_models import get_model
         Patient = get_model('Patient')
-        target = db.session.get(Patient, int(resolve(args.get('target'), scope)))
-        duplicate = db.session.get(Patient, int(resolve(args.get('duplicate'), scope)))
+        target = _tget(Patient, int(resolve(args.get('target'), scope)))
+        duplicate = _tget(Patient, int(resolve(args.get('duplicate'), scope)))
         if target is None or duplicate is None:
             raise StepError('Choose both the surviving and duplicate patient.')
         if target.id == duplicate.id:
@@ -838,7 +856,7 @@ def _primitive(name, args, scope):
     if name == 'billing_draft':
         from hms.services.qf_models import get_model
         Billing, Patient = get_model('Billing'), get_model('Patient')
-        patient = db.session.get(Patient, int(resolve(args.get('patient_id'), scope)))
+        patient = _tget(Patient, int(resolve(args.get('patient_id'), scope)))
         encounter_id = resolve(args.get('encounter_id'), scope)
         bill = (Billing.query.filter_by(patient_id=patient.id,
                                         payment_status='draft')
@@ -861,7 +879,7 @@ def _primitive(name, args, scope):
     if name == 'billing_line':
         from hms.services.qf_models import get_model
         Billing = get_model('Billing')
-        bill = db.session.get(Billing, int(resolve(args.get('bill_id'), scope)))
+        bill = _tget(Billing, int(resolve(args.get('bill_id'), scope)))
         name = resolve(args.get('label') or args.get('name'), scope)
         price = Decimal(str(resolve(args.get('amount'), scope) or 0))
         quantity = max(int(resolve(args.get('quantity'), scope) or 1), 1)
@@ -897,7 +915,7 @@ def _primitive(name, args, scope):
     if name == 'billing_recalc':
         from hms.services.qf_models import get_model
         Billing = get_model('Billing')
-        bill = db.session.get(Billing, int(resolve(args.get('bill_id'), scope)))
+        bill = _tget(Billing, int(resolve(args.get('bill_id'), scope)))
         services = list(bill.services or [])
         total = sum((Decimal(str(item.get('total') or 0)) for item in services),
                     Decimal('0'))
@@ -953,7 +971,7 @@ def _primitive(name, args, scope):
         from hms.services.qf_models import get_model
         Billing, Claim, ClaimLine = (get_model('Billing'), get_model('Claim'),
                                      get_model('ClaimLine'))
-        bill = db.session.get(Billing, int(resolve(args.get('bill_id'), scope) or 0))
+        bill = _tget(Billing, int(resolve(args.get('bill_id'), scope) or 0))
         claim = Claim.query.filter_by(billing_id=bill.id).first() if bill else None
         if claim is not None and claim.status in ('draft', 'ready', 'hold'):
             ClaimLine.query.filter_by(claim_id=claim.id).delete(
@@ -982,7 +1000,7 @@ def _primitive(name, args, scope):
             get_model('MedicalRecord'), get_model('Medication'),
             get_model('PharmacyDispense'))
         run_seeder('medications')
-        record = db.session.get(MedicalRecord,
+        record = _tget(MedicalRecord,
                                 int(resolve(args.get('record_id'), scope)))
         for item in (record.medications or []) if record else []:
             name = (item.get('name') or '').strip()
@@ -1008,7 +1026,7 @@ def _primitive(name, args, scope):
         from hms.services.qf_models import get_model
         MedicalRecord, PharmacyDispense = (get_model('MedicalRecord'),
                                             get_model('PharmacyDispense'))
-        record = db.session.get(MedicalRecord,
+        record = _tget(MedicalRecord,
                                 int(resolve(args.get('record_id'), scope)))
         if record is not None:
             PharmacyDispense.query.filter_by(
@@ -1045,9 +1063,9 @@ def _primitive(name, args, scope):
         Patient, Encounter, ChatRoom, ChatMessage, ChatParticipant = (
             get_model('Patient'), get_model('Encounter'), get_model('ChatRoom'),
             get_model('ChatMessage'), get_model('ChatParticipant'))
-        patient = db.session.get(Patient, int(resolve(args.get('patient_id'), scope)))
+        patient = _tget(Patient, int(resolve(args.get('patient_id'), scope)))
         encounter_id = resolve(args.get('encounter_id'), scope)
-        encounter = (db.session.get(Encounter, int(encounter_id))
+        encounter = (_tget(Encounter, int(encounter_id))
                      if encounter_id else None)
         if encounter is None:
             encounter = _primitive('ensure_encounter',
@@ -1073,7 +1091,7 @@ def _primitive(name, args, scope):
     if name == 'chat_post':
         from hms.services.qf_models import get_model
         ChatRoom, ChatMessage = get_model('ChatRoom'), get_model('ChatMessage')
-        room = db.session.get(ChatRoom, int(resolve(args.get('room_id'), scope)))
+        room = _tget(ChatRoom, int(resolve(args.get('room_id'), scope)))
         if room is None:
             raise StepError('Chat room not found.')
         body = (resolve(args.get('body'), scope) or '').strip()
@@ -1126,7 +1144,7 @@ def _primitive(name, args, scope):
         from hms.services.qf_models import get_model
         WorkflowInstance, WorkflowTask = (get_model('WorkflowInstance'),
                                           get_model('WorkflowTask'))
-        instance = (db.session.get(WorkflowInstance, int(data['instance_id']))
+        instance = (_tget(WorkflowInstance, int(data['instance_id']))
                     if data.get('instance_id') else None)
         if instance is None:
             return {}
@@ -1155,7 +1173,7 @@ def _primitive(name, args, scope):
     if name == 'workflow_task':
         from hms.services.qf_models import get_model
         WorkflowTask = get_model('WorkflowTask')
-        task = (db.session.get(WorkflowTask, int(data['task_id']))
+        task = (_tget(WorkflowTask, int(data['task_id']))
                 if data.get('task_id') else None)
         if task is None:
             return {}
@@ -1170,7 +1188,7 @@ def _primitive(name, args, scope):
     if name == 'workflow_task_fields':
         from hms.services.qf_models import get_model
         WorkflowTask = get_model('WorkflowTask')
-        task = (db.session.get(WorkflowTask, int(data['task_id']))
+        task = (_tget(WorkflowTask, int(data['task_id']))
                 if data.get('task_id') else None)
         if task is None:
             return []
@@ -1204,7 +1222,7 @@ def _primitive(name, args, scope):
         from hms.services.qf_models import get_model
         from hms.services.qf_workflow import submit_task
         WorkflowTask = get_model('WorkflowTask')
-        task = db.session.get(WorkflowTask, int(data.get('task_id') or 0))
+        task = _tget(WorkflowTask, int(data.get('task_id') or 0))
         if task is None:
             raise StepError('Workflow task not found.')
         if task.status != 'pending':
@@ -1232,7 +1250,7 @@ def _primitive(name, args, scope):
     if name == 'workflow_widget_save':
         from hms.services.qf_models import get_model
         QrokflowWidget = get_model('QrokflowWidget')
-        widget = (db.session.get(QrokflowWidget, int(data['widget_id']))
+        widget = (_tget(QrokflowWidget, int(data['widget_id']))
                   if data.get('widget_id') else None)
         if widget is None:
             widget = QrokflowWidget()
@@ -1263,7 +1281,7 @@ def _primitive(name, args, scope):
         from hms.services.qf_models import get_model
         from hms.services.qf_dynamic import create_physical_table
         MetaTable = get_model('MetaTable')
-        table = (db.session.get(MetaTable, int(data['table_id']))
+        table = (_tget(MetaTable, int(data['table_id']))
                  if data.get('table_id') else None)
         if table is None:
             import re
@@ -1303,7 +1321,7 @@ def _primitive(name, args, scope):
         from hms.services.qf_dynamic import migrate_table_structure
         MetaField = get_model('MetaField')
         table = _meta_table(data)
-        field = (db.session.get(MetaField, int(data['field_id']))
+        field = (_tget(MetaField, int(data['field_id']))
                  if data.get('field_id') else None)
         import re
         name = (data.get('name') or '').strip()
@@ -1373,7 +1391,7 @@ def _primitive(name, args, scope):
         from hms.services.qf_models import get_model
         from hms.services.qf_dynamic import soft_delete_field
         MetaField = get_model('MetaField')
-        field = db.session.get(MetaField, int(data.get('field_id') or 0))
+        field = _tget(MetaField, int(data.get('field_id') or 0))
         if field is None:
             raise StepError('Field not found.')
         table_id = field.table_id
@@ -1385,7 +1403,7 @@ def _primitive(name, args, scope):
     if name == 'core_field_form':
         from hms.services.qf_models import get_model
         MetaField = get_model('MetaField')
-        field = (db.session.get(MetaField, int(data['field_id']))
+        field = (_tget(MetaField, int(data['field_id']))
                  if data.get('field_id') else None)
         if field is None:
             return {'is_nullable': 'y', 'is_searchable': 'y',
@@ -1459,7 +1477,7 @@ def _primitive(name, args, scope):
         table = _meta_table(data)
         record_id = int(data.get('record_id') or 0)
         model = get_dynamic_model(table.name)
-        record = db.session.get(model, record_id)
+        record = _tget(model, record_id)
         if record is None:
             raise StepError('Record not found.')
         payload = _record_payload_for(table, data, record=record, files=context.get('files'))
@@ -1521,12 +1539,12 @@ def _primitive(name, args, scope):
         FormTemplate, FormField, FormSection = (
             get_model('FormTemplate'), get_model('FormField'),
             get_model('FormSection'))
-        template = (db.session.get(FormTemplate, int(data['form_id']))
+        template = (_tget(FormTemplate, int(data['form_id']))
                     if data.get('form_id') else
                     FormTemplate.query.filter_by(name=data.get('form')).first())
         if template is None:
             raise StepError('Form not found.')
-        field = (db.session.get(FormField, int(data['field_id']))
+        field = (_tget(FormField, int(data['field_id']))
                  if data.get('field_id') else None)
         name = (data.get('name') or '').strip()
         if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,62}', name or ''):
@@ -1554,7 +1572,7 @@ def _primitive(name, args, scope):
         field.field_config = {}
         section_id = data.get('section_id')
         if section_id not in (None, '', '0'):
-            section = db.session.get(FormSection, int(section_id))
+            section = _tget(FormSection, int(section_id))
             if section and section.template_id == template.id:
                 field.section_id = section.id
         db.session.flush()
@@ -1564,7 +1582,7 @@ def _primitive(name, args, scope):
     if name == 'form_field_form':
         from hms.services.qf_models import get_model
         FormField = get_model('FormField')
-        row = (db.session.get(FormField, int(data['field_id']))
+        row = (_tget(FormField, int(data['field_id']))
                if data.get('field_id') else None)
         if row is None:
             return {'form_id': data.get('form_id'), 'is_visible': 'y',
@@ -1604,7 +1622,7 @@ def _primitive(name, args, scope):
     if name == 'form_render_fields':
         from hms.services.qf_models import get_model
         FormTemplate = get_model('FormTemplate')
-        template = (db.session.get(FormTemplate, int(data['form_id']))
+        template = (_tget(FormTemplate, int(data['form_id']))
                     if data.get('form_id') else None)
         if template is None:
             return []
@@ -1640,7 +1658,7 @@ def _primitive(name, args, scope):
         FormTemplate, FormSubmission, FormFieldValue, MetaTable = (
             get_model('FormTemplate'), get_model('FormSubmission'),
             get_model('FormFieldValue'), get_model('MetaTable'))
-        template = (db.session.get(FormTemplate, int(data['form_id']))
+        template = (_tget(FormTemplate, int(data['form_id']))
                     if data.get('form_id') else
                     FormTemplate.query.filter_by(name=data.get('form')).first())
         if template is None:
@@ -1685,7 +1703,7 @@ def _primitive(name, args, scope):
         db.session.flush()
         table_record_id = None
         if template.table_id:
-            table = db.session.get(MetaTable, template.table_id)
+            table = _tget(MetaTable, template.table_id)
             if table:
                 table_data = {}
                 for field in template.fields:
@@ -1703,8 +1721,8 @@ def _primitive(name, args, scope):
         db.session.flush()
         return {'submission_id': submission.id, 'form_id': template.id,
                 'record_id': table_record_id,
-                'table': (db.session.get(MetaTable, template.table_id).name
-                          if template.table_id and db.session.get(MetaTable, template.table_id)
+                'table': (_tget(MetaTable, template.table_id).name
+                          if template.table_id and _tget(MetaTable, template.table_id)
                           else None),
                 'message': 'Form submitted successfully.'}
 
@@ -1798,7 +1816,7 @@ def _primitive(name, args, scope):
     if name == 'merge_vitals':
         from hms.services.qf_models import get_model
         Encounter = get_model('Encounter')
-        encounter = db.session.get(Encounter,
+        encounter = _tget(Encounter,
                                    int(resolve(args.get('encounter_id'), scope) or 0))
         values = resolve(args.get('values'), scope) or {}
         if encounter is not None and values:
@@ -1809,7 +1827,7 @@ def _primitive(name, args, scope):
     if name == 'encounter_timeline':
         from hms.services.qf_models import get_model
         Encounter, EncounterEvent = get_model('Encounter'), get_model('EncounterEvent')
-        encounter = (db.session.get(Encounter, int(data['encounter_id']))
+        encounter = (_tget(Encounter, int(data['encounter_id']))
                      if data.get('encounter_id') else None)
         if encounter is None:
             return []
@@ -2009,7 +2027,7 @@ def _primitive(name, args, scope):
     if name == 'chat_thread':
         from hms.services.qf_models import get_model
         ChatRoom, Encounter = get_model('ChatRoom'), get_model('Encounter')
-        room = (db.session.get(ChatRoom, int(data['room_id']))
+        room = (_tget(ChatRoom, int(data['room_id']))
                 if data.get('room_id') else None)
         patient_id = data.get('patient_id')
         if room is None and patient_id:
@@ -2082,10 +2100,10 @@ def _primitive(name, args, scope):
             return []
         try:
             day = date.fromisoformat(date_str)
-            doctor = db.session.get(User, int(doctor_id))
-            clinic = (db.session.get(Clinic, int(data['clinic_id']))
+            doctor = _tget(User, int(doctor_id))
+            clinic = (_tget(Clinic, int(data['clinic_id']))
                       if data.get('clinic_id') else
-                      (db.session.get(Clinic, doctor.department_id)
+                      (_tget(Clinic, doctor.department_id)
                        if doctor and doctor.department_id else None))
             if clinic:
                 slot_minutes = _slot_minutes_for(clinic)
@@ -2131,7 +2149,7 @@ def _primitive(name, args, scope):
     if name == 'schedule_preview':
         from hms.services.qf_models import get_model
         Clinic = get_model('Clinic')
-        clinic = db.session.get(Clinic, int(resolve(args.get('clinic_id'), scope)))
+        clinic = _tget(Clinic, int(resolve(args.get('clinic_id'), scope)))
         days = int(resolve(args.get('days'), scope) or 7)
         preview = []
         for offset in range(days):
@@ -2144,7 +2162,7 @@ def _primitive(name, args, scope):
     if name == 'sessions_for_date':
         from hms.services.qf_models import get_model
         Clinic = get_model('Clinic')
-        clinic = db.session.get(Clinic, int(resolve(args.get('clinic_id'), scope)))
+        clinic = _tget(Clinic, int(resolve(args.get('clinic_id'), scope)))
         day = resolve(args.get('date'), scope)
         if isinstance(day, str):
             day = date.fromisoformat(day)
@@ -2153,13 +2171,13 @@ def _primitive(name, args, scope):
     if name == 'slot_minutes':
         from hms.services.qf_models import get_model
         Clinic = get_model('Clinic')
-        clinic = db.session.get(Clinic, int(resolve(args.get('clinic_id'), scope)))
+        clinic = _tget(Clinic, int(resolve(args.get('clinic_id'), scope)))
         return _slot_minutes_for(clinic)
 
     if name == 'default_schedule':
         from hms.services.qf_models import get_model
         Clinic = get_model('Clinic')
-        clinic = db.session.get(Clinic, int(resolve(args.get('clinic_id'), scope)))
+        clinic = _tget(Clinic, int(resolve(args.get('clinic_id'), scope)))
         return _default_schedule_yaml(clinic)
 
     if name == 'create_patient':
@@ -2192,7 +2210,7 @@ def _primitive(name, args, scope):
     if name == 'patient_details':
         from hms.services.qf_models import get_model
         Patient = get_model('Patient')
-        patient = db.session.get(Patient, int(resolve(args.get('patient_id'), scope)))
+        patient = _tget(Patient, int(resolve(args.get('patient_id'), scope)))
         if patient is not None:
             _apply_patient_details(patient, data)
             db.session.flush()
@@ -2220,8 +2238,8 @@ def _primitive(name, args, scope):
     if name == 'merge_preview':
         from hms.services.qf_models import get_model
         Patient = get_model('Patient')
-        target = db.session.get(Patient, int(resolve(args.get('patient_id'), scope) or 0))
-        duplicate = db.session.get(Patient, int(resolve(args.get('duplicate_id'), scope) or 0))
+        target = _tget(Patient, int(resolve(args.get('patient_id'), scope) or 0))
+        duplicate = _tget(Patient, int(resolve(args.get('duplicate_id'), scope) or 0))
         if target is None or duplicate is None or target.id == duplicate.id:
             return {}
         tables = [('Encounter', 'Visits'), ('Appointment', 'Appointments'),
@@ -2469,7 +2487,7 @@ def _run_step(step, scope):
             if record_id in (None, '') and lookup.get('param'):
                 record_id = data.get(lookup['param'])
             if record_id not in (None, ''):
-                record = db.session.get(model, int(record_id))
+                record = _tget(model, int(record_id))
         if record is None and config.get('where'):
             _, query = _build_query(config['model'], config, scope)
             record = query.first()

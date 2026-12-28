@@ -9,7 +9,8 @@ tables:
   care_units:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      code: {type: "string(20)", nullable: false, unique: true}
+      tenant_id: {type: "integer"}
+      code: {type: "string(20)", nullable: false}
       name: {type: "string(80)", nullable: false}
       unit_type: {type: "string(20)", default: "icu"}
       location: {type: "string(80)"}
@@ -17,13 +18,18 @@ tables:
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_care_units_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_care_units_unit_type", columns: ["unit_type"]}
     unique_constraints:
+      - {name: "uq_care_units_tenant_code", columns: ["tenant_id", "code"]}
       - {name: "uq_care_unit_code", columns: ["code"]}
 
+    foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
   care_episodes:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       unit_id: {type: "integer", nullable: false}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -41,11 +47,13 @@ tables:
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_care_episodes_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_care_episodes_unit_id", columns: ["unit_id"]}
       - {name: "ix_care_episodes_patient_id", columns: ["patient_id"]}
       - {name: "ix_care_episodes_status", columns: ["status"]}
       - {name: "ix_care_episodes_admitted_at", columns: ["admitted_at"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["unit_id"], target: "care_units.id"}
       - {columns: ["patient_id"], target: "patients.id"}
       - {columns: ["encounter_id"], target: "encounters.id"}
@@ -55,6 +63,7 @@ tables:
   care_observations:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer"}
       episode_id: {type: "integer", nullable: false}
       recorded_at: {type: "timestamp", default: "current_timestamp"}
       gcs: {type: "integer"}
@@ -70,7 +79,9 @@ tables:
       notes: {type: "text"}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
+      - {name: "ix_care_observations_tenant_id", columns: ["tenant_id"]}
       - {name: "ix_care_observations_episode_id", columns: ["episode_id"]}
       - {name: "ix_care_observations_recorded_at", columns: ["recorded_at"]}
     foreign_keys:
+      - {columns: ["tenant_id"], target: "tenants.id"}
       - {columns: ["episode_id"], target: "care_episodes.id"}
