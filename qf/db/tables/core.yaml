@@ -254,13 +254,63 @@ tables:
       uploaded_by: {type: "integer"}
       form_submission_id: {type: "integer"}
       form_field_id: {type: "integer"}
+      tenant_id: {type: "string(80)"}
+      entity_type: {type: "string(80)"}
+      entity_id: {type: "integer"}
+      storage_backend: {type: "string(40)", nullable: false, default: "local"}
+      storage_key: {type: "string(500)"}
+      content_hash: {type: "string(128)"}
+      width: {type: "integer"}
+      height: {type: "integer"}
+      thumbnail_path: {type: "string(500)"}
+      version: {type: "integer", nullable: false, default: 1}
       is_temporary: {type: "boolean", default: false}
+      expires_at: {type: "timestamp"}
       file_metadata: {type: "json"}
       created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_file_uploads_tenant_id", columns: ["tenant_id"]}
+      - {name: "ix_file_uploads_entity_type", columns: ["entity_type"]}
+      - {name: "ix_file_uploads_entity_id", columns: ["entity_id"]}
+      - {name: "ix_file_uploads_storage_backend", columns: ["storage_backend"]}
+      - {name: "ix_file_uploads_content_hash", columns: ["content_hash"]}
     foreign_keys:
       - {columns: ["form_field_id"], target: "form_fields.id"}
       - {columns: ["form_submission_id"], target: "form_submissions.id"}
       - {columns: ["uploaded_by"], target: "users.id"}
+
+  storage_quotas:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "string(80)", nullable: false, unique: true}
+      max_bytes: {type: "integer", nullable: false, default: 0}
+      max_files: {type: "integer", nullable: false, default: 0}
+      used_bytes: {type: "integer", nullable: false, default: 0}
+      used_files: {type: "integer", nullable: false, default: 0}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_storage_quotas_tenant_id", columns: ["tenant_id"], unique: true}
+
+  file_versions:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      file_upload_id: {type: "integer", nullable: false}
+      version: {type: "integer", nullable: false}
+      storage_backend: {type: "string(40)", nullable: false, default: "local"}
+      storage_key: {type: "string(500)", nullable: false}
+      content_hash: {type: "string(128)"}
+      file_size: {type: "integer", nullable: false, default: 0}
+      mime_type: {type: "string(100)"}
+      created_by: {type: "integer"}
+      note: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_file_versions_file_upload_id", columns: ["file_upload_id"]}
+    foreign_keys:
+      - {columns: ["file_upload_id"], target: "file_uploads.id"}
+      - {columns: ["created_by"], target: "users.id"}
 
   form_field_values:
     columns:

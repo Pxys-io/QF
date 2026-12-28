@@ -133,52 +133,145 @@ def theme():
 @login_required
 def upload():
     """Generic Qrokflow upload used by widgets and dynamic form fields."""
-    from hms.services.storage import save_uploaded_file
+    from hms.services.storage import save_uploaded_file, StorageQuotaExceeded
     upload_file = request.files.get('file')
-    info = save_uploaded_file(upload_file)
+    tenant_id = getattr(current_user, 'tenant_id', None)
+    entity_type = request.form.get('entity_type') or request.args.get('entity_type')
+    entity_id = request.form.get('entity_id') or request.args.get('entity_id')
+    try:
+        entity_id = int(entity_id) if entity_id not in (None, '') else None
+    except (TypeError, ValueError):
+        entity_id = None
+    is_temporary = (request.form.get('is_temporary') or request.args.get('is_temporary') or '').lower() in ('1', 'true', 'yes')
+    try:
+        info = save_uploaded_file(upload_file, tenant_id=tenant_id,
+                                 entity_type=entity_type, entity_id=entity_id,
+                                 is_temporary=is_temporary)
+    except StorageQuotaExceeded as exc:
+        return jsonify({'error': str(exc)}), 413
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
     if not info:
         return jsonify({'error': 'No file supplied.'}), 400
     from hms.services.qf_models import get_model
     FileUpload = get_model('FileUpload')
+    tenant_id = getattr(current_user, 'tenant_id', None)
     record = FileUpload(
         original_filename=info['original_filename'],
         stored_filename=info['stored_filename'],
         file_path=info['file_path'],
+        storage_backend=info.get('storage_backend', 'local'),
+        storage_key=info.get('storage_key', info['file_path']),
         file_size=info['file_size'],
         file_type=info['file_type'],
         mime_type=info['mime_type'],
         file_category=info['file_category'],
         uploaded_by=current_user.id,
+        tenant_id=str(tenant_id) if tenant_id is not None else None,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        is_temporary=is_temporary,
+        content_hash=info.get('content_hash'),
+        width=info.get('width'),
+        height=info.get('height'),
+        thumbnail_path=info.get('thumbnail_path'),
         file_metadata=info.get('file_metadata'),
+        version=info.get('version', 1),
     )
     db.session.add(record)
     db.session.commit()
     return jsonify({'file_id': record.id, 'filename': record.original_filename,
                     'stored_filename': record.stored_filename,
                     'path': record.file_path,
+                    'thumbnail_path': record.thumbnail_path,
+                    'content_hash': record.content_hash,
                     'url': url_for('pages.download_file', file_id=record.id,
-                                   filename=record.stored_filename)})
+                                   filename=record.stored_filename),
+                    'thumbnail_url': url_for('pages.download_thumbnail', file_id=record.id)})
 
 
 @pages_bp.route('/files/<int:file_id>/<filename>')
 @login_required
 def download_file(file_id, filename):
-    """Generic Qrokflow file download."""
+    """Generic Qrokflow file download (range/conditional supported)."""
     from hms.services.qf_models import get_model
+    from hms.services.storage import get_storage, safe_join, StorageNotFoundError
     FileUpload = get_model('FileUpload')
     record = db.session.get(FileUpload, file_id)
     if record is None:
         return jsonify({'error': 'File not found.'}), 404
-    local_path = os.path.join(current_app.config['UPLOAD_FOLDER'], record.file_path)
-    if os.path.exists(local_path):
-        return send_from_directory(current_app.config['UPLOAD_FOLDER'],
-                                   record.file_path,
-                                   download_name=record.original_filename)
+    # Prevent filename/path traversal.
+    if '..' in (filename or '') or '\\' in (filename or ''):
+        return jsonify({'error': 'Invalid filename.'}), 400
+    key = record.storage_key or record.file_path
+    adapter = get_storage() if (record.storage_backend in (None, 'local', 'memory')) else None
+    # Use adapter if record backend matches configured; otherwise local.
+    try:
+        if record.storage_backend == 'local' or record.storage_backend is None:
+            root = current_app.config['UPLOAD_FOLDER']
+            path = safe_join(root, key)
+            if not os.path.exists(path):
+                return jsonify({'error': 'File missing from storage.'}), 404
+            resp = send_from_directory(root, key, download_name=record.original_filename,
+                                     conditional=True)
+            return resp
+        if record.storage_backend == 'memory':
+            from hms.services.storage import InMemoryStorageAdapter
+            # memory adapter not persisted across requests; fall through
+            pass
+        if record.storage_backend == 's3':
+            from hms.services.storage import S3StorageAdapter
+            adapter = S3StorageAdapter()
+            url = adapter.url(key, download_name=record.original_filename)
+            if url:
+                return redirect(url)
+    except Exception:
+        pass
+    # Fallback: try storage adapter get.
+    try:
+        adapter = get_storage()
+        if adapter.exists(key):
+            data = adapter.get(key)
+            from flask import Response
+            return Response(data, mimetype=record.mime_type or 'application/octet-stream',
+                            headers={'Content-Disposition':
+                                     f'attachment; filename="{record.original_filename}"'})
+    except Exception:
+        pass
     from hms.services.storage import r2_is_configured
     if r2_is_configured():
         from hms.services.r2 import generate_public_url
         return redirect(generate_public_url(record.file_path))
     return jsonify({'error': 'File missing from storage.'}), 404
+
+
+@pages_bp.route('/files/<int:file_id>/thumbnail')
+@login_required
+def download_thumbnail(file_id):
+    """Serve a generated thumbnail for an uploaded image."""
+    from hms.services.qf_models import get_model
+    from hms.services.storage import get_storage, safe_join
+    FileUpload = get_model('FileUpload')
+    record = db.session.get(FileUpload, file_id)
+    if record is None:
+        return jsonify({'error': 'File not found.'}), 404
+    key = record.thumbnail_path
+    if not key:
+        return jsonify({'error': 'No thumbnail available.'}), 404
+    try:
+        if record.storage_backend in (None, 'local'):
+            root = current_app.config['UPLOAD_FOLDER']
+            path = safe_join(root, key)
+            if os.path.exists(path):
+                return send_from_directory(root, key, conditional=True)
+        adapter = get_storage()
+        if adapter.exists(key):
+            data = adapter.get(key)
+            from flask import Response
+            return Response(data, mimetype='image/jpeg')
+    except Exception:
+        pass
+    return jsonify({'error': 'Thumbnail missing.'}), 404
 
 
 @pages_bp.route('/<key>/workflow/start', methods=['POST'])

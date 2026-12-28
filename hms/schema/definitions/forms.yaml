@@ -36,9 +36,27 @@ tables:
       uploaded_by: {type: "integer"}
       form_submission_id: {type: "integer"}
       form_field_id: {type: "integer"}
+      tenant_id: {type: "string(80)"}
+      entity_type: {type: "string(80)"}
+      entity_id: {type: "integer"}
+      storage_backend: {type: "string(40)", nullable: false, default: "local"}
+      storage_key: {type: "string(500)"}
+      content_hash: {type: "string(128)"}
+      width: {type: "integer"}
+      height: {type: "integer"}
+      thumbnail_path: {type: "string(500)"}
+      version: {type: "integer", nullable: false, default: 1}
       is_temporary: {type: "boolean", default: false}
+      expires_at: {type: "timestamp"}
       file_metadata: {type: "json"}
       created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_file_uploads_tenant_id", columns: ["tenant_id"]}
+      - {name: "ix_file_uploads_entity_type", columns: ["entity_type"]}
+      - {name: "ix_file_uploads_entity_id", columns: ["entity_id"]}
+      - {name: "ix_file_uploads_storage_backend", columns: ["storage_backend"]}
+      - {name: "ix_file_uploads_content_hash", columns: ["content_hash"]}
     foreign_keys:
       - {columns: ["form_field_id"], target: "form_fields.id"}
       - {columns: ["form_submission_id"], target: "form_submissions.id"}
