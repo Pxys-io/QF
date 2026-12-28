@@ -1,0 +1,90 @@
+# Migration registry — Plan 21 §6.
+#
+# The baseline is the 67-table schema as defined by the table registry
+# (`qf/db/tables/**`, falling back to `hms/schema/definitions/**`).
+# `create_table` references a table spec by name; it does not duplicate the
+# columns here. The QF schema engine (`hms/services/qf_schema.py`) creates the
+# tables, indexes and foreign keys.
+id: 0001-baseline
+description: Initial 67-table schema
+operations:
+  # core
+  - {type: create_table, table: audit_logs}
+  - {type: create_table, table: catalog_items}
+  - {type: create_table, table: catalogs}
+  - {type: create_table, table: clinic_holidays}
+  - {type: create_table, table: clinical_codes}
+  - {type: create_table, table: clinics}
+  - {type: create_table, table: menu_items}
+  - {type: create_table, table: meta_fields}
+  - {type: create_table, table: meta_relationships}
+  - {type: create_table, table: meta_tables}
+  - {type: create_table, table: modules}
+  - {type: create_table, table: quick_actions}
+  - {type: create_table, table: roles}
+  - {type: create_table, table: system_settings}
+  - {type: create_table, table: users}
+
+  # clinical
+  - {type: create_table, table: appointments}
+  - {type: create_table, table: beds}
+  - {type: create_table, table: blood_requests}
+  - {type: create_table, table: clinical_certificates}
+  - {type: create_table, table: encounter_events}
+  - {type: create_table, table: encounters}
+  - {type: create_table, table: lab_test_types}
+  - {type: create_table, table: laboratory_tests}
+  - {type: create_table, table: medical_records}
+  - {type: create_table, table: nursing_order_logs}
+  - {type: create_table, table: nursing_orders}
+  - {type: create_table, table: patient_profile_entries}
+  - {type: create_table, table: patients}
+  - {type: create_table, table: radiology_exams}
+  - {type: create_table, table: radiology_orders}
+  - {type: create_table, table: referrals}
+  - {type: create_table, table: result_views}
+  - {type: create_table, table: rooms}
+  - {type: create_table, table: service_queues}
+  - {type: create_table, table: vital_observations}
+  - {type: create_table, table: wards}
+
+  # finance
+  - {type: create_table, table: billing}
+  - {type: create_table, table: charge_rules}
+  - {type: create_table, table: claim_events}
+  - {type: create_table, table: claim_lines}
+  - {type: create_table, table: claims}
+  - {type: create_table, table: payers}
+  - {type: create_table, table: payments}
+  - {type: create_table, table: prior_authorizations}
+  - {type: create_table, table: service_catalog}
+
+  # forms
+  - {type: create_table, table: drawing_annotations}
+  - {type: create_table, table: file_uploads}
+  - {type: create_table, table: form_field_values}
+  - {type: create_table, table: form_fields}
+  - {type: create_table, table: form_sections}
+  - {type: create_table, table: form_submissions}
+  - {type: create_table, table: form_templates}
+
+  # pharmacy
+  - {type: create_table, table: medication_administrations}
+  - {type: create_table, table: medications}
+  - {type: create_table, table: pharmacy_dispenses}
+  - {type: create_table, table: pharmacy_stock}
+  - {type: create_table, table: pharmacy_stock_movements}
+
+  # chat
+  - {type: create_table, table: chat_messages}
+  - {type: create_table, table: chat_participants}
+  - {type: create_table, table: chat_rooms}
+
+  # workflow / qrokflow
+  - {type: create_table, table: qrokflow_pages}
+  - {type: create_table, table: qrokflow_widgets}
+  - {type: create_table, table: workflow_attachments}
+  - {type: create_table, table: workflow_definitions}
+  - {type: create_table, table: workflow_events}
+  - {type: create_table, table: workflow_instances}
+  - {type: create_table, table: workflow_tasks}

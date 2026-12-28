@@ -1,0 +1,349 @@
+version: 1
+services:
+  billing.create:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Create a single-line patient bill with optional payment.
+    spec:
+      steps:
+        - set:
+            patient_id: {expr: "data.get('patient_id') or (context.get('patient').id if context.get('patient') else None)"}
+        - assert:
+            expr: "bool(vars.patient_id)"
+            message: A patient is required before billing.
+        - assert:
+            expr: "bool((data.get('service_name') or '').strip())"
+            message: A service or fee description is required.
+        - set:
+            amount: {expr: "float(data.get('service_amount') or 0)"}
+            quantity: {expr: "int(data.get('service_quantity') or 1)"}
+            paid: {expr: "float(data.get('payment_amount') or 0)"}
+            total: {expr: "vars.amount * vars.quantity"}
+        - assert:
+            expr: "vars.paid >= 0 and vars.paid <= vars.total"
+            message: Payment cannot be negative or exceed the total amount.
+        - primitive: {name: number, kind: invoice, as: invoice_number}
+        - set:
+            invoice_date: {expr: "date(data.get('invoice_date')) or today()"}
+        - create:
+            model: Billing
+            fields:
+              patient_id: {expr: "int(vars.patient_id)"}
+              invoice_number: '@invoice_number'
+              invoice_date: {expr: "vars.invoice_date"}
+              due_date: {expr: "vars.invoice_date + timedelta(days=30)"}
+              total_amount: {expr: "vars.total"}
+              paid_amount: {expr: "vars.paid"}
+              payment_status: {expr: "'paid' if vars.paid >= vars.total else ('partial' if vars.paid > 0 else 'pending')"}
+              services:
+                expr: "[{'name': data.get('service_name').strip(), 'amount': vars.amount, 'quantity': vars.quantity, 'total': vars.total}]"
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: bill
+        - return:
+            bill_id: '@bill.id'
+            invoice_number: '@bill.invoice_number'
+            balance: {expr: "vars.total - vars.paid"}
+
+  billing.deposit.receive:
+    kind: command
+    provider: qf
+    permission: manage_deposits
+    db_guard: false
+    description: Receive a patient deposit and issue a receipt.
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('patient_id'))"
+            message: Patient is required.
+        - set:
+            amount: {expr: "float(data.get('amount') or 0)"}
+            method: {expr: "data.get('method') or 'cash'"}
+        - assert:
+            expr: "vars.amount > 0"
+            message: Deposit amount must be greater than zero.
+        - primitive: {name: number, kind: receipt, as: receipt}
+        - create:
+            model: Payment
+            fields:
+              patient_id: {expr: "int(data.get('patient_id'))"}
+              direction: deposit
+              amount: {expr: "vars.amount"}
+              method: {expr: "vars.method"}
+              payer_type: {expr: "data.get('payer_type') or vars.method"}
+              payer_name: {expr: "data.get('payer_name')"}
+              payer_reference: {expr: "data.get('reference')"}
+              notes: {expr: "data.get('notes')"}
+              receipt_number: '@receipt'
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: payment
+        - primitive:
+            name: audit
+            table: payments
+            record_id: '@payment.id'
+            action: CREATE
+            values: {direction: deposit, amount: {expr: "vars.amount"}, method: {expr: "vars.method"}, patient_id: '@payment.patient_id'}
+        - primitive:
+            name: deposit_balance
+            patient_id: '@payment.patient_id'
+            as: balance
+        - return:
+            payment_id: '@payment.id'
+            receipt_number: '@payment.receipt_number'
+            balance: '@balance'
+            message: {expr: "'Deposit received. Receipt ' + steps.payment.receipt_number + '.'"}
+
+  billing.deposit.refund:
+    kind: command
+    provider: qf
+    permission: manage_deposits
+    db_guard: false
+    description: Refund a deposit up to the available balance.
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('patient_id'))"
+            message: Patient is required.
+        - primitive:
+            name: deposit_balance
+            patient_id: '$patient_id'
+            as: balance
+        - set:
+            amount: {expr: "float(data.get('amount') or steps.balance)"}
+        - assert:
+            expr: "vars.amount > 0 and vars.amount <= steps.balance"
+            message: Refund exceeds the available deposit balance.
+        - primitive:
+            name: bend_law
+            law: refund_ok
+            args:
+              - {type: u32, value: {expr: "int(vars.amount)"}}
+              - {type: u32, value: {expr: "int(float(steps.balance))"}}
+            message: Bend refused the refund; it exceeds the deposit balance.
+        - primitive: {name: number, kind: receipt, as: receipt}
+        - create:
+            model: Payment
+            fields:
+              patient_id: {expr: "int(data.get('patient_id'))"}
+              direction: refund
+              amount: {expr: "vars.amount"}
+              method: {expr: "data.get('method') or 'cash'"}
+              payer_type: patient
+              payer_reference: {expr: "data.get('reference')"}
+              notes: {expr: "data.get('notes')"}
+              receipt_number: '@receipt'
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: payment
+        - primitive:
+            name: deposit_balance
+            patient_id: '@payment.patient_id'
+            as: new_balance
+        - return:
+            payment_id: '@payment.id'
+            receipt_number: '@payment.receipt_number'
+            balance: '@new_balance'
+            message: {expr: "'Refund issued. Receipt ' + steps.payment.receipt_number + '.'"}
+
+  billing.invoice.create:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Add invoice lines to the patient draft bill and open the visit.
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('patient_id'))"
+            message: Patient is required.
+        - primitive: {name: bill_services, as: parsed}
+        - assert:
+            expr: "len(steps.parsed['services']) > 0"
+            message: Add at least one billable service.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '$patient_id'
+            encounter_type: outpatient
+            data: {encounter_id: '$encounter_id'}
+            as: encounter
+        - set:
+            invoice_date: {expr: "date(data.get('invoice_date')) or today()"}
+        - find:
+            model: Billing
+            where:
+              - {field: patient_id, op: eq, value: '$patient_id'}
+              - {field: payment_status, op: eq, value: draft}
+            order: [{field: id, dir: desc}]
+            as: bill
+        - if:
+            expr: "bool(steps.bill)"
+            then:
+              - update:
+                  model: Billing
+                  lookup: {id: '@bill.id'}
+                  fields:
+                    invoice_date: {expr: "vars.invoice_date"}
+                    due_date: {expr: "vars.invoice_date + timedelta(days=30)"}
+                    encounter_id: {expr: "steps.bill.encounter_id or steps.encounter.id"}
+                  as: bill
+            else:
+              - primitive: {name: number, kind: invoice, as: invoice_number}
+              - create:
+                  model: Billing
+                  fields:
+                    patient_id: {expr: "int(data.get('patient_id'))"}
+                    encounter_id: '@encounter.id'
+                    invoice_number: '@invoice_number'
+                    invoice_date: {expr: "vars.invoice_date"}
+                    due_date: {expr: "vars.invoice_date + timedelta(days=30)"}
+                    total_amount: 0
+                    paid_amount: 0
+                    payment_status: pending
+                    services: []
+                    created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+                  as: bill
+        - foreach:
+            items: {expr: "steps.parsed['services']"}
+            as: line
+            steps:
+              - primitive:
+                  name: billing_line
+                  bill_id: '@bill.id'
+                  label: {expr: "vars.line['name']"}
+                  amount: {expr: "vars.line['amount']"}
+                  quantity: {expr: "vars.line['quantity']"}
+                  code: {expr: "vars.line['code']"}
+        - primitive: {name: billing_recalc, bill_id: '@bill.id', as: bill}
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: invoice
+            message: {expr: "'Invoice ' + steps.bill.invoice_number + ' created.'"}
+        - primitive:
+            name: audit
+            table: billing
+            record_id: '@bill.id'
+            action: CREATE
+            values: {invoice_number: '@bill.invoice_number', patient_id: '@bill.patient_id', encounter_id: '@encounter.id', total_amount: '@bill.total_amount'}
+        - return:
+            bill_id: '@bill.id'
+            patient_id: '@bill.patient_id'
+            encounter_id: '@encounter.id'
+            invoice_number: '@bill.invoice_number'
+
+  billing.invoice.update:
+    kind: command
+    provider: qf
+    permission: edit_bill
+    db_guard: false
+    description: Replace invoice lines and keep an open claim in sync.
+    spec:
+      steps:
+        - find:
+            model: Billing
+            where: [{field: id, op: eq, value: '$bill_id'}]
+            as: bill
+        - assert:
+            expr: "bool(steps.bill)"
+            message: Invoice not found.
+        - primitive: {name: bill_services, as: parsed}
+        - assert:
+            expr: "len(steps.parsed['services']) > 0"
+            message: Add at least one billable service.
+        - update:
+            model: Billing
+            lookup: {id: '$bill_id'}
+            fields:
+              invoice_date: {expr: "date(data.get('invoice_date')) or steps.bill.invoice_date"}
+              services: {expr: "steps.parsed['services']"}
+            as: bill
+        - primitive: {name: billing_recalc, bill_id: '@bill.id', as: bill}
+        - primitive:
+            name: claim_lines
+            bill_id: '@bill.id'
+            services: {expr: "steps.parsed['services']"}
+        - primitive:
+            name: audit
+            table: billing
+            record_id: '@bill.id'
+            values: {total_amount: '@bill.total_amount', services: {expr: "steps.parsed['services']"}, payment_status: '@bill.payment_status'}
+        - return:
+            bill_id: '@bill.id'
+            patient_id: '@bill.patient_id'
+            message: Invoice lines updated.
+
+  billing.invoice.payment:
+    kind: command
+    provider: qf
+    permission: process_payment
+    db_guard: false
+    description: Apply a cash, deposit or insurance payment to an invoice.
+    spec:
+      steps:
+        - find:
+            model: Billing
+            where: [{field: id, op: eq, value: '$bill_id'}]
+            as: bill
+        - assert:
+            expr: "bool(steps.bill)"
+            message: Bill not found.
+        - set:
+            amount: {expr: "float(data.get('payment_amount') or 0)"}
+            method: {expr: "data.get('payment_method') or data.get('method') or 'cash'"}
+        - assert:
+            expr: "vars.amount > 0"
+            message: Payment amount must be greater than zero.
+        - if:
+            expr: "vars.method == 'deposit'"
+            then:
+              - primitive:
+                  name: deposit_balance
+                  patient_id: '@bill.patient_id'
+                  as: balance
+              - assert:
+                  expr: "vars.amount <= steps.balance"
+                  message: {expr: "'Deposit balance is ' + str(steps.balance) + '; ' + str(vars.amount) + ' requested.'"}
+        - primitive:
+            name: bend_law
+            law: payment_ok
+            args:
+              - {type: u32, value: {expr: "int(vars.amount)"}}
+              - {type: u32, value: {expr: "int(float(steps.bill.total_amount or 0))"}}
+              - {type: u32, value: {expr: "int(float(steps.bill.paid_amount or 0))"}}
+            message: Payment exceeds the outstanding invoice balance.
+        - set:
+            new_paid: {expr: "float(steps.bill.paid_amount or 0) + vars.amount"}
+            new_status: {expr: "'paid' if (float(steps.bill.paid_amount or 0) + vars.amount) >= float(steps.bill.total_amount or 0) else 'partial'"}
+        - primitive: {name: number, kind: receipt, as: receipt}
+        - update:
+            model: Billing
+            lookup: {id: '$bill_id'}
+            fields: {paid_amount: {expr: "vars.new_paid"}, payment_status: {expr: "vars.new_status"}}
+            as: bill
+        - create:
+            model: Payment
+            fields:
+              patient_id: '@bill.patient_id'
+              encounter_id: '@bill.encounter_id'
+              bill_id: '@bill.id'
+              direction: payment
+              amount: {expr: "vars.amount"}
+              method: {expr: "vars.method"}
+              payer_type: {expr: "data.get('payer_type') or vars.method"}
+              payer_name: {expr: "data.get('payer_name')"}
+              payer_reference: {expr: "data.get('payer_reference') or data.get('reference')"}
+              notes: {expr: "data.get('notes')"}
+              receipt_number: '@receipt'
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: payment
+        - primitive:
+            name: deposit_balance
+            patient_id: '@bill.patient_id'
+            as: balance
+        - return:
+            bill_id: '@bill.id'
+            patient_id: '@bill.patient_id'
+            payment_id: '@payment.id'
+            receipt_number: '@payment.receipt_number'
+            balance: '@balance'
+            message: {expr: "'Payment recorded. Receipt ' + steps.payment.receipt_number + '.'"}

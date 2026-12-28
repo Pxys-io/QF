@@ -1,0 +1,165 @@
+key: emergency.encounters
+version: 1
+status: published
+name: Outpatient and home encounters
+description: Qrokflow outpatient and home-consultation encounter register.
+page:
+  title: Outpatient and home encounters
+  actions:
+    - {type: link, label: New encounter, icon: 'fas fa-hospital-user', page: emergency.encounters, tab: new, variant: primary}
+  tabs:
+    - key: list
+      label: Encounters
+      icon: fas fa-list
+      view: encounters.list
+      permission: view_patients
+      default: true
+    - key: new
+      label: New encounter
+      icon: fas fa-hospital-user
+      view: encounters.new
+      permission: create_medical_record
+    - key: view
+      label: Encounter
+      icon: fas fa-file-medical
+      view: encounters.view
+      permission: view_patients
+      hidden: true
+    - key: timeline
+      label: Timeline
+      icon: fas fa-timeline
+      view: encounters.timeline
+      permission: view_patients
+      hidden: true
+views:
+  encounters.list:
+    type: list
+    query: emergency.encounters
+    filters:
+      - {label: Type, param: type, type: select, col: 2, default: outpatient, options: {catalog: encounter_types, use_code: true, all_label: 'All types'}}
+    columns:
+      - {key: number, label: Encounter}
+      - {key: patient, label: Patient}
+      - {key: type, label: Type}
+      - {key: status, label: Status, type: badge}
+      - {key: complaint, label: Complaint}
+      - {key: doctor, label: Clinician}
+      - {key: date, label: Created}
+    row_page: emergency.encounters
+    row_tab: view
+    row_param: encounter_id
+    row_label: Open
+    row_links:
+      - {label: Timeline, field: id, param: encounter_id, page: emergency.encounters, tab: timeline, variant: outline-primary}
+    empty: No encounters match this filter.
+  encounters.view:
+    type: detail
+    query: encounter.get
+  encounters.timeline:
+    type: timeline
+    query: encounter.timeline
+    empty: No activity recorded for this encounter.
+  encounters.new:
+    type: form
+    query: emergency.encounter_form
+    action: emergency.encounter.create
+    submit: Create encounter
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Encounter, icon: 'fas fa-hospital-user', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: doctor_id, label: Clinician, type: select, col: 6, section: Encounter, icon: 'fas fa-hospital-user', options_query: clinical.doctors, options_value: id, options_label: name}
+      - {key: encounter_type, label: Encounter type, type: select, col: 4, value: outpatient, section: Encounter, icon: 'fas fa-hospital-user', options: {catalog: encounter_types, use_code: true}}
+      - {key: chief_complaint, label: Chief complaint, type: textarea, rows: 2, col: 12, section: Encounter, icon: 'fas fa-hospital-user'}
+      - {key: blood_pressure, label: Blood pressure, type: text, col: 3, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: heart_rate, label: Heart rate, type: text, col: 3, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: temperature, label: Temperature, type: text, col: 3, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Vital signs, icon: 'fas fa-heart-pulse'}
+actions:
+  emergency.encounter.create:
+    command: emergency.encounter.create
+    permission: create_medical_record
+    required: [patient_id, encounter_type]
+    redirect: {page: emergency.encounters}
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  emergency.encounters:
+    permission: view_patients
+    model: Encounter
+    rows:
+      id: id
+      number: encounter_number
+      patient: {field: patient, format: patient}
+      type: encounter_type
+      status: status
+      complaint: chief_complaint
+      doctor:
+        expr: >-
+          ('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name)
+          if record.doctor else '—'
+      date: {field: created_at, format: datetime}
+    filters:
+      - {field: encounter_type, op: in, value: [outpatient, home_consultation]}
+      - {param: type, field: encounter_type, op: eq, default: outpatient,
+         skip: [all]}
+    order: [{field: created_at, dir: desc}]
+    paginate: {page_param: page, size: 25}
+
+  emergency.services:
+    permission: view_medical_records
+    model: ServiceCatalog
+    rows:
+      id: code
+      name: {expr: "record.name + ' (' + record.category + ')'"}
+    filters:
+      - {field: is_active, op: eq, value: true}
+      - {field: category, op: in, value: [Laboratory, Imaging]}
+    order: [{field: category, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+
+  encounter.get:
+    permission: view_patients
+    single:
+      model: Encounter
+      lookup: {param: encounter_id, field: id}
+      defaults: {}
+    rows:
+      encounter_number: encounter_number
+      patient: {field: patient, format: patient}
+      patient_number: {expr: "record.patient.patient_number if record.patient else '—'"}
+      patient_id: patient_id
+      type: encounter_type
+      status: status
+      clinician:
+        expr: >-
+          ('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name)
+          if record.doctor else '—'
+      department: department.display_name
+      opened: {field: created_at, format: datetime}
+      admitted: {field: admitted_at, format: datetime}
+      discharged: {field: discharged_at, format: datetime}
+      chief_complaint: chief_complaint
+      notes: notes
+      ward: ward
+      bed: bed
+      zone: zone
+      triage_level: triage_level
+      disposition: disposition
+      disposition_notes: disposition_notes
+      vital_signs: vital_signs
+
+  emergency.encounter_form:
+    permission: create_medical_record
+    constant:
+      patient_id: {param: patient_id, default: ''}
+      encounter_type: {param: type, default: outpatient}
+
+commands:
+  # Outpatient/home encounter creation: encounter numbering, started event,
+  # OPD queue entry and the consultation charge stay in the connector.
+  emergency.encounter.create:
+    service: domain.clinical
+    service_name: emergency.encounter.create
+    permission: create_medical_record
+    required: [patient_id, encounter_type]

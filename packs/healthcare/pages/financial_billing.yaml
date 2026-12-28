@@ -1,0 +1,596 @@
+key: financial.billing
+version: 1
+status: published
+name: Billing
+description: Qrokflow billing register, invoice creation, payments and financial reports.
+page:
+  title: Billing
+  context_params: [bill_id]
+  context_query: financial.bill_context
+  actions:
+    - {type: link, label: New invoice, icon: 'fas fa-file-invoice-dollar', page: financial.billing, tab: new, variant: primary, permission: create_bill}
+    - {type: link, label: Receive deposit, icon: 'fas fa-piggy-bank', page: financial.billing, tab: deposit-new, variant: outline-success, permission: manage_deposits}
+    - {type: link, label: Edit invoice, icon: 'fas fa-pen-to-square', page: financial.billing, tab: edit, params: {bill_id: '$bill_id'}, variant: outline-primary, when: [bill_id], permission: edit_bill}
+    - {type: link, label: Transfer to claim, icon: 'fas fa-share-from-square', page: financial.billing, tab: claim-transfer, params: {bill_id: '$bill_id'}, variant: outline-success, when: [bill_id], permission: create_bill}
+    - {type: link, label: Process payment, icon: 'fas fa-money-check-dollar', page: financial.billing, tab: payment, params: {bill_id: '$bill_id'}, variant: success, when: [bill_id], permission: process_payment}
+    - {type: link, label: Print invoice, icon: 'fas fa-print', page: financial.billing, tab: print, params: {bill_id: '$bill_id'}, variant: outline-secondary, when: [bill_id], permission: view_billing}
+  tabs:
+    - key: list
+      label: Invoices
+      icon: fas fa-file-invoice-dollar
+      view: billing.list
+      permission: view_billing
+      default: true
+    - key: new
+      label: New invoice
+      icon: fas fa-file-circle-plus
+      view: billing.new
+      permission: create_bill
+    - key: quote
+      label: Quotation
+      icon: fas fa-file-signature
+      view: billing.quote
+      permission: create_bill
+    - key: view
+      context_params: [bill_id]
+      label: Invoice
+      icon: fas fa-file-invoice
+      view: billing.view
+      permission: view_billing
+      hidden: true
+    - key: edit
+      context_params: [bill_id]
+      label: Edit invoice
+      icon: fas fa-pen-to-square
+      view: billing.edit
+      permission: edit_bill
+      hidden: true
+    - key: claim-transfer
+      context_params: [bill_id]
+      label: Transfer to claim
+      icon: fas fa-share-from-square
+      view: billing.claim_transfer
+      permission: create_bill
+      hidden: true
+    - key: payment
+      context_params: [bill_id]
+      label: Payment
+      icon: fas fa-money-check-dollar
+      view: billing.payment
+      permission: process_payment
+      hidden: true
+    - key: print
+      context_params: [bill_id]
+      label: Print
+      icon: fas fa-print
+      view: billing.print
+      permission: view_billing
+      hidden: true
+    - key: deposits
+      label: Deposits
+      icon: fas fa-piggy-bank
+      view: billing.deposits
+      permission: view_billing
+    - key: deposit-new
+      label: Receive deposit
+      icon: fas fa-piggy-bank
+      view: billing.deposit_new
+      permission: manage_deposits
+    - key: payments
+      label: Payments
+      icon: fas fa-receipt
+      view: billing.payments
+      permission: view_billing
+    - key: reports
+      label: Reports
+      icon: fas fa-chart-line
+      view: billing.reports
+      permission: view_financial_reports
+views:
+  billing.list:
+    type: list
+    query: financial.bills
+    summary_query: financial.summary
+    search:
+      param: q
+      placeholder: Filter by invoice or patient
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: bill_statuses, use_code: true, all_label: 'All statuses'}}
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+    columns:
+      - {key: invoice, label: Invoice}
+      - {key: date, label: Date}
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: total, label: Total}
+      - {key: paid, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Visit, field: encounter}
+        - {label: Invoice date, field: date, format: date}
+        - {label: Due date, field: due_date, format: date}
+        - {label: Total, field: total, format: money}
+        - {label: Paid, field: paid, format: money}
+        - {label: Outstanding, field: outstanding, format: money}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Invoice lines
+          rows: services
+          columns:
+            - {key: description, field: name, label: Description}
+            - {key: code, field: code, label: Code}
+            - {key: quantity, field: quantity, label: Qty}
+            - {key: price, field: amount, label: Price, format: money}
+            - {key: total, field: total, label: Total, format: money}
+        - title: Payments
+          query: billing.payments_for
+          params: {bill_id: id}
+          columns:
+            - {key: receipt, label: Receipt}
+            - {key: when, label: When}
+            - {key: method, label: Method}
+            - {key: amount, label: Amount, format: money}
+    row_page: financial.billing
+    row_tab: view
+    row_param: bill_id
+    row_label: View
+    row_links:
+      - {label: Edit, field: id, param: bill_id, page: financial.billing, tab: edit, variant: outline-primary}
+      - {label: Payment, field: id, param: bill_id, page: financial.billing, tab: payment, variant: outline-success}
+    empty: No invoices match this filter.
+  billing.new:
+    type: form
+    action: billing.invoice.create
+    submit: Create invoice
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Invoice, icon: 'fas fa-file-invoice-dollar', options_query: clinical.patients, options_value: id, options_label: name, edit_permission: create_bill, required_permission: create_bill}
+      - {key: invoice_date, label: Invoice date, type: date, required: true, col: 3, section: Invoice, icon: 'fas fa-file-invoice-dollar', edit_permission: create_bill, required_permission: create_bill}
+      - {key: services, label: Billable services, type: repeater, section: Services, icon: 'fas fa-list-check', edit_permission: edit_bill, fields: [{key: name, name: 'service_name[]', label: Service, col: 6, edit_permission: create_bill}, {key: amount, name: 'service_amount[]', label: Amount, col: 3, type: number, edit_permission: edit_bill}, {key: quantity, name: 'service_quantity[]', label: Quantity, col: 2, type: number, edit_permission: edit_bill}]}
+  billing.quote:
+    type: form
+    action: billing.invoice.create
+    submit: Create quotation
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Quotation, icon: 'fas fa-file-signature', options_query: clinical.patients, options_value: id, options_label: name, edit_permission: create_bill, required_permission: create_bill}
+      - {key: invoice_date, label: Quotation date, type: date, required: true, col: 3, section: Quotation, icon: 'fas fa-file-signature', edit_permission: create_bill, required_permission: create_bill}
+      - {key: service_name, label: Service, type: text, required: true, col: 6, section: Quotation, icon: 'fas fa-file-signature', edit_permission: create_bill, required_permission: create_bill}
+      - {key: service_amount, label: Quoted price, type: number, required: true, col: 3, section: Quotation, icon: 'fas fa-file-signature', edit_permission: edit_bill, required_permission: edit_bill}
+      - {key: service_quantity, label: Quantity, type: number, col: 2, value: 1, section: Quotation, icon: 'fas fa-file-signature', edit_permission: edit_bill}
+  billing.view:
+    type: detail
+    query: financial.bill
+  billing.edit:
+    type: form
+    query: financial.bill_form
+    action: billing.invoice.update
+    submit: Save invoice
+    cancel_page: financial.billing
+    hidden: {bill_id: bill_id}
+    fields:
+      - {key: invoice_number, label: Invoice, type: text, readonly: true, col: 4, section: Invoice, icon: 'fas fa-file-invoice-dollar'}
+      - {key: patient, label: Patient, type: text, readonly: true, col: 8, section: Invoice, icon: 'fas fa-user-injured'}
+      - {key: invoice_date, label: Invoice date, type: date, required: true, col: 3, section: Invoice, icon: 'fas fa-calendar-day', edit_permission: edit_bill, required_permission: edit_bill}
+      - {key: payment_status, label: Status, type: text, readonly: true, col: 3, section: Invoice, icon: 'fas fa-circle-info'}
+      - {key: paid_amount, label: Paid, type: number, col: 3, section: Invoice, icon: 'fas fa-money-check-dollar', edit_permission: process_payment, field_rules: [{permission: view_billing, edit: false}, {permission: process_payment, edit: true}]}
+      - {key: services, label: Services, type: repeater, section: Lines, icon: 'fas fa-list', edit_permission: edit_bill, fields: [{key: name, name: 'service_name[]', label: Description, col: 4, edit_permission: edit_bill}, {key: code, name: 'service_code[]', label: Code, col: 2, edit_permission: edit_bill}, {key: quantity, name: 'service_quantity[]', label: Qty, col: 1, type: number, edit_permission: edit_bill}, {key: amount, name: 'service_amount[]', label: Price, col: 2, type: number, edit_permission: edit_bill}]}
+  billing.claim_transfer:
+    type: form
+    query: financial.bill_form
+    action: rcm.claim.from_bill
+    submit: Transfer to claim
+    cancel_page: financial.billing
+    hidden: {bill_id: bill_id}
+    fields:
+      - {key: invoice_number, label: Invoice, type: text, readonly: true, col: 4, section: Transfer, icon: 'fas fa-file-invoice-dollar'}
+      - {key: patient, label: Patient, type: text, readonly: true, col: 8, section: Transfer, icon: 'fas fa-user-injured'}
+      - {key: payer_id, label: Payer, type: select, col: 6, section: Transfer, icon: 'fas fa-building-columns', options_query: rcm.payers, options_value: id, options_label: name, placeholder: Use the patient payer}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Transfer, icon: 'fas fa-note-sticky'}
+  billing.payment:
+    type: form
+    query: financial.payment
+    action: billing.invoice.payment
+    submit: Process payment
+    cancel_page: financial.billing
+    hidden: {bill_id: bill_id}
+    fields:
+      - {key: invoice_number, label: Invoice, type: text, col: 4, readonly: true, section: Payment, icon: 'fas fa-money-check-dollar'}
+      - {key: patient, label: Patient, type: text, col: 8, readonly: true, section: Payment, icon: 'fas fa-money-check-dollar'}
+      - {key: total_amount, label: Total, type: text, col: 4, readonly: true, section: Payment, icon: 'fas fa-money-check-dollar', edit_permission: view_billing}
+      - {key: paid_amount, label: Paid, type: text, col: 4, readonly: true, section: Payment, icon: 'fas fa-money-check-dollar', edit_permission: view_billing}
+      - {key: outstanding, label: Outstanding, type: text, col: 4, readonly: true, section: Payment, icon: 'fas fa-money-check-dollar'}
+      - {key: deposit_balance, label: Deposit balance, type: text, col: 4, readonly: true, section: Payment, icon: 'fas fa-piggy-bank'}
+      - {key: payment_amount, label: Payment amount, type: number, required: true, col: 4, section: Payment, icon: 'fas fa-money-check-dollar', edit_permission: process_payment, required_permission: process_payment}
+      - {key: payment_method, label: Method, type: select, col: 4, value: cash, section: Payment, icon: 'fas fa-money-check-dollar', options: {catalog: payment_methods, use_code: true}, edit_permission: process_payment, required_permission: process_payment}
+      - {key: payer_name, label: Payer name, type: text, col: 4, section: Payment, icon: 'fas fa-building-columns', edit_permission: process_payment}
+      - {key: payer_reference, label: Payer / policy reference, type: text, col: 4, section: Payment, icon: 'fas fa-hashtag', edit_permission: process_payment}
+      - {key: payment_notes, label: Notes, type: textarea, rows: 2, col: 12, section: Payment, icon: 'fas fa-money-check-dollar', edit_permission: process_payment}
+  billing.deposits:
+    type: list
+    query: financial.deposits
+    search:
+      param: q
+      placeholder: Filter by patient, receipt or payer
+    details:
+      summary:
+        - {label: Receipt, field: receipt}
+        - {label: Patient, field: patient}
+        - {label: Type, field: direction, format: title}
+        - {label: Amount, field: amount, format: money}
+        - {label: Method, field: method, format: title}
+        - {label: Payer, field: payer}
+        - {label: Reference, field: reference}
+        - {label: Recorded, field: date, format: datetime}
+        - {label: Current deposit balance, expr: "deposit_balance(patient_id)", format: money}
+      text:
+        - {label: Notes, field: notes}
+    columns:
+      - {key: date, label: Date}
+      - {key: patient, label: Patient}
+      - {key: receipt, label: Receipt}
+      - {key: direction, label: Type, type: badge}
+      - {key: method, label: Method}
+      - {key: amount, label: Amount}
+      - {key: reference, label: Reference}
+    empty: No deposits or refunds recorded.
+  billing.deposit_new:
+    type: form
+    action: billing.deposit.receive
+    submit: Receive deposit
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 8, section: Deposit, icon: 'fas fa-piggy-bank', options_query: clinical.patients, options_value: id, options_label: name, edit_permission: manage_deposits, required_permission: manage_deposits}
+      - {key: amount, label: Amount, type: number, required: true, col: 4, section: Deposit, icon: 'fas fa-piggy-bank', edit_permission: manage_deposits, required_permission: manage_deposits}
+      - {key: method, label: Method, type: select, col: 4, value: cash, section: Deposit, icon: 'fas fa-money-check-dollar', options: {catalog: payment_methods, use_code: true}, edit_permission: manage_deposits, required_permission: manage_deposits}
+      - {key: payer_name, label: Depositor name, type: text, col: 4, section: Deposit, icon: 'fas fa-user', edit_permission: manage_deposits}
+      - {key: reference, label: Reference, type: text, col: 4, section: Deposit, icon: 'fas fa-hashtag', edit_permission: manage_deposits}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Deposit, icon: 'fas fa-note-sticky', edit_permission: manage_deposits}
+  billing.payments:
+    type: list
+    query: financial.payments
+    search:
+      param: q
+      placeholder: Filter by patient, receipt or reference
+    filters:
+      - {label: Method, param: method, type: select, col: 2, default: all, options: {catalog: payment_methods, use_code: true, all_label: 'All methods'}}
+    details:
+      summary:
+        - {label: Receipt, field: receipt}
+        - {label: Patient, field: patient}
+        - {label: Amount, field: amount, format: money}
+        - {label: Method, field: method, format: title}
+        - {label: Payer, field: payer}
+        - {label: Reference, field: reference}
+        - {label: Invoice, field: invoice}
+        - {label: Visit, field: encounter}
+        - {label: Recorded, field: date, format: datetime}
+        - {label: Recorded by, field: recorded_by}
+        - {label: Invoice total, field: invoice_total, format: money}
+        - {label: Paid to date, field: invoice_paid, format: money}
+        - {label: Outstanding, field: invoice_outstanding, format: money}
+        - {label: Invoice status, field: invoice_status, format: title}
+        - {label: Due date, field: invoice_due, format: date}
+      text:
+        - {label: Notes, field: notes}
+    columns:
+      - {key: date, label: Date}
+      - {key: patient, label: Patient}
+      - {key: receipt, label: Receipt}
+      - {key: invoice, label: Invoice}
+      - {key: method, label: Method}
+      - {key: payer, label: Payer}
+      - {key: reference, label: Reference}
+      - {key: amount, label: Amount}
+      - {key: encounter, label: Visit}
+    empty: No payments recorded.
+  billing.print:
+    type: print
+    query: financial.bill
+    title: Invoice
+    back_page: financial.billing
+  billing.reports:
+    type: report
+    query: financial.report
+    empty: No billing activity in this period.
+actions:
+  rcm.claim.from_bill:
+    command: rcm.claim.from_bill
+    permission: create_bill
+    required: [bill_id]
+    redirect: {page: rcm.overview, tab: claim, params: {claim_id: '$claim_id'}}
+  billing.invoice.update:
+    command: billing.invoice.update
+    permission: edit_bill
+    required: [bill_id]
+    redirect: {page: financial.billing, tab: view, params: {bill_id: '$bill_id'}}
+  billing.invoice.create:
+    command: billing.invoice.create
+    permission: create_bill
+    required: [patient_id, service_name]
+    message: Invoice created successfully.
+    redirect: {page: financial.billing, tab: view, params: {bill_id: '$bill_id'}}
+  billing.invoice.payment:
+    command: billing.invoice.payment
+    permission: process_payment
+    required: [bill_id, payment_amount]
+    message: Payment processed successfully.
+  billing.deposit.receive:
+    command: billing.deposit.receive
+    permission: manage_deposits
+    required: [patient_id, amount]
+    redirect: {page: financial.billing, tab: deposits}
+  billing.deposit.refund:
+    command: billing.deposit.refund
+    permission: manage_deposits
+    required: [patient_id]
+    redirect: {page: financial.billing, tab: deposits}
+
+# Ledger, receipt and invoice-numbering behaviour stays in the Python domain
+# service. The QF spec owns the permission, required-field and validation
+# contract and calls the connector through the service bridge.
+commands:
+  billing.invoice.create:
+    service: domain.finance
+    service_name: billing.invoice.create
+    permission: create_bill
+    required: [patient_id, service_name]
+  billing.invoice.update:
+    service: domain.finance
+    service_name: billing.invoice.update
+    permission: edit_bill
+    required: [bill_id]
+  billing.invoice.payment:
+    service: domain.finance
+    service_name: billing.invoice.payment
+    permission: process_payment
+    required: [bill_id, payment_amount]
+  billing.deposit.receive:
+    service: domain.finance
+    service_name: billing.deposit.receive
+    permission: manage_deposits
+    required: [patient_id, amount]
+  billing.deposit.refund:
+    service: domain.finance
+    service_name: billing.deposit.refund
+    permission: manage_deposits
+    required: [patient_id]
+  rcm.claim.from_bill:
+    service: domain.finance
+    service_name: rcm.claim.from_bill
+    permission: create_bill
+    required: [bill_id]
+  # Compatibility connector for non-page callers (the patient portal/API
+  # create-bill path). Not routed from an action, but QF-owned so it no longer
+  # counts as an unreachable Python feature function.
+  billing.create:
+    service: domain.finance
+    service_name: billing.create
+    permission: create_bill
+    required: [service_name]
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  financial.deposits:
+    permission: view_billing
+    model: Payment
+    rows:
+      id: id
+      patient_id: patient_id
+      date: {field: created_at, format: datetime}
+      patient: {field: patient, format: patient}
+      receipt: receipt_number
+      direction: direction
+      method: method
+      amount: amount
+      payer: {expr: "record.payer_name or record.payer_type or 'Patient'"}
+      reference: payer_reference
+      notes: notes
+    filters:
+      - {field: direction, op: in, value: [deposit, refund]}
+    search: [receipt_number, payer_name, patient.first_name, patient.last_name]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 200
+
+  financial.payments:
+    permission: view_billing
+    model: Payment
+    rows:
+      id: id
+      patient_id: patient_id
+      date: {field: created_at, format: datetime}
+      patient: {field: patient, format: patient}
+      receipt: receipt_number
+      invoice: bill.invoice_number
+      method: method
+      payer: {expr: "record.payer_name or record.payer_type or 'Patient'"}
+      reference: payer_reference
+      amount: amount
+      encounter: encounter.encounter_number
+      notes: notes
+      invoice_total: {expr: "float(record.bill.total_amount or 0) if record.bill else None"}
+      invoice_paid: {expr: "float(record.bill.paid_amount or 0) if record.bill else None"}
+      invoice_outstanding: {expr: "(float(record.bill.total_amount or 0) - float(record.bill.paid_amount or 0)) if record.bill else None"}
+      invoice_status: {expr: "record.bill.payment_status if record.bill else None"}
+      invoice_due: {expr: "record.bill.due_date.isoformat() if record.bill and record.bill.due_date else None"}
+      recorded_by: {expr: "(record.creator.first_name + ' ' + record.creator.last_name) if record.creator else '—'"}
+    filters:
+      - {field: direction, op: eq, value: payment}
+      - {param: method, field: method, op: eq, default: all, skip: [all]}
+    search: [receipt_number, payer_reference, patient.first_name, patient.last_name]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 200
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+  financial.bills:
+    permission: view_billing
+    model: Billing
+    rows:
+      id: id
+      patient_id: patient_id
+      invoice: invoice_number
+      date: {field: invoice_date, format: date}
+      patient: {field: patient, format: patient}
+      encounter: encounter.encounter_number
+      total: total_amount
+      paid: paid_amount
+      outstanding:
+        expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"
+      status: payment_status
+      due_date: {field: due_date, format: date}
+      services: services
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+      - {param: status, field: payment_status, op: eq, default: all, skip: [all]}
+      - {param: start_date, field: invoice_date, op: gte}
+      - {param: end_date, field: invoice_date, op: lte}
+    search: [invoice_number, patient.first_name, patient.last_name]
+    order: [{field: invoice_date, dir: desc}]
+    paginate: {page_param: page, size: 50}
+
+  billing.payments_for:
+    permission: view_billing
+    model: Payment
+    rows:
+      receipt: receipt_number
+      when: {field: created_at, format: datetime}
+      method: {field: method, format: title}
+      amount: amount
+    filters:
+      - {param: bill_id, field: bill_id, op: eq}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  financial.bill:
+    permission: view_billing
+    single:
+      model: Billing
+      lookup: {param: bill_id, field: id}
+      defaults: {}
+    rows:
+      invoice_number: invoice_number
+      patient: {field: patient, format: patient}
+      patient_number: {expr: "record.patient.patient_number if record.patient else '—'"}
+      invoice_date: {field: invoice_date, format: date}
+      due_date: {field: due_date, format: date}
+      total_amount: total_amount
+      paid_amount: paid_amount
+      outstanding: {expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"}
+      payment_status: payment_status
+      services: services
+      deposit_balance: {expr: "deposit_balance(record.patient_id)"}
+    relations:
+      payments:
+        relation: payments
+        fields:
+          receipt: receipt_number
+          date: {field: created_at, format: datetime}
+          method: method
+          amount: amount
+          reference: payer_reference
+          notes: notes
+
+  financial.bill_form:
+    permissions: [view_billing, edit_bill, create_bill]
+    single:
+      model: Billing
+      lookup: {param: bill_id, field: id}
+      defaults: {}
+    rows:
+      bill_id: id
+      invoice_number: invoice_number
+      patient: {field: patient, format: patient}
+      invoice_date: {field: invoice_date, format: date}
+      due_date: {field: due_date, format: date}
+      payment_status: payment_status
+      paid_amount: paid_amount
+      services: services
+
+  financial.payment:
+    permission: process_payment
+    single:
+      model: Billing
+      lookup: {param: bill_id, field: id}
+      defaults: {}
+    rows:
+      bill_id: id
+      invoice_number: invoice_number
+      patient: {field: patient, format: patient}
+      total_amount: total_amount
+      paid_amount: paid_amount
+      outstanding: {expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"}
+      payment_amount: {expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"}
+      deposit_balance: {expr: "deposit_balance(record.patient_id)"}
+      payment_method: {expr: "'cash'"}
+
+  financial.summary:
+    permission: view_billing
+    summary:
+      billed:
+        model: Billing
+        sum: total_amount
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+      paid:
+        model: Billing
+        sum: paid_amount
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+    computed:
+      outstanding: "billed - paid"
+
+  financial.report:
+    permission: view_financial_reports
+    flatten_compose: true
+    compose:
+      dates:
+        constant:
+          start_date: {expr: "date(params.get('start_date') or today().replace(day=1)).isoformat()"}
+          end_date: {expr: "date(params.get('end_date') or today()).isoformat()"}
+      summary:
+        summary:
+          total_billed:
+            model: Billing
+            sum: total_amount
+            filters:
+              - {param: start_date, field: invoice_date, op: gte, default_expr: "date(today().replace(day=1))"}
+              - {param: end_date, field: invoice_date, op: lte, default_expr: "today()"}
+          total_collected:
+            model: Billing
+            sum: paid_amount
+            filters:
+              - {param: start_date, field: invoice_date, op: gte, default_expr: "date(today().replace(day=1))"}
+              - {param: end_date, field: invoice_date, op: lte, default_expr: "today()"}
+        computed:
+          outstanding: "total_billed - total_collected"
+      breakdown:
+        aggregate:
+          model: Billing
+          group_by: payment_status
+          sum: total_amount
+          filters:
+            - {param: start_date, field: invoice_date, op: gte, default_expr: "date(today().replace(day=1))"}
+            - {param: end_date, field: invoice_date, op: lte, default_expr: "today()"}
+          rows: {status: group, count: count, amount: sum}
+          order: [{field: status, dir: asc}]
+      recent:
+        model: Billing
+        filters:
+          - {param: start_date, field: invoice_date, op: gte, default_expr: "date(today().replace(day=1))"}
+          - {param: end_date, field: invoice_date, op: lte, default_expr: "today()"}
+        rows:
+          invoice: invoice_number
+          date: {field: invoice_date, format: date}
+          patient: {field: patient, format: patient}
+          total: total_amount
+          status: payment_status
+        order: [{field: invoice_date, dir: desc}]
+        paginate: false
+        limit: 10

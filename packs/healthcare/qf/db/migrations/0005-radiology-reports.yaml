@@ -1,0 +1,5 @@
+# Radiology report versions and sign-off.
+id: 0005-radiology-reports
+description: Radiology report versions, signing and amendments
+operations:
+  - {type: create_table, table: radiology_reports}

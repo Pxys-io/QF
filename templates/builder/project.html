@@ -30,6 +30,7 @@
         <a class="btn btn-outline-primary" href="{{ url_for('builder.permissions', slug=project.slug) }}"><i class="fas fa-shield-halved me-1"></i>Permissions &amp; rules</a>
         <a class="btn btn-outline-primary" href="{{ url_for('builder.pages', slug=project.slug) }}"><i class="fas fa-window-maximize me-1"></i>Pages &amp; views</a>
         <a class="btn btn-outline-secondary" href="{{ url_for('builder.migrations', slug=project.slug) }}"><i class="fas fa-database me-1"></i>Migrations &amp; apply</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('builder.packs', slug=project.slug) }}"><i class="fas fa-cubes me-1"></i>Packs &amp; registry</a>
       </div>
     </div>
     {% if not validation.ok %}

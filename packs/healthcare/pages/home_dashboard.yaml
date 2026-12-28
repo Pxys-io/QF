@@ -1,0 +1,77 @@
+key: home.dashboard
+version: 1
+status: published
+name: Dashboard
+description: Qrokflow home dashboard with metrics, recent activity and tabbed views.
+page:
+  title: Dashboard
+  tabs:
+    - key: overview
+      label: Overview
+      icon: fas fa-gauge-high
+      view: dashboard.overview
+      default: true
+    - key: activity
+      label: Activity
+      icon: fas fa-clock-rotate-left
+      view: dashboard.patients
+      subtabs:
+        - key: patients
+          label: Recent patients
+          view: dashboard.patients
+        - key: appointments
+          label: Recent appointments
+          view: dashboard.appointments
+views:
+  dashboard.overview:
+    type: dashboard
+    query: dashboard.summary
+  dashboard.patients:
+    type: list
+    query: dashboard.recent_patients
+    columns:
+      - {key: first_name, label: First name}
+      - {key: last_name, label: Last name}
+      - {key: patient_number, label: MRN}
+      - {key: created_at, label: Registered}
+    empty: No patients yet.
+  dashboard.appointments:
+    type: list
+    query: dashboard.recent_appointments
+    columns:
+      - {key: patient_name, label: Patient}
+      - {key: appointment_date, label: Appointment}
+      - {key: status, label: Status}
+    empty: No appointments yet.
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  dashboard.recent_patients:
+    permission: view_dashboard
+    model: Patient
+    rows:
+      id: id
+      first_name: first_name
+      last_name: last_name
+      patient_number: patient_number
+      created_at: {field: created_at, format: datetime}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 20
+
+  dashboard.recent_appointments:
+    permission: view_dashboard
+    model: Appointment
+    rows:
+      id: id
+      appointment_date: {field: appointment_date, format: datetime}
+      status: status
+      patient_name: {field: patient, format: patient}
+    order: [{field: appointment_date, dir: desc}]
+    paginate: false
+    limit: 20

@@ -1,0 +1,394 @@
+key: core.tables
+version: 1
+status: published
+name: Table builder
+description: Qrokflow metadata table builder, fields and relationships.
+page:
+  title: Table builder
+  actions:
+    - {type: link, label: New table, icon: 'fas fa-table', page: core.tables, tab: new, variant: primary, all_permissions: [manage_system, manage_data]}
+    - {type: link, label: Add field, icon: 'fas fa-plus', page: core.tables, tab: field-new, params: {table_id: '$table_id'}, variant: outline-primary, when: [table_id], all_permissions: [manage_system, manage_data]}
+    - {type: command, label: Sync physical tables, icon: 'fas fa-rotate', action: core.sync, variant: outline-secondary, all_permissions: [manage_system, manage_data]}
+  tabs:
+    - key: list
+      label: Tables
+      icon: fas fa-table
+      view: core.tables
+      all_permissions: [manage_system, manage_data]
+      default: true
+    - key: new
+      label: New table
+      icon: fas fa-table
+      view: core.table_new
+      all_permissions: [manage_system, manage_data]
+    - key: edit
+      label: Edit table
+      icon: fas fa-table
+      view: core.table_edit
+      all_permissions: [manage_system, manage_data]
+      hidden: true
+    - key: fields
+      label: Fields
+      icon: fas fa-table-columns
+      view: core.fields
+      all_permissions: [manage_system, manage_data]
+    - key: field-new
+      label: New field
+      icon: fas fa-plus
+      view: core.field_new
+      all_permissions: [manage_system, manage_data]
+      hidden: true
+    - key: field-edit
+      label: Edit field
+      icon: fas fa-pen
+      view: core.field_edit
+      all_permissions: [manage_system, manage_data]
+      hidden: true
+    - key: relationships
+      label: Relationships
+      icon: fas fa-diagram-project
+      view: core.relationships
+      all_permissions: [manage_system, manage_data]
+    - key: relationship-new
+      label: New relationship
+      icon: fas fa-diagram-project
+      view: core.relationship_new
+      all_permissions: [manage_system, manage_data]
+      hidden: true
+views:
+  core.tables:
+    type: list
+    query: core.tables
+    columns:
+      - {key: name, label: Table}
+      - {key: display_name, label: Display name}
+      - {key: module, label: Module}
+      - {key: fields, label: Fields}
+      - {key: active, label: Active, type: badge}
+      - {key: system, label: System, type: badge}
+    row_page: core.tables
+    row_tab: edit
+    row_param: table_id
+    row_label: Edit
+    row_links:
+      - {label: Fields, field: id, param: table_id, page: core.tables, tab: fields, variant: outline-primary}
+      - {label: Relationships, field: id, param: table_id, page: core.tables, tab: relationships, variant: outline-secondary}
+      - {label: Data, field: name, param: table, page: core.data, variant: outline-success}
+    empty: No tables configured.
+  core.table_new:
+    type: form
+    action: core.table.save
+    submit: Create table
+    fields:
+      - {key: name, label: Table name, type: text, required: true, col: 4, section: Table, icon: 'fas fa-table', help: 'Lowercase letters, numbers and underscores.'}
+      - {key: display_name, label: Display name, type: text, required: true, col: 4, section: Table, icon: 'fas fa-table'}
+      - {key: module_name, label: Module, type: text, col: 4, value: custom, section: Table, icon: 'fas fa-table'}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Table, icon: 'fas fa-table'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Table is active', edit_permission: manage_data}
+      - {key: audit_enabled, label: Audit changes, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Record audit history'}
+      - {key: soft_delete_enabled, label: Soft delete, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Keep deleted records'}
+  core.table_edit:
+    type: form
+    query: core.table_form
+    action: core.table.save
+    submit: Save table
+    cancel_page: core.tables
+    hidden: {table_id: table_id}
+    fields:
+      - {key: name, label: Table name, type: text, readonly: true, col: 4, section: Table, icon: 'fas fa-table'}
+      - {key: display_name, label: Display name, type: text, required: true, col: 4, section: Table, icon: 'fas fa-table'}
+      - {key: module_name, label: Module, type: text, col: 4, section: Table, icon: 'fas fa-table'}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Table, icon: 'fas fa-table'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Table is active', edit_permission: manage_data}
+      - {key: audit_enabled, label: Audit changes, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Record audit history'}
+      - {key: soft_delete_enabled, label: Soft delete, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Keep deleted records'}
+  core.fields:
+    type: list
+    query: core.fields
+    columns:
+      - {key: name, label: Field}
+      - {key: display_name, label: Display name}
+      - {key: field_type, label: Type}
+      - {key: required, label: Required, type: badge}
+      - {key: order, label: Order}
+      - {key: list, label: List, type: badge}
+      - {key: form, label: Form, type: badge}
+    row_page: core.tables
+    row_tab: field-edit
+    row_param: field_id
+    row_label: Edit
+    empty: No fields configured. Add a field.
+  core.field_new:
+    type: form
+    action: core.field.save
+    submit: Create field
+    cancel_page: core.tables
+    hidden: {table_id: table_id}
+    fields:
+      - {key: name, label: Field name, type: text, required: true, col: 4, section: Field, icon: 'fas fa-table-columns'}
+      - {key: display_name, label: Display name, type: text, required: true, col: 4, section: Field, icon: 'fas fa-table-columns'}
+      - {key: field_type, label: Type, type: select, col: 4, section: Field, icon: 'fas fa-table-columns', options: [{value: string, label: String}, {value: integer, label: Integer}, {value: number, label: Number}, {value: float, label: Float}, {value: decimal, label: Decimal}, {value: boolean, label: Boolean}, {value: date, label: Date}, {value: datetime, label: Date time}, {value: text, label: Text}, {value: json, label: JSON}, {value: email, label: Email}, {value: url, label: URL}, {value: phone, label: Phone}, {value: password, label: Password}, {value: file, label: File}, {value: image, label: Image}, {value: video, label: Video}, {value: foreign_key, label: Foreign key}, {value: drawing_annotation, label: Drawing annotation}]}
+      - {key: max_length, label: Max length, type: number, col: 2, section: Field, icon: 'fas fa-table-columns'}
+      - {key: display_order, label: Order, type: number, col: 2, value: 0, section: Field, icon: 'fas fa-table-columns'}
+      - {key: default_value, label: Default value, type: text, col: 4, section: Field, icon: 'fas fa-table-columns'}
+      - {key: help_text, label: Help text, type: textarea, rows: 2, col: 12, section: Field, icon: 'fas fa-table-columns'}
+      - {key: related_table_id, label: Related table, type: select, col: 4, section: Relationship, icon: 'fas fa-diagram-project', options_query: core.table_options, options_value: id, options_label: name}
+      - {key: display_field, label: Display fields, type: text, col: 4, section: Relationship, icon: 'fas fa-diagram-project', help: 'Comma separated field names.'}
+      - {key: relationship_type, label: Relationship, type: select, col: 4, section: Relationship, icon: 'fas fa-diagram-project', options: [{value: many_to_one, label: Many to one}, {value: one_to_one, label: One to one}]}
+      - {key: storage_folder, label: Storage folder, type: text, col: 3, value: uploads, section: File options, icon: 'fas fa-folder-open'}
+      - {key: naming_convention, label: Naming, type: select, col: 3, section: File options, icon: 'fas fa-folder-open', options: [{value: timestamp_uuid, label: timestamp_uuid}, {value: uuid, label: uuid}, {value: original, label: original}, {value: prefix_timestamp_uuid, label: prefix + timestamp_uuid}]}
+      - {key: filename_prefix, label: Filename prefix, type: text, col: 3, section: File options, icon: 'fas fa-folder-open'}
+      - {key: allowed_extensions, label: Allowed extensions, type: text, col: 3, section: File options, icon: 'fas fa-folder-open'}
+      - {key: max_file_size, label: Max MB, type: number, col: 2, value: 10, section: File options, icon: 'fas fa-folder-open'}
+      - {key: canvas_width, label: Canvas width, type: number, col: 3, value: 800, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: canvas_height, label: Canvas height, type: number, col: 3, value: 600, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: drawing_tools, label: Drawing tools, type: text, col: 6, value: 'pen,highlighter,text,line,square,circle,eraser', section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: base_image_url, label: Base image URL, type: text, col: 6, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: json_fields, label: JSON schema, type: textarea, rows: 4, col: 12, section: JSON options, icon: 'fas fa-code'}
+      - {key: is_nullable, label: Nullable, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Field may be empty'}
+      - {key: is_unique, label: Unique, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Values must be unique'}
+      - {key: is_searchable, label: Searchable, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Include in search'}
+      - {key: is_visible_in_list, label: Visible in list, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Show in list views'}
+      - {key: is_visible_in_form, label: Visible in form, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Show in forms'}
+  core.field_edit:
+    type: form
+    query: core.field_form
+    action: core.field.save
+    submit: Save field
+    cancel_page: core.tables
+    hidden: {table_id: table_id, field_id: field_id}
+    fields:
+      - {key: name, label: Field name, type: text, required: true, col: 4, section: Field, icon: 'fas fa-table-columns'}
+      - {key: display_name, label: Display name, type: text, required: true, col: 4, section: Field, icon: 'fas fa-table-columns'}
+      - {key: field_type, label: Type, type: select, col: 4, section: Field, icon: 'fas fa-table-columns', options: [{value: string, label: String}, {value: integer, label: Integer}, {value: number, label: Number}, {value: float, label: Float}, {value: decimal, label: Decimal}, {value: boolean, label: Boolean}, {value: date, label: Date}, {value: datetime, label: Date time}, {value: text, label: Text}, {value: json, label: JSON}, {value: email, label: Email}, {value: url, label: URL}, {value: phone, label: Phone}, {value: password, label: Password}, {value: file, label: File}, {value: image, label: Image}, {value: video, label: Video}, {value: foreign_key, label: Foreign key}, {value: drawing_annotation, label: Drawing annotation}]}
+      - {key: max_length, label: Max length, type: number, col: 2, section: Field, icon: 'fas fa-table-columns'}
+      - {key: display_order, label: Order, type: number, col: 2, section: Field, icon: 'fas fa-table-columns'}
+      - {key: default_value, label: Default value, type: text, col: 4, section: Field, icon: 'fas fa-table-columns'}
+      - {key: help_text, label: Help text, type: textarea, rows: 2, col: 12, section: Field, icon: 'fas fa-table-columns'}
+      - {key: related_table_id, label: Related table, type: select, col: 4, section: Relationship, icon: 'fas fa-diagram-project', options_query: core.table_options, options_value: id, options_label: name}
+      - {key: display_field, label: Display fields, type: text, col: 4, section: Relationship, icon: 'fas fa-diagram-project'}
+      - {key: relationship_type, label: Relationship, type: select, col: 4, section: Relationship, icon: 'fas fa-diagram-project', options: [{value: many_to_one, label: Many to one}, {value: one_to_one, label: One to one}]}
+      - {key: storage_folder, label: Storage folder, type: text, col: 3, section: File options, icon: 'fas fa-folder-open'}
+      - {key: naming_convention, label: Naming, type: select, col: 3, section: File options, icon: 'fas fa-folder-open', options: [{value: timestamp_uuid, label: timestamp_uuid}, {value: uuid, label: uuid}, {value: original, label: original}, {value: prefix_timestamp_uuid, label: prefix + timestamp_uuid}]}
+      - {key: filename_prefix, label: Filename prefix, type: text, col: 3, section: File options, icon: 'fas fa-folder-open'}
+      - {key: allowed_extensions, label: Allowed extensions, type: text, col: 3, section: File options, icon: 'fas fa-folder-open'}
+      - {key: max_file_size, label: Max MB, type: number, col: 2, section: File options, icon: 'fas fa-folder-open'}
+      - {key: canvas_width, label: Canvas width, type: number, col: 3, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: canvas_height, label: Canvas height, type: number, col: 3, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: drawing_tools, label: Drawing tools, type: text, col: 6, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: base_image_url, label: Base image URL, type: text, col: 6, section: Annotation options, icon: 'fas fa-paintbrush'}
+      - {key: json_fields, label: JSON schema, type: textarea, rows: 4, col: 12, section: JSON options, icon: 'fas fa-code'}
+      - {key: is_nullable, label: Nullable, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Field may be empty'}
+      - {key: is_unique, label: Unique, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Values must be unique'}
+      - {key: is_searchable, label: Searchable, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Include in search'}
+      - {key: is_visible_in_list, label: Visible in list, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Show in list views'}
+      - {key: is_visible_in_form, label: Visible in form, type: checkbox, value: y, section: Options, icon: 'fas fa-toggle-on', help: 'Show in forms'}
+  core.relationships:
+    type: list
+    query: core.relationships
+    columns:
+      - {key: name, label: Relationship}
+      - {key: source, label: Source}
+      - {key: target, label: Target}
+      - {key: type, label: Type}
+      - {key: source_field, label: Source field}
+      - {key: target_field, label: Target field}
+    row_actions:
+      - {label: Delete, action: core.relationship.delete, params: {relationship_id: id}, variant: outline-danger}
+    empty: No relationships configured.
+  core.relationship_new:
+    type: form
+    action: core.relationship.create
+    submit: Create relationship
+    cancel_page: core.tables
+    fields:
+      - {key: source_table_id, label: Source table, type: select, required: true, col: 4, section: Relationship, icon: 'fas fa-diagram-project', options_query: core.table_options, options_value: id, options_label: name}
+      - {key: target_table_id, label: Target table, type: select, required: true, col: 4, section: Relationship, icon: 'fas fa-diagram-project', options_query: core.table_options, options_value: id, options_label: name}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Relationship, icon: 'fas fa-diagram-project'}
+      - {key: relationship_type, label: Type, type: select, col: 4, section: Relationship, icon: 'fas fa-diagram-project', options: [{value: one_to_many, label: One to many}, {value: one_to_one, label: One to one}, {value: many_to_many, label: Many to many}]}
+      - {key: source_field, label: Source field, type: text, col: 4, section: Field mapping, icon: 'fas fa-link'}
+      - {key: target_field, label: Target field, type: text, col: 4, section: Field mapping, icon: 'fas fa-link'}
+      - {key: cascade_delete, label: Cascade delete, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Delete children with parent'}
+      - {key: is_required, label: Required, type: checkbox, section: Options, icon: 'fas fa-toggle-on', help: 'Relationship is required'}
+actions:
+  core.table.save:
+    command: core.table.save
+    all_permissions: [manage_system, manage_data]
+    required: [display_name]
+    redirect: {page: core.tables, tab: fields, params: {table_id: '$table_id'}}
+  core.table.delete:
+    command: core.table.delete
+    all_permissions: [manage_system, manage_data]
+    required: [table_id]
+    message: Table deleted successfully.
+    redirect: {page: core.tables}
+  core.sync:
+    command: core.table.sync
+    all_permissions: [manage_system, manage_data]
+    redirect: {page: core.tables}
+  core.field.save:
+    command: core.field.save
+    all_permissions: [manage_system, manage_data]
+    required: [table_id, name, display_name, field_type]
+    redirect: {page: core.tables, tab: fields, params: {table_id: '$table_id'}}
+  core.field.delete:
+    command: core.field.delete
+    all_permissions: [manage_system, manage_data]
+    required: [field_id]
+    redirect: {page: core.tables}
+  core.relationship.create:
+    command: core.relationship.create
+    all_permissions: [manage_system, manage_data]
+    required: [source_table_id, target_table_id, name]
+    message: Relationship created successfully.
+    redirect: {page: core.tables, tab: relationships}
+  core.relationship.delete:
+    command: core.relationship.delete
+    all_permissions: [manage_system, manage_data]
+    required: [relationship_id]
+    message: Relationship deleted.
+    redirect: {page: core.tables, tab: relationships}
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  core.tables:
+    all_permissions: [manage_system, manage_data]
+    model: MetaTable
+    rows:
+      id: id
+      name: name
+      display_name: display_name
+      module: module_name
+      fields: fields
+      active: is_active
+      system: is_system_table
+    counts:
+      fields: {relation: fields, where: {is_deleted: false}}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  core.table:
+    all_permissions: [manage_system, manage_data]
+    single:
+      model: MetaTable
+      lookup: {param: table_id, field: id}
+      defaults: {}
+    rows:
+      name: name
+      display_name: display_name
+      module: module_name
+      description: description
+      active: is_active
+      audit_enabled: audit_enabled
+      soft_delete_enabled: soft_delete_enabled
+      system_table: is_system_table
+      fields: {expr: "len(record.fields) if record else 0"}
+      created_at: {field: created_at, format: datetime}
+
+  core.table_form:
+    all_permissions: [manage_system, manage_data]
+    single:
+      model: MetaTable
+      lookup: {param: table_id, field: id}
+      defaults: {is_active: 'y', audit_enabled: 'y', soft_delete_enabled: 'y'}
+    rows:
+      table_id: id
+      name: name
+      display_name: display_name
+      module_name: module_name
+      description: description
+      is_active: {expr: "'y' if record.is_active else ''"}
+      audit_enabled: {expr: "'y' if record.audit_enabled else ''"}
+      soft_delete_enabled: {expr: "'y' if record.soft_delete_enabled else ''"}
+
+  core.table_options:
+    permission: manage_data
+    model: MetaTable
+    rows:
+      id: id
+      name: display_name
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: display_name, dir: asc}]
+    paginate: false
+
+  core.fields:
+    all_permissions: [manage_system, manage_data]
+    model: MetaField
+    rows:
+      id: id
+      name: name
+      display_name: display_name
+      field_type: field_type
+      required: {expr: "not record.is_nullable"}
+      order: display_order
+      list: is_visible_in_list
+      form: is_visible_in_form
+      searchable: is_searchable
+    filters:
+      - {param: table_id, field: table_id, op: eq}
+      - {param: table, field: table.name, op: eq}
+      - {field: is_deleted, op: eq, value: false}
+    order: [{field: display_order, dir: asc}]
+    paginate: false
+
+commands:
+  core.table.delete:
+    model: MetaTable
+    operation: delete
+    lookup: {param: table_id, field: id}
+    all_permissions: [manage_system, manage_data]
+    validate_fields: [is_system_table]
+    validate:
+      - expr: "not (row.get('is_system_table') or False)"
+        message: Cannot delete system tables.
+
+  core.relationship.create:
+    model: MetaRelationship
+    operation: create
+    all_permissions: [manage_system, manage_data]
+    fields:
+      name: {field: name, transform: strip}
+      source_table_id: {field: source_table_id, transform: int}
+      target_table_id: {field: target_table_id, transform: int}
+      relationship_type: {expr: "data.get('relationship_type') or 'one_to_many'"}
+      source_field: {field: source_field}
+      target_field: {field: target_field}
+      cascade_delete: {field: cascade_delete, transform: bool}
+      is_required: {field: is_required, transform: bool}
+    required: [name, source_table_id, target_table_id]
+    result:
+      table_id: {expr: "record.source_table_id"}
+      relationship_id: id
+
+  core.relationship.delete:
+    model: MetaRelationship
+    operation: delete
+    lookup: {param: relationship_id, field: id}
+    all_permissions: [manage_system, manage_data]
+    result: {relationship_id: id}
+
+  # MetaTable/field DDL: the connector creates the physical table, migrates
+  # columns, soft-deletes fields and writes the metadata audit row. The QF
+  # spec owns the dual permission and required contract.
+  core.table.save:
+    service: domain.system
+    service_name: core.table.save
+    all_permissions: [manage_system, manage_data]
+    required: [display_name]
+  core.table.sync:
+    service: domain.system
+    service_name: core.table.sync
+    all_permissions: [manage_system, manage_data]
+  core.field.save:
+    service: domain.system
+    service_name: core.field.save
+    all_permissions: [manage_system, manage_data]
+    required: [table_id, name, display_name, field_type]
+  core.field.delete:
+    service: domain.system
+    service_name: core.field.delete
+    all_permissions: [manage_system, manage_data]
+    required: [field_id]

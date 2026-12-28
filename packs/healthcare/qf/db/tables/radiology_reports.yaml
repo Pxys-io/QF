@@ -1,0 +1,30 @@
+# Radiology report versions and sign-off.
+#
+# The order keeps its current report for compatibility; every signed or amended
+# version is immutable here, with author, timestamp and amendment reason.
+
+version: 1
+
+description: "Radiology report versions, signing and amendments"
+
+tables:
+
+  radiology_reports:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      radiology_order_id: {type: "integer", nullable: false}
+      version: {type: "integer", default: 1}
+      report: {type: "text", nullable: false}
+      author_id: {type: "integer"}
+      status: {type: "string(20)", default: "signed"}
+      amendment_reason: {type: "string(300)"}
+      signed_at: {type: "timestamp", default: "current_timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_radiology_reports_order_id", columns: ["radiology_order_id"]}
+      - {name: "ix_radiology_reports_signed_at", columns: ["signed_at"]}
+    unique_constraints:
+      - {name: "uq_radiology_report_version", columns: ["radiology_order_id", "version"]}
+    foreign_keys:
+      - {columns: ["radiology_order_id"], target: "radiology_orders.id"}
+      - {columns: ["author_id"], target: "users.id"}

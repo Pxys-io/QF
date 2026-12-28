@@ -11,6 +11,17 @@ Usage:
     python manage.py schema-migrate     # apply pending migration specs
     python manage.py create-admin       # create (or reset) the admin account
     python manage.py shell              # open a Python shell with the app context
+
+    python manage.py pack-list --root <project>
+    python manage.py pack-install <path|archive|url|name> --root <project>
+    python manage.py pack-validate [path|--root <project>]
+    python manage.py pack-lock --root <project>
+    python manage.py pack-uninstall <name> --root <project> [--keep-data|--drop-data]
+    python manage.py pack-upgrade <name> --root <project> [--version <constraint>]
+    python manage.py pack-export <name|pack-dir> --output <archive>
+    python manage.py pack-import <archive> --root <project>
+    python manage.py pack-enable|pack-disable <name> --root <project>
+    python manage.py pack-registry-list [--registry <dir|url>]
 """
 
 import argparse
@@ -319,6 +330,7 @@ def seed_all():
         seed_quick_actions()
         seed_workflows()
         seed_pages()
+        _apply_installed_pack_seeds()
         return
     seed_clinics()
     seed_demo_doctor()
@@ -328,6 +340,7 @@ def seed_all():
     seed_meta_tables()
     seed_workflows()
     seed_pages()
+    _apply_installed_pack_seeds()
 
 
 def init_db(reset=False):
@@ -458,13 +471,306 @@ def schema_migration_status():
         return 1
 
 
+def _apply_installed_pack_seeds():
+    """Apply declarative seeds for packs installed in the active QF project."""
+    import os as _os
+    if not _os.environ.get('QF_APP_DIR') and not _os.environ.get('QF_DB_DIR'):
+        return
+    try:
+        from hms.services.qf_packs import apply_installed_seeds
+        result = apply_installed_seeds(engine=db.engine)
+        if result.get('packs'):
+            print(f"  pack seeds: {result['packs']} pack(s), "
+                  f"{result['inserted']} inserted, {result['skipped']} skipped")
+    except Exception as exc:  # a broken seed must be visible, not silent
+        print(f"  pack seeds failed: {exc}")
+        raise
+
+
+def _pack_cli(args):
+    from hms.services import qf_packs
+    command = args.command
+    root = args.root or args.target or '.'
+    if command == 'pack-list':
+        rows = qf_packs.list_installed_packs(root)
+        if args.json:
+            print(__import__('json').dumps(rows, indent=2, default=str))
+            return 0
+        for row in rows:
+            state = 'enabled' if row.get('enabled', True) else 'disabled'
+            checksum = row.get('checksum') or '-'
+            print(f"{row['name']:<24} {str(row.get('version') or '-'):<10} "
+                  f"{state:<8} {checksum}  {row.get('path') or '-'}")
+        if not rows:
+            print('No packs installed.')
+        return 0
+    if command == 'pack-validate':
+        target = args.target or args.root
+        if target:
+            candidate = __import__('pathlib').Path(target)
+            if candidate.is_file() or (candidate.is_dir() and
+                                       (candidate / qf_packs.PACK_FILE).is_file()):
+                report = qf_packs.validation_report(candidate)
+                if args.json:
+                    print(__import__('json').dumps(report, indent=2, default=str))
+                elif report['ok']:
+                    manifest = report['manifest']
+                    print(f"OK {manifest['name']} {manifest['version']} "
+                          f"(qf {manifest['qf']})")
+                else:
+                    for error in report['errors']:
+                        print(f'ERROR {error}')
+                return 0 if report['ok'] else 1
+            if candidate.is_dir():
+                pack_paths = qf_packs.discover_pack_paths(candidate)
+                if pack_paths:
+                    reports = []
+                    ok_all = True
+                    for pack_path in pack_paths:
+                        report = qf_packs.validation_report(pack_path)
+                        reports.append({'path': str(pack_path), **report})
+                        if not report['ok']:
+                            ok_all = False
+                    if args.json:
+                        print(__import__('json').dumps(
+                            {'ok': ok_all, 'packs': reports}, indent=2,
+                            default=str))
+                    else:
+                        for report in reports:
+                            path = report['path']
+                            if report['ok']:
+                                manifest = report['manifest']
+                                print(f"OK {path}: {manifest['name']} "
+                                      f"{manifest['version']}")
+                            else:
+                                for error in report['errors']:
+                                    print(f'ERROR {path}: {error}')
+                    return 0 if ok_all else 1
+                report = qf_packs.validate_installed_project(candidate)
+                if args.json:
+                    print(__import__('json').dumps(report, indent=2, default=str))
+                elif report['ok']:
+                    print(f'OK project packs valid ({candidate})')
+                else:
+                    for error in report['errors']:
+                        print(f'ERROR {error}')
+                return 0 if report['ok'] else 1
+        report = qf_packs.validate_installed_project(root)
+        if args.json:
+            print(__import__('json').dumps(report, indent=2, default=str))
+        elif report['ok']:
+            print(f'OK project packs valid ({root})')
+        else:
+            for error in report['errors']:
+                print(f'ERROR {error}')
+        return 0 if report['ok'] else 1
+    try:
+        if command == 'pack-install':
+            source = args.target or args.source or args.name
+            if not source:
+                print('ERROR pack-install requires a pack path, archive, URL or name')
+                return 2
+            if args.dry_run:
+                resolved = qf_packs.resolve_dependencies(
+                    root, source, registry=args.registry or None,
+                    version=args.version)
+                if args.json:
+                    print(__import__('json').dumps(resolved, indent=2, default=str))
+                else:
+                    for item in resolved['packs']:
+                        print(f"{item['name']} {item['version']}"
+                              f"{' (installed)' if item.get('installed') else ''}")
+                return 0
+            result = qf_packs.install_pack(
+                root, source, version=args.version,
+                registry=args.registry or None, apply=args.apply,
+                database=args.database, force=args.force,
+                signing_key=args.signing_key)
+            if args.json:
+                print(__import__('json').dumps(result, indent=2, default=str))
+                return 0
+            for item in result['installed']:
+                migrations = (item.get('migrations') or {}).get('applied') or []
+                seeds = item.get('seeds') or {}
+                print(f"OK installed {item['name']} {item['version']} "
+                      f"({item['checksum']})")
+                if migrations:
+                    print('   migrations: ' + ', '.join(migrations))
+                if seeds.get('inserted'):
+                    print(f"   seeds: {seeds['inserted']} inserted, "
+                          f"{seeds.get('skipped', 0)} skipped")
+            print(f"Lockfile: {result['lockfile']}")
+            return 0
+        if command == 'pack-uninstall':
+            name = args.target or args.name
+            if not name:
+                print('ERROR pack-uninstall requires a pack name')
+                return 2
+            result = qf_packs.uninstall_pack(
+                root, name, keep_data=args.keep_data,
+                drop_data=args.drop_data, database=args.database,
+                force=args.force)
+            if args.json:
+                print(__import__('json').dumps(result, indent=2, default=str))
+            else:
+                mode = 'kept data' if result.get('kept_data') else (
+                    'dropped tables: ' + ', '.join(result.get('dropped_tables') or [])
+                    if result.get('dropped_tables') else 'removed')
+                print(f"OK uninstalled {name} ({mode})")
+            return 0
+        if command == 'pack-upgrade':
+            name = args.target or args.name
+            if not name and args.source:
+                import pathlib as _pl
+                src = _pl.Path(args.source)
+                if src.is_dir() and (src / qf_packs.PACK_FILE).is_file():
+                    name = qf_packs.load_manifest_file(src)['name']
+            if not name:
+                print('ERROR pack-upgrade requires a pack name')
+                return 2
+            result = qf_packs.upgrade_pack(
+                root, name, version=args.version, source=args.source,
+                registry=args.registry or None, apply=args.apply,
+                database=args.database, force=args.force,
+                signing_key=args.signing_key)
+            if args.json:
+                print(__import__('json').dumps(result, indent=2, default=str))
+            elif result.get('changed', True):
+                print(f"OK upgraded {name}: {result.get('from_version')} -> "
+                      f"{result.get('to_version')}")
+            else:
+                print(f"OK {name} already at {result.get('version')}")
+            return 0
+        if command == 'pack-lock':
+            lock = qf_packs.lock_project(root)
+            path = qf_packs.lockfile_path(root)
+            if args.json:
+                print(__import__('json').dumps(lock, indent=2, default=str))
+            else:
+                for name, entry in sorted((lock.get('packs') or {}).items()):
+                    print(f"{name} {entry.get('version')} {entry.get('checksum')}")
+                print(f"Lockfile: {path}")
+            return 0
+        if command == 'pack-export':
+            target = args.target or args.name
+            if not target:
+                print('ERROR pack-export requires a pack name or directory')
+                return 2
+            candidate = __import__('pathlib').Path(target)
+            if candidate.exists():
+                source = candidate
+            else:
+                name = qf_packs.validate_pack_name(target)
+                installed = qf_packs._installed_pack_dirs(root)
+                source = installed.get(name)
+                if source is None:
+                    print(f'ERROR pack {name!r} is not installed in {root}')
+                    return 1
+            manifest = qf_packs.load_manifest_file(source)
+            output = args.output
+            if output is None:
+                ext = 'tar.gz' if args.format in ('tar.gz', 'tgz') else (
+                    'tar' if args.format == 'tar' else 'zip')
+                output = f"{manifest['name']}-{manifest['version']}.{ext}"
+            data = qf_packs.export_pack(
+                source, output=output, fmt=args.format,
+                signing_key=args.signing_key)
+            print(f"Exported {manifest['name']} {manifest['version']} "
+                  f"-> {output} ({len(data)} bytes)")
+            return 0
+        if command == 'pack-import':
+            source = args.target
+            if not source:
+                print('ERROR pack-import requires an archive path or URL')
+                return 2
+            result = qf_packs.install_pack(
+                root, source, version=args.version,
+                registry=args.registry or None, apply=args.apply,
+                database=args.database, force=args.force,
+                signing_key=args.signing_key)
+            if args.json:
+                print(__import__('json').dumps(result, indent=2, default=str))
+            else:
+                for item in result['installed']:
+                    print(f"OK imported {item['name']} {item['version']} "
+                          f"({item['checksum']})")
+                print(f"Lockfile: {result['lockfile']}")
+            return 0
+        if command == 'pack-enable':
+            name = args.target or args.name
+            if not name:
+                print('ERROR pack-enable requires a pack name')
+                return 2
+            result = qf_packs.enable_pack(root, name, apply=args.apply,
+                                          database=args.database)
+            print(f"OK enabled {result['name']}")
+            return 0
+        if command == 'pack-disable':
+            name = args.target or args.name
+            if not name:
+                print('ERROR pack-disable requires a pack name')
+                return 2
+            result = qf_packs.disable_pack(root, name)
+            print(f"OK disabled {result['name']}")
+            return 0
+        if command == 'pack-registry-list':
+            rows = qf_packs.registry_listing(
+                args.registry or None, project_root=root)
+            if args.json:
+                print(__import__('json').dumps(rows, indent=2, default=str))
+            else:
+                for row in rows:
+                    print(f"{row['name']:<24} {row['version']:<10} "
+                          f"{row.get('description') or ''}")
+            return 0
+    except qf_packs.PackError as exc:
+        if getattr(args, 'json', False):
+            print(__import__('json').dumps(
+                {'ok': False, 'error': str(exc)}, indent=2))
+        else:
+            print(f'ERROR {exc}')
+        return 1
+    return 2
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'create-admin', 'shell',
+        'pack-list', 'pack-validate', 'pack-install', 'pack-uninstall',
+        'pack-upgrade', 'pack-lock', 'pack-export', 'pack-import',
+        'pack-enable', 'pack-disable', 'pack-registry-list',
     ])
+    parser.add_argument('target', nargs='?',
+                        help='pack source/name/archive for pack commands')
+    parser.add_argument('--root', default='.', help='QF project root')
+    parser.add_argument('--registry', action='append',
+                        help='pack registry directory, URL, or github:owner/repo')
+    parser.add_argument('--version', help='pack version constraint')
+    parser.add_argument('--source', help='upgrade/install source override')
+    parser.add_argument('--name', help='pack name for lifecycle commands')
+    parser.add_argument('--database', help='project database path or SQLAlchemy URL')
+    parser.add_argument('--apply', action=argparse.BooleanOptionalAction,
+                        default=True, help='apply schema/migrations/seeds')
+    parser.add_argument('--keep-data', action='store_true',
+                        help='uninstall: keep database tables and rows')
+    parser.add_argument('--drop-data', action='store_true',
+                        help='uninstall: explicitly drop pack tables and rows')
+    parser.add_argument('--force', action='store_true',
+                        help='allow replacing/ reinstalling a pack')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='resolve without mutating the project')
+    parser.add_argument('--format', default=None,
+                        help='export archive format: zip, tar or tar.gz')
+    parser.add_argument('-o', '--output', default=None,
+                        help='export output path')
+    parser.add_argument('--signing-key', default=os.environ.get(
+        'QF_PACK_SIGNING_KEY'),
+                        help='optional HMAC key for signing pack checksums')
+    parser.add_argument('--json', action='store_true',
+                        help='print JSON output')
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
@@ -497,6 +803,16 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command.startswith('pack-'):
+        try:
+            return _pack_cli(args)
+        except Exception as exc:
+            if getattr(args, 'json', False):
+                print(__import__('json').dumps(
+                    {'ok': False, 'error': str(exc)}, indent=2))
+            else:
+                print(f'ERROR {exc}')
+            return 1
     return 0
 
 

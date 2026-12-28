@@ -69,6 +69,10 @@ BUILDER_ENDPOINTS = {
         'builder.validate', 'builder.data_table',
         'builder.data_insert', 'builder.data_update', 'builder.data_delete',
         'builder.api_validate', 'builder.api_diff', 'builder_redirect',
+        'builder.packs', 'builder.pack_install', 'builder.pack_uninstall',
+        'builder.pack_upgrade', 'builder.pack_validate', 'builder.pack_lock',
+        'builder.pack_enable', 'builder.pack_disable', 'builder.pack_export',
+        'builder.pack_import',
     )}
 
 

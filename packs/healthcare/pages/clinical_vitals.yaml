@@ -1,0 +1,190 @@
+key: clinical.vitals
+version: 1
+status: published
+name: Vital signs
+description: Observation worklist, collection and recent measurements with range validation.
+page:
+  title: Vital signs
+  actions:
+    - {type: link, label: Collect vitals, icon: 'fas fa-heart-pulse', page: clinical.vitals, tab: collect, variant: primary, permission: record_vitals}
+    - {type: link, label: Recent observations, icon: 'fas fa-clock-rotate-left', page: clinical.vitals, tab: recent, variant: outline-secondary, permission: view_vitals}
+  tabs:
+    - key: due
+      label: Due
+      icon: fas fa-heart-pulse
+      view: vitals.due
+      permission: view_vitals
+      default: true
+    - key: collect
+      label: Collect
+      icon: fas fa-plus
+      view: vitals.collect
+      permission: record_vitals
+    - key: recent
+      label: Recent
+      icon: fas fa-clock-rotate-left
+      view: vitals.recent
+      permission: view_vitals
+views:
+  vitals.due:
+    type: list
+    query: vitals.worklist
+    summary_query: vitals.summary
+    search:
+      param: q
+      placeholder: Search patient name or MRN
+    filters:
+      - {label: Show, param: view, type: select, col: 2, default: due, options: [{value: due, label: Due only}, {value: all, label: All active patients}]}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: location, label: Ward / bed}
+      - {key: visit, label: Visit}
+      - {key: last_measured, label: Last recorded}
+      - {key: since_hours, label: Hours since}
+      - {key: status, label: Status, type: badge}
+    row_page: clinical.vitals
+    row_tab: collect
+    row_param: patient_id
+    row_key: patient_id
+    row_label: Record
+    empty: No patients are due for observations.
+  vitals.collect:
+    type: form
+    action: vitals.record
+    submit: Record vital signs
+    cancel_page: clinical.vitals
+    description: Values outside a plausible range are rejected so a typo cannot enter the chart.
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, permission: record_vitals, section: Patient, icon: 'fas fa-user-injured', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: measured_at, label: Measured at, type: datetime-local, col: 6, permission: record_vitals, section: Patient, icon: 'fas fa-clock'}
+      - {key: systolic, label: Systolic BP (mmHg), type: number, required: true, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-heart-pulse', placeholder: '120'}
+      - {key: diastolic, label: Diastolic BP (mmHg), type: number, required: true, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-heart-pulse', placeholder: '80'}
+      - {key: pulse, label: Pulse (bpm), type: number, required: true, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-heart-pulse', placeholder: '72'}
+      - {key: respiratory_rate, label: Respiratory rate (/min), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-lungs', placeholder: '18'}
+      - {key: temperature, label: Temperature (°C), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-temperature-half', placeholder: '36.8'}
+      - {key: spo2, label: SpO2 (%), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-droplet', placeholder: '98'}
+      - {key: pain_score, label: Pain score (0–10), type: select, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-face-frown', options: [{value: 0, label: '0 — none'}, {value: 1, label: '1'}, {value: 2, label: '2'}, {value: 3, label: '3'}, {value: 4, label: '4'}, {value: 5, label: '5 — moderate'}, {value: 6, label: '6'}, {value: 7, label: '7'}, {value: 8, label: '8'}, {value: 9, label: '9'}, {value: 10, label: '10 — worst'}]}
+      - {key: gcs, label: GCS, type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-brain', placeholder: '15'}
+      - {key: weight, label: Weight (kg), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-weight-scale', placeholder: '65'}
+      - {key: height, label: Height (cm), type: number, col: 3, permission: record_vitals, section: Measurements, icon: 'fas fa-ruler-vertical', placeholder: '170'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, permission: record_vitals, section: Notes, icon: 'fas fa-note-sticky'}
+  vitals.recent:
+    permission: view_vitals
+    type: list
+    query: vitals.recent
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Location, field: location}
+        - {label: Measured, field: measured, format: datetime}
+        - {label: Blood pressure, field: blood_pressure}
+        - {label: Pulse, field: pulse}
+        - {label: Respiratory rate, field: respiratory_rate}
+        - {label: Temperature, field: temperature}
+        - {label: SpO2, field: spo2}
+        - {label: Pain, field: pain}
+        - {label: Recorded by, field: recorded_by}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: location, label: Ward / bed}
+      - {key: measured, label: Measured}
+      - {key: blood_pressure, label: BP}
+      - {key: pulse, label: Pulse}
+      - {key: respiratory_rate, label: RR}
+      - {key: temperature, label: Temp}
+      - {key: spo2, label: SpO2}
+      - {key: pain, label: Pain}
+      - {key: recorded_by, label: Recorded by}
+    empty: No observations recorded yet.
+actions:
+  vitals.record:
+    command: vitals.record
+    permission: record_vitals
+    required: [patient_id, systolic, diastolic, pulse]
+    message: Vital signs recorded.
+    redirect: {page: clinical.vitals, tab: due}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+commands:
+  # QF owns the collection contract; the connector writes the observation,
+  # the chart entry, the encounter event and the audit row.
+  vitals.record:
+    service: domain.clinical
+    service_name: vitals.record
+    permission: record_vitals
+    required: [patient_id, systolic, diastolic, pulse]
+
+queries:
+  vitals.summary:
+    permission: view_vitals
+    summary:
+      recorded_today:
+        model: VitalObservation
+        filters:
+          - {field: measured_at, op: date, value: today}
+      active_patients:
+        model: Encounter
+        filters:
+          - {field: status, op: in, value: [active, triaged, in_consultation, admitted]}
+      observations:
+        model: VitalObservation
+
+  vitals.worklist:
+    permission: view_vitals
+    model: Encounter
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      visit: encounter_number
+      location:
+        expr: "join_parts(record.ward, record.bed) if (record.ward or record.bed) else title((record.zone or '—').replace('_', ' '))"
+    filters:
+      - {field: status, op: in, value: [active, triaged, in_consultation, admitted]}
+    search: [encounter_number, patient.first_name, patient.last_name, patient.patient_number]
+    order: [{field: created_at, dir: desc}]
+    distinct: {by: patient_id, prefer: {encounter_type: inpatient}}
+    lookups:
+      latest_vitals:
+        model: VitalObservation
+        match: {patient_id: patient_id}
+        order: [{field: measured_at, dir: desc}]
+        fields:
+          at: measured_at
+          at_label: {field: measured_at, format: datetime}
+    computed:
+      last_measured: {expr: "latest_vitals.at_label if latest_vitals.at else 'Never'"}
+      due: {expr: "latest_vitals.at is None or minutes_since(latest_vitals.at) >= 480"}
+      status: {expr: "'Due' if due else 'Recent'"}
+      since_hours: {expr: "round(minutes_since(latest_vitals.at) / 60, 1) if latest_vitals.at else '—'"}
+    post_filters:
+      - {param: view, default: due, skip: [all], expr: "due"}
+    paginate: {page_param: page, size: 300}
+
+  vitals.recent:
+    permission: view_vitals
+    model: VitalObservation
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      location:
+        expr: "join_parts(record.encounter.ward if record.encounter else None, record.encounter.bed if record.encounter else None)"
+      measured: {field: measured_at, format: datetime}
+      blood_pressure:
+        expr: "(str(record.systolic) + '/' + str(record.diastolic)) if record.systolic and record.diastolic else '—'"
+      pulse: {field: pulse, default: '—'}
+      respiratory_rate: {field: respiratory_rate, default: '—'}
+      temperature: {field: temperature, default: '—'}
+      spo2: {field: spo2, default: '—'}
+      pain: {field: pain_score, default: '—'}
+      recorded_by:
+        expr: "(record.user.first_name + ' ' + record.user.last_name) if record.user else '—'"
+    filters:
+      - {param: patient_id, field: patient_id, op: eq}
+    order: [{field: measured_at, dir: desc}]
+    paginate: false
+    limit: 200

@@ -1,0 +1,61 @@
+# Hemodialysis: machines and sessions.
+#
+# A session is one patient, one machine, one shift and one dry weight target.
+# Machine status is derived from its sessions so the board never double-books.
+
+version: 1
+
+description: "Dialysis machines and treatment sessions"
+
+tables:
+
+  dialysis_machines:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(60)", nullable: false, unique: true}
+      location: {type: "string(100)"}
+      status: {type: "string(30)", default: "available"}
+      last_service_date: {type: "date"}
+      next_service_date: {type: "date"}
+      notes: {type: "text"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_dialysis_machines_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_dialysis_machine_name", columns: ["name"]}
+
+  dialysis_sessions:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      machine_id: {type: "integer"}
+      encounter_id: {type: "integer"}
+      scheduled_start: {type: "timestamp", nullable: false}
+      shift: {type: "string(20)", default: "morning"}
+      duration_minutes: {type: "integer", default: 240}
+      access_type: {type: "string(30)"}
+      dry_weight_kg: {type: "numeric(5,1)"}
+      pre_weight_kg: {type: "numeric(5,1)"}
+      post_weight_kg: {type: "numeric(5,1)"}
+      dialyzer_reuse: {type: "integer"}
+      status: {type: "string(30)", default: "scheduled"}
+      started_at: {type: "timestamp"}
+      completed_at: {type: "timestamp"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      created_by: {type: "integer"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+      updated_by: {type: "integer"}
+    indexes:
+      - {name: "ix_dialysis_sessions_patient_id", columns: ["patient_id"]}
+      - {name: "ix_dialysis_sessions_machine_id", columns: ["machine_id"]}
+      - {name: "ix_dialysis_sessions_scheduled_start", columns: ["scheduled_start"]}
+      - {name: "ix_dialysis_sessions_status", columns: ["status"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["machine_id"], target: "dialysis_machines.id"}
+      - {columns: ["encounter_id"], target: "encounters.id"}
+      - {columns: ["created_by"], target: "users.id"}
+      - {columns: ["updated_by"], target: "users.id"}

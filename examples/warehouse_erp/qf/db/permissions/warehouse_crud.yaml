@@ -1,0 +1,112 @@
+version: 1
+tables:
+  customers:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  item_categories:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  items:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  locations:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  purchase_orders:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  sales_orders:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  shipments:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_levels:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_movements:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  suppliers:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  warehouses:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin

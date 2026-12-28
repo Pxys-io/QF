@@ -1,0 +1,270 @@
+key: clinical.labs
+version: 1
+status: published
+name: Laboratory
+description: Qrokflow laboratory ordering, worklist, results and bulk ordering.
+page:
+  title: Laboratory
+  actions:
+    - {type: link, label: Order test, icon: 'fas fa-vial-circle-check', page: clinical.labs, tab: order, variant: primary, permission: create_lab_test}
+    - {type: link, label: Bulk order, icon: 'fas fa-layer-group', page: clinical.labs, tab: bulk, variant: outline-secondary, permission: create_lab_test}
+  tabs:
+    - key: worklist
+      label: Worklist
+      icon: fas fa-vials
+      view: lab.list
+      permission: view_lab_tests
+    - key: order
+      label: Order test
+      icon: fas fa-vial-circle-check
+      view: lab.order
+      permission: create_lab_test
+    - key: bulk
+      label: Bulk order
+      icon: fas fa-layer-group
+      view: lab.bulk
+      permission: create_lab_test
+      default: true
+    - key: results
+      label: Enter results
+      icon: fas fa-flask-vial
+      view: lab.results
+      permission: enter_lab_results
+      hidden: true
+views:
+  lab.list:
+    type: list
+    query: lab.search
+    search:
+      param: q
+      placeholder: Filter by patient or test
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: lab_statuses, use_code: true, all_label: 'All statuses'}}
+    columns:
+      - {key: date, label: Ordered}
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: test, label: Test}
+      - {key: priority, label: Priority}
+      - {key: status, label: Status, type: badge}
+      - {key: result, label: Result, permission: [view_lab_results, view_lab_tests]}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Test, field: test}
+        - {label: Status, field: status, format: title}
+        - {label: Priority, field: priority, format: title}
+        - {label: Ordered, field: date, format: datetime}
+        - {label: Visit, field: encounter}
+        - {label: Ordered by, field: ordered_by}
+      tables:
+        - title: Results
+          dict: results
+          references: reference_ranges
+          columns:
+            - {key: field, label: Field}
+            - {key: value, label: Value}
+            - {key: reference, label: Reference}
+      text:
+        - {label: Notes, field: notes}
+    row_links:
+      - {label: Enter results, field: id, param: test_id, page: clinical.labs, tab: results, variant: outline-primary, permission: enter_lab_results}
+    empty: No laboratory tests match this filter.
+  lab.order:
+    type: form
+    action: lab.create
+    submit: Order test
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, permission: create_lab_test, section: Order, icon: 'fas fa-vial-circle-check', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: test_type, label: Test, type: select, required: true, col: 6, permission: create_lab_test, section: Order, icon: 'fas fa-vial-circle-check', options_query: clinical.lab_types, options_value: id, options_label: name, placeholder: Choose a test}
+      - {key: priority, label: Priority, type: select, col: 4, permission: create_lab_test, value: routine, section: Order, icon: 'fas fa-vial-circle-check', options: {catalog: priorities, use_code: true}}
+      - {key: notes, label: Clinical notes, type: textarea, rows: 3, col: 12, permission: create_lab_test, section: Order, icon: 'fas fa-vial-circle-check'}
+  lab.results:
+    permission: enter_lab_results
+    type: form
+    query: lab.results
+    fields_query: lab.result_fields
+    action: lab.results
+    submit: Save results
+    cancel_page: clinical.labs
+    hidden: {test_id: test_id}
+    fields: []
+  lab.bulk:
+    type: form
+    action: lab.bulk_create
+    submit: Order selected tests
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, permission: create_lab_test, section: Bulk order, icon: 'fas fa-layer-group', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: group_urgency, label: Default priority, type: select, col: 3, permission: create_lab_test, value: routine, section: Bulk order, icon: 'fas fa-layer-group', options: {catalog: priorities, use_code: true}}
+      - {key: tests, label: Laboratory tests, type: selection_rows, label_column: Test, col: 12, permission: create_lab_test, search_placeholder: 'Search laboratory tests…', section: Bulk order, icon: 'fas fa-layer-group', options_query: clinical.lab_types, options_value: id, options_label: name, row_inputs: [{key: urgency, label: Specific priority, type: select, options: [{value: '', label: Use default priority}, {value: routine, label: Routine}, {value: urgent, label: Urgent}, {value: stat, label: STAT}]}, {key: notes, label: Specific notes, type: text, placeholder: 'Optional note for this test'}]}
+      - {key: group_notes, label: Bulk notes, type: textarea, rows: 3, col: 12, permission: create_lab_test, section: Bulk order, icon: 'fas fa-layer-group'}
+actions:
+  lab.create:
+    command: lab.create
+    permission: create_lab_test
+    required: [patient_id, test_type]
+    message: Laboratory test ordered successfully.
+    redirect: {page: clinical.labs}
+  lab.results:
+    command: lab.results
+    permission: enter_lab_results
+    required: [test_id]
+    message: Laboratory results saved.
+    redirect: {page: clinical.labs}
+  lab.bulk_create:
+    command: lab.bulk_create
+    permission: create_lab_test
+    required: [patient_id]
+    message: Laboratory tests ordered.
+    redirect: {page: clinical.labs}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+commands:
+  # QF owns the order contract; the connector owns encounter reuse, the
+  # laboratory queue entry, the encounter event, audit and the RCM charge.
+  lab.create:
+    service: domain.clinical
+    service_name: lab.create
+    permission: create_lab_test
+    required: [patient_id, test_type]
+
+  lab.bulk_create:
+    service: domain.clinical
+    service_name: lab.bulk_create
+    permission: create_lab_test
+    required: [patient_id]
+
+  lab.results:
+    model: LaboratoryTest
+    operation: update
+    permission: enter_lab_results
+    lookup: {param: test_id, field: id}
+    not_found: Laboratory test not found.
+    required: [test_id]
+    defaults:
+      status: {value: completed}
+    validate:
+      - {expr: "len(collect(data, 'result_')) > 0", message: Enter at least one result value.}
+      - {expr: "data.get('status') in ['preliminary', 'final', 'completed']", message: Result status must be preliminary or final.}
+    fields:
+      results: {collect: {prefix: result_}}
+      reference_ranges: {collect: {prefix: range_}, transform: none}
+      status: {field: status}
+      lab_technician_id: {expr: "context.actor.id if context.actor else None"}
+      notes: {field: notes}
+    events:
+      - target: {expr: "record.encounter_id"}
+        type: lab_result
+        message: {expr: "record.test_type + ' result ' + (record.status or '') + '.'"}
+    children:
+      - model: ResultView
+        when: {expr: "record.status in ['final', 'completed']"}
+        unique:
+          patient_id: {expr: "record.patient_id"}
+          encounter_id: {expr: "record.encounter_id"}
+          result_type: {value: laboratory}
+          result_reference: {expr: "record.test_type"}
+        fields:
+          patient_id: {expr: "record.patient_id"}
+          encounter_id: {expr: "record.encounter_id"}
+          result_type: {value: laboratory}
+          result_reference: {expr: "record.test_type"}
+          notification_sent: {value: true}
+          viewed: {value: false}
+          provenance: {expr: "'Laboratory · ' + record.test_type"}
+          notes: {value: 'Final result ready for the ordering clinician.'}
+    audit: {table: laboratory_tests, action: UPDATE, fields: [status, results]}
+    result: {test_id: 'row.id', patient_id: {expr: "record.patient_id"}, status: {expr: "record.status"}}
+
+queries:
+  lab.search:
+    permission: view_lab_tests
+    model: LaboratoryTest
+    rows:
+      id: id
+      date: {field: test_date, format: datetime}
+      patient: {field: patient, format: patient}
+      test: test_type
+      encounter: encounter.encounter_number
+      priority: priority
+      status: status
+      result: {expr: "summary(record.results)"}
+      results: results
+      reference_ranges: reference_ranges
+      notes: notes
+      ordered_by:
+        expr: "('Dr ' + record.ordering_doctor.first_name + ' ' + record.ordering_doctor.last_name) if record.ordering_doctor else '—'"
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [test_type, patient.first_name, patient.last_name]
+    order: [{field: test_date, dir: desc}]
+    paginate: {page_param: page, size: 20}
+
+  lab.form:
+    permission: create_lab_test
+    constant:
+      patient_id: {param: patient_id, default: ''}
+
+  lab.results:
+    permission: enter_lab_results
+    single:
+      model: LaboratoryTest
+      lookup: {param: test_id, field: id}
+      defaults:
+        test_id: ''
+        patient: ''
+        test_type: ''
+        notes: ''
+    rows:
+      test_id: id
+      patient: {field: patient, format: patient}
+      test_type: test_type
+      notes: notes
+    dynamic: &lab_result_dynamic
+      model: LaboratoryTest
+      lookup: {param: test_id, field: id}
+      through: {model: LabTestType, match_field: name, record_field: test_type}
+      source: result_fields
+      default: [{name: result, label: Result, unit: '', range: ''}]
+      fields:
+        - key: {expr: "'result_' + (item.name or 'result')"}
+          label: {expr: "(item.label or 'Result') + (' (' + item.unit + ')' if item.unit else '')"}
+          type: text
+          col: 6
+          section: Test results
+          icon: 'fas fa-chart-line'
+          help: {expr: "'Normal range: ' + (item.range or '—')"}
+        - key: {expr: "'range_' + (item.name or 'result')"}
+          type: hidden
+          value: {expr: "item.range or ''"}
+      append:
+        - key: status
+          label: Result status
+          type: select
+          col: 6
+          section: Approval
+          icon: 'fas fa-circle-check'
+          value: {expr: "record.status if record and record.status in ['preliminary', 'final'] else 'final'"}
+          options:
+            - {value: preliminary, label: Preliminary}
+            - {value: final, label: Final}
+          help: Preliminary results are visible but not final. Final results notify the ordering clinician.
+        - key: notes
+          label: Technician notes
+          type: textarea
+          rows: 4
+          col: 12
+          section: Test results
+          icon: 'fas fa-chart-line'
+      values:
+        - key: {expr: "'result_' + (item.name or 'result')"}
+          source: {expr: "(record.results or {}).get(item.name or 'result', '')"}
+        - key: {expr: "'range_' + (item.name or 'result')"}
+          source: {expr: "(record.reference_ranges or {}).get(item.name or 'result', item.range or '')"}
+
+  lab.result_fields:
+    permission: enter_lab_results
+    dynamic_fields: *lab_result_dynamic

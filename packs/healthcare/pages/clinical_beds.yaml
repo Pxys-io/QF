@@ -1,0 +1,638 @@
+key: clinical.beds
+version: 1
+status: published
+name: Bed management
+description: Ward, room and bed hierarchy with live occupancy, assignment and release.
+page:
+  title: Bed management
+  actions:
+    - {type: link, label: New ward, icon: 'fas fa-hospital', page: clinical.beds, tab: ward-new, variant: outline-primary, permission: manage_wards}
+    - {type: link, label: New room, icon: 'fas fa-door-open', page: clinical.beds, tab: room-new, variant: outline-primary, permission: manage_wards}
+    - {type: link, label: New bed, icon: 'fas fa-bed', page: clinical.beds, tab: new, variant: primary, permission: manage_wards}
+  tabs:
+    - key: board
+      label: Bed board
+      icon: fas fa-table-cells-large
+      view: beds.board
+      permission: view_patients
+      default: true
+    - key: beds
+      label: All beds
+      icon: fas fa-bed
+      view: beds.list
+      permission: view_patients
+    - key: wards
+      label: Wards
+      icon: fas fa-hospital
+      view: wards.list
+      permission: view_patients
+    - key: rooms
+      label: Rooms
+      icon: fas fa-door-open
+      view: rooms.list
+      permission: view_patients
+    - key: ward-new
+      label: New ward
+      icon: fas fa-hospital
+      view: wards.new
+      permission: manage_wards
+      hidden: true
+    - key: ward-edit
+      label: Edit ward
+      icon: fas fa-hospital
+      view: wards.edit
+      permission: manage_wards
+      hidden: true
+    - key: room-new
+      label: New room
+      icon: fas fa-door-open
+      view: rooms.new
+      permission: manage_wards
+      hidden: true
+    - key: room-edit
+      label: Edit room
+      icon: fas fa-door-open
+      view: rooms.edit
+      permission: manage_wards
+      hidden: true
+    - key: new
+      label: New bed
+      icon: fas fa-bed
+      view: beds.new
+      permission: manage_wards
+      hidden: true
+    - key: edit
+      label: Edit bed
+      icon: fas fa-bed
+      view: beds.edit
+      permission: manage_wards
+      hidden: true
+    - key: assign
+      label: Assign bed
+      icon: fas fa-user-plus
+      view: beds.assign
+      permission: manage_beds
+      hidden: true
+    - key: view
+      label: Bed
+      icon: fas fa-bed
+      view: beds.view
+      permission: view_patients
+      hidden: true
+views:
+  beds.board:
+    type: list
+    query: beds.board
+    layout: cards
+    group_by: group
+    group_unit: bed
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: bed_statuses, use_code: true, all_label: 'All'}}
+      - {label: Ward, param: ward_id, type: select, col: 2, default: '', options_query: wards.options, options_value: id, options_label: name}
+    card:
+      title: bed
+      subtitle: ward
+      status: status
+      meta:
+        - {field: room, label: Room, icon: 'fas fa-door-open'}
+        - {field: bed_type, label: Type, icon: 'fas fa-bed'}
+        - {field: patient, label: Patient, icon: 'fas fa-user-injured'}
+        - {field: encounter, label: Visit, icon: 'fas fa-notes-medical'}
+    row_page: clinical.beds
+    row_param: bed_id
+    row_key: id
+    row_label: Open bed
+    empty: No beds match this filter.
+  beds.list:
+    type: list
+    query: beds.list
+    summary_query: beds.summary
+    search:
+      param: q
+      placeholder: Search by ward, bed or patient
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: bed_statuses, use_code: true, all_label: 'All'}}
+      - {label: Ward, param: ward_id, type: select, col: 3, default: '', options_query: wards.options, options_value: id, options_label: name}
+    columns:
+      - {key: ward, label: Ward}
+      - {key: room, label: Room}
+      - {key: bed, label: Bed}
+      - {key: bed_type, label: Type}
+      - {key: status, label: Status, type: badge}
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: updated, label: Updated}
+    details:
+      summary:
+        - {label: Ward, field: ward}
+        - {label: Room, field: room}
+        - {label: Bed, field: bed}
+        - {label: Type, field: bed_type}
+        - {label: Status, field: status, format: title}
+        - {label: Patient, field: patient}
+        - {label: Visit, field: encounter}
+        - {label: Updated, field: updated, format: datetime}
+    row_page: clinical.beds
+    row_tab: view
+    row_param: bed_id
+    row_label: Open
+    row_links:
+      - {label: Edit, field: id, param: bed_id, page: clinical.beds, tab: edit, variant: outline-primary, permission: manage_wards}
+      - {label: Assign, field: id, param: bed_id, page: clinical.beds, tab: assign, variant: outline-success, permission: manage_beds}
+    row_actions:
+      - {label: Release, action: bed.release, params: {bed_id: id}, variant: outline-danger, permission: manage_beds}
+    empty: No beds configured.
+  wards.list:
+    type: list
+    query: wards.list
+    search:
+      param: q
+      placeholder: Search wards
+    columns:
+      - {key: name, label: Ward}
+      - {key: department, label: Department}
+      - {key: floor, label: Floor}
+      - {key: rooms, label: Rooms}
+      - {key: beds, label: Beds}
+      - {key: available, label: Available}
+      - {key: occupied, label: Occupied}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Ward, field: name}
+        - {label: Department, field: department}
+        - {label: Floor, field: floor}
+        - {label: Rooms, field: rooms}
+        - {label: Beds, field: beds}
+        - {label: Available, field: available}
+        - {label: Occupied, field: occupied}
+        - {label: Status, field: status}
+      tables:
+        - title: Rooms
+          rows: room_rows
+          columns:
+            - {key: name, label: Room}
+            - {key: type, label: Type}
+            - {key: beds, label: Beds}
+            - {key: available, label: Available}
+    row_page: clinical.beds
+    row_tab: rooms
+    row_param: ward_id
+    row_label: Rooms
+    row_links:
+      - {label: Edit, field: id, param: ward_id, page: clinical.beds, tab: ward-edit, variant: outline-primary, permission: manage_wards}
+    empty: No wards created yet.
+  rooms.list:
+    type: list
+    query: rooms.list
+    search:
+      param: q
+      placeholder: Search rooms
+    filters:
+      - {label: Ward, param: ward_id, type: select, col: 3, default: '', options_query: wards.options, options_value: id, options_label: name}
+    columns:
+      - {key: ward, label: Ward}
+      - {key: number, label: Room}
+      - {key: room_type, label: Type}
+      - {key: capacity, label: Capacity}
+      - {key: beds, label: Beds}
+      - {key: available, label: Available}
+      - {key: occupied, label: Occupied}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Ward, field: ward}
+        - {label: Room, field: number}
+        - {label: Type, field: room_type}
+        - {label: Capacity, field: capacity}
+        - {label: Beds, field: beds}
+        - {label: Available, field: available}
+        - {label: Occupied, field: occupied}
+        - {label: Status, field: status}
+    row_page: clinical.beds
+    row_tab: beds
+    row_param: room_id
+    row_label: Beds
+    row_links:
+      - {label: Edit, field: id, param: room_id, page: clinical.beds, tab: room-edit, variant: outline-primary, permission: manage_wards}
+    empty: No rooms created yet.
+  wards.new:
+    type: form
+    action: ward.save
+    submit: Create ward
+    cancel_page: clinical.beds
+    fields:
+      - {key: name, label: Ward name, type: text, required: true, col: 6, section: Ward, icon: 'fas fa-hospital'}
+      - {key: department_id, label: Department, type: select, col: 6, section: Ward, icon: 'fas fa-building', options_query: clinical.clinics, options_value: id, options_label: label}
+      - {key: floor, label: Floor, type: text, col: 4, section: Ward, icon: 'fas fa-stairs'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Ward, icon: 'fas fa-circle-check', edit_permission: manage_wards}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Ward, icon: 'fas fa-note-sticky'}
+  wards.edit:
+    type: form
+    query: ward.form
+    action: ward.save
+    submit: Save ward
+    cancel_page: clinical.beds
+    hidden: {ward_id: ward_id}
+    fields:
+      - {key: name, label: Ward name, type: text, required: true, col: 6, section: Ward, icon: 'fas fa-hospital'}
+      - {key: department_id, label: Department, type: select, col: 6, section: Ward, icon: 'fas fa-building', options_query: clinical.clinics, options_value: id, options_label: label}
+      - {key: floor, label: Floor, type: text, col: 4, section: Ward, icon: 'fas fa-stairs'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Ward, icon: 'fas fa-circle-check', edit_permission: manage_wards}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Ward, icon: 'fas fa-note-sticky'}
+  rooms.new:
+    type: form
+    query: room.form
+    action: room.save
+    submit: Create room
+    cancel_page: clinical.beds
+    fields:
+      - {key: ward_id, label: Ward, type: select, required: true, col: 6, section: Room, icon: 'fas fa-hospital', options_query: wards.options, options_value: id, options_label: name}
+      - {key: number, label: Room number, type: text, required: true, col: 3, section: Room, icon: 'fas fa-door-open'}
+      - {key: room_type, label: Room type, type: select, col: 3, section: Room, icon: 'fas fa-layer-group', options: {catalog: room_types, use_code: true}}
+      - {key: capacity, label: Capacity, type: number, col: 3, value: 1, section: Room, icon: 'fas fa-bed'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Room, icon: 'fas fa-circle-check', edit_permission: manage_wards}
+  rooms.edit:
+    type: form
+    query: room.form
+    action: room.save
+    submit: Save room
+    cancel_page: clinical.beds
+    hidden: {room_id: room_id}
+    fields:
+      - {key: ward_id, label: Ward, type: select, required: true, col: 6, section: Room, icon: 'fas fa-hospital', options_query: wards.options, options_value: id, options_label: name}
+      - {key: number, label: Room number, type: text, required: true, col: 3, section: Room, icon: 'fas fa-door-open'}
+      - {key: room_type, label: Room type, type: select, col: 3, section: Room, icon: 'fas fa-layer-group', options: {catalog: room_types, use_code: true}}
+      - {key: capacity, label: Capacity, type: number, col: 3, value: 1, section: Room, icon: 'fas fa-bed'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Room, icon: 'fas fa-circle-check', edit_permission: manage_wards}
+  beds.new:
+    type: form
+    action: bed.save
+    submit: Create bed
+    cancel_page: clinical.beds
+    fields:
+      - {key: ward_id, label: Ward, type: select, required: true, col: 4, section: Bed, icon: 'fas fa-hospital', options_query: wards.options, options_value: id, options_label: name}
+      - {key: room_id, label: Room, type: select, col: 4, section: Bed, icon: 'fas fa-door-open', options_query: rooms.options, options_params: {ward_id: '$ward_id'}, options_value: id, options_label: name, depends_on: [ward_id], placeholder: Choose a ward first'}
+      - {key: bed_number, label: Bed number, type: text, required: true, col: 4, section: Bed, icon: 'fas fa-bed'}
+      - {key: bed_type, label: Bed type, type: select, col: 4, value: standard, section: Bed, icon: 'fas fa-bed', options: {catalog: bed_types, use_code: true}}
+      - {key: status, label: Status, type: select, col: 4, value: available, section: Bed, icon: 'fas fa-circle-check', options: {catalog: bed_statuses, use_code: true}, edit_permission: manage_beds}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Bed, icon: 'fas fa-circle-check', edit_permission: manage_beds}
+  beds.edit:
+    type: form
+    query: beds.form
+    action: bed.save
+    submit: Save bed
+    cancel_page: clinical.beds
+    hidden: {bed_id: bed_id}
+    fields:
+      - {key: ward_id, label: Ward, type: select, required: true, col: 4, section: Bed, icon: 'fas fa-hospital', options_query: wards.options, options_value: id, options_label: name}
+      - {key: room_id, label: Room, type: select, col: 4, section: Bed, icon: 'fas fa-door-open', options_query: rooms.options, options_params: {ward_id: '$ward_id'}, options_value: id, options_label: name, depends_on: [ward_id]}
+      - {key: bed_number, label: Bed number, type: text, required: true, col: 4, section: Bed, icon: 'fas fa-bed'}
+      - {key: bed_type, label: Bed type, type: select, col: 4, section: Bed, icon: 'fas fa-bed', options: {catalog: bed_types, use_code: true}}
+      - {key: status, label: Status, type: select, col: 4, section: Bed, icon: 'fas fa-circle-check', options: {catalog: bed_statuses, use_code: true}, edit_permission: manage_beds}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Bed, icon: 'fas fa-circle-check', edit_permission: manage_beds}
+  beds.assign:
+    type: form
+    query: bed.assignment_form
+    action: bed.assign
+    submit: Assign patient
+    cancel_page: clinical.beds
+    hidden: {bed_id: bed_id}
+    description: Assigning a patient creates or reuses their inpatient visit and releases any previous bed.
+    fields:
+      - {key: bed, label: Bed, type: text, readonly: true, col: 8, section: Assignment, icon: 'fas fa-bed'}
+      - {key: status, label: Bed status, type: text, readonly: true, col: 4, section: Assignment, icon: 'fas fa-circle-info', permission: manage_beds}
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 8, section: Assignment, icon: 'fas fa-user-plus', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Assignment, icon: 'fas fa-note-sticky'}
+  beds.view:
+    type: detail
+    query: beds.get
+actions:
+  ward.save:
+    command: ward.save
+    permission: manage_wards
+    required: [name]
+    message: Ward saved.
+    redirect: {page: clinical.beds, tab: wards}
+  room.save:
+    command: room.save
+    permission: manage_wards
+    required: [ward_id, number]
+    message: Room saved.
+    redirect: {page: clinical.beds, tab: rooms}
+  bed.save:
+    command: bed.save
+    permission: manage_wards
+    required: [bed_number]
+    message: Bed saved.
+    redirect: {page: clinical.beds, tab: beds}
+  bed.assign:
+    command: bed.assign
+    permission: manage_beds
+    required: [bed_id, patient_id]
+    message: Bed assigned.
+    redirect: {page: clinical.beds, tab: board}
+  bed.release:
+    command: bed.release
+    permission: manage_beds
+    required: [bed_id]
+    message: Bed released.
+    redirect: {page: clinical.beds, tab: board}
+  bed.status:
+    command: bed.status
+    permission: manage_beds
+    required: [bed_id, status]
+    message: Bed status updated.
+    redirect: {page: clinical.beds, tab: board}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  wards.list:
+    permission: view_patients
+    model: Ward
+    rows:
+      id: id
+      name: name
+      department: department.display_name
+      department_id: department_id
+      floor: floor
+      rooms: rooms
+      beds: beds
+      available: available
+      occupied: occupied
+      status: {expr: "'Active' if record.is_active else 'Inactive'"}
+    counts:
+      rooms: {relation: rooms}
+      beds: {relation: beds}
+      available: {relation: beds, where: {status: available}}
+      occupied: {relation: beds, where: {status: occupied}}
+    relations:
+      room_rows:
+        relation: rooms
+        fields:
+          name: number
+          type: {field: room_type, format: title}
+          beds: {count: beds}
+          available: {count: beds, where: {status: available}}
+    filters:
+      - {param: status, field: is_active, op: eq, map: {active: true, inactive: false},
+         skip: ['', all]}
+    search: [name, floor]
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  ward.form:
+    permission: manage_wards
+    single:
+      model: Ward
+      lookup: {param: ward_id, field: id}
+      defaults: {ward_id: '', name: '', department_id: '', floor: '',
+                 description: '', is_active: true}
+    rows:
+      ward_id: id
+      name: name
+      department_id: department_id
+      floor: floor
+      description: description
+      is_active: is_active
+
+  wards.options:
+    permission: view_patients
+    model: Ward
+    rows: {id: id, name: name}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  rooms.list:
+    permission: view_patients
+    model: Room
+    rows:
+      id: id
+      ward_id: ward_id
+      ward: ward.name
+      number: number
+      room_type: {expr: "(record.room_type or 'general').replace('_', ' ').title()"}
+      capacity: capacity
+      beds: beds
+      available: available
+      occupied: occupied
+      status: {expr: "'Active' if record.is_active else 'Inactive'"}
+    counts:
+      beds: {relation: beds}
+      available: {relation: beds, where: {status: available}}
+      occupied: {relation: beds, where: {status: occupied}}
+    filters:
+      - {param: ward_id, field: ward_id, op: eq}
+    search: [number, room_type]
+    order: [{field: ward_id, dir: asc}, {field: number, dir: asc}]
+    paginate: false
+
+  room.form:
+    permission: manage_wards
+    single:
+      model: Room
+      lookup: {param: room_id, field: id}
+      defaults: {room_id: '', ward_id: {param: ward_id, default: ''},
+                 number: '', room_type: general, capacity: 1, is_active: true}
+    rows:
+      room_id: id
+      ward_id: ward_id
+      number: number
+      room_type: room_type
+      capacity: capacity
+      is_active: is_active
+
+  rooms.options:
+    permission: view_patients
+    model: Room
+    rows:
+      id: id
+      name:
+        expr: "record.number + ' · ' + (record.room_type or 'general').replace('_', ' ').title()"
+    filters:
+      - {field: is_active, op: eq, value: true}
+      - {param: ward_id, field: ward_id, op: eq}
+    order: [{field: number, dir: asc}]
+    paginate: false
+
+  beds.list:
+    permission: view_patients
+    model: Bed
+    rows:
+      id: id
+      ward_id: ward_id
+      room_id: room_id
+      ward: ward
+      room: room_ref.number
+      bed: bed_number
+      bed_type: {expr: "(record.bed_type or 'standard').replace('_', ' ').title()"}
+      status: status
+      patient: {field: patient, format: patient}
+      patient_id: patient_id
+      encounter: encounter.encounter_number
+      updated: {field: updated_at, format: datetime}
+    filters:
+      - {param: ward_id, field: ward_id, op: eq}
+      - {param: room_id, field: room_id, op: eq}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [ward, bed_number, patient.first_name, patient.last_name]
+    order: [{field: ward, dir: asc}, {field: bed_number, dir: asc}]
+    paginate: false
+
+  beds.board:
+    permission: view_patients
+    model: Bed
+    rows:
+      id: id
+      group:
+        expr: "record.ward + ' · Room ' + (record.room_ref.number if record.room_ref else 'Main')"
+      bed: bed_number
+      ward: ward
+      room: {expr: "record.room_ref.number if record.room_ref else 'Main'"}
+      bed_type: {expr: "(record.bed_type or 'standard').replace('_', ' ').title()"}
+      status: status
+      status_variant:
+        field: status
+        format: choices
+        choices: {available: success, occupied: primary, cleaning: warning, blocked: danger}
+      patient: {field: patient, format: patient}
+      patient_id: patient_id
+      encounter: encounter.encounter_number
+    filters:
+      - {param: ward_id, field: ward_id, op: eq}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    order: [{field: ward, dir: asc}, {field: bed_number, dir: asc}]
+    paginate: false
+
+  beds.options:
+    permission: view_patients
+    model: Bed
+    rows:
+      id: id
+      name:
+        expr: "record.bed_number if (params.get('ward_id') or params.get('ward') or params.get('room_id')) else (record.ward + ' · ' + record.bed_number)"
+      ward: ward
+      ward_id: ward_id
+      room: {expr: "record.room_ref.number if record.room_ref else 'Main'"}
+    filters:
+      - {field: status, op: eq, value: available}
+      - {field: is_active, op: eq, value: true}
+      - {param: ward_id, field: ward_id, op: eq}
+      - {param: room_id, field: room_id, op: eq}
+    order: [{field: ward, dir: asc}, {field: bed_number, dir: asc}]
+    paginate: false
+
+  beds.form:
+    permission: manage_wards
+    single:
+      model: Bed
+      lookup: {param: bed_id, field: id}
+      defaults: {bed_id: '', ward_id: {param: ward_id, default: ''},
+                 room_id: {param: room_id, default: ''}, bed_number: '',
+                 bed_type: standard, status: available, is_active: true}
+    rows:
+      bed_id: id
+      ward_id: ward_id
+      room_id: room_id
+      bed_number: bed_number
+      bed_type: bed_type
+      status: status
+      is_active: is_active
+
+  beds.get:
+    permission: view_patients
+    single:
+      model: Bed
+      lookup: {param: bed_id, field: id}
+      defaults: {}
+    rows:
+      ward: ward
+      room: {expr: "record.room_ref.number if record.room_ref else '—'"}
+      bed: bed_number
+      bed_type: {expr: "(record.bed_type or 'standard').replace('_', ' ').title()"}
+      status: status
+      patient: {field: patient, format: patient}
+      encounter: encounter.encounter_number
+      updated_at: {field: updated_at, format: datetime}
+
+  beds.wards:
+    permission: view_patients
+    model: Ward
+    rows: {id: id, name: name}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+
+  bed.assignment_form:
+    permission: manage_beds
+    single:
+      model: Bed
+      lookup: {param: bed_id, field: id}
+      defaults: {}
+    rows:
+      bed_id: id
+      bed:
+        expr: "record.ward + ' · Room ' + (record.room_ref.number if record.room_ref else 'Main') + ' · ' + record.bed_number"
+      status: status
+      patient: {field: patient, format: patient}
+
+  beds.summary:
+    permission: view_patients
+    summary:
+      total: {model: Bed}
+      available: {model: Bed, where: {status: available}}
+      occupied: {model: Bed, where: {status: occupied}}
+      cleaning: {model: Bed, where: {status: cleaning}}
+      wards: {model: Ward}
+      rooms: {model: Room}
+    computed:
+      occupancy: "str(round(occupied / total * 100, 1)) + '%' if total else '0%'"
+
+commands:
+  bed.status:
+    model: Bed
+    operation: update
+    permission: manage_beds
+    lookup: {param: bed_id, field: id}
+    set: {status: {field: status}}
+    required: [status]
+    validate_fields: [patient_id]
+    validate:
+      - {expr: "row.patient_id is None", message: Release the patient before changing this bed.}
+      - {expr: "data.status in ['available', 'cleaning', 'blocked']", message: "Choose available, cleaning or blocked."}
+    result: {bed_id: id}
+
+  # Hierarchy saves and bed admission/release keep their case-insensitive
+  # uniqueness, encounter and event services; QF owns the action contract.
+  ward.save:
+    service: domain.clinical
+    service_name: ward.save
+    permission: manage_wards
+    required: [name]
+  room.save:
+    service: domain.clinical
+    service_name: room.save
+    permission: manage_wards
+    required: [ward_id, number]
+  bed.save:
+    service: domain.clinical
+    service_name: bed.save
+    permission: manage_wards
+    required: [bed_number]
+  bed.assign:
+    service: domain.clinical
+    service_name: bed.assign
+    permission: manage_beds
+    required: [bed_id, patient_id]
+  bed.release:
+    service: domain.clinical
+    service_name: bed.release
+    permission: manage_beds
+    required: [bed_id]

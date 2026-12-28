@@ -148,3 +148,34 @@ The remaining core modules are classified as:
 `hms/models.py` re-exports the core_platform models for compatibility with the
 QF engine and existing imports; the model classes themselves are not defined in
 the core.
+
+
+## 9. Installable pack format and registry (issue #4 / 5.2)
+
+Packs are now first-class installable QF modules in addition to the runtime
+`QF_PACKS` Python connector boundary:
+
+- Each pack has a `pack.yaml` manifest (name, semver version, QF compatibility,
+  dependencies, tables/relations/migrations/permissions/pages/queries/commands/
+  services/seeds/connectors/assets, navigation, uninstall data policy).
+  Examples: `packs/core_platform`, `packs/healthcare`, `examples/warehouse_erp`.
+- `hms/services/qf_packs.py` implements strict manifest validation, safe
+  archive export/import (`zip`/`tar`/`tar.gz`, optional HMAC checksum
+  signature), multi-pack discovery, a semver dependency resolver with conflict
+  reporting, deterministic `qf/packs.lock.yaml`, local/URL/GitHub-release
+  registry adapters, transactional install/upgrade/uninstall and safe
+  disable/enable.
+- `manage.py pack-*` provides install/list/validate/lock/upgrade/uninstall/
+  export/import/enable/disable/registry-list; the standalone builder has a
+  project **Packs** tab using the same engine.
+- Installed packs live in `<project>/qf/packs/<name>`; their assets are
+  materialised into the project (`qf/db`, `pages`, `qf/services`, `packs/` for
+  Python connectors, `assets/`) and tracked in the lockfile. Pack migrations
+  use namespaced ledger ids and seeds are idempotent. Uninstall checks
+  dependents, page/table/relation references and data before removing
+  anything; `keep-data` preserves tables/rows while removing pack specs.
+- Compatibility: the existing HealthOS layout and tests remain unchanged;
+  installing `healthcare` into a fresh project reproduces 83 tables / 114
+  services, and `examples/warehouse_erp` installs 37 tables / 8 pages with
+  navigation and seeds. Gate: `tests/qf_pack_system.py` and
+  `tests/qf_builder_packs.py` (also in `tests/run_all.sh`).

@@ -1,0 +1,191 @@
+key: clinical.referrals
+version: 1
+status: published
+name: Referrals
+description: WF-05/06/07 referral in, referral out and referral feedback.
+page:
+  title: Referrals
+  tabs:
+    - key: list
+      label: Referrals
+      icon: fas fa-share-from-square
+      view: referral.list
+      permission: view_referrals
+      default: true
+    - key: in
+      label: Referral in
+      icon: fas fa-arrow-right-to-bracket
+      view: referral.in
+      permission: create_referral
+    - key: out
+      label: Referral out
+      icon: fas fa-arrow-right-from-bracket
+      view: referral.out
+      permission: create_referral
+    - key: feedback
+      label: Feedback
+      icon: fas fa-reply
+      view: referral.feedback
+      permission: create_referral
+    - key: view
+      label: Referral
+      icon: fas fa-file-lines
+      view: referral.view
+      permission: view_referrals
+      hidden: true
+views:
+  referral.list:
+    type: list
+    query: referrals.list
+    filters:
+      - {label: Direction, param: direction, type: select, col: 2, default: all, options: {catalog: referral_directions, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: direction, label: Direction, type: badge}
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: facility, label: Facility}
+      - {key: number, label: Referral no.}
+      - {key: date, label: Date}
+      - {key: mode, label: Mode}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Direction, field: direction, format: title}
+        - {label: Facility, field: facility}
+        - {label: Referral number, field: number}
+        - {label: Date, field: date, format: datetime}
+        - {label: Mode, field: mode, format: title}
+        - {label: Emergency, field: emergency, format: bool}
+        - {label: Communication received, field: communication_flag, format: bool}
+        - {label: Status, field: status, format: title}
+        - {label: Visit, field: encounter}
+      text:
+        - {label: Findings, field: findings}
+        - {label: Diagnosis, field: diagnosis}
+        - {label: Treatment, field: treatment}
+        - {label: Reason, field: reason}
+        - {label: Followed by, field: followed_by}
+    row_page: clinical.referrals
+    row_tab: view
+    row_param: referral_id
+    row_label: Open
+    empty: No referrals recorded.
+  referral.in:
+    type: form
+    action: referral.create
+    submit: Record referral in
+    hidden: {direction: '=in'}
+    fields:
+      - {key: patient_name, label: Patient name, type: text, col: 6, section: Referral, icon: 'fas fa-share-from-square'}
+      - {key: patient_id, label: Linked patient (optional), type: autocomplete, col: 6, section: Referral, icon: 'fas fa-share-from-square', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: facility, label: Source facility, type: text, col: 6, section: Referral, icon: 'fas fa-share-from-square'}
+      - {key: referral_date, label: Referral date, type: date, col: 3, section: Referral, icon: 'fas fa-share-from-square'}
+      - {key: referral_number, label: Referral number, type: text, col: 3, section: Referral, icon: 'fas fa-share-from-square'}
+      - {key: emergency, label: Emergency, type: checkbox, section: Referral, icon: 'fas fa-share-from-square', help: 'Emergency referral'}
+      - {key: communication_flag, label: Communication flag, type: checkbox, section: Referral, icon: 'fas fa-share-from-square', help: 'Communication received'}
+      - {key: findings, label: Findings, type: textarea, rows: 2, col: 12, section: Clinical, icon: 'fas fa-stethoscope'}
+      - {key: diagnosis, label: Diagnosis, type: textarea, rows: 2, col: 6, section: Clinical, icon: 'fas fa-stethoscope'}
+      - {key: treatment, label: Treatment, type: textarea, rows: 2, col: 6, section: Clinical, icon: 'fas fa-stethoscope'}
+      - {key: reason, label: Reason, type: textarea, rows: 2, col: 12, section: Clinical, icon: 'fas fa-stethoscope'}
+  referral.out:
+    type: form
+    action: referral.create
+    submit: Record referral out
+    hidden: {direction: '=out'}
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, col: 6, section: Referral, icon: 'fas fa-arrow-right-from-bracket', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: facility, label: Destination facility, type: text, col: 6, section: Referral, icon: 'fas fa-arrow-right-from-bracket'}
+      - {key: referral_date, label: Referral date, type: date, col: 3, section: Referral, icon: 'fas fa-arrow-right-from-bracket'}
+      - {key: referral_number, label: Referral number, type: text, col: 3, section: Referral, icon: 'fas fa-arrow-right-from-bracket'}
+      - {key: mode, label: Mode, type: select, col: 3, value: routine, section: Referral, icon: 'fas fa-arrow-right-from-bracket', options: {catalog: referral_modes, use_code: true}}
+      - {key: communication_flag, label: Communication flag, type: checkbox, section: Referral, icon: 'fas fa-arrow-right-from-bracket', help: 'Communication sent'}
+      - {key: findings, label: Findings, type: textarea, rows: 2, col: 12, section: Clinical, icon: 'fas fa-stethoscope'}
+      - {key: treatment, label: Treatment, type: textarea, rows: 2, col: 6, section: Clinical, icon: 'fas fa-stethoscope'}
+      - {key: reason, label: Reason, type: textarea, rows: 2, col: 6, section: Clinical, icon: 'fas fa-stethoscope'}
+  referral.feedback:
+    type: form
+    action: referral.create
+    submit: Record feedback
+    hidden: {direction: '=feedback'}
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, col: 6, section: Feedback, icon: 'fas fa-reply', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: parent_referral_id, label: Original referral ID, type: number, col: 3, section: Feedback, icon: 'fas fa-reply'}
+      - {key: followed_by, label: Followed by, type: text, col: 3, section: Feedback, icon: 'fas fa-reply'}
+      - {key: findings, label: Findings, type: textarea, rows: 2, col: 12, section: Feedback, icon: 'fas fa-reply'}
+      - {key: diagnosis, label: Diagnosis, type: textarea, rows: 2, col: 6, section: Feedback, icon: 'fas fa-reply'}
+      - {key: treatment, label: Treatment, type: textarea, rows: 2, col: 6, section: Feedback, icon: 'fas fa-reply'}
+  referral.view:
+    type: detail
+    query: referrals.get
+actions:
+  referral.create:
+    command: referral.create
+    permission: create_referral
+    required: [direction]
+    redirect: {page: clinical.referrals}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  referrals.list:
+    permission: view_referrals
+    model: Referral
+    rows:
+      id: id
+      patient_id: patient_id
+      direction: direction
+      patient: {field: patient, format: patient, fallback_field: patient_name}
+      encounter: encounter.encounter_number
+      facility: facility
+      number: referral_number
+      date: {field: referral_date, format: datetime}
+      mode: mode
+      status: status
+      emergency: emergency
+      communication_flag: communication_flag
+      findings: findings
+      diagnosis: diagnosis
+      treatment: treatment
+      reason: reason
+      followed_by: followed_by
+    filters:
+      - {param: direction, field: direction, op: eq, default: all, skip: [all]}
+      - {context: patient_id, field: patient_id, op: eq}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [patient.first_name, patient.last_name, facility]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  referrals.get:
+    permission: view_referrals
+    single:
+      model: Referral
+      lookup: {param: referral_id, field: id}
+      defaults: {}
+    rows:
+      direction: direction
+      patient: {field: patient, format: patient, fallback_field: patient_name}
+      encounter: encounter.encounter_number
+      facility: facility
+      referral_number: referral_number
+      referral_date: {field: referral_date, format: datetime}
+      mode: mode
+      emergency: emergency
+      communication_flag: communication_flag
+      findings: findings
+      diagnosis: diagnosis
+      treatment: treatment
+      reason: reason
+      followed_by: followed_by
+      status: status
+
+commands:
+  # Referral records reuse/open the outpatient encounter first.
+  referral.create:
+    service: domain.clinical
+    service_name: referral.create
+    permission: create_referral
+    required: [direction]

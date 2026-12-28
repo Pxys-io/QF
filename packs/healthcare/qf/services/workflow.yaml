@@ -1,0 +1,100 @@
+version: 1
+services:
+  workflow.start:
+    kind: command
+    provider: qf
+    permission: start_workflow
+    db_guard: false
+    description: Start a published workflow for a patient.
+    spec:
+      steps:
+        - primitive:
+            name: workflow_start
+            key: '$key'
+            patient_id: '$patient_id'
+            as: instance
+        - return:
+            instance_id: '@instance.id'
+            message: {expr: "'Workflow ' + steps.instance.definition_name + ' started.'"}
+
+  workflow.cancel:
+    kind: command
+    provider: qf
+    permission: manage_workflows
+    db_guard: false
+    description: Cancel a workflow instance and close pending tasks.
+    spec:
+      steps:
+        - primitive:
+            name: workflow_cancel
+            instance_id: '$instance_id'
+            as: result
+        - return:
+            instance_id: '$instance_id'
+            message: Workflow cancelled.
+
+  workflow.task.complete:
+    kind: command
+    provider: qf
+    permission: complete_workflow_task
+    db_guard: false
+    description: Submit the current workflow task form.
+    spec:
+      steps:
+        - primitive: {name: workflow_complete, as: instance}
+      returns: instance
+
+  workflow.instance:
+    kind: query
+    provider: qf
+    permission: view_workflows
+    db_guard: false
+    description: Workflow instance state, current task and events.
+    spec:
+      steps:
+        - primitive: {name: workflow_instance, instance_id: '$instance_id', as: instance}
+      returns: instance
+
+  workflow.task:
+    kind: query
+    provider: qf
+    permission: view_workflows
+    db_guard: false
+    description: Current workflow task state.
+    spec:
+      steps:
+        - primitive: {name: workflow_task, task_id: '$task_id', as: task}
+      returns: task
+
+  workflow.task_fields:
+    kind: query
+    provider: qf
+    permission: view_workflows
+    db_guard: false
+    description: Fields rendered for the current workflow task.
+    spec:
+      steps:
+        - primitive: {name: workflow_task_fields, task_id: '$task_id', as: fields}
+      returns: fields
+
+  workflow.widgets:
+    kind: query
+    provider: qf
+    permission: view_workflows
+    db_guard: false
+    description: Built-in and custom Qrokflow widgets.
+    spec:
+      steps:
+        - primitive: {name: workflow_widgets, as: widgets}
+      returns: widgets
+
+  workflow.widget.save:
+    kind: command
+    provider: qf
+    permission: manage_workflows
+    db_guard: false
+    description: Save and validate a custom Qrokflow widget.
+    spec:
+      steps:
+        - primitive: {name: workflow_widget_save, as: result}
+      returns: result

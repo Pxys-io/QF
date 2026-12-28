@@ -1,0 +1,5 @@
+# Laboratory specimen pipeline.
+id: 0004-lab-pipeline
+description: Laboratory specimens and critical-value call-back
+operations:
+  - {type: create_table, table: lab_specimens}

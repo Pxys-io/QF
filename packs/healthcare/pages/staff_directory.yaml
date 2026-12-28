@@ -1,0 +1,337 @@
+key: staff.directory
+version: 1
+status: published
+name: Staff and roles
+description: Qrokflow staff directory, user administration and role permissions.
+page:
+  title: Staff and roles
+  actions:
+    - {type: link, label: New staff, icon: 'fas fa-user-plus', page: staff.directory, tab: new, variant: primary, permission: create_user}
+    - {type: link, label: Roles, icon: 'fas fa-user-tag', page: staff.directory, tab: roles, variant: outline-secondary, permission: manage_roles}
+    - {type: link, label: Edit, icon: 'fas fa-user-pen', page: staff.directory, tab: edit, params: {user_id: '$user_id'}, variant: primary, when: [user_id], permission: edit_user}
+    - {type: command, label: Reset password, icon: 'fas fa-key', action: staff.reset_password, params: {user_id: '$user_id'}, variant: outline-warning, when: [user_id], permission: reset_password}
+    - {type: command, label: Toggle status, icon: 'fas fa-toggle-on', action: staff.toggle_status, params: {user_id: '$user_id'}, variant: outline-danger, when: [user_id], permission: manage_user_status}
+  tabs:
+    - key: list
+      label: Staff
+      icon: fas fa-users
+      view: staff.list
+      permission: view_staff
+      default: true
+    - key: new
+      label: New staff
+      icon: fas fa-user-plus
+      view: staff.new
+      permission: create_user
+    - key: edit
+      label: Edit staff
+      icon: fas fa-user-pen
+      view: staff.edit
+      permission: edit_user
+      hidden: true
+    - key: view
+      label: Staff profile
+      icon: fas fa-id-card
+      view: staff.view
+      permission: view_staff
+      hidden: true
+    - key: roles
+      label: Roles
+      icon: fas fa-user-tag
+      view: staff.roles
+      permission: manage_roles
+    - key: role-new
+      label: New role
+      icon: fas fa-user-tag
+      view: staff.role_new
+      permission: manage_roles
+      hidden: true
+    - key: role-edit
+      label: Edit role
+      icon: fas fa-user-tag
+      view: staff.role_edit
+      permission: manage_roles
+      hidden: true
+views:
+  staff.list:
+    type: list
+    query: staff.users
+    search:
+      param: q
+      placeholder: Search name, username, email or employee ID
+    filters:
+      - {label: Role, param: role, type: select, col: 2, options_query: staff.roles, options_value: name, options_label: name, include_all: '1', all_value: '', all_label: 'All roles'}
+      - {label: Status, param: status, type: select, col: 2, options: {catalog: staff_statuses, use_code: true, all_label: 'All', all_value: ''}}
+    columns:
+      - {key: name, label: Staff}
+      - {key: username, label: Username}
+      - {key: email, label: Email}
+      - {key: employee_id, label: Employee ID}
+      - {key: role, label: Role}
+      - {key: clinic, label: Clinic}
+      - {key: active, label: Active, type: badge}
+    details:
+      summary:
+        - {label: Name, field: name}
+        - {label: Username, field: username}
+        - {label: Email, field: email}
+        - {label: Employee ID, field: employee_id}
+        - {label: Role, field: role}
+        - {label: Clinic, field: clinic}
+        - {label: Doctor level, field: level, format: title}
+        - {label: Status, field: active, format: bool}
+        - {label: Joined, field: created_at, format: datetime}
+    row_page: staff.directory
+    row_tab: view
+    row_param: user_id
+    row_label: View
+    row_links:
+      - {label: Edit, field: id, param: user_id, page: staff.directory, tab: edit, variant: outline-primary, permission: edit_user}
+    empty: No staff match this filter.
+  staff.new:
+    type: form
+    action: staff.user.create
+    submit: Create user
+    fields:
+      - {key: username, label: Username, type: text, required: true, col: 4, section: Account, icon: 'fas fa-user'}
+      - {key: email, label: Email, type: email, required: true, col: 4, section: Account, icon: 'fas fa-user'}
+      - {key: password, label: Temporary password, type: text, col: 4, section: Account, icon: 'fas fa-user', help: 'Defaults to password123 when blank.', edit_permission: create_user}
+      - {key: first_name, label: First name, type: text, col: 6, section: Profile, icon: 'fas fa-id-card'}
+      - {key: last_name, label: Last name, type: text, col: 6, section: Profile, icon: 'fas fa-id-card'}
+      - {key: employee_id, label: Employee ID, type: text, col: 4, section: Profile, icon: 'fas fa-id-card'}
+      - {key: role_id, label: Role, type: select, required: true, col: 4, section: Profile, icon: 'fas fa-id-card', edit_permission: manage_roles, options_query: staff.roles, options_value: id, options_label: name}
+      - {key: clinic_id, label: Clinic, type: select, col: 4, section: Profile, icon: 'fas fa-id-card', options_query: clinical.clinics, options_value: id, options_label: name}
+      - {key: doctor_level, label: Doctor level, type: select, col: 4, section: Profile, icon: 'fas fa-id-card', options: {catalog: doctor_levels, use_code: true}}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Profile, icon: 'fas fa-id-card', edit_permission: manage_user_status, help: 'Account is active'}
+  staff.edit:
+    type: form
+    query: staff.user_form
+    action: staff.user.update
+    submit: Save user
+    cancel_page: staff.directory
+    hidden: {user_id: user_id}
+    fields:
+      - {key: username, label: Username, type: text, required: true, col: 4, section: Account, icon: 'fas fa-user'}
+      - {key: email, label: Email, type: email, required: true, col: 4, section: Account, icon: 'fas fa-user'}
+      - {key: first_name, label: First name, type: text, col: 6, section: Profile, icon: 'fas fa-id-card'}
+      - {key: last_name, label: Last name, type: text, col: 6, section: Profile, icon: 'fas fa-id-card'}
+      - {key: employee_id, label: Employee ID, type: text, col: 4, section: Profile, icon: 'fas fa-id-card'}
+      - {key: role_id, label: Role, type: select, required: true, col: 4, section: Profile, icon: 'fas fa-id-card', edit_permission: manage_roles, options_query: staff.roles, options_value: id, options_label: name}
+      - {key: clinic_id, label: Clinic, type: select, col: 4, section: Profile, icon: 'fas fa-id-card', options_query: clinical.clinics, options_value: id, options_label: name}
+      - {key: doctor_level, label: Doctor level, type: select, col: 4, section: Profile, icon: 'fas fa-id-card', options: {catalog: doctor_levels, use_code: true}}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Profile, icon: 'fas fa-id-card', edit_permission: manage_user_status, help: 'Account is active'}
+  staff.view:
+    type: detail
+    query: staff.user
+  staff.roles:
+    type: list
+    query: staff.roles
+    columns:
+      - {key: name, label: Role}
+      - {key: description, label: Description}
+      - {key: permissions, label: Permissions}
+    row_links:
+      - {label: Edit, field: id, param: role_id, page: staff.directory, tab: role-edit, variant: outline-primary}
+    empty: No roles configured.
+  staff.role_new:
+    type: form
+    action: staff.role.create
+    submit: Create role
+    cancel_page: staff.directory
+    fields:
+      - {key: name, label: Role name, type: text, required: true, col: 4, section: Role, icon: 'fas fa-user-tag'}
+      - {key: description, label: Description, type: text, col: 8, section: Role, icon: 'fas fa-user-tag'}
+      - {key: permissions, label: Permissions, type: checkbox_group, name_prefix: 'perm_', section: Permissions, icon: 'fas fa-key', options_query: staff.permissions, options_value: value, options_label: label, edit_permission: manage_roles}
+  staff.role_edit:
+    type: form
+    query: staff.role_form
+    action: staff.role.update
+    submit: Save role
+    cancel_page: staff.directory
+    hidden: {role_id: role_id}
+    fields:
+      - {key: name, label: Role name, type: text, required: true, col: 4, section: Role, icon: 'fas fa-user-tag'}
+      - {key: description, label: Description, type: text, col: 8, section: Role, icon: 'fas fa-user-tag'}
+      - {key: permissions, label: Permissions, type: checkbox_group, name_prefix: 'perm_', section: Permissions, icon: 'fas fa-key', options_query: staff.permissions, options_value: value, options_label: label, edit_permission: manage_roles}
+actions:
+  staff.user.create:
+    command: staff.user.create
+    permission: create_user
+    required: [username, email, role_id]
+    redirect: {page: staff.directory, tab: view, params: {user_id: '$user_id'}}
+  staff.user.update:
+    command: staff.user.update
+    permission: edit_user
+    required: [user_id, username, email]
+    redirect: {page: staff.directory, tab: view, params: {user_id: '$user_id'}}
+  staff.reset_password:
+    command: staff.user.reset_password
+    permission: reset_password
+    required: [user_id]
+    redirect: {page: staff.directory, tab: view, params: {user_id: '$user_id'}}
+  staff.toggle_status:
+    command: staff.user.toggle_status
+    permission: manage_user_status
+    required: [user_id]
+    redirect: {page: staff.directory, tab: view, params: {user_id: '$user_id'}}
+  staff.role.create:
+    command: staff.role.create
+    permission: manage_roles
+    required: [name]
+    redirect: {page: staff.directory, tab: roles}
+  staff.role.update:
+    command: staff.role.update
+    permission: manage_roles
+    required: [role_id, name]
+    redirect: {page: staff.directory, tab: roles}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  staff.users:
+    permission: view_staff
+    model: User
+    rows:
+      id: id
+      name: {expr: "record.first_name + ' ' + record.last_name"}
+      username: username
+      email: email
+      employee_id: employee_id
+      role: role.name
+      clinic: clinic.display_name
+      level: doctor_level
+      active: active
+      created_at: {field: created_at, format: datetime}
+    filters:
+      - {param: role, field: role.name, op: eq, skip: ['']}
+      - {param: status, field: active, op: eq, default: '', map: {active: true, inactive: false}, skip: ['']}
+    search: [first_name, last_name, username, email, employee_id]
+    order: [{field: last_name, dir: asc}, {field: first_name, dir: asc}]
+    paginate: {page_param: page, size: 20}
+
+  staff.roles:
+    permissions: [view_staff, manage_roles]
+    model: Role
+    rows:
+      id: id
+      name: name
+      description: description
+      permissions: {expr: "len(record.permissions or {})"}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  staff.user:
+    permissions: [view_staff, edit_user]
+    single:
+      model: User
+      lookup: {param: user_id, field: id}
+      defaults: {}
+    rows:
+      name: {expr: "record.first_name + ' ' + record.last_name"}
+      username: username
+      email: email
+      employee_id: employee_id
+      role: role.name
+      clinic: clinic.display_name
+      doctor_level: doctor_level
+      active: active
+      created_at: {field: created_at, format: datetime}
+
+  staff.user_form:
+    permissions: [view_staff, create_user, edit_user]
+    single:
+      model: User
+      lookup: {param: user_id, field: id}
+      defaults: {is_active: 'y'}
+    rows:
+      user_id: id
+      username: username
+      email: email
+      first_name: first_name
+      last_name: last_name
+      employee_id: employee_id
+      role_id: role_id
+      clinic_id: department_id
+      doctor_level: doctor_level
+      is_active: {expr: "'y' if record.active else ''"}
+
+  staff.role_form:
+    permission: manage_roles
+    single:
+      model: Role
+      lookup: {param: role_id, field: id}
+      defaults: {permissions: ['view_dashboard']}
+    rows:
+      role_id: id
+      name: name
+      description: description
+      permissions: {expr: "list((record.permissions or {}).keys()) if record else ['view_dashboard']"}
+
+commands:
+  # Staff account creation: password hashing, the username-or-email
+  # uniqueness guard and role assignment stay in the connector.
+  staff.user.create:
+    service: domain.system
+    service_name: staff.user.create
+    all_permissions: [create_user, manage_roles]
+    required: [username, email, role_id]
+
+  # Staff edit: role assignment and account status are separately
+  # permission-gated inside the connector, so it keeps those invariants.
+  staff.user.update:
+    service: domain.system
+    service_name: staff.user.update
+    permission: edit_user
+    required: [user_id, username, email]
+
+  # Password reset hashes the new credential; never declarable.
+  staff.user.reset_password:
+    service: domain.system
+    service_name: staff.user.reset_password
+    permission: reset_password
+    required: [user_id]
+
+  # Status toggle guards the last active admin and flips the boolean.
+  staff.user.toggle_status:
+    service: domain.system
+    service_name: staff.user.toggle_status
+    permission: manage_user_status
+    required: [user_id]
+
+  # Native role create: name uniqueness, prefixed permission collection and
+  # the role audit event.
+  staff.role.create:
+    model: Role
+    operation: create
+    permission: manage_roles
+    fields:
+      name: {field: name, transform: strip}
+      description: {field: description}
+      permissions: {collect: {prefix: perm_}}
+    required: [name]
+    unique: {name: {field: name, transform: strip}}
+    unique_error: A role with this name already exists.
+    audit: {table: roles, fields: [name, permissions]}
+    result:
+      role_id: id
+      message: {expr: "'Role \"' + record.name + '\" created successfully.'"}
+
+  # Native role update: same contract, replacing the permission map.
+  staff.role.update:
+    model: Role
+    operation: update
+    lookup: {param: role_id, field: id}
+    permission: manage_roles
+    fields:
+      name: {field: name, transform: strip}
+      description: {field: description}
+      permissions: {collect: {prefix: perm_}}
+    required: [role_id, name]
+    unique: {name: {field: name, transform: strip}}
+    unique_error: A role with this name already exists.
+    audit: {table: roles, fields: [name, permissions]}
+    result:
+      role_id: id
+      message: {expr: "'Role \"' + record.name + '\" updated successfully.'"}

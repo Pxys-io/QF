@@ -1,0 +1,400 @@
+# Core relation registry.
+#
+# Built from the ORM db.relationship() declarations and foreign keys.
+# belongs_to keeps the FK on `from`; has_many keeps it on `to`.
+
+version: 1
+
+relations:
+  audit_logs_user_id:
+    type: belongs_to
+    from: audit_logs
+    to: users
+    foreign_key: user_id
+  catalog_items_catalog:
+    type: belongs_to
+    from: catalog_items
+    to: catalogs
+    foreign_key: catalog_id
+    backref: items
+  catalogs_items:
+    type: has_many
+    from: catalogs
+    to: catalog_items
+    foreign_key: catalog_id
+    order: {sort_order: asc, name: asc}
+    backref: catalog
+  drawing_annotations_base_image:
+    type: belongs_to
+    from: drawing_annotations
+    to: file_uploads
+    foreign_key: base_image_id
+    backref: annotations
+  drawing_annotations_creator:
+    type: belongs_to
+    from: drawing_annotations
+    to: users
+    foreign_key: created_by
+    backref: created_annotations
+  drawing_annotations_field:
+    type: belongs_to
+    from: drawing_annotations
+    to: form_fields
+    foreign_key: form_field_id
+    backref: drawing_annotations
+  drawing_annotations_submission:
+    type: belongs_to
+    from: drawing_annotations
+    to: form_submissions
+    foreign_key: form_submission_id
+    backref: drawing_annotations
+  file_uploads_annotations:
+    type: has_many
+    from: file_uploads
+    to: drawing_annotations
+    foreign_key: base_image_id
+    backref: base_image
+  file_uploads_field:
+    type: belongs_to
+    from: file_uploads
+    to: form_fields
+    foreign_key: form_field_id
+    backref: uploaded_files
+  file_uploads_submission:
+    type: belongs_to
+    from: file_uploads
+    to: form_submissions
+    foreign_key: form_submission_id
+    backref: uploaded_files
+  file_uploads_uploader:
+    type: belongs_to
+    from: file_uploads
+    to: users
+    foreign_key: uploaded_by
+    backref: uploaded_files
+  form_field_values_field:
+    type: belongs_to
+    from: form_field_values
+    to: form_fields
+    foreign_key: field_id
+    backref: values
+  form_field_values_submission:
+    type: belongs_to
+    from: form_field_values
+    to: form_submissions
+    foreign_key: submission_id
+    backref: field_values
+  form_fields_drawing_annotations:
+    type: has_many
+    from: form_fields
+    to: drawing_annotations
+    foreign_key: form_field_id
+    backref: field
+  form_fields_section:
+    type: belongs_to
+    from: form_fields
+    to: form_sections
+    foreign_key: section_id
+    backref: fields
+  form_fields_template:
+    type: belongs_to
+    from: form_fields
+    to: form_templates
+    foreign_key: template_id
+    backref: fields
+  form_fields_uploaded_files:
+    type: has_many
+    from: form_fields
+    to: file_uploads
+    foreign_key: form_field_id
+    backref: field
+  form_fields_values:
+    type: has_many
+    from: form_fields
+    to: form_field_values
+    foreign_key: field_id
+    backref: field
+  form_sections_fields:
+    type: has_many
+    from: form_sections
+    to: form_fields
+    foreign_key: section_id
+    backref: section
+  form_sections_template:
+    type: belongs_to
+    from: form_sections
+    to: form_templates
+    foreign_key: template_id
+    backref: sections
+  form_submissions_drawing_annotations:
+    type: has_many
+    from: form_submissions
+    to: drawing_annotations
+    foreign_key: form_submission_id
+    backref: submission
+  form_submissions_field_values:
+    type: has_many
+    from: form_submissions
+    to: form_field_values
+    foreign_key: submission_id
+    backref: submission
+  form_submissions_submitter:
+    type: belongs_to
+    from: form_submissions
+    to: users
+    foreign_key: submitted_by
+    backref: form_submissions
+  form_submissions_template:
+    type: belongs_to
+    from: form_submissions
+    to: form_templates
+    foreign_key: template_id
+    backref: submissions
+  form_submissions_uploaded_files:
+    type: has_many
+    from: form_submissions
+    to: file_uploads
+    foreign_key: form_submission_id
+    backref: submission
+  form_templates_created_by:
+    type: belongs_to
+    from: form_templates
+    to: users
+    foreign_key: created_by
+  form_templates_fields:
+    type: has_many
+    from: form_templates
+    to: form_fields
+    foreign_key: template_id
+    backref: template
+  form_templates_sections:
+    type: has_many
+    from: form_templates
+    to: form_sections
+    foreign_key: template_id
+    backref: template
+  form_templates_submissions:
+    type: has_many
+    from: form_templates
+    to: form_submissions
+    foreign_key: template_id
+    backref: template
+  form_templates_table:
+    type: belongs_to
+    from: form_templates
+    to: meta_tables
+    foreign_key: table_id
+    backref: form_templates
+  form_templates_updated_by:
+    type: belongs_to
+    from: form_templates
+    to: users
+    foreign_key: updated_by
+  menu_items_children:
+    type: has_many
+    from: menu_items
+    to: menu_items
+    foreign_key: parent_id
+    backref: parent
+  menu_items_created_by:
+    type: belongs_to
+    from: menu_items
+    to: users
+    foreign_key: created_by
+  menu_items_parent:
+    type: belongs_to
+    from: menu_items
+    to: menu_items
+    foreign_key: parent_id
+    backref: children
+  menu_items_updated_by:
+    type: belongs_to
+    from: menu_items
+    to: users
+    foreign_key: updated_by
+  meta_fields_related_table:
+    type: belongs_to
+    from: meta_fields
+    to: meta_tables
+    foreign_key: related_table_id
+  meta_fields_table:
+    type: belongs_to
+    from: meta_fields
+    to: meta_tables
+    foreign_key: table_id
+    backref: fields
+  meta_relationships_source_table_id:
+    type: belongs_to
+    from: meta_relationships
+    to: meta_tables
+    foreign_key: source_table_id
+  meta_relationships_target_table_id:
+    type: belongs_to
+    from: meta_relationships
+    to: meta_tables
+    foreign_key: target_table_id
+  meta_tables_created_by:
+    type: belongs_to
+    from: meta_tables
+    to: users
+    foreign_key: created_by
+  meta_tables_fields:
+    type: has_many
+    from: meta_tables
+    to: meta_fields
+    foreign_key: table_id
+    backref: table
+  meta_tables_form_templates:
+    type: has_many
+    from: meta_tables
+    to: form_templates
+    foreign_key: table_id
+    backref: table
+  meta_tables_updated_by:
+    type: belongs_to
+    from: meta_tables
+    to: users
+    foreign_key: updated_by
+  modules_created_by:
+    type: belongs_to
+    from: modules
+    to: users
+    foreign_key: created_by
+  modules_updated_by:
+    type: belongs_to
+    from: modules
+    to: users
+    foreign_key: updated_by
+  qrokflow_pages_creator:
+    type: belongs_to
+    from: qrokflow_pages
+    to: users
+    foreign_key: created_by
+  qrokflow_widgets_creator:
+    type: belongs_to
+    from: qrokflow_widgets
+    to: users
+    foreign_key: created_by
+  quick_actions_created_by:
+    type: belongs_to
+    from: quick_actions
+    to: users
+    foreign_key: created_by
+  quick_actions_updated_by:
+    type: belongs_to
+    from: quick_actions
+    to: users
+    foreign_key: updated_by
+  roles_users:
+    type: has_many
+    from: roles
+    to: users
+    foreign_key: role_id
+    backref: role
+  system_settings_updated_by:
+    type: belongs_to
+    from: system_settings
+    to: users
+    foreign_key: updated_by
+  users_created_annotations:
+    type: has_many
+    from: users
+    to: drawing_annotations
+    foreign_key: created_by
+    backref: creator
+  users_form_submissions:
+    type: has_many
+    from: users
+    to: form_submissions
+    foreign_key: submitted_by
+    backref: submitter
+  users_role:
+    type: belongs_to
+    from: users
+    to: roles
+    foreign_key: role_id
+    backref: users
+  users_uploaded_files:
+    type: has_many
+    from: users
+    to: file_uploads
+    foreign_key: uploaded_by
+    backref: uploader
+  workflow_attachments_instance:
+    type: belongs_to
+    from: workflow_attachments
+    to: workflow_instances
+    foreign_key: instance_id
+  workflow_attachments_task:
+    type: belongs_to
+    from: workflow_attachments
+    to: workflow_tasks
+    foreign_key: task_id
+  workflow_attachments_uploader:
+    type: belongs_to
+    from: workflow_attachments
+    to: users
+    foreign_key: uploaded_by
+  workflow_definitions_creator:
+    type: belongs_to
+    from: workflow_definitions
+    to: users
+    foreign_key: created_by
+  workflow_definitions_instances:
+    type: has_many
+    from: workflow_definitions
+    to: workflow_instances
+    foreign_key: definition_id
+    backref: definition
+  workflow_events_actor:
+    type: belongs_to
+    from: workflow_events
+    to: users
+    foreign_key: actor_id
+  workflow_events_instance:
+    type: belongs_to
+    from: workflow_events
+    to: workflow_instances
+    foreign_key: instance_id
+    backref: events
+  workflow_instances_creator:
+    type: belongs_to
+    from: workflow_instances
+    to: users
+    foreign_key: created_by
+  workflow_instances_definition:
+    type: belongs_to
+    from: workflow_instances
+    to: workflow_definitions
+    foreign_key: definition_id
+    backref: instances
+  workflow_instances_events:
+    type: has_many
+    from: workflow_instances
+    to: workflow_events
+    foreign_key: instance_id
+    order: {id: asc}
+    backref: instance
+  workflow_instances_tasks:
+    type: has_many
+    from: workflow_instances
+    to: workflow_tasks
+    foreign_key: instance_id
+    order: {id: asc}
+    backref: instance
+  workflow_tasks_assignee:
+    type: belongs_to
+    from: workflow_tasks
+    to: users
+    foreign_key: assigned_to
+  workflow_tasks_completer:
+    type: belongs_to
+    from: workflow_tasks
+    to: users
+    foreign_key: completed_by
+  workflow_tasks_instance:
+    type: belongs_to
+    from: workflow_tasks
+    to: workflow_instances
+    foreign_key: instance_id
+    backref: tasks

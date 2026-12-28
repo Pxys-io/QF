@@ -1,0 +1,27 @@
+name: core_platform
+version: 1.0.0
+description: Core platform pack (identity, dictionaries, forms, workflows and administration)
+qf: ">=1.0.0 <2.0.0"
+dependencies: {}
+tables:
+  - qf/db/tables/core.yaml
+relations:
+  - qf/db/relations/core.yaml
+migrations: []
+permissions:
+  - qf/db/permissions/crud.yaml
+  - qf/db/permissions/rules.yaml
+pages: []
+queries: []
+commands: []
+services: []
+seeds: []
+connectors:
+  - connectors
+  - models.py
+  - permissions.py
+  - services
+  - widgets
+assets: []
+uninstall:
+  data: refuse

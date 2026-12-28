@@ -1,0 +1,107 @@
+version: 1
+services:
+  core.table.save:
+    kind: command
+    provider: qf
+    permission: [manage_system, manage_data]
+    db_guard: false
+    description: Create or update a metadata table and its physical storage.
+    spec:
+      steps:
+        - primitive: {name: core_table_save, as: result}
+      returns: result
+
+  core.table.sync:
+    kind: command
+    provider: qf
+    permission: [manage_system, manage_data]
+    db_guard: false
+    description: Create physical tables for every metadata definition.
+    spec:
+      steps:
+        - primitive: {name: core_table_sync, as: result}
+      returns: result
+
+  core.field.save:
+    kind: command
+    provider: qf
+    permission: [manage_system, manage_data]
+    db_guard: false
+    description: Create or update a metadata field and migrate its column.
+    spec:
+      steps:
+        - primitive: {name: core_field_save, as: result}
+      returns: result
+
+  core.field.delete:
+    kind: command
+    provider: qf
+    permission: [manage_system, manage_data]
+    db_guard: false
+    description: Soft-delete a metadata field.
+    spec:
+      steps:
+        - primitive: {name: core_field_delete, as: result}
+      returns: result
+
+  core.field_form:
+    kind: query
+    provider: qf
+    permission: [manage_system, manage_data]
+    db_guard: false
+    description: Field editor defaults and configuration.
+    spec:
+      steps:
+        - primitive: {name: core_field_form, field_id: '$field_id', as: form}
+      returns: form
+
+  core.foreign_options:
+    kind: query
+    provider: qf
+    permission: view_patients
+    db_guard: false
+    description: Searchable options for a dynamic foreign key.
+    spec:
+      steps:
+        - primitive:
+            name: core_foreign_options
+            table_name: '$table_name'
+            table: '$table'
+            display_field: '$display_field'
+            field_name: '$field_name'
+            limit: '$limit'
+            as: options
+      returns: options
+
+  core.record.create:
+    kind: command
+    provider: qf
+    permission: [manage_data]
+    db_guard: false
+    description: Create a row in a dynamic table.
+    spec:
+      steps:
+        - primitive: {name: core_record_create, as: result}
+      returns: result
+
+  core.record.update:
+    kind: command
+    provider: qf
+    permission: [manage_data]
+    db_guard: false
+    description: Update a row in a dynamic table.
+    spec:
+      steps:
+        - primitive: {name: core_record_update, as: result}
+      returns: result
+
+  core.record.delete:
+    kind: command
+    provider: qf
+    permission: [manage_data]
+    db_guard: false
+    description: Soft-delete a row in a dynamic table.
+    spec:
+      steps:
+        - primitive: {name: core_record_delete, as: result}
+      returns: result

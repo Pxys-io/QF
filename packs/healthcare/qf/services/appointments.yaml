@@ -1,0 +1,185 @@
+version: 1
+services:
+  appointment.create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Book an appointment with conflict checking and auto-charge.
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('patient_id') and data.get('doctor_id'))"
+            message: Patient and clinician are required.
+        - assert:
+            expr: "bool(data.get('appointment_date'))"
+            message: Appointment date is required.
+        - find:
+            model: User
+            where: [{field: id, op: eq, value: '$doctor_id'}]
+            as: doctor
+        - with_lock:
+            key: {expr: "'appointment:' + str(data.get('doctor_id')) + ':' + str(data.get('appointment_date'))"}
+            steps:
+              - primitive:
+                  name: bend_booking_guard
+                  doctor_id: '$doctor_id'
+                  start: {expr: "datetime(data.get('appointment_date'), data.get('appointment_time'))"}
+                  duration: {expr: "int(data.get('duration_minutes') or 30)"}
+              - primitive:
+                  name: appointment_conflict
+                  doctor_id: '$doctor_id'
+                  start: {expr: "datetime(data.get('appointment_date'), data.get('appointment_time'))"}
+                  duration: {expr: "int(data.get('duration_minutes') or 30)"}
+              - create:
+                  model: Appointment
+                  fields:
+                    patient_id: {expr: "int(data.get('patient_id'))"}
+                    doctor_id: {expr: "int(data.get('doctor_id'))"}
+                    appointment_date: {expr: "datetime(data.get('appointment_date'), data.get('appointment_time'))"}
+                    duration_minutes: {expr: "int(data.get('duration_minutes') or 30)"}
+                    appointment_type: {expr: "data.get('appointment_type') or 'consultation'"}
+                    department_id: {expr: "int(data.get('clinic_id') or (steps.doctor.department_id if steps.doctor else 0) or 0) or None"}
+                    status: {expr: "data.get('status') or 'scheduled'"}
+                    notes: {expr: "data.get('notes')"}
+                    created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+                  as: appointment
+        - primitive:
+            name: audit
+            table: appointments
+            record_id: '@appointment.id'
+            action: CREATE
+            values:
+              patient_id: '@appointment.patient_id'
+              doctor_id: '@appointment.doctor_id'
+              appointment_date: {expr: "steps.appointment.appointment_date.isoformat()"}
+        - primitive:
+            name: auto_charge
+            patient_id: '@appointment.patient_id'
+            trigger_key: {expr: "'appointment:' + (steps.appointment.appointment_type or 'consultation').replace(' ','_')"}
+            description: {expr: "(steps.appointment.appointment_type or 'consultation').replace('_',' ').title() + ' appointment'"}
+        - return:
+            appointment_id: '@appointment.id'
+            patient_id: '@appointment.patient_id'
+
+  appointment.update:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Reschedule or edit an appointment with conflict checking.
+    spec:
+      steps:
+        - find:
+            model: Appointment
+            where: [{field: id, op: eq, value: '$appointment_id'}]
+            as: appointment
+        - assert:
+            expr: "bool(steps.appointment)"
+            message: Appointment not found.
+        - with_lock:
+            key: {expr: "'appointment:' + str(data.get('doctor_id') or steps.appointment.doctor_id) + ':' + str(data.get('appointment_date') or steps.appointment.appointment_date.date())"}
+            steps:
+              - primitive:
+                  name: bend_booking_guard
+                  doctor_id: {expr: "int(data.get('doctor_id') or steps.appointment.doctor_id)"}
+                  start: {expr: "datetime(data.get('appointment_date'), data.get('appointment_time'))"}
+                  duration: {expr: "int(data.get('duration_minutes') or steps.appointment.duration_minutes or 30)"}
+                  exclude_id: '@appointment.id'
+              - primitive:
+                  name: appointment_conflict
+                  doctor_id: {expr: "int(data.get('doctor_id') or steps.appointment.doctor_id)"}
+                  start: {expr: "datetime(data.get('appointment_date'), data.get('appointment_time'))"}
+                  duration: {expr: "int(data.get('duration_minutes') or steps.appointment.duration_minutes or 30)"}
+                  exclude_id: '@appointment.id'
+              - update:
+                  model: Appointment
+                  lookup: {id: '$appointment_id'}
+                  fields:
+                    appointment_date: {expr: "datetime(data.get('appointment_date'), data.get('appointment_time'))"}
+                    duration_minutes: {expr: "int(data.get('duration_minutes') or steps.appointment.duration_minutes or 30)"}
+                    doctor_id: {expr: "int(data.get('doctor_id') or steps.appointment.doctor_id)"}
+                    department_id: {expr: "int(data.get('clinic_id')) if data.get('clinic_id') else steps.appointment.department_id"}
+                    appointment_type: {expr: "data.get('appointment_type') or steps.appointment.appointment_type"}
+                    status: {expr: "data.get('status') or steps.appointment.status"}
+                    notes: {expr: "data.get('notes')"}
+                  as: appointment
+        - primitive:
+            name: audit
+            table: appointments
+            record_id: '@appointment.id'
+            values:
+              appointment_date: {expr: "steps.appointment.appointment_date.isoformat()"}
+              status: '@appointment.status'
+              notes: '@appointment.notes'
+        - return:
+            appointment_id: '@appointment.id'
+            patient_id: '@appointment.patient_id'
+
+  appointment.checkin:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Check an appointment into the active encounter and OPD queue.
+    spec:
+      steps:
+        - find:
+            model: Appointment
+            where: [{field: id, op: eq, value: '$appointment_id'}]
+            as: appointment
+        - assert:
+            expr: "bool(steps.appointment)"
+            message: Appointment not found.
+        - assert:
+            expr: "steps.appointment.status not in ('cancelled','completed','no_show')"
+            message: This appointment cannot be checked in.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@appointment.patient_id'
+            encounter_type: outpatient
+            data: {encounter_id: '@appointment.encounter_id'}
+            doctor_id: '@appointment.doctor_id'
+            department_id: '@appointment.department_id'
+            as: encounter
+        - update:
+            model: Appointment
+            lookup: {id: '$appointment_id'}
+            fields: {encounter_id: '@encounter.id', status: checked_in}
+            as: appointment
+        - primitive:
+            name: enqueue
+            patient_id: '@appointment.patient_id'
+            encounter_id: '@encounter.id'
+            queue_type: opd
+            service_area_id: '@appointment.department_id'
+            as: queue
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: appointment_checkin
+            message: {expr: "'Appointment ' + str(steps.appointment.id) + ' checked in.'"}
+        - primitive:
+            name: audit
+            table: appointments
+            record_id: '@appointment.id'
+            values: {status: checked_in, encounter_id: '@encounter.id'}
+        - return:
+            appointment_id: '@appointment.id'
+            patient_id: '@appointment.patient_id'
+            encounter_id: '@encounter.id'
+            queue_id: '@queue.id'
+            message: Appointment checked in and queued.
+
+  clinical.appointment_times:
+    kind: query
+    provider: qf
+    permission: view_appointments
+    db_guard: false
+    description: Free appointment slots for a clinician and date.
+    spec:
+      steps:
+        - primitive:
+            name: appointment_times
+            doctor_id: '$doctor_id'
+            date: '$date'
+            clinic_id: '$clinic_id'
+            as: slots
+      returns: slots

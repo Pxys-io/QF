@@ -1,0 +1,167 @@
+version: 1
+services:
+  clinic.save:
+    kind: command
+    provider: qf
+    permission: manage_system
+    db_guard: false
+    description: Create or update a clinic and its opening schedule.
+    spec:
+      steps:
+        - find:
+            model: Clinic
+            where: [{field: id, op: eq, value: '$clinic_id'}]
+            as: clinic
+        - assert:
+            expr: "bool((data.get('display_name') or '').strip())"
+            message: Display name is required.
+        - assert:
+            expr: "bool((data.get('name') or data.get('display_name') or '').strip())"
+            message: Clinic name is required.
+        - if:
+            expr: "bool(steps.clinic)"
+            then:
+              - update:
+                  model: Clinic
+                  lookup: {id: '$clinic_id'}
+                  fields:
+                    name: {expr: "(data.get('name') or data.get('display_name')).strip().lower().replace(' ','_')"}
+                    display_name: '$display_name'
+                    open_time: {expr: "data.get('open_time') or '09:00'"}
+                    close_time: {expr: "data.get('close_time') or '17:00'"}
+                    slot_minutes: {expr: "int(data.get('slot_minutes') or 30)"}
+                    working_days: {expr: "join(',', sorted(data['working_days'])) if isinstance(data.get('working_days'), list) else str(data.get('working_days') or '0,1,2,3,4')"}
+                    is_active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+                  as: clinic
+            else:
+              - create:
+                  model: Clinic
+                  fields:
+                    name: {expr: "(data.get('name') or data.get('display_name')).strip().lower().replace(' ','_')"}
+                    display_name: '$display_name'
+                    open_time: {expr: "data.get('open_time') or '09:00'"}
+                    close_time: {expr: "data.get('close_time') or '17:00'"}
+                    slot_minutes: {expr: "int(data.get('slot_minutes') or 30)"}
+                    working_days: {expr: "join(',', sorted(data['working_days'])) if isinstance(data.get('working_days'), list) else str(data.get('working_days') or '0,1,2,3,4')"}
+                    is_active: {expr: "str(data.get('is_active','y')).lower() in ('y','yes','true','1','on')"}
+                  as: clinic
+        - return:
+            clinic_id: '@clinic.id'
+
+  clinic.holiday_add:
+    kind: command
+    provider: qf
+    permission: [manage_system, manage_data]
+    db_guard: false
+    description: Create or update a clinic closure on a date.
+    spec:
+      steps:
+        - assert:
+            expr: "bool(data.get('clinic_id'))"
+            message: Clinic is required.
+        - assert:
+            expr: "bool(data.get('holiday_date'))"
+            message: Closure date is required.
+        - upsert:
+            model: ClinicHoliday
+            match:
+              clinic_id: {expr: "int(data.get('clinic_id'))"}
+              holiday_date: {expr: "date(data.get('holiday_date'))"}
+            fields:
+              clinic_id: {expr: "int(data.get('clinic_id'))"}
+              holiday_date: {expr: "date(data.get('holiday_date'))"}
+              name: {expr: "(data.get('name') or '').strip() or None"}
+            as: holiday
+        - return:
+            clinic_id: '@holiday.clinic_id'
+
+  leave.create:
+    kind: command
+    provider: qf
+    all_permissions: [edit_appointment, view_medical_records]
+    db_guard: false
+    description: Block a clinician's diary for leave.
+    spec:
+      steps:
+        - find:
+            model: User
+            where: [{field: id, op: eq, value: '$doctor_id'}]
+            as: doctor
+        - assert:
+            expr: "bool(steps.doctor)"
+            message: Doctor not found.
+        - create:
+            model: Appointment
+            fields:
+              doctor_id: {expr: "int(data.get('doctor_id'))"}
+              department_id: '@doctor.department_id'
+              appointment_date: {expr: "datetime(data.get('date'), data.get('start_time'))"}
+              duration_minutes: {expr: "int(data.get('duration_minutes') or 60)"}
+              status: blocked
+              appointment_type: leave
+              notes: {expr: "data.get('reason') or 'Doctor unavailable'"}
+            as: appointment
+        - return:
+            doctor_id: '@doctor.id'
+
+  clinic.schedule:
+    kind: both
+    provider: qf
+    permission: manage_system
+    db_guard: false
+    description: Clinic schedule preview, holiday list and schedule save.
+    command_spec:
+      steps:
+        - find:
+            model: Clinic
+            where: [{field: id, op: eq, value: '$clinic_id'}]
+            as: clinic
+        - assert:
+            expr: "bool(steps.clinic)"
+            message: Clinic not found.
+        - primitive:
+            name: schedule_validate
+            text: {expr: "data.get('schedule_yaml') or ''"}
+            as: valid
+        - assert:
+            expr: "steps.valid['ok']"
+            message: {expr: "'Schedule not saved: ' + str(steps.valid['message'])"}
+        - update:
+            model: Clinic
+            lookup: {id: '$clinic_id'}
+            fields: {schedule_yaml: {expr: "data.get('schedule_yaml') or None"}}
+            as: clinic
+        - return:
+            clinic_id: '@clinic.id'
+    spec:
+      steps:
+        - find:
+            model: Clinic
+            where: [{field: id, op: eq, value: '$clinic_id'}]
+            as: clinic
+        - if:
+            expr: "not steps.clinic"
+            then:
+              - return: {}
+        - primitive:
+            name: schedule_preview
+            clinic_id: '$clinic_id'
+            days: 7
+            as: preview
+        - find:
+            model: ClinicHoliday
+            where: [{field: clinic_id, op: eq, value: '$clinic_id'}]
+            order: [{field: holiday_date, dir: asc}]
+            first: false
+            select: {id: id, date: holiday_date, name: name}
+            as: holidays
+        - primitive:
+            name: default_schedule
+            clinic_id: '$clinic_id'
+            as: schedule_yaml
+        - return:
+            clinic_id: '@clinic.id'
+            clinic: '@clinic.display_name'
+            schedule_yaml: '@schedule_yaml'
+            preview: '@preview'
+            holidays: '@holidays'

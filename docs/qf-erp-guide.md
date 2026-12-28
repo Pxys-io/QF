@@ -358,3 +358,32 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+
+## 8. Packaging an ERP module as a QF pack
+
+An ERP project/vertical can be distributed as a versioned QF pack. Add a
+`pack.yaml` manifest at the pack root declaring its name, semver version, QF
+compatibility, dependencies and asset paths (tables, relations, migrations,
+permissions, pages, queries, commands, services, seeds, connectors, assets).
+See `examples/warehouse_erp/pack.yaml` for the warehouse starter pack and
+`packs/core_platform/pack.yaml` / `packs/healthcare/pack.yaml` for the HealthOS
+packs.
+
+```bash
+# install the warehouse starter pack into a fresh QF project
+.venv/bin/python manage.py pack-install examples/warehouse_erp --root /tmp/wms
+.venv/bin/python manage.py pack-list --root /tmp/wms
+.venv/bin/python manage.py pack-validate --root /tmp/wms
+.venv/bin/python manage.py pack-export warehouse_erp --root /tmp/wms -o wms.zip
+```
+
+The installer resolves `core_platform` automatically (from sibling pack
+directories or a registry), writes `qf/packs.lock.yaml`, creates a baseline
+migration, applies pack migrations and idempotent seeds, and materialises
+pages/services/navigation so `/q/...` pages render from the project. Pack
+upgrades are atomic and rolling back on migration/seed failure. Uninstall
+refuses if another pack depends on it, if project pages or tables reference
+it, or if its tables contain data unless `--keep-data` or `--drop-data` is
+given. The builder's **Packs** tab exposes the same actions. Full manifest and
+registry contract: [`docs/qf-packs.md`](qf-packs.md).

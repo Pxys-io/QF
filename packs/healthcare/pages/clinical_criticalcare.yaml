@@ -1,0 +1,517 @@
+key: clinical.criticalcare
+version: 1
+status: published
+name: Critical care
+description: >-
+  ICU, NICU, PICU, CCU and Burn unit boards. One admission form opens a care
+  episode; the episode page carries the observation trend and discharge action.
+page:
+  title: Critical care
+  actions:
+    - {type: link, label: New admission, icon: 'fas fa-plus', page: clinical.criticalcare, tab: new, variant: primary, permission: manage_criticalcare}
+    - {type: link, label: New unit, icon: 'fas fa-hospital', page: clinical.criticalcare, tab: unit-new, variant: outline-primary, permission: manage_criticalcare}
+    - {type: link, label: Record observation, icon: 'fas fa-heart-pulse', page: clinical.criticalcare, tab: observation, params: {episode_id: $episode_id}, when: [episode_id], variant: outline-primary, permission: manage_criticalcare}
+    - {type: command, label: Discharge, icon: 'fas fa-right-from-bracket', action: care.discharge, params: {episode_id: $episode_id}, when: [episode_id], variant: outline-danger, permission: manage_criticalcare}
+  tabs:
+    - key: board
+      label: Unit board
+      icon: fas fa-table-cells-large
+      view: care.board
+      permission: view_criticalcare
+      default: true
+    - key: episodes
+      label: Episodes
+      icon: fas fa-list
+      view: care.episodes
+      permission: view_criticalcare
+    - key: units
+      label: Units
+      icon: fas fa-hospital
+      view: care.units
+      permission: view_criticalcare
+    - key: new
+      label: New admission
+      icon: fas fa-plus
+      view: care.new
+      permission: manage_criticalcare
+      hidden: true
+    - key: episode
+      label: Episode
+      icon: fas fa-bed-pulse
+      view: care.episode
+      permission: view_criticalcare
+      hidden: true
+    - key: observation
+      label: Observation
+      icon: fas fa-heart-pulse
+      view: care.observation
+      permission: manage_criticalcare
+      hidden: true
+    - key: unit-new
+      label: New unit
+      icon: fas fa-hospital
+      view: care.unit_new
+      permission: manage_criticalcare
+      hidden: true
+
+views:
+  care.board:
+    type: list
+    query: care.board
+    layout: cards
+    group_by: group
+    group_unit: patient
+    filters:
+      - {label: Unit, param: unit_id, type: select, col: 3, default: '', options_query: care.unit_options, options_value: id, options_label: name}
+    card:
+      title: patient
+      subtitle: bed
+      status: status
+      meta:
+        - {field: unit, label: Unit, icon: 'fas fa-hospital'}
+        - {field: diagnosis, label: Diagnosis, icon: 'fas fa-stethoscope'}
+        - {field: admitted, label: Admitted, icon: 'fas fa-clock'}
+        - {field: support, label: Support, icon: 'fas fa-lungs'}
+    row_page: clinical.criticalcare
+    row_tab: episode
+    row_param: episode_id
+    row_key: id
+    row_label: Open episode
+    empty: No patients in critical care.
+
+  care.episodes:
+    type: list
+    query: care.episodes
+    search:
+      param: q
+      placeholder: Patient, bed or diagnosis
+    filters:
+      - {label: Unit, param: unit_id, type: select, col: 2, default: '', options_query: care.unit_options, options_value: id, options_label: name}
+      - {label: Status, param: status, type: select, col: 2, default: admitted, options: [{value: admitted, label: Admitted}, {value: discharged, label: Discharged}, {value: all, label: All}]}
+    columns:
+      - {key: unit, label: Unit}
+      - {key: bed, label: Bed}
+      - {key: patient, label: Patient}
+      - {key: diagnosis, label: Diagnosis}
+      - {key: support, label: Support}
+      - {key: admitted, label: Admitted}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Unit, field: unit}
+        - {label: Bed, field: bed}
+        - {label: Attending, field: attending}
+        - {label: Diagnosis, field: diagnosis}
+        - {label: Ventilator, field: ventilator}
+        - {label: Isolation, field: isolation}
+        - {label: Admitted, field: admitted, format: datetime}
+        - {label: Status, field: status, format: title}
+      text:
+        - {label: Notes, field: notes}
+    row_page: clinical.criticalcare
+    row_tab: episode
+    row_param: episode_id
+    row_label: Open
+    empty: No episodes match these filters.
+
+  care.units:
+    type: list
+    query: care.units
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Unit}
+      - {key: type, label: Type}
+      - {key: location, label: Location}
+      - {key: capacity, label: Beds}
+      - {key: occupied, label: Episodes}
+      - {key: active, label: Active}
+    row_page: clinical.criticalcare
+    row_tab: unit-new
+    row_param: unit_id
+    row_label: Edit
+    empty: No units configured.
+
+  care.new:
+    type: form
+    action: care.admit
+    submit: Admit to unit
+    fields:
+      - {use: patient_picker, with: {section: Admission, icon: 'fas fa-bed-pulse'}}
+      - {key: unit_id, label: Unit, type: select, required: true, col: 4, section: Admission, icon: 'fas fa-hospital', options_query: care.unit_options, options_value: id, options_label: name}
+      - {key: bed_id, label: Bed, type: select, col: 4, section: Admission, icon: 'fas fa-bed', options_query: care.beds, options_value: id, options_label: name}
+      - {key: attending_id, label: Attending clinician, type: select, col: 4, section: Admission, icon: 'fas fa-user-doctor', options_query: care.staff, options_value: id, options_label: name}
+      - {key: diagnosis, label: Working diagnosis, type: text, col: 12, section: Clinical, icon: 'fas fa-stethoscope'}
+      - {key: ventilator, label: Ventilated, type: checkbox, value: '1', col: 4, section: Support, icon: 'fas fa-lungs'}
+      - {key: isolation, label: Isolation, type: checkbox, value: '1', col: 4, section: Support, icon: 'fas fa-shield-virus'}
+      - {key: incubator, label: Incubator (neonatal), type: checkbox, value: '1', col: 4, section: Support, icon: 'fas fa-baby'}
+      - {key: birth_weight_g, label: Birth weight (g), type: number, col: 4, section: Support, icon: 'fas fa-weight-scale'}
+      - {use: notes_field, with: {section: Clinical}}
+
+  care.episode:
+    type: list
+    query: care.episode
+    paginate: false
+    columns:
+      - {key: patient, label: Patient}
+      - {key: unit, label: Unit}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Unit, field: unit}
+        - {label: Bed, field: bed}
+        - {label: Attending, field: attending}
+        - {label: Diagnosis, field: diagnosis}
+        - {label: Ventilator, field: ventilator}
+        - {label: Isolation, field: isolation}
+        - {label: Incubator, field: incubator}
+        - {label: Birth weight, field: birth_weight}
+        - {label: Admitted, field: admitted, format: datetime}
+        - {label: Discharged, field: discharged, format: datetime}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Observations
+          query: care.observations_for
+          params: {episode_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: gcs, label: GCS}
+            - {key: map, label: MAP}
+            - {key: spo2, label: SpO2}
+            - {key: temp, label: Temp}
+            - {key: urine, label: Urine ml}
+            - {key: vent, label: Vent}
+            - {key: infusion, label: Infusion}
+      text:
+        - {label: Notes, field: notes}
+    empty: Select an episode from the board.
+
+  care.observation:
+    type: form
+    action: care.observation.record
+    submit: Record observation
+    hidden: {episode_id: episode_id}
+    fields:
+      - {key: gcs, label: GCS (3–15), type: number, col: 3, section: Observation, icon: 'fas fa-brain'}
+      - {key: mean_arterial_pressure, label: MAP (mmHg), type: number, col: 3, section: Observation, icon: 'fas fa-heart-pulse'}
+      - {key: spo2, label: SpO2 (%), type: number, col: 3, section: Observation, icon: 'fas fa-lungs'}
+      - {key: temperature_c, label: Temperature (°C), type: number, col: 3, section: Observation, icon: 'fas fa-temperature-half'}
+      - {key: urine_ml, label: Urine output (ml), type: number, col: 3, section: Observation, icon: 'fas fa-droplet'}
+      - {key: vent_mode, label: Vent mode, type: select, col: 3, section: Ventilation, icon: 'fas fa-wind', options: [{value: '', label: None}, {value: simv, label: SIMV}, {value: cpap, label: CPAP}, {value: hfno, label: HFNO}, {value: spontaneous, label: Spontaneous}]}
+      - {key: fio2, label: FiO2 (%), type: number, col: 3, section: Ventilation, icon: 'fas fa-wind'}
+      - {key: peep, label: PEEP (cmH2O), type: number, col: 3, section: Ventilation, icon: 'fas fa-wind'}
+      - {key: infusion, label: Infusion drug, type: text, col: 6, section: Infusion, icon: 'fas fa-syringe'}
+      - {key: infusion_rate, label: Rate (ml/h), type: number, col: 3, section: Infusion, icon: 'fas fa-gauge'}
+      - {use: notes_field, with: {section: Observation}}
+
+  care.unit_new:
+    type: form
+    query: care.unit_form
+    action: care.unit.save
+    submit: Save unit
+    cancel_page: clinical.criticalcare
+    hidden: {unit_id: unit_id}
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 4, section: Unit, icon: 'fas fa-hashtag'}
+      - {key: name, label: Unit name, type: text, required: true, col: 8, section: Unit, icon: 'fas fa-hospital'}
+      - {key: unit_type, label: Type, type: select, value: icu, col: 4, section: Unit, icon: 'fas fa-tags', options: [{value: icu, label: ICU}, {value: nicu, label: NICU}, {value: picu, label: PICU}, {value: ccu, label: CCU}, {value: burn, label: Burn unit}]}
+      - {key: location, label: Location, type: text, col: 4, section: Unit, icon: 'fas fa-location-dot'}
+      - {key: capacity, label: Capacity, type: number, col: 4, section: Unit, icon: 'fas fa-bed'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 4, section: Unit, icon: 'fas fa-circle-check'}
+
+actions:
+  care.admit:
+    command: care.admit
+    permission: manage_criticalcare
+    required: [patient_id, unit_id]
+    message: Patient admitted to critical care.
+    redirect: {page: clinical.criticalcare, tab: episode, params: {episode_id: '$episode_id'}}
+  care.discharge:
+    command: care.discharge
+    permission: manage_criticalcare
+    required: [episode_id]
+    message: Episode closed and bed released.
+    redirect: {page: clinical.criticalcare, tab: board}
+  care.observation.record:
+    command: care.observation.record
+    permission: manage_criticalcare
+    required: [episode_id]
+    message: Observation recorded.
+    redirect: {page: clinical.criticalcare, tab: episode, params: {episode_id: '$episode_id'}}
+  care.unit.save:
+    command: care.unit.save
+    permission: manage_criticalcare
+    required: [code, name]
+    message: Unit saved.
+    redirect: {page: clinical.criticalcare, tab: units}
+
+queries:
+  care.board:
+    permission: view_criticalcare
+    model: CareEpisodes
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      unit: {expr: "record.unit.name if record.unit else '—'"}
+      bed: {expr: "record.bed.bed_number if record.bed else 'Unassigned'"}
+      diagnosis: {expr: "record.diagnosis or '—'"}
+      admitted: {field: admitted_at, format: datetime}
+      status: status
+      support:
+        expr: >-
+          'Vent + isolation' if record.ventilator and record.isolation
+          else ('Ventilated' if record.ventilator else ('Isolation' if record.isolation else 'Ward care'))
+      group: {expr: "record.unit.name if record.unit else 'Unassigned'"}
+    filters:
+      - {field: status, op: eq, value: admitted}
+      - {param: unit_id, field: unit_id, op: eq}
+    order: [{field: admitted_at, dir: asc}]
+    paginate: false
+
+  care.episodes:
+    permission: view_criticalcare
+    model: CareEpisodes
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      unit: {expr: "record.unit.name if record.unit else '—'"}
+      bed: {expr: "record.bed.bed_number if record.bed else '—'"}
+      attending: {expr: "user_name(record.attending_id) if record.attending_id else '—'"}
+      diagnosis: {expr: "record.diagnosis or '—'"}
+      support:
+        expr: >-
+          'Vent + isolation' if record.ventilator and record.isolation
+          else ('Ventilated' if record.ventilator else ('Isolation' if record.isolation else 'Ward care'))
+      ventilator: {expr: "'Yes' if record.ventilator else 'No'"}
+      isolation: {expr: "'Yes' if record.isolation else 'No'"}
+      incubator: {expr: "'Yes' if record.incubator else 'No'"}
+      birth_weight: {expr: "(str(record.birth_weight_g) + ' g') if record.birth_weight_g else '—'"}
+      admitted: {field: admitted_at, format: datetime}
+      discharged: {field: discharged_at, format: datetime}
+      status: status
+      notes: notes
+    filters:
+      - {param: unit_id, field: unit_id, op: eq}
+      - {param: status, field: status, op: eq, default: admitted, skip: [all]}
+    search: [patient.first_name, patient.last_name, diagnosis]
+    order: [{field: admitted_at, dir: desc}]
+    paginate: {page_param: page, size: 25}
+
+  care.episode:
+    permission: view_criticalcare
+    model: CareEpisodes
+    rows:
+      id: id
+      patient: {field: patient, format: patient}
+      unit: {expr: "record.unit.name if record.unit else '—'"}
+      bed: {expr: "record.bed.bed_number if record.bed else '—'"}
+      attending: {expr: "user_name(record.attending_id) if record.attending_id else '—'"}
+      diagnosis: {expr: "record.diagnosis or '—'"}
+      ventilator: {expr: "'Yes' if record.ventilator else 'No'"}
+      isolation: {expr: "'Yes' if record.isolation else 'No'"}
+      incubator: {expr: "'Yes' if record.incubator else 'No'"}
+      birth_weight: {expr: "(str(record.birth_weight_g) + ' g') if record.birth_weight_g else '—'"}
+      admitted: {field: admitted_at, format: datetime}
+      discharged: {field: discharged_at, format: datetime}
+      status: status
+      notes: notes
+    filters:
+      - {context: episode_id, field: id, op: eq}
+    paginate: false
+
+  care.observations_for:
+    permission: view_criticalcare
+    model: CareObservations
+    rows:
+      id: id
+      when: {field: recorded_at, format: datetime}
+      gcs: {expr: "record.gcs if record.gcs is not None else '—'"}
+      map: {expr: "record.mean_arterial_pressure if record.mean_arterial_pressure is not None else '—'"}
+      spo2: {expr: "(str(record.spo2) + '%') if record.spo2 is not None else '—'"}
+      temp: {expr: "(str(record.temperature_c) + ' °C') if record.temperature_c is not None else '—'"}
+      urine: {expr: "record.urine_ml if record.urine_ml is not None else '—'"}
+      vent: {expr: "record.vent_mode or '—'"}
+      infusion: {expr: "record.infusion or '—'"}
+    filters:
+      - {context: episode_id, field: episode_id, op: eq}
+    order: [{field: recorded_at, dir: desc}]
+    paginate: false
+
+  care.units:
+    permission: view_criticalcare
+    model: CareUnits
+    rows:
+      id: id
+      code: code
+      name: name
+      type: {expr: "upper(record.unit_type or 'icu')"}
+      location: location
+      capacity: capacity
+      occupied: {expr: "len(record.episodes)"}
+      active: {expr: "'Yes' if record.is_active else 'No'"}
+      unit_type: unit_type
+      is_active: is_active
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  care.unit_options:
+    permission: view_criticalcare
+    model: CareUnits
+    rows:
+      id: id
+      name: {expr: "record.name + ' (' + upper(record.unit_type or 'icu') + ')'"}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  care.unit_form:
+    permission: manage_criticalcare
+    single:
+      model: CareUnits
+      lookup: {param: unit_id, field: id}
+      defaults:
+        unit_id: ''
+        code: ''
+        name: ''
+        unit_type: icu
+        location: ''
+        capacity: 0
+        is_active: true
+    rows:
+      unit_id: id
+      code: code
+      name: name
+      unit_type: unit_type
+      location: location
+      capacity: capacity
+      is_active: is_active
+
+  care.beds:
+    permission: view_criticalcare
+    model: Bed
+    rows:
+      id: id
+      name: {expr: "record.ward + ' · ' + record.bed_number"}
+    filters:
+      - {field: status, op: eq, value: available}
+    order: [{field: ward}, {field: bed_number}]
+    paginate: false
+
+  care.staff:
+    permission: view_criticalcare
+    model: User
+    filters:
+      - {field: is_active, op: eq, value: true}
+    rows:
+      id: id
+      name: {expr: "record.first_name + ' ' + record.last_name"}
+    order: [{field: last_name, dir: asc}]
+    paginate: false
+
+commands:
+  care.unit.save:
+    model: CareUnits
+    operation: create
+    upsert: true
+    upsert_key: [code]
+    permission: manage_criticalcare
+    required: [code, name]
+    fields:
+      code: {field: code}
+      name: {field: name}
+      unit_type: {expr: "data.get('unit_type') or 'icu'"}
+      location: {field: location}
+      capacity: {expr: "int(data.get('capacity') or 0)"}
+      is_active: {expr: "data.get('is_active') in ['1', 'true', 'on', 'yes', True]"}
+    result: {unit_id: id}
+
+  care.admit:
+    permission: manage_criticalcare
+    law: care_admit_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('patient_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('unit_id') or 0)"}}
+    law_message: A care episode needs a real patient and unit.
+    steps:
+      - assert:
+          expr: "int(data.get('patient_id') or 0) > 0 and int(data.get('unit_id') or 0) > 0"
+          message: Patient and unit are required.
+      - create:
+          model: CareEpisodes
+          fields:
+            patient_id: {expr: "int(data.get('patient_id') or 0)"}
+            unit_id: {expr: "int(data.get('unit_id') or 0)"}
+            bed_id: {expr: "int(data.get('bed_id')) if data.get('bed_id') else None"}
+            attending_id: {expr: "int(data.get('attending_id')) if data.get('attending_id') else None"}
+            diagnosis: {data: diagnosis}
+            ventilator: {expr: "data.get('ventilator') in ['1', 'true', 'on', 'yes', True]"}
+            isolation: {expr: "data.get('isolation') in ['1', 'true', 'on', 'yes', True]"}
+            incubator: {expr: "data.get('incubator') in ['1', 'true', 'on', 'yes', True]"}
+            birth_weight_g: {expr: "int(data.get('birth_weight_g')) if data.get('birth_weight_g') else None"}
+            status: {value: admitted}
+            notes: {data: notes}
+          as: episode
+      - if:
+          expr: "data.get('bed_id')"
+          then:
+            - update:
+                model: Bed
+                lookup: {id: {data: bed_id}}
+                set:
+                  status: {value: occupied}
+                  patient_id: {expr: "int(data.get('patient_id') or 0)"}
+                  encounter_id: {value: null}
+      - return: {episode_id: "@episode.id"}
+
+  care.observation.record:
+    model: CareObservations
+    operation: create
+    permission: manage_criticalcare
+    required: [episode_id]
+    law: observation_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('spo2') or 100)"}}
+      - {type: u32, value: {expr: "int(data.get('mean_arterial_pressure') or 70)"}}
+      - {type: u32, value: {expr: "int(float(data.get('temperature_c') or 37) * 10)"}}
+    law_message: Observation outside physiological bounds.
+    fields:
+      episode_id: {expr: "int(data.get('episode_id') or 0)"}
+      gcs: {expr: "int(data.get('gcs')) if data.get('gcs') not in (None, '') else None"}
+      mean_arterial_pressure: {expr: "int(data.get('mean_arterial_pressure')) if data.get('mean_arterial_pressure') not in (None, '') else None"}
+      spo2: {expr: "int(data.get('spo2')) if data.get('spo2') not in (None, '') else None"}
+      temperature_c: {expr: "float(data.get('temperature_c')) if data.get('temperature_c') not in (None, '') else None"}
+      urine_ml: {expr: "int(data.get('urine_ml')) if data.get('urine_ml') not in (None, '') else None"}
+      vent_mode: {field: vent_mode}
+      fio2: {expr: "int(data.get('fio2')) if data.get('fio2') not in (None, '') else None"}
+      peep: {expr: "int(data.get('peep')) if data.get('peep') not in (None, '') else None"}
+      infusion: {field: infusion}
+      infusion_rate: {expr: "float(data.get('infusion_rate')) if data.get('infusion_rate') not in (None, '') else None"}
+      notes: {field: notes}
+    result: {episode_id: {expr: "int(data.get('episode_id') or 0)"}}
+
+  care.discharge:
+    permission: manage_criticalcare
+    steps:
+      - find:
+          model: CareEpisodes
+          lookup: {id: {data: episode_id}}
+          as: episode
+      - update:
+          model: CareEpisodes
+          lookup: {id: {expr: "steps.episode.id"}}
+          set:
+            status: {value: discharged}
+            discharged_at: {expr: "now()"}
+      - if:
+          expr: "steps.episode.bed_id"
+          then:
+            - update:
+                model: Bed
+                lookup: {id: {expr: "steps.episode.bed_id"}}
+                set:
+                  status: {value: available}
+                  patient_id: {value: null}
+                  encounter_id: {value: null}
+      - return: {episode_id: {data: episode_id}}

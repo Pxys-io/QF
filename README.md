@@ -69,6 +69,28 @@ in the view form, and page header widgets under **Tabs & header**.
 See `docs/qf-erp-guide.md` and the widget-driven warehouse ERP example in
 `examples/warehouse_erp/`.
 
+## Installable QF packs
+
+Verticals and starters are versioned installable packs with a `pack.yaml`
+manifest, dependency constraints and a deterministic `qf/packs.lock.yaml`.
+`packs/core_platform`, `packs/healthcare` and `examples/warehouse_erp` are
+self-contained example packs.
+
+```bash
+.venv/bin/python manage.py pack-install examples/warehouse_erp --root /tmp/demo
+.venv/bin/python manage.py pack-list --root /tmp/demo
+.venv/bin/python manage.py pack-validate --root /tmp/demo
+.venv/bin/python manage.py pack-uninstall warehouse_erp --root /tmp/demo --keep-data
+```
+
+The installer resolves semver dependencies, applies migrations/seeds
+atomically, serves pack pages, supports zip/tar export/import with optional
+HMAC signing, local/URL/GitHub-release registries, and refuses unsafe removal
+unless dependents, references and data policy allow it. The standalone builder
+also has a **Packs** tab for install/upgrade/validate/disable/enable/uninstall
+and archive import/export. See [`docs/qf-packs.md`](docs/qf-packs.md) for the
+format, CLI/API, lockfile and compatibility rules.
+
 ## QF Builder (standalone)
 
 The visual Qrokflow builder runs as its own Flask application, separate from the

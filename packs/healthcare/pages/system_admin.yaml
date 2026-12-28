@@ -1,0 +1,719 @@
+key: system.admin
+version: 1
+status: published
+name: System administration
+description: Qrokflow modules, quick actions, navigation menu and role permissions.
+page:
+  title: System administration
+  actions:
+    - {type: link, label: QF pages, icon: 'fas fa-table-list', page: admin.qf_pages, variant: outline-primary, permission: manage_system}
+  tabs:
+    - key: modules
+      label: Modules
+      icon: fas fa-cubes
+      view: system.modules
+      permission: manage_system
+      default: true
+    - key: module-new
+      label: New module
+      icon: fas fa-cube
+      view: system.module_new
+      permission: manage_system
+      hidden: true
+    - key: module-edit
+      label: Edit module
+      icon: fas fa-cube
+      view: system.module_edit
+      permission: manage_system
+      hidden: true
+    - key: quick
+      label: Quick actions
+      icon: fas fa-bolt
+      view: system.quick
+      permission: manage_system
+    - key: quick-new
+      label: New quick action
+      icon: fas fa-bolt
+      view: system.quick_new
+      permission: manage_system
+      hidden: true
+    - key: quick-edit
+      label: Edit quick action
+      icon: fas fa-bolt
+      view: system.quick_edit
+      permission: manage_system
+      hidden: true
+    - key: menu
+      label: Navigation
+      icon: fas fa-sitemap
+      view: system.menu
+      permission: manage_system
+    - key: menu-new
+      label: New menu item
+      icon: fas fa-sitemap
+      view: system.menu_new
+      permission: manage_system
+      hidden: true
+    - key: menu-edit
+      label: Edit menu item
+      icon: fas fa-sitemap
+      view: system.menu_edit
+      permission: manage_system
+      hidden: true
+    - key: roles
+      label: Permissions
+      icon: fas fa-user-shield
+      view: system.roles
+      permission: manage_roles
+    - key: permissions
+      label: Edit permissions
+      icon: fas fa-user-shield
+      view: system.permissions
+      permission: manage_roles
+      hidden: true
+    - key: qf-pages
+      label: QF pages
+      icon: fas fa-table-list
+      view: system.qf_pages
+      permission: manage_system
+    - key: widgets
+      label: Widgets
+      icon: fas fa-puzzle-piece
+      view: system.widgets
+      permission: manage_workflows
+    - key: widget-new
+      label: New widget
+      icon: fas fa-puzzle-piece
+      view: system.widget_new
+      permission: manage_workflows
+      hidden: true
+    - key: widget-edit
+      label: Edit widget
+      icon: fas fa-puzzle-piece
+      view: system.widget_edit
+      permission: manage_workflows
+      hidden: true
+    - key: widget-preview
+      label: Widget preview
+      icon: fas fa-eye
+      view: system.widget_preview
+      permission: manage_workflows
+      hidden: true
+views:
+  system.qf_pages:
+    type: page_index
+    title: Published QF pages
+    permission: manage_system
+  system.widgets:
+    type: list
+    query: workflow.widgets
+    columns:
+      - {key: key, label: Key}
+      - {key: name, label: Widget}
+      - {key: category, label: Category}
+      - {key: description, label: Description}
+      - {key: status, label: Status, type: badge}
+    row_page: system.admin
+    row_tab: widget-edit
+    row_param: widget_id
+    row_label: Edit
+    row_links:
+      - {label: Preview, field: id, param: widget_id, page: system.admin, tab: widget-preview, variant: outline-primary}
+    empty: No custom widgets registered.
+  system.widget_new:
+    type: form
+    action: system.widget.save
+    submit: Create widget
+    fields:
+      - {key: key, label: Key, type: text, required: true, col: 4, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: category, label: Category, type: text, col: 2, value: custom, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: status, label: Status, type: select, col: 2, value: draft, section: Widget, icon: 'fas fa-puzzle-piece', options: [{value: draft, label: Draft}, {value: published, label: Published}], edit_permission: manage_workflows}
+      - {key: height, label: Height (px), type: number, col: 2, value: 320, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: html_template, label: HTML template, type: textarea, rows: 12, col: 12, section: Markup, icon: 'fas fa-code'}
+      - {key: css, label: CSS, type: textarea, rows: 6, col: 6, section: Markup, icon: 'fas fa-code'}
+      - {key: js, label: JavaScript, type: textarea, rows: 6, col: 6, section: Markup, icon: 'fas fa-code'}
+      - {key: csp, label: Content-Security-Policy, type: text, col: 12, section: Security, icon: 'fas fa-shield-halved'}
+      - {key: assets, label: Asset URLs (one per line), type: textarea, rows: 3, col: 6, section: Security, icon: 'fas fa-shield-halved'}
+      - {key: preview_data, label: Preview data (JSON), type: textarea, rows: 4, col: 6, value: '{}', section: Security, icon: 'fas fa-shield-halved'}
+  system.widget_edit:
+    type: form
+    query: workflow.widget_form
+    action: system.widget.save
+    submit: Save widget
+    cancel_page: system.admin
+    hidden: {widget_id: widget_id}
+    fields:
+      - {key: key, label: Key, type: text, required: true, col: 4, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: category, label: Category, type: text, col: 2, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: status, label: Status, type: select, col: 2, section: Widget, icon: 'fas fa-puzzle-piece', options: [{value: draft, label: Draft}, {value: published, label: Published}], edit_permission: manage_workflows}
+      - {key: height, label: Height (px), type: number, col: 2, section: Widget, icon: 'fas fa-puzzle-piece'}
+      - {key: html_template, label: HTML template, type: textarea, rows: 12, col: 12, section: Markup, icon: 'fas fa-code'}
+      - {key: css, label: CSS, type: textarea, rows: 6, col: 6, section: Markup, icon: 'fas fa-code'}
+      - {key: js, label: JavaScript, type: textarea, rows: 6, col: 6, section: Markup, icon: 'fas fa-code'}
+      - {key: csp, label: Content-Security-Policy, type: text, col: 12, section: Security, icon: 'fas fa-shield-halved'}
+      - {key: assets, label: Asset URLs (one per line), type: textarea, rows: 3, col: 6, section: Security, icon: 'fas fa-shield-halved'}
+      - {key: preview_data, label: Preview data (JSON), type: textarea, rows: 4, col: 6, section: Security, icon: 'fas fa-shield-halved'}
+  system.widget_preview:
+    type: widget
+    query: workflow.widget_preview
+  system.modules:
+    type: list
+    query: system.modules
+    columns:
+      - {key: name, label: Module}
+      - {key: display_name, label: Display name}
+      - {key: description, label: Description}
+      - {key: order, label: Order}
+      - {key: active, label: Active, type: badge}
+    row_page: system.admin
+    row_tab: module-edit
+    row_param: module_id
+    row_label: Edit
+    row_actions:
+      - {label: Deactivate, action: system.module.delete, params: {module_id: id}, variant: outline-danger}
+    empty: No modules configured.
+  system.module_new:
+    type: form
+    action: system.module.save
+    submit: Create module
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Module, icon: 'fas fa-cube'}
+      - {key: display_name, label: Display name, type: text, required: true, col: 4, section: Module, icon: 'fas fa-cube'}
+      - {key: sort_order, label: Order, type: number, col: 2, value: 0, section: Module, icon: 'fas fa-cube'}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Module, icon: 'fas fa-cube'}
+      - {key: icon, label: Icon class, type: text, col: 6, value: 'fas fa-cube', section: Appearance, icon: 'fas fa-palette'}
+      - {key: color, label: Colour, type: text, col: 6, value: '#007bff', section: Appearance, icon: 'fas fa-palette'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Appearance, icon: 'fas fa-toggle-on', help: 'Module is active', edit_permission: manage_system}
+  system.module_edit:
+    type: form
+    query: system.module_form
+    action: system.module.save
+    submit: Save module
+    cancel_page: system.admin
+    hidden: {module_id: module_id}
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Module, icon: 'fas fa-cube'}
+      - {key: display_name, label: Display name, type: text, required: true, col: 4, section: Module, icon: 'fas fa-cube'}
+      - {key: sort_order, label: Order, type: number, col: 2, section: Module, icon: 'fas fa-cube'}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 12, section: Module, icon: 'fas fa-cube'}
+      - {key: icon, label: Icon class, type: text, col: 6, section: Appearance, icon: 'fas fa-palette'}
+      - {key: color, label: Colour, type: text, col: 6, section: Appearance, icon: 'fas fa-palette'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Appearance, icon: 'fas fa-toggle-on', help: 'Module is active', edit_permission: manage_system}
+  system.quick:
+    type: list
+    query: system.quick_actions
+    columns:
+      - {key: name, label: Name}
+      - {key: display_name, label: Display name}
+      - {key: action_type, label: Type}
+      - {key: target, label: Target}
+      - {key: order, label: Order}
+      - {key: active, label: Active, type: badge}
+    row_page: system.admin
+    row_tab: quick-edit
+    row_param: quick_action_id
+    row_label: Edit
+    row_actions:
+      - {label: Deactivate, action: system.quick.delete, params: {quick_action_id: id}, variant: outline-danger}
+    empty: No quick actions configured.
+  system.quick_new:
+    type: form
+    action: system.quick.save
+    submit: Create quick action
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Quick action, icon: 'fas fa-bolt'}
+      - {key: display_name, label: Display name, type: text, col: 4, section: Quick action, icon: 'fas fa-bolt'}
+      - {key: sort_order, label: Order, type: number, col: 2, value: 0, section: Quick action, icon: 'fas fa-bolt'}
+      - {key: action_type, label: Type, type: select, col: 4, value: path, section: Action, icon: 'fas fa-link', options: [{value: path, label: Path}, {value: relative, label: Relative path}, {value: route, label: Flask route}, {value: full, label: Full URL}]}
+      - {key: action_target, label: Target, type: text, required: true, col: 8, section: Action, icon: 'fas fa-link'}
+      - {key: permissions, label: Permission, type: text, col: 6, section: Action, icon: 'fas fa-lock', edit_permission: manage_system}
+      - {key: icon, label: Icon class, type: text, col: 4, value: 'fas fa-plus', section: Appearance, icon: 'fas fa-palette'}
+      - {key: color, label: Colour, type: text, col: 4, value: primary, section: Appearance, icon: 'fas fa-palette'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Appearance, icon: 'fas fa-toggle-on', help: 'Quick action is active', edit_permission: manage_system}
+  system.quick_edit:
+    type: form
+    query: system.quick_action_form
+    action: system.quick.save
+    submit: Save quick action
+    cancel_page: system.admin
+    hidden: {quick_action_id: quick_action_id}
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Quick action, icon: 'fas fa-bolt'}
+      - {key: display_name, label: Display name, type: text, col: 4, section: Quick action, icon: 'fas fa-bolt'}
+      - {key: sort_order, label: Order, type: number, col: 2, section: Quick action, icon: 'fas fa-bolt'}
+      - {key: action_type, label: Type, type: select, col: 4, section: Action, icon: 'fas fa-link', options: [{value: path, label: Path}, {value: relative, label: Relative path}, {value: route, label: Flask route}, {value: full, label: Full URL}]}
+      - {key: action_target, label: Target, type: text, required: true, col: 8, section: Action, icon: 'fas fa-link'}
+      - {key: permissions, label: Permission, type: text, col: 6, section: Action, icon: 'fas fa-lock', edit_permission: manage_system}
+      - {key: icon, label: Icon class, type: text, col: 4, section: Appearance, icon: 'fas fa-palette'}
+      - {key: color, label: Colour, type: text, col: 4, section: Appearance, icon: 'fas fa-palette'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Appearance, icon: 'fas fa-toggle-on', help: 'Quick action is active', edit_permission: manage_system}
+  system.menu:
+    type: list
+    query: system.menu_list
+    columns:
+      - {key: name, label: Name}
+      - {key: display_name, label: Display name}
+      - {key: menu_type, label: Type}
+      - {key: action_type, label: Action type}
+      - {key: target, label: Target}
+      - {key: parent, label: Parent}
+      - {key: order, label: Order}
+      - {key: active, label: Active, type: badge}
+    row_page: system.admin
+    row_tab: menu-edit
+    row_param: menu_item_id
+    row_label: Edit
+    row_actions:
+      - {label: Delete, action: system.menu.delete, params: {menu_item_id: id}, variant: outline-danger}
+    empty: No menu items configured.
+  system.menu_new:
+    type: form
+    action: system.menu.save
+    submit: Create menu item
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Menu item, icon: 'fas fa-sitemap'}
+      - {key: display_name, label: Display name, type: text, col: 4, section: Menu item, icon: 'fas fa-sitemap'}
+      - {key: menu_type, label: Type, type: select, col: 2, value: link, section: Menu item, icon: 'fas fa-sitemap', options: [{value: link, label: Link}, {value: dropdown, label: Dropdown}, {value: separator, label: Separator}]}
+      - {key: parent_id, label: Parent, type: select, col: 4, section: Menu item, icon: 'fas fa-sitemap', options_query: system.menu_parents, options_value: id, options_label: name}
+      - {key: sort_order, label: Order, type: number, col: 2, value: 0, section: Menu item, icon: 'fas fa-sitemap'}
+      - {key: action_type, label: Action type, type: select, col: 4, section: Action, icon: 'fas fa-link', options: [{value: path, label: Path}, {value: route, label: Flask route}, {value: relative, label: Relative path}, {value: full, label: Full URL}]}
+      - {key: action_target, label: Target, type: text, col: 8, section: Action, icon: 'fas fa-link'}
+      - {key: permissions, label: Permission, type: text, col: 6, section: Action, icon: 'fas fa-lock', edit_permission: manage_system}
+      - {key: icon, label: Icon class, type: text, col: 4, value: 'fas fa-circle', section: Appearance, icon: 'fas fa-palette'}
+      - {key: color, label: Colour, type: text, col: 4, value: primary, section: Appearance, icon: 'fas fa-palette'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Appearance, icon: 'fas fa-toggle-on', help: 'Menu item is active', edit_permission: manage_system}
+  system.menu_edit:
+    type: form
+    query: system.menu_form
+    action: system.menu.save
+    submit: Save menu item
+    cancel_page: system.admin
+    hidden: {menu_item_id: menu_item_id}
+    fields:
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Menu item, icon: 'fas fa-sitemap'}
+      - {key: display_name, label: Display name, type: text, col: 4, section: Menu item, icon: 'fas fa-sitemap'}
+      - {key: menu_type, label: Type, type: select, col: 2, section: Menu item, icon: 'fas fa-sitemap', options: [{value: link, label: Link}, {value: dropdown, label: Dropdown}, {value: separator, label: Separator}]}
+      - {key: parent_id, label: Parent, type: select, col: 4, section: Menu item, icon: 'fas fa-sitemap', options_query: system.menu_parents, options_params: {exclude_id: '$menu_item_id'}, options_value: id, options_label: name}
+      - {key: sort_order, label: Order, type: number, col: 2, section: Menu item, icon: 'fas fa-sitemap'}
+      - {key: action_type, label: Action type, type: select, col: 4, section: Action, icon: 'fas fa-link', options: [{value: path, label: Path}, {value: route, label: Flask route}, {value: relative, label: Relative path}, {value: full, label: Full URL}]}
+      - {key: action_target, label: Target, type: text, col: 8, section: Action, icon: 'fas fa-link'}
+      - {key: permissions, label: Permission, type: text, col: 6, section: Action, icon: 'fas fa-lock', edit_permission: manage_system}
+      - {key: icon, label: Icon class, type: text, col: 4, section: Appearance, icon: 'fas fa-palette'}
+      - {key: color, label: Colour, type: text, col: 4, section: Appearance, icon: 'fas fa-palette'}
+      - {key: is_active, label: Active, type: checkbox, value: y, section: Appearance, icon: 'fas fa-toggle-on', help: 'Menu item is active', edit_permission: manage_system}
+  system.roles:
+    type: list
+    query: system.roles_permissions
+    columns:
+      - {key: name, label: Role}
+      - {key: description, label: Description}
+      - {key: permissions, label: Permissions}
+      - {key: tables, label: Table scopes}
+      - {key: modules, label: Module scopes}
+      - {key: is_db_admin, label: DB admin, type: badge}
+    row_page: system.admin
+    row_tab: permissions
+    row_param: role_id
+    row_label: Edit
+    empty: No roles.
+  system.permissions:
+    type: form
+    query: system.role_permissions_form
+    action: system.role.permissions
+    submit: Save permissions
+    cancel_page: system.admin
+    hidden: {role_id: role_id}
+    fields:
+      - {key: is_db_admin, label: Database administrator, type: checkbox, section: Role, icon: 'fas fa-user-shield', help: 'Full database access'}
+      - {key: permissions, label: General permissions, type: checkbox_group, name_prefix: 'perm_', section: General permissions, icon: 'fas fa-key', options_query: staff.permissions, options_value: value, options_label: label, edit_permission: manage_roles}
+      - {key: table_permissions, label: Table permissions, type: checkbox_group, name_prefix: '', section: Table permissions, icon: 'fas fa-table', options_query: system.table_permission_options, options_value: value, options_label: label}
+      - {key: module_permissions, label: Module permissions, type: checkbox_group, name_prefix: '', section: Module permissions, icon: 'fas fa-cubes', options_query: system.module_permission_options, options_value: value, options_label: label}
+actions:
+  system.module.save:
+    command: system.module.save
+    permission: manage_system
+    required: [name, display_name]
+    redirect: {page: system.admin}
+  system.module.delete:
+    command: system.module.delete
+    permission: manage_system
+    required: [module_id]
+    redirect: {page: system.admin}
+  system.quick.save:
+    command: system.quick.save
+    permission: manage_system
+    required: [name, action_target]
+    redirect: {page: system.admin, tab: quick}
+  system.quick.delete:
+    command: system.quick.delete
+    permission: manage_system
+    required: [quick_action_id]
+    redirect: {page: system.admin, tab: quick}
+  system.menu.save:
+    command: system.menu.save
+    permission: manage_system
+    required: [name]
+    redirect: {page: system.admin, tab: menu}
+  system.menu.delete:
+    command: system.menu.delete
+    permission: manage_system
+    required: [menu_item_id]
+    redirect: {page: system.admin, tab: menu}
+  system.widget.save:
+    command: workflow.widget.save
+    permission: manage_workflows
+    required: [key, name]
+    redirect: {page: system.admin, tab: widgets}
+  system.role.permissions:
+    command: system.role.permissions
+    permission: manage_roles
+    required: [role_id]
+    redirect: {page: system.admin, tab: roles}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  system.modules:
+    permission: manage_system
+    model: Module
+    rows:
+      id: id
+      name: name
+      display_name: display_name
+      description: description
+      icon: icon
+      color: color
+      order: sort_order
+      active: is_active
+    order: [{field: sort_order, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+
+  system.module_form:
+    permission: manage_system
+    single:
+      model: Module
+      lookup: {param: module_id, field: id}
+      defaults: {is_active: 'y'}
+    rows:
+      module_id: id
+      name: name
+      display_name: display_name
+      description: description
+      icon: icon
+      color: color
+      sort_order: sort_order
+      is_active: {expr: "'y' if record.is_active else ''"}
+
+  system.quick_actions:
+    permission: manage_system
+    model: QuickAction
+    rows:
+      id: id
+      name: name
+      display_name: display_name
+      icon: icon
+      color: color
+      action_type: action_type
+      target: action_target
+      url: {expr: "action_url(record.action_type, record.action_target)"}
+      permissions: permissions
+      order: sort_order
+      active: is_active
+    order: [{field: sort_order, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+
+  system.quick_action_form:
+    permission: manage_system
+    single:
+      model: QuickAction
+      lookup: {param: quick_action_id, field: id}
+      defaults: {is_active: 'y', action_type: path}
+    rows:
+      quick_action_id: id
+      name: name
+      display_name: display_name
+      icon: icon
+      color: color
+      action_type: action_type
+      action_target: action_target
+      permissions: permissions
+      sort_order: sort_order
+      is_active: {expr: "'y' if record.is_active else ''"}
+
+  system.menu_list:
+    permission: manage_system
+    model: MenuItem
+    rows:
+      id: id
+      name: name
+      display_name: display_name
+      icon: icon
+      menu_type: menu_type
+      action_type: action_type
+      target: action_target
+      parent: {expr: "record.parent.display_name if record.parent else '—'"}
+      order: sort_order
+      active: is_active
+    order: [{field: sort_order, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+
+  system.menu_form:
+    permission: manage_system
+    single:
+      model: MenuItem
+      lookup: {param: menu_item_id, field: id}
+      defaults: {is_active: 'y', menu_type: link, action_type: path}
+    rows:
+      menu_item_id: id
+      name: name
+      display_name: display_name
+      icon: icon
+      color: color
+      menu_type: menu_type
+      action_type: action_type
+      action_target: action_target
+      parent_id: parent_id
+      permissions: permissions
+      sort_order: sort_order
+      is_active: {expr: "'y' if record.is_active else ''"}
+
+  system.menu_parents:
+    permission: manage_system
+    model: MenuItem
+    rows: {id: id, name: display_name}
+    filters:
+      - {field: menu_type, op: eq, value: dropdown}
+      - {param: exclude_id, field: id, op: ne, default: 0, skip: ['']}
+    order: [{field: sort_order, dir: asc}, {field: name, dir: asc}]
+    paginate: false
+
+  system.roles_permissions:
+    permission: manage_roles
+    model: Role
+    rows:
+      id: id
+      name: name
+      description: description
+      is_db_admin: is_db_admin
+      permissions: {expr: "len(record.permissions or {})"}
+      tables: {expr: "len(record.table_permissions or {})"}
+      modules: {expr: "len(record.module_permissions or {})"}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  system.modules_api:
+    permission: manage_system
+    model: Module
+    rows:
+      id: id
+      name: name
+      display_name: display_name
+      description: description
+      icon: icon
+      color: color
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: sort_order, dir: asc}, {field: display_name, dir: asc}]
+    paginate: false
+
+  workflow.widget_preview:
+    permission: manage_workflows
+    single:
+      model: QrokflowWidget
+      lookup: {param: widget_id, field: id}
+      defaults: {}
+    rows:
+      name: name
+      html: html_template
+      css: css
+      js: js
+      csp: csp
+      height: height
+      data: preview_data
+
+  system.role_permissions_form:
+    permission: manage_roles
+    single:
+      model: Role
+      lookup: {param: role_id, field: id}
+      defaults: {}
+    rows:
+      role_id: id
+      name: name
+      description: {field: description, default: ''}
+      is_db_admin: {expr: "'y' if record.is_db_admin else ''"}
+    computed:
+      permissions: {expr: "enabled_keys(record.permissions or {})"}
+      table_permissions:
+        expr: "enabled_keys(flatten_dict(record.table_permissions or {}, 'table_'))"
+      module_permissions:
+        expr: "enabled_keys(flatten_dict(record.module_permissions or {}, 'module_'))"
+
+  system.table_permission_options:
+    permission: manage_roles
+    expand:
+      model: MetaTable
+      filters: [{field: is_active, op: eq, value: true}]
+      fields: {name: display_name, id: id}
+      each:
+        - {value: read, label: Read}
+        - {value: write, label: Write}
+        - {value: delete, label: Delete}
+        - {value: form_submit, label: Form Submit}
+        - {value: form_accept, label: Form Accept}
+      value: "table_{id}_{perm}"
+      label: "{name} · {perm_label}"
+      order: [{field: display_name, dir: asc}]
+
+  system.module_permission_options:
+    permission: manage_roles
+    expand:
+      model: Module
+      filters: [{field: is_active, op: eq, value: true}]
+      fields: {name: display_name, display: name}
+      each:
+        - {value: read, label: Read}
+        - {value: write, label: Write}
+        - {value: delete, label: Delete}
+        - {value: form_submit, label: Form Submit}
+        - {value: form_accept, label: Form Accept}
+      value: "module_{display}_{perm}"
+      label: "{name} · {perm_label}"
+      order: [{field: display_name, dir: asc}]
+
+commands:
+  system.module.save:
+    model: Module
+    operation: create
+    permission: manage_system
+    upsert: true
+    lookup: {param: module_id, field: id}
+    fields:
+      name: {field: name, transform: strip}
+      display_name: {expr: "data.get('display_name') or data.get('name')"}
+      description: {field: description}
+      icon: {expr: "data.get('icon') or 'fas fa-cube'"}
+      color: {expr: "data.get('color') or '#007bff'"}
+      sort_order: {field: sort_order, transform: int}
+      is_active: {field: is_active, transform: bool}
+      created_by: {expr: "context.actor.id"}
+      updated_by: {expr: "context.actor.id"}
+    required: [name]
+    unique: {name: {field: name, transform: strip}}
+    unique_error: A module with this name already exists.
+    audit: {table: modules, fields: [name, is_active]}
+    result: {module_id: id}
+
+  system.module.delete:
+    model: Module
+    operation: soft_delete
+    permission: manage_system
+    lookup: {param: module_id, field: id}
+    set:
+      updated_by: {expr: "context.actor.id"}
+    active_field: is_active
+    result: {module_id: id}
+
+  system.quick.save:
+    model: QuickAction
+    operation: create
+    permission: manage_system
+    upsert: true
+    lookup: {param: quick_action_id, field: id}
+    fields:
+      name: {field: name, transform: strip}
+      display_name: {expr: "data.get('display_name') or data.get('name')"}
+      icon: {expr: "data.get('icon') or 'fas fa-circle'"}
+      color: {expr: "data.get('color') or 'primary'"}
+      action_type: {expr: "data.get('action_type') or 'path'"}
+      action_target: {field: action_target}
+      permissions: {field: permissions}
+      is_active: {field: is_active, transform: bool}
+      sort_order: {field: sort_order, transform: int}
+      created_by: {expr: "context.actor.id"}
+      updated_by: {expr: "context.actor.id"}
+    required: [name, action_target]
+    unique: {name: {field: name, transform: strip}}
+    unique_error: A quick action with this name already exists.
+    result: {quick_action_id: id}
+
+  system.quick.delete:
+    model: QuickAction
+    operation: soft_delete
+    permission: manage_system
+    lookup: {param: quick_action_id, field: id}
+    active_field: is_active
+    result: {quick_action_id: id}
+
+  system.menu.save:
+    model: MenuItem
+    operation: create
+    permission: manage_system
+    upsert: true
+    lookup: {param: menu_item_id, field: id}
+    fields:
+      name: {field: name, transform: strip}
+      display_name: {expr: "data.get('display_name') or data.get('name')"}
+      icon: {expr: "data.get('icon') or 'fas fa-circle'"}
+      color: {expr: "data.get('color') or 'primary'"}
+      menu_type: {expr: "data.get('menu_type') or 'link'"}
+      action_type: {field: action_type}
+      action_target: {field: action_target}
+      parent_id: {field: parent_id, transform: int_or_none}
+      permissions: {field: permissions}
+      is_active: {field: is_active, transform: bool}
+      sort_order: {field: sort_order, transform: int}
+      created_by: {expr: "context.actor.id"}
+      updated_by: {expr: "context.actor.id"}
+    required: [name]
+    audit: {table: menu_items, fields: [name, is_active]}
+    result: {menu_item_id: id}
+
+  system.menu.delete:
+    model: MenuItem
+    operation: delete
+    permission: manage_system
+    lookup: {param: menu_item_id, field: id}
+    result: {menu_item_id: id}
+
+  # Role permission matrix: the connector builds the general/table/module
+  # permission dicts from perm_/table_/module_ prefixed keys, checks the
+  # last-admin invariants and writes the old/new audit payload.
+  system.role.permissions:
+    service: domain.system
+    service_name: system.role.permissions
+    permission: manage_roles
+    required: [role_id]
+
+  # Custom widget save: the connector assembles assets/JSON preview data and
+  # runs validate_custom_widget (markup/JS/CSP security scan).
+  workflow.widget.save:
+    service: domain.system
+    service_name: workflow.widget.save
+    permission: manage_workflows
+    required: [key, name]
+
+  # Workflow engine connectors. The generic pages.workflow_start and
+  # pages.workflow_complete routes call these names directly; the QF spec
+  # adds the start/complete permission contract without changing the engine.
+  workflow.start:
+    service: domain.system
+    service_name: workflow.start
+    permission: start_workflow
+    required: [key]
+  workflow.task.complete:
+    service: domain.system
+    service_name: workflow.task.complete
+    permission: complete_workflow_task
+    required: [task_id]
+  workflow.cancel:
+    service: domain.system
+    service_name: workflow.cancel
+    permission: start_workflow
+    required: [instance_id]

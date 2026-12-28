@@ -1,0 +1,511 @@
+key: care.worklists
+version: 1
+status: published
+name: Worklists
+description: Action-first operational queues for the hospital day - waiting room, medications, procedures, appointments, results, referrals, billing and inpatients.
+page:
+  title: Worklists
+  tabs:
+    - key: waiting
+      label: Waiting room
+      icon: fas fa-chair
+      view: worklist.waiting
+      permission: view_patients
+      default: true
+    - key: vitals
+      label: Vitals due
+      icon: fas fa-heart-pulse
+      view: worklist.vitals
+      permission: view_vitals
+    - key: administration
+      label: Administration
+      icon: fas fa-syringe
+      view: worklist.administration
+      permission: administer_medication
+    - key: nursing
+      label: Nursing orders
+      icon: fas fa-clipboard-check
+      view: worklist.nursing
+      permission: view_nursing
+    - key: medications
+      label: Medications
+      icon: fas fa-pills
+      view: worklist.medications
+      permission: view_pharmacy
+    - key: procedures
+      label: Procedures
+      icon: fas fa-x-ray
+      view: worklist.procedures
+      permission: view_medical_records
+    - key: appointments
+      label: Appointments
+      icon: fas fa-calendar-check
+      view: worklist.appointments
+      permission: view_appointments
+    - key: results
+      label: Results
+      icon: fas fa-flask-vial
+      view: worklist.results
+      permissions: [view_lab_results, view_lab_tests]
+    - key: referrals
+      label: Referrals
+      icon: fas fa-share-from-square
+      view: worklist.referrals
+      permission: view_patients
+    - key: billing
+      label: Billing
+      icon: fas fa-file-invoice-dollar
+      view: worklist.billing
+      permission: view_billing
+    - key: inpatients
+      label: Inpatients
+      icon: fas fa-bed-pulse
+      view: worklist.inpatients
+      permission: view_medical_records
+views:
+  worklist.waiting:
+    type: list
+    query: queue.list
+    search:
+      param: q
+      placeholder: Search by patient number
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: waiting, options: {catalog: queue_statuses, use_code: true, all_label: 'All'}}
+      - {label: Queue, param: queue_type, type: select, col: 2, default: all, options: {catalog: queue_types, use_code: true, all_label: 'All queues'}}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: service_area, label: Service area}
+      - {key: queue_type, label: Queue}
+      - {key: arrival, label: Arrived}
+      - {key: waiting, label: Waiting}
+      - {key: priority, label: Priority}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Service area, field: service_area}
+        - {label: Queue, field: queue_type, format: title}
+        - {label: Priority, field: priority, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Arrived, field: arrival, format: datetime}
+        - {label: Waiting, field: waiting}
+        - {label: Called, field: called_at, format: datetime}
+        - {label: Completed, field: completed_at, format: datetime}
+        - {label: Visit, field: encounter}
+      text:
+        - {label: Notes, field: notes}
+    row_page: patient.workspace
+    row_param: patient_id
+    row_key: patient_id
+    row_label: Chart
+    row_actions:
+      - {label: Call, action: queue.call, params: {queue_id: id}, variant: outline-primary, permission: create_appointment}
+      - {label: Complete, action: queue.complete, params: {queue_id: id}, variant: outline-success, permission: create_appointment}
+    empty: Nobody is waiting.
+  worklist.vitals:
+    type: list
+    query: vitals.worklist
+    search:
+      param: q
+      placeholder: Search patient name or MRN
+    filters:
+      - {label: Show, param: view, type: select, col: 2, default: due, options: [{value: due, label: Due only}, {value: all, label: All active patients}]}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: location, label: Ward / bed}
+      - {key: last_measured, label: Last recorded}
+      - {key: since_hours, label: Hours since}
+      - {key: status, label: Status, type: badge}
+    row_links:
+      - {label: Record, field: patient_id, param: patient_id, page: clinical.vitals, tab: collect, variant: outline-primary, permission: record_vitals}
+    empty: No patients are due for observations.
+  worklist.administration:
+    type: list
+    query: medication.administration_worklist
+    expandable: true
+    search:
+      param: q
+      placeholder: Filter by patient or medication
+    columns:
+      - {key: patient, label: Patient}
+      - {key: location, label: Ward / bed}
+      - {key: medication, label: Medication}
+      - {key: dose, label: Dose}
+      - {key: route, label: Route}
+      - {key: frequency, label: Frequency}
+      - {key: last_status, label: Last dose}
+      - {key: last_dose, label: Last at}
+      - {key: status, label: Status, type: badge}
+    row_page: patient.workspace
+    row_tab: medication-admin
+    row_param: dispense_id
+    row_key: id
+    row_extra: {patient_id: patient_id}
+    row_label: Record
+    row_actions:
+      - {label: Given, action: medication.administer, params: {dispense_id: id, status: given}, variant: outline-success, permission: administer_medication}
+    empty: No dispensed medication is waiting for administration.
+  worklist.nursing:
+    type: list
+    query: nursing.worklist
+    expandable: true
+    search:
+      param: q
+      placeholder: Filter by patient or order
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: active, options: {catalog: nursing_order_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: location, label: Ward / bed}
+      - {key: title, label: Order}
+      - {key: frequency, label: Frequency}
+      - {key: last_performed, label: Last performed}
+      - {key: last_at, label: Last activity}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Location, field: location}
+        - {label: Order, field: title}
+        - {label: Frequency, field: frequency}
+        - {label: Status, field: status, format: title}
+        - {label: Last performed, field: last_performed, format: datetime}
+        - {label: Last not performed, field: last_not_performed, format: datetime}
+      tables:
+        - title: Order history
+          query: nursing.logs_for
+          params: {order_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: action, label: Action}
+            - {key: by, label: By}
+            - {key: notes, label: Notes}
+      text:
+        - {label: Instructions, field: instructions}
+    row_links:
+      - {label: Log, field: id, param: order_id, page: patient.workspace, tab: nursing-log, variant: outline-primary, permission: log_nursing, extra: {patient_id: patient_id}}
+    row_actions:
+      - {label: Performed, action: nursing.order.log, params: {order_id: id, outcome: performed}, variant: outline-success, permission: log_nursing}
+      - {label: Not done, action: nursing.order.log, params: {order_id: id, outcome: not_performed}, variant: outline-secondary, permission: log_nursing}
+      - {label: Stop, action: nursing.order.stop, params: {order_id: id}, variant: outline-danger, permission: order_nursing}
+    empty: No nursing orders are waiting.
+  worklist.medications:
+    type: list
+    query: pharmacy.dispenses
+    summary_query: pharmacy.summary
+    search:
+      param: q
+      placeholder: Filter by patient or medication
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: open, options: {catalog: medication_dispense_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: medication, label: Medication}
+      - {key: dosage, label: Dose}
+      - {key: route, label: Route}
+      - {key: ordered, label: Ordered}
+      - {key: remaining, label: Remaining}
+      - {key: status, label: Status, type: badge}
+      - {key: created, label: Prescribed}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Location, field: location}
+        - {label: Medication, field: medication}
+        - {label: Dose, field: dose}
+        - {label: Route, field: route, format: title}
+        - {label: Frequency, field: frequency}
+        - {label: Status, field: status, format: title}
+        - {label: Last dose, field: last_dose, format: datetime}
+      tables:
+        - title: Dose history
+          query: medication.administrations_for
+          params: {dispense_id: id}
+          columns:
+            - {key: when, label: When}
+            - {key: status, label: Status}
+            - {key: dose, label: Dose}
+            - {key: by, label: By}
+            - {key: reason, label: Reason}
+            - {key: notes, label: Notes}
+    row_links:
+      - {label: Dispense, field: id, param: dispense_id, page: clinical.pharmacy, tab: dispense, variant: outline-primary, permission: dispense_medication}
+    row_actions:
+      - {label: Prepare, action: pharmacy.prepare, params: {dispense_id: id}, variant: outline-primary, permission: dispense_medication}
+      - {label: Unavailable, action: pharmacy.mark_unavailable, params: {dispense_id: id}, variant: outline-danger, permission: dispense_medication}
+    empty: No medication orders awaiting preparation.
+  worklist.procedures:
+    type: list
+    query: radiology.list
+    search:
+      param: q
+      placeholder: Filter by patient
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: ordered, options: {catalog: radiology_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: exam, label: Procedure}
+      - {key: modality, label: Modality}
+      - {key: urgency, label: Urgency}
+      - {key: appointment_date, label: Planned for}
+      - {key: status, label: Status, type: badge}
+    row_page: clinical.radiology
+    row_tab: report
+    row_param: radiology_id
+    row_label: Report
+    row_links:
+      - {label: Chart, field: patient_id, param: patient_id, page: patient.workspace, variant: outline-secondary}
+    empty: No procedures awaiting action.
+  worklist.appointments:
+    type: list
+    query: appointment.search
+    search:
+      param: q
+      placeholder: Filter by patient or clinician
+    filters:
+      - {label: When, param: date, type: select, col: 2, default: today, options: {catalog: date_ranges, use_code: true, all_label: 'All'}}
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: appointment_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: date, label: Appointment}
+      - {key: patient, label: Patient}
+      - {key: doctor, label: Clinician}
+      - {key: type, label: Type}
+      - {key: status, label: Status, type: badge}
+    row_actions:
+      - {label: Check in, action: appointment.checkin, params: {appointment_id: id}, variant: outline-success, permission: create_appointment}
+    row_links:
+      - {label: Chart, field: patient_id, param: patient_id, page: patient.workspace, variant: outline-secondary}
+    empty: No appointments in this range.
+  worklist.results:
+    type: list
+    query: lab.search
+    search:
+      param: q
+      placeholder: Filter by patient or test
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: pending, options: [{value: pending, label: Pending}, {value: preliminary, label: Preliminary}, {value: final, label: Final}, {value: completed, label: Completed}, {value: all, label: All}]}
+    columns:
+      - {key: date, label: Ordered}
+      - {key: patient, label: Patient}
+      - {key: test, label: Test}
+      - {key: priority, label: Priority}
+      - {key: status, label: Status, type: badge}
+      - {key: result, label: Result}
+    row_links:
+      - {label: Enter result, field: id, param: test_id, page: clinical.labs, tab: results, variant: outline-primary, permission: enter_lab_results}
+    empty: No results are awaiting action.
+  worklist.referrals:
+    type: list
+    query: referrals.list
+    filters:
+      - {label: Direction, param: direction, type: select, col: 2, default: all, options: {catalog: referral_directions, use_code: true, all_label: 'All'}}
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: referral_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: direction, label: Direction, type: badge}
+      - {key: patient, label: Patient}
+      - {key: facility, label: Facility}
+      - {key: date, label: Date}
+      - {key: status, label: Status, type: badge}
+    row_page: clinical.referrals
+    row_tab: view
+    row_param: referral_id
+    row_label: Open
+    empty: No referrals waiting for action.
+  worklist.billing:
+    type: list
+    query: financial.bills
+    search:
+      param: q
+      placeholder: Filter by invoice or patient
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: pending, options: {catalog: bill_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: invoice, label: Invoice}
+      - {key: patient, label: Patient}
+      - {key: date, label: Date}
+      - {key: total, label: Total}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status, type: badge}
+    row_page: financial.billing
+    row_tab: view
+    row_param: bill_id
+    row_label: Open
+    row_links:
+      - {label: Payment, field: id, param: bill_id, page: financial.billing, tab: payment, variant: outline-success}
+    empty: No invoices are waiting.
+  worklist.inpatients:
+    type: list
+    query: emergency.admissions
+    columns:
+      - {key: number, label: Admission}
+      - {key: patient, label: Patient}
+      - {key: ward, label: Ward}
+      - {key: bed, label: Bed}
+      - {key: doctor, label: Clinician}
+      - {key: admitted_at, label: Admitted}
+    row_page: patient.workspace
+    row_param: patient_id
+    row_key: patient_id
+    row_label: Chart
+    empty: No inpatients are admitted.
+actions:
+  queue.call:
+    command: queue.call
+    permission: create_appointment
+    required: [queue_id]
+    message: Patient called.
+    redirect: {page: care.worklists, tab: waiting}
+  queue.complete:
+    command: queue.complete
+    permission: create_appointment
+    required: [queue_id]
+    message: Queue entry completed.
+    redirect: {page: care.worklists, tab: waiting}
+  appointment.checkin:
+    command: appointment.checkin
+    permission: create_appointment
+    required: [appointment_id]
+    message: Patient checked in.
+    redirect: {page: care.worklists, tab: appointments}
+  medication.administer:
+    command: medication.administer
+    permission: administer_medication
+    required: [dispense_id, status]
+    message: Dose recorded.
+    redirect: {page: care.worklists, tab: administration}
+  pharmacy.prepare:
+    command: pharmacy.prepare
+    permission: dispense_medication
+    required: [dispense_id]
+    message: Medication prepared.
+    redirect: {page: care.worklists, tab: medications}
+  nursing.order.log:
+    command: nursing.order.log
+    permission: log_nursing
+    required: [order_id]
+    message: Nursing task logged.
+    redirect: {page: care.worklists, tab: nursing}
+  nursing.order.stop:
+    command: nursing.order.stop
+    permission: order_nursing
+    required: [order_id]
+    message: Nursing order stopped.
+    redirect: {page: care.worklists, tab: nursing}
+  pharmacy.mark_unavailable:
+    command: pharmacy.mark_unavailable
+    permission: dispense_medication
+    required: [dispense_id]
+    message: Medication marked unavailable.
+    redirect: {page: care.worklists, tab: medications}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  nursing.worklist:
+    permission: view_nursing
+    model: NursingOrder
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      visit: encounter.encounter_number
+      location:
+        expr: "join_parts(record.encounter.ward if record.encounter else None, record.encounter.bed if record.encounter else None)"
+      title: title
+      instructions: {field: instructions, default: ''}
+      frequency: {field: frequency, default: ''}
+      start_date: {field: start_date, format: date}
+      end_date: {field: end_date, format: date}
+      status: status
+      last_performed: {expr: "record._latest_performed", format: datetime}
+      last_not_performed: {expr: "record._latest_not_performed", format: datetime}
+      last_action: {expr: "record._latest_action"}
+      last_at: {expr: "record._latest_at", format: datetime}
+    aggregates:
+      _latest_performed:
+        relation: logs
+        where: {action: performed}
+        field: logged_at
+        format: datetime
+      _latest_not_performed:
+        relation: logs
+        where: {action: not_performed}
+        field: logged_at
+        format: datetime
+      _latest_action:
+        relation: logs
+        field: action
+      _latest_at:
+        relation: logs
+        field: logged_at
+        format: datetime
+    filters:
+      - {param: status, field: status, op: eq, default: active, skip: [all]}
+    search: [title, patient.first_name, patient.last_name]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 300
+
+  nursing.logs_for:
+    permission: view_nursing
+    model: NursingOrderLog
+    rows:
+      when: {field: logged_at, format: datetime}
+      action: {field: action, format: title}
+      by:
+        expr: "(record.user.first_name + ' ' + record.user.last_name) if record.user else '—'"
+      notes: notes
+    filters:
+      - {param: order_id, field: order_id, op: eq}
+    order: [{field: logged_at, dir: desc}]
+    paginate: false
+
+  medication.administration_worklist:
+    permission: administer_medication
+    model: PharmacyDispense
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      location:
+        expr: "join_parts(record.encounter.ward if record.encounter else None, record.encounter.bed if record.encounter else None)"
+      medication: medication_name
+      dose: {field: dosage, default: ''}
+      route: {field: route, default: ''}
+      frequency: {field: frequency, default: ''}
+      status: status
+      last_dose: {expr: "record._last_at", format: datetime}
+      last_status:
+        expr: "record._last_status.replace('_', ' ') if record._last_status else 'never'"
+    aggregates:
+      _last_at:
+        relation: administrations
+        field: administered_at
+        format: datetime
+      _last_status:
+        relation: administrations
+        field: status
+    filters:
+      - {field: status, op: in, value: [prepared, dispensed, partial]}
+    search: [medication_name, patient.first_name, patient.last_name]
+    order: [{field: created_at, dir: asc}]
+    paginate: false
+    limit: 300
+
+commands:
+  # Check-in opens/reuses an encounter, enqueues the patient and records an
+  # encounter event; that is a domain service behind a QF-owned contract.
+  appointment.checkin:
+    service: domain.clinical
+    service_name: appointment.checkin
+    permission: create_appointment
+    required: [appointment_id]
+
+  # Queue completion is a pharmacy service side effect.
+  pharmacy.mark_unavailable:
+    service: domain.clinical
+    service_name: pharmacy.mark_unavailable
+    permission: dispense_medication
+    required: [dispense_id]

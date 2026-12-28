@@ -128,6 +128,8 @@ If a migration needs a new QF primitive:
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
 
+| Pack format + resolver + lockfile | Delivered | `hms/services/qf_packs.py`: `pack.yaml` manifests, semver dependencies, deterministic `qf/packs.lock.yaml`, transactional install/upgrade/uninstall, safe archive export/import, local/URL/GitHub registries and builder Pack Manager; docs/qf-packs.md, tests/qf_pack_system.py, tests/qf_builder_packs.py |
+
 ## 6. Primitive requests
 
 | Date | Agent | Primitive | Signature / need | Affected files | Status |

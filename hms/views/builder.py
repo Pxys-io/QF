@@ -18,8 +18,9 @@ from flask import (Blueprint, abort, flash, jsonify, redirect, render_template,
 from flask_login import current_user, login_required
 from io import BytesIO
 
-from hms.services import qf_builder
+from hms.services import qf_builder, qf_packs
 from hms.services.qf_builder import QFBuilderError
+from hms.services.qf_packs import PackError
 from hms.utils import has_permission
 
 builder_bp = Blueprint('builder', __name__, url_prefix='/builder')
@@ -1672,6 +1673,200 @@ def data_delete(slug, table, row_id):
     except Exception as exc:
         flash(str(exc), 'error')
     return redirect(url_for('builder.data_table', slug=slug, table=table))
+
+
+def _pack_project_root(slug):
+    return os.path.join(qf_builder.project_summary(slug)['path'])
+
+
+def _pack_apply_flag():
+    values = request.form.getlist('apply')
+    if not values:
+        return True
+    return any(str(value).strip().lower() in ('1', 'true', 'on', 'yes')
+               for value in values)
+
+
+def _pack_overview(slug):
+    root = _pack_project_root(slug)
+    overview = qf_packs.pack_overview(
+        root, registry=request.args.get('registry') or None)
+    lock_path = qf_packs.lockfile_path(root)
+    overview['lock_text'] = (
+        lock_path.read_text(encoding='utf-8') if lock_path.is_file()
+        else '# no lockfile yet')
+    return overview
+
+
+@builder_bp.route('/<slug>/packs')
+def packs(slug):
+    return render_template('builder/packs.html', project=_project(slug),
+                           overview=_pack_overview(slug))
+
+
+@builder_bp.route('/<slug>/packs/install', methods=['POST'])
+def pack_install(slug):
+    root = _pack_project_root(slug)
+    source = (request.form.get('source') or '').strip()
+    if not source:
+        flash('Enter a pack path, archive, URL or registry name.', 'error')
+        return redirect(url_for('builder.packs', slug=slug))
+    try:
+        version = (request.form.get('version') or '').strip() or None
+        registry = request.form.getlist('registry')
+        registry = [item.strip() for item in registry if item and item.strip()]
+        apply = _pack_apply_flag()
+        result = qf_packs.install_pack(
+            root, source, version=version, registry=registry or None,
+            apply=apply, database=os.path.join(root, 'app.db'))
+        names = ', '.join(f"{item['name']} {item['version']}"
+                          for item in result.get('installed', []))
+        flash(f'Installed pack(s): {names}.', 'success')
+    except Exception as exc:
+        flash(f'Pack install failed: {exc}', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/uninstall', methods=['POST'])
+def pack_uninstall(slug):
+    root = _pack_project_root(slug)
+    name = (request.form.get('name') or '').strip()
+    try:
+        result = qf_packs.uninstall_pack(
+            root, name,
+            keep_data=bool(request.form.get('keep_data')),
+            drop_data=bool(request.form.get('drop_data')),
+            database=os.path.join(root, 'app.db'))
+        mode = ' (data kept)' if result.get('kept_data') else ''
+        flash(f"Uninstalled pack {name}{mode}.", 'success')
+    except Exception as exc:
+        flash(f'Pack uninstall failed: {exc}', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/upgrade', methods=['POST'])
+def pack_upgrade(slug):
+    root = _pack_project_root(slug)
+    name = (request.form.get('name') or '').strip()
+    try:
+        version = (request.form.get('version') or '').strip() or None
+        source = (request.form.get('source') or '').strip() or None
+        registry = request.form.getlist('registry')
+        registry = [item.strip() for item in registry if item and item.strip()]
+        result = qf_packs.upgrade_pack(
+            root, name, version=version, source=source,
+            registry=registry or None,
+            apply=_pack_apply_flag(),
+            database=os.path.join(root, 'app.db'))
+        if result.get('changed', True):
+            flash(f"Upgraded {name}: {result.get('from_version')} → "
+                  f"{result.get('to_version')}.", 'success')
+        else:
+            flash(f'{name} is already at {result.get("version")}.', 'info')
+    except Exception as exc:
+        flash(f'Pack upgrade failed: {exc}', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/validate', methods=['POST'])
+def pack_validate(slug):
+    root = _pack_project_root(slug)
+    target = (request.form.get('target') or '').strip()
+    try:
+        if target:
+            report = qf_packs.validation_report(target)
+            if report['ok']:
+                manifest = report['manifest']
+                flash(f"OK {manifest['name']} {manifest['version']} "
+                      f"(QF {manifest['qf']}).", 'success')
+            else:
+                flash('Pack validation failed: ' + '; '.join(report['errors']),
+                      'error')
+        else:
+            report = qf_packs.validate_installed_project(root)
+            if report['ok']:
+                flash('Installed packs and lockfile are valid.', 'success')
+            else:
+                flash('Project pack validation failed: ' +
+                      '; '.join(report['errors']), 'error')
+    except Exception as exc:
+        flash(f'Pack validation failed: {exc}', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/lock', methods=['POST'])
+def pack_lock(slug):
+    root = _pack_project_root(slug)
+    try:
+        lock = qf_packs.lock_project(root)
+        flash(f"Lockfile updated with {len(lock.get('packs') or {})} pack(s).",
+              'success')
+    except Exception as exc:
+        flash(f'Could not update lockfile: {exc}', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/enable', methods=['POST'])
+def pack_enable(slug, name):
+    root = _pack_project_root(slug)
+    try:
+        qf_packs.enable_pack(root, name,
+                             database=os.path.join(root, 'app.db'))
+        flash(f'Enabled pack {name}.', 'success')
+    except Exception as exc:
+        flash(f'Could not enable pack: {exc}', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/disable', methods=['POST'])
+def pack_disable(slug, name):
+    root = _pack_project_root(slug)
+    try:
+        qf_packs.disable_pack(root, name)
+        flash(f'Disabled pack {name}.', 'success')
+    except Exception as exc:
+        flash(f'Could not disable pack: {exc}', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/export')
+def pack_export(slug, name):
+    root = _pack_project_root(slug)
+    try:
+        installed = {item['name']: item
+                     for item in qf_packs.list_installed_packs(root)}
+        item = installed.get(name)
+        if not item or not item.get('path'):
+            raise PackError(f'pack {name!r} is not installed')
+        data = qf_packs.export_pack(item['path'])
+        version = item.get('version') or '0.0.0'
+        return send_file(BytesIO(data), as_attachment=True,
+                         download_name=f'{name}-{version}.zip',
+                         mimetype='application/zip')
+    except Exception as exc:
+        flash(f'Pack export failed: {exc}', 'error')
+        return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/import', methods=['POST'])
+def pack_import(slug):
+    root = _pack_project_root(slug)
+    upload = request.files.get('archive')
+    if not upload:
+        flash('Choose a pack archive (.zip/.tar/.tar.gz).', 'error')
+        return redirect(url_for('builder.packs', slug=slug))
+    try:
+        data = upload.read()
+        result = qf_packs.install_pack(
+            root, data, registry=request.form.getlist('registry') or None,
+            database=os.path.join(root, 'app.db'),
+            signing_key=os.environ.get('QF_PACK_SIGNING_KEY'))
+        names = ', '.join(f"{item['name']} {item['version']}"
+                          for item in result.get('installed', []))
+        flash(f'Imported pack(s): {names}.', 'success')
+    except Exception as exc:
+        flash(f'Pack import failed: {exc}', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
 
 
 @builder_bp.route('/api/<slug>/validate')
