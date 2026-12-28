@@ -14,7 +14,7 @@ tables:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
       table_name: {type: "string(100)", nullable: false}
-      record_id: {type: "integer", nullable: false}
+      record_id: {type: "integer", nullable: true}
       action: {type: "string(20)", nullable: false}
       old_values: {type: "json"}
       new_values: {type: "json"}
@@ -191,6 +191,7 @@ tables:
       module_permissions: {type: "json"}
       is_system_role: {type: "boolean", default: false}
       is_db_admin: {type: "boolean", default: false}
+      requires_2fa: {type: "boolean", default: false}
       created_at: {type: "timestamp", default: "current_timestamp"}
 
   system_settings:
@@ -218,11 +219,63 @@ tables:
       doctor_level: {type: "string(30)", default: "specialist"}
       role_id: {type: "integer"}
       active: {type: "boolean", default: true}
+      totp_secret: {type: "string(128)"}
+      totp_enabled: {type: "boolean", default: false}
+      recovery_codes: {type: "json"}
+      webauthn_credentials: {type: "json"}
       last_login: {type: "timestamp"}
       created_at: {type: "timestamp", default: "current_timestamp"}
       updated_at: {type: "timestamp", default: "current_timestamp"}
     foreign_keys:
       - {columns: ["role_id"], target: "roles.id"}
+
+  auth_providers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false, unique: true}
+      provider_type: {type: "string(40)", nullable: false}
+      tenant: {type: "string(120)"}
+      app_key: {type: "string(120)"}
+      enabled: {type: "boolean", default: true}
+      config: {type: "json"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}
+
+  service_accounts:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false, unique: true}
+      description: {type: "text"}
+      role_id: {type: "integer", nullable: false}
+      active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["role_id"], target: "roles.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  api_tokens:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      token_hash: {type: "string(256)", nullable: false, unique: true}
+      token_prefix: {type: "string(32)"}
+      user_id: {type: "integer"}
+      service_account_id: {type: "integer"}
+      scopes: {type: "json"}
+      expires_at: {type: "timestamp"}
+      revoked_at: {type: "timestamp"}
+      last_used_at: {type: "timestamp"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["service_account_id"], target: "service_accounts.id"}
+      - {columns: ["created_by"], target: "users.id"}
 
   drawing_annotations:
     columns:

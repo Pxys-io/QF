@@ -9,8 +9,8 @@ try:
 except ImportError:  # optional in minimal deployments
     pass
 
-from flask import (Flask, jsonify, redirect, render_template, request,
-                   send_from_directory)
+from flask import (Flask, g, jsonify, redirect, render_template, request,
+                   send_from_directory, url_for)
 from flask_login import current_user
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -46,9 +46,47 @@ def create_app(config_name=None, auto_migrate=True):
     login_manager.login_message = 'Please log in to access this page.'
     login_manager.login_message_category = 'info'
 
+    @login_manager.unauthorized_handler
+    def _unauthorized():
+        if (request.path.startswith(('/q/api/', '/api/'))
+                or request.headers.get('Authorization', '').lower().startswith('bearer ')):
+            return jsonify(error='Authentication required.'), 401
+        return redirect(url_for('auth.login', next=request.url))
+
     _register_filters(app)
     _register_blueprints(app)
     _register_system_routes(app)
+
+    @login_manager.request_loader
+    def _load_user_from_bearer(request):
+        auth_header = request.headers.get('Authorization', '')
+        if not auth_header.lower().startswith('bearer '):
+            return None
+        from hms.views.auth import authenticate_bearer_token
+        token = authenticate_bearer_token(auth_header)
+        if token is None:
+            return None
+        g.current_api_token = token
+        return token.principal
+
+    @app.before_request
+    def _enforce_token_scopes():
+        token = getattr(g, 'current_api_token', None)
+        if token is None:
+            auth_header = request.headers.get('Authorization', '')
+            if auth_header.lower().startswith('bearer '):
+                from hms.views.auth import authenticate_bearer_token
+                token = authenticate_bearer_token(auth_header)
+                if token is not None:
+                    g.current_api_token = token
+        if token is None:
+            return None
+        from hms.views.auth import token_scope_allowed
+        if token_scope_allowed(token, request):
+            return None
+        if request.path.startswith(('/q/api/', '/api/', '/auth/')):
+            return jsonify(error='Forbidden: insufficient token scope.'), 403
+        return ('Forbidden', 403)
 
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs

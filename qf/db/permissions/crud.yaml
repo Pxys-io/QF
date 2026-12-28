@@ -15,6 +15,12 @@
 # Keep this file human-readable and sorted.
 version: 1
 tables:
+  api_tokens:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   appointments:
     read: [Admin, Doctor, Nurse, Receptionist]
     create: [Admin, Doctor, Nurse, Receptionist]
@@ -26,6 +32,12 @@ tables:
     create: []
     update: []
     delete: []
+
+  auth_providers:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
 
   beds:
     read:
@@ -609,6 +621,12 @@ tables:
       - Blood Bank Doctor
       - Pharmacist
       - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  service_accounts:
+    read: [Admin]
     create: [Admin]
     update: [Admin]
     delete: [Admin]
