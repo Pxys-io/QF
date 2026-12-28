@@ -358,3 +358,14 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Local-first storage
+
+QF storage is local-first and works fully offline (no cloud token required).
+
+- Default adapter: local filesystem (`UPLOAD_FOLDER`, default `uploads/`).
+- Adapters: `local` (default), `memory` (tests), `s3`/MinIO/AWS/R2-compatible via env (`S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_REGION`/`S3_PREFIX`; R2 env aliases also supported). Select with `STORAGE_BACKEND`.
+- Uploads are validated (safe filename/path, content-type sniffing, image dimension/pixel limits; optional downscale) and can produce thumbnails. Metadata is stored on `file_uploads` (size/mime/sha256/dimensions/backend/key/tenant/entity/version).
+- Quotas are enforced per `tenant_key` via `storage_quotas` (`quota_bytes`/`max_files`); usage is tracked and decremented on delete/cleanup/replace.
+- Cleanup/migration: `cleanup_orphans()` removes only tracked expired/temp FileUpload rows (never scans-deletes untracked disk files), is idempotent and audited; `migrate_storage()` copies blobs between adapters with checksum/size verification, supports dry-run and abort-on-error.
+- Routes: `POST /q/api/upload` (authenticated) and `GET /q/files/<id>/<name>` (authenticated or valid signed token).

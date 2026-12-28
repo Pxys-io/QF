@@ -1,0 +1,20 @@
+# Storage layer: file metadata/versioning and tenant quotas.
+id: 0007-storage-layer
+description: Add file upload metadata/version columns and storage tables
+operations:
+  - {type: add_column, table: file_uploads, column: {name: storage_backend, type: "string(50)", default: local}}
+  - {type: add_column, table: file_uploads, column: {name: storage_key, type: "string(500)"}}
+  - {type: add_column, table: file_uploads, column: {name: sha256, type: "string(64)"}}
+  - {type: add_column, table: file_uploads, column: {name: width, type: integer}}
+  - {type: add_column, table: file_uploads, column: {name: height, type: integer}}
+  - {type: add_column, table: file_uploads, column: {name: thumbnail_path, type: "string(500)"}}
+  - {type: add_column, table: file_uploads, column: {name: thumbnail_storage_key, type: "string(500)"}}
+  - {type: add_column, table: file_uploads, column: {name: tenant_id, type: integer}}
+  - {type: add_column, table: file_uploads, column: {name: entity_type, type: "string(100)"}}
+  - {type: add_column, table: file_uploads, column: {name: entity_id, type: integer}}
+  - {type: add_column, table: file_uploads, column: {name: expires_at, type: timestamp}}
+  - {type: add_column, table: file_uploads, column: {name: version, type: integer, default: 1}}
+  - {type: add_column, table: file_uploads, column: {name: is_current, type: boolean, default: true}}
+  - {type: add_column, table: file_uploads, column: {name: deleted_at, type: timestamp}}
+  - {type: create_table, table: file_versions}
+  - {type: create_table, table: storage_quotas}

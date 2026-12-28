@@ -27,16 +27,12 @@ def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 def save_uploaded_file(file, folder='general'):
-    """Save uploaded file to R2 and return object key"""
+    """Save an uploaded file through the storage adapter and return its key."""
     if file and allowed_file(file.filename):
-        from hms.services.storage import save_uploaded_file as r2_save_file
-
-        # Use the R2 save function directly
-        file_info = r2_save_file(file, field_config=None)
+        from hms.services.storage import store_upload
+        file_info = store_upload(file, folder=folder or 'uploads', tenant_key='default', create_record=True)
         if file_info:
-            # Return the R2 object key
-            return file_info['file_path']
-
+            return file_info.get('file_path')
     return None
 
 def log_audit_event(table_name, record_id, action, old_values=None, new_values=None, user_id=None):

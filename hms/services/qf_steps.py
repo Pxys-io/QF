@@ -472,14 +472,20 @@ def _record_payload_for(table, data, record=None, files=None):
         if field.field_type in ('file', 'image', 'video'):
             upload = (files or {}).get(field.name)
             if upload is not None and getattr(upload, 'filename', ''):
-                from hms.services.storage import store_upload
+                from hms.services.storage import store_upload, ImageValidationError, QuotaExceededError
                 config = field.field_config or {}
-                info = store_upload(
-                    upload, folder=config.get('storage_folder', 'uploads'),
-                    naming_convention=config.get('naming_convention', 'timestamp_uuid'),
-                    prefix=config.get('filename_prefix', ''),
-                    allowed_extensions=config.get('allowed_extensions'),
-                    max_size_mb=config.get('max_file_size', 10))
+                try:
+                    info = store_upload(
+                        upload, folder=config.get('storage_folder', 'uploads'),
+                        naming_convention=config.get('naming_convention', 'timestamp_uuid'),
+                        prefix=config.get('filename_prefix', ''),
+                        allowed_extensions=config.get('allowed_extensions'),
+                        max_size_mb=config.get('max_file_size', 10),
+                        tenant_key='default')
+                except (ImageValidationError, QuotaExceededError, ValueError) as exc:
+                    raise StepError(str(exc))
+                if not info:
+                    raise StepError('File upload failed.')
                 payload[field.name] = info['path']
             else:
                 payload[field.name] = getattr(record, field.name, None) if record else None
