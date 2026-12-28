@@ -14,8 +14,9 @@ from flask_login import current_user, login_required
 from hms.services.qf_queries import QueryError, run_query
 from hms.capabilities.registry import WorkflowError
 from hms.extensions import db
-from hms.services.pages import (PageError, build_page_context, redirect_for,
-                                run_page_action, run_page_export)
+from hms.services.pages import (PageError, build_page_context, fallback_page_key,
+                                page_url, redirect_for, run_page_action,
+                                run_page_export)
 from hms.services.qf_language import QFLanguageError
 
 pages_bp = Blueprint('pages', __name__)
@@ -34,6 +35,18 @@ def _form_payload() -> dict:
             data[key] = values[-1] if values else ''
     return data
 
+
+
+def _page_error_redirect():
+    actor = current_user if getattr(current_user, 'is_authenticated', False) else None
+    fallback = fallback_page_key(actor)
+    if fallback:
+        return redirect(page_url(fallback))
+    if actor is not None:
+        return render_template('pages/error.html', code=403,
+                               title='No page available',
+                               message='No published Qrokflow page is available for your role.'), 403
+    return redirect(url_for('auth.login'))
 
 def _tab_for_action(key: str, action_key: str):
     """Find the tab/subtab whose form owns an action, so errors re-render it."""
@@ -60,7 +73,7 @@ def render_page(key: str, tab_key: str | None = None,
                                      params=params)
     except (PageError, WorkflowError) as exc:
         flash(str(exc), 'error')
-        return redirect(url_for('pages.page', key='home.dashboard'))
+        return _page_error_redirect()
     definition = context['page'].definition or {}
     for action_key, action in (definition.get('actions') or {}).items():
         if not action.get('auto'):
@@ -78,7 +91,15 @@ def render_page(key: str, tab_key: str | None = None,
 
 @pages_bp.route('/<key>')
 @login_required
-def page(key):
+def page(key=None):
+    from hms.services.pages import published_page
+    if not key or (key == 'home.dashboard' and published_page(key) is None):
+        actor = current_user if getattr(current_user, 'is_authenticated', False) else None
+        key = fallback_page_key(actor)
+        if not key:
+            return render_template('pages/error.html', code=404,
+                                   title='No pages available',
+                                   message='No published Qrokflow page is available.'), 404
     return render_page(key)
 
 
@@ -238,7 +259,7 @@ def export(key, export_key):
         spec, rows = run_page_export(key, export_key, current_user, params)
     except PageError as exc:
         flash(str(exc), 'error')
-        return redirect(url_for('pages.page', key='home.dashboard'))
+        return _page_error_redirect()
     output = io.StringIO()
     writer = csv.writer(output)
     columns = spec.get('columns')
@@ -288,7 +309,7 @@ def action(key, action_key):
         return redirect(request.referrer or url_for('pages.page', key=key))
     except PageError as exc:
         flash(str(exc), 'error')
-        return redirect(url_for('pages.page', key='home.dashboard'))
+        return _page_error_redirect()
     db.session.commit()
     flash(result.get('message') or definition.get('message', 'Saved.'), 'success')
     return redirect(redirect_for(definition, result, key, data.get('_next')))

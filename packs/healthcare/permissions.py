@@ -1,6 +1,7 @@
 """Healthcare permission groups and default role bundles.
 
-Registered into the generic core catalogue when ``QF_PACKS=healthcare`` loads.
+Registered into the generic core catalogue when ``QF_PACKS`` includes
+``healthcare`` (normalised to ``core_platform,healthcare``).
 """
 from __future__ import annotations
 

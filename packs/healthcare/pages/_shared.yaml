@@ -1,0 +1,59 @@
+spec_version: '1.1'
+description: Shared Qrokflow 1.1 definitions owned by the healthcare pack.
+definitions:
+  patient_picker:
+    params:
+      label: Patient
+      required: true
+      col: 6
+      section: Patient
+      icon: fas fa-user-injured
+    value:
+      key: patient_id
+      label: '{{ label }}'
+      type: autocomplete
+      required: '{{ required }}'
+      col: '{{ col }}'
+      section: '{{ section }}'
+      icon: '{{ icon }}'
+      options_query: clinical.patients
+      options_value: id
+      options_label: name
+  clinician_picker:
+    params:
+      label: Clinician
+      required: true
+      col: 6
+      section: Clinical
+      icon: fas fa-user-doctor
+    value:
+      key: doctor_id
+      label: '{{ label }}'
+      type: select
+      required: '{{ required }}'
+      col: '{{ col }}'
+      section: '{{ section }}'
+      icon: '{{ icon }}'
+      options_query: clinical.doctors
+      options_value: id
+      options_label: name
+      depends_on:
+      - clinic_id
+  clinic_picker:
+    params:
+      label: Clinic
+      required: false
+      col: 6
+      section: Clinical
+      icon: fas fa-hospital
+    value:
+      key: clinic_id
+      label: '{{ label }}'
+      type: select
+      required: '{{ required }}'
+      col: '{{ col }}'
+      section: '{{ section }}'
+      icon: '{{ icon }}'
+      options_query: clinical.clinics
+      options_value: id
+      options_label: name

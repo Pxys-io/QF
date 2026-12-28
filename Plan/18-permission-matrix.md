@@ -6,7 +6,7 @@ human companion to `tests/permission_coverage.py` and
 `scripts/permission_report.py`.
 
 **Source of truth:** `hms/permissions.py` (`DEFAULT_ROLE_PERMISSIONS`) and the
-page YAML under `hms/pages/definitions/`. A locally customised role in the
+page YAML under `packs/<pack>/pages/`. A locally customised role in the
 database may grant a different bundle; this document describes the seeded
 defaults, not a tenant override.
 

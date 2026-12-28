@@ -16,3 +16,14 @@ packs:
   healthcare:
     tables: [healthcare.yaml, surgery.yaml, dialysis.yaml, equipment.yaml, housekeeping.yaml, care.yaml, lab.yaml, radiology_reports.yaml, blood.yaml]
     relations: [healthcare.yaml, surgery.yaml, dialysis.yaml, equipment.yaml, housekeeping.yaml, care.yaml, lab.yaml, radiology_reports.yaml, blood.yaml]
+
+# Pack-owned Qrokflow runtime resources (Project manifest mapping).
+# Paths are relative to the project root (the directory containing qf/).
+pages:
+  packs:
+    core_platform:
+      dir: packs/core_platform/pages
+      navigation: packs/core_platform/navigation.yaml
+    healthcare:
+      dir: packs/healthcare/pages
+      navigation: packs/healthcare/navigation.yaml

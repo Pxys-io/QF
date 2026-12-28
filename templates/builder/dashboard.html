@@ -44,7 +44,7 @@
     <div class="card mb-4">
       <div class="card-header fw-semibold">Import the current QF application</div>
       <div class="card-body">
-        <p class="small text-muted">Copies <code>qf/app.yaml</code>, <code>qf/navigation.yaml</code>, <code>qf/db/</code> and every page definition into a builder project, then validates the whole language surface.</p>
+        <p class="small text-muted">Copies <code>qf/app.yaml</code>, <code>qf/db/</code> and every pack-owned page definition (nav fragments become project navigation) into a builder project, then validates the whole language surface.</p>
         <form method="post" action="{{ url_for('builder.import_current') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="row g-2">

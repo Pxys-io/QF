@@ -53,8 +53,12 @@ Python for external connectors.
 
 ## 3. Loader and hooks
 
-- `hms/services/qf_connectors.py` reads `QF_PACKS` (default `healthcare`),
-  imports `packs.<name>.connectors`, and calls `register()`.
+- `hms/services/qf_connectors.py` reads `QF_PACKS` (default
+  `core_platform,healthcare`), imports `packs.<name>.connectors`, calls
+  `register()`, and resolves manifest `pages.packs` page/navigation assets in
+  configured pack order. `QF_PACKS=healthcare` is normalised to
+  `core_platform,healthcare` because the vertical needs the generic platform
+  connectors, pages and shared definitions.
 - A missing pack is logged and skipped, so the core boots without it.
 - Pack-owned hooks use small generic registries:
   - `hms/services/qf_context.py` — patient-context provider
@@ -106,15 +110,21 @@ qf/db/
 A multiagent fleet (D1 tables/relations, D2 migrations, D3 CRUD, D4 rules) is
 filling it now.
 
-## 7. Remaining template work
+## 7. Page/pack split (delivered)
 
-- Move healthcare page YAML into `packs/healthcare/pages` and make the page
-  loader pack-aware.
-- Split generic ERP builders (core/forms/staff/system/workflows) into a
-  `packs/core_admin` pack so the template core plus generic admin can run
-  without the healthcare vertical.
-- Generate ORM models dynamically from `qf/db/tables` if the generic ORM
-  mapping itself must leave Python.
+- Page YAML lives in `packs/healthcare/pages` (33 healthcare pages) and
+  `packs/core_platform/pages` (9 generic admin pages + `_global.yaml` /
+  `_shared.yaml` fragments), mapped by `qf/db/manifest.yaml` `pages.packs`.
+- Generic ERP connectors (core/forms/staff/system/workflows) live in
+  `packs/core_platform/connectors`; `QF_PACKS=core_platform` boots and serves
+  only generic pages without the healthcare vertical.
+- Navigation fragments (`packs/<pack>/navigation.yaml`) and seed profiles/demo
+  data (`packs/<pack>/seed.py`, registered in `hms.services.qf_seeders`) are
+  pack-owned. `hms/pages/definitions` is removed as a duplicate source of truth.
+- Evidence: `tests/qf_packs.py`, `tests/qf_module_purity.py`, `tests/qf_purity.py`
+  and the full `tests/run_all.sh` suite. Remaining item: generate ORM models
+  dynamically from `qf/db/tables` if the generic ORM mapping itself must leave
+  Python.
 
 ## 8. Second split — auth-only core models
 

@@ -16,7 +16,7 @@ from hms.models import (Appointment, Billing, Catalog, CatalogItem, Encounter,
                         SystemSetting, User, VitalObservation)
 from packs.healthcare.services.dictionaries import ensure_lab_test_types
 from packs.healthcare.services.encounters import ACTIVE_STATUSES
-from hms.services.pages import load_page_file
+from hms.services.pages import load_page_file, page_path
 from hms.services.qf_language import (build_details, run_command_spec,
                                       run_query_spec, safe_eval)
 
@@ -76,7 +76,7 @@ else:
 print('OK QF expressions are safe and useful')
 
 # --- Reusable definitions ---------------------------------------------------
-definition = load_page_file('hms/pages/definitions/clinical_appointments.yaml')
+definition = load_page_file(page_path('clinical_appointments.yaml'))
 fields = definition['views']['appointment.new']['fields']
 keys = [field.get('key') for field in fields]
 assert {'patient_id', 'clinic_id', 'doctor_id', 'appointment_type',

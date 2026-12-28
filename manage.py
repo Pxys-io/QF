@@ -25,102 +25,6 @@ DEFAULT_ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin123')
 DEFAULT_ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'admin@healthos.local')
 
 
-DEFAULT_MODULES = [
-    ('core', 'Core', 'Dynamic tables, metadata and system administration', 'fas fa-database', '#0d6efd'),
-    ('patient_management', 'Patient Management', 'Patient registration and records', 'fas fa-users', '#198754'),
-    ('clinical_operations', 'Clinical Operations', 'Appointments, medical records and labs', 'fas fa-stethoscope', '#dc3545'),
-    ('staff_management', 'Staff Management', 'Users, roles and permissions', 'fas fa-user-md', '#6f42c1'),
-    ('financial_management', 'Financial Management', 'Billing, payments and invoices', 'fas fa-dollar-sign', '#fd7e14'),
-    ('reporting', 'Reporting', 'Operational and financial reports', 'fas fa-chart-bar', '#20c997'),
-    ('forms', 'Forms', 'Dynamic form builder and submissions', 'fas fa-file-alt', '#0dcaf0'),
-    ('system_management', 'System Management', 'Modules, menus and quick actions', 'fas fa-cog', '#6c757d'),
-]
-
-DEFAULT_MENU = [
-    {
-        'name': 'dashboard', 'display_name': 'Dashboard', 'icon': 'fas fa-tachometer-alt',
-        'menu_type': 'link', 'action_type': 'route', 'action_target': 'dashboard', 'sort_order': 0,
-    },
-    {
-        'name': 'patients', 'display_name': 'Patients', 'icon': 'fas fa-users',
-        'menu_type': 'dropdown', 'sort_order': 1,
-        'children': [
-            {'name': 'patient_list', 'display_name': 'Patient List', 'icon': 'fas fa-list', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'patients.list_patients'},
-            {'name': 'new_patient', 'display_name': 'New Patient', 'icon': 'fas fa-plus', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'patients.create_patient'},
-        ],
-    },
-    {
-        'name': 'clinical', 'display_name': 'Clinical', 'icon': 'fas fa-stethoscope',
-        'menu_type': 'dropdown', 'sort_order': 2,
-        'children': [
-            {'name': 'appointments', 'display_name': 'Appointments', 'icon': 'fas fa-calendar-alt', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'clinical.appointments'},
-            {'name': 'medical_records', 'display_name': 'Medical Records', 'icon': 'fas fa-file-medical', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'clinical.medical_records'},
-            {'name': 'lab_tests', 'display_name': 'Lab Tests', 'icon': 'fas fa-vial', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'clinical.lab_tests'},
-        ],
-    },
-    {
-        'name': 'staff', 'display_name': 'Staff', 'icon': 'fas fa-user-md',
-        'menu_type': 'dropdown', 'sort_order': 3,
-        'children': [
-            {'name': 'staff_list', 'display_name': 'Staff List', 'icon': 'fas fa-users', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'staff.list_users'},
-            {'name': 'roles', 'display_name': 'Roles & Permissions', 'icon': 'fas fa-user-tag', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'staff.list_roles'},
-        ],
-    },
-    {
-        'name': 'financial', 'display_name': 'Financial', 'icon': 'fas fa-dollar-sign',
-        'menu_type': 'dropdown', 'sort_order': 4,
-        'children': [
-            {'name': 'billing', 'display_name': 'Billing', 'icon': 'fas fa-file-invoice-dollar', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'financial.billing'},
-        ],
-    },
-    {
-        'name': 'reports', 'display_name': 'Reports', 'icon': 'fas fa-chart-bar',
-        'menu_type': 'dropdown', 'sort_order': 5,
-        'children': [
-            {'name': 'all_reports', 'display_name': 'All Reports', 'icon': 'fas fa-chart-bar', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'reporting.reports'},
-            {'name': 'financial_report', 'display_name': 'Financial Report', 'icon': 'fas fa-chart-line', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'reporting.financial_report'},
-            {'name': 'patient_activity', 'display_name': 'Patient Reports', 'icon': 'fas fa-users', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'reporting.patient_activity'},
-        ],
-    },
-    {
-        'name': 'forms', 'display_name': 'Forms', 'icon': 'fas fa-file-alt',
-        'menu_type': 'dropdown', 'sort_order': 6,
-        'children': [
-            {'name': 'all_forms', 'display_name': 'All Forms', 'icon': 'fas fa-list', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'forms.forms_list'},
-            {'name': 'create_form', 'display_name': 'Create Form', 'icon': 'fas fa-plus', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'forms.create_form'},
-        ],
-    },
-    {
-        'name': 'administration', 'display_name': 'Administration', 'icon': 'fas fa-cog',
-        'menu_type': 'dropdown', 'sort_order': 7,
-        'children': [
-            {'name': 'table_builder', 'display_name': 'Table Builder', 'icon': 'fas fa-magic', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'core.table_builder'},
-            {'name': 'dynamic_tables', 'display_name': 'Dynamic Tables', 'icon': 'fas fa-table', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'core.meta_tables'},
-            {'name': 'user_roles', 'display_name': 'User Roles', 'icon': 'fas fa-user-shield', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'staff.list_roles'},
-            {'name': 'module_management', 'display_name': 'Module Management', 'icon': 'fas fa-cubes', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'system.list_modules'},
-            {'name': 'quick_actions', 'display_name': 'Quick Actions', 'icon': 'fas fa-bolt', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'system.manage_quick_actions'},
-            {'name': 'menu_management', 'display_name': 'Menu Management', 'icon': 'fas fa-bars', 'menu_type': 'link', 'action_type': 'route', 'action_target': 'system.manage_menu_items'},
-        ],
-    },
-]
-
-
-DEFAULT_CLINICS = [
-    ('general_medicine', 'General Medicine', '09:00', '17:00', 30, '0,1,2,3,4'),
-    ('pediatrics', 'Pediatrics', '09:00', '16:00', 30, '0,1,2,3,4'),
-    ('cardiology', 'Cardiology', '10:00', '16:00', 45, '0,1,3,4'),
-    ('dermatology', 'Dermatology', '09:30', '15:30', 20, '1,2,3,4'),
-    ('orthopedics', 'Orthopedics', '08:30', '15:00', 30, '0,2,4'),
-]
-
-DEFAULT_QUICK_ACTIONS = [
-    ('new_patient', 'New Patient', 'fas fa-user-plus', 'primary', 'route', 'patients.create_patient', 0),
-    ('new_appointment', 'New Appointment', 'fas fa-calendar-plus', 'success', 'route', 'clinical.create_appointment', 1),
-    ('new_bill', 'New Bill', 'fas fa-file-invoice-dollar', 'warning', 'route', 'financial.create_bill', 2),
-    ('create_form', 'Create Form', 'fas fa-file-alt', 'info', 'route', 'forms.create_form', 3),
-]
-
-
 def seed_roles():
     from hms.models import Role
     from hms.services.qf_permission_catalog import (DEFAULT_ROLE_PERMISSIONS, ROLE_DESCRIPTIONS,
@@ -172,162 +76,69 @@ def seed_admin():
     db.session.commit()
 
 
-def seed_modules():
-    from hms.models import Module
+def _core_seed(name):
+    from packs.core_platform import seed as core_seed
+    return getattr(core_seed, name)()
 
-    created = 0
-    for order, (name, display_name, description, icon, color) in enumerate(DEFAULT_MODULES):
-        if not Module.query.filter_by(name=name).first():
-            db.session.add(Module(
-                name=name, display_name=display_name, description=description,
-                icon=icon, color=color, sort_order=order, is_active=True,
-            ))
-            created += 1
-    db.session.commit()
-    print(f"  modules: {created} created, {len(DEFAULT_MODULES)} total")
+
+def seed_modules():
+    return _core_seed('seed_modules')
 
 
 def seed_menu():
-    from hms.models import MenuItem
-
-    if MenuItem.query.count():
-        print("  menu: already populated, skipped")
-        return
-
-    def add_item(data, parent_id=None, order=0):
-        item = MenuItem(
-            name=data['name'],
-            display_name=data['display_name'],
-            icon=data.get('icon', 'fas fa-circle'),
-            menu_type=data['menu_type'],
-            action_type=data.get('action_type'),
-            action_target=data.get('action_target'),
-            parent_id=parent_id,
-            sort_order=data.get('sort_order', order),
-            is_active=True,
-        )
-        db.session.add(item)
-        db.session.flush()
-        for child_order, child in enumerate(data.get('children', [])):
-            add_item(child, parent_id=item.id, order=child_order)
-
-    for order, item in enumerate(DEFAULT_MENU):
-        add_item(item, order=order)
-    db.session.commit()
-    print(f"  menu: {MenuItem.query.count()} items created")
+    return _core_seed('seed_menu')
 
 
 def seed_quick_actions():
-    from hms.models import QuickAction
-
-    if QuickAction.query.count():
-        print("  quick actions: already populated, skipped")
-        return
-
-    for order, (name, display_name, icon, color, action_type, target, sort_order) in enumerate(DEFAULT_QUICK_ACTIONS):
-        db.session.add(QuickAction(
-            name=name, display_name=display_name, icon=icon, color=color,
-            action_type=action_type, action_target=target, sort_order=sort_order,
-            is_active=True,
-        ))
-    db.session.commit()
-    print(f"  quick actions: {len(DEFAULT_QUICK_ACTIONS)} created")
+    return _core_seed('seed_quick_actions')
 
 
 def seed_meta_tables():
-    from hms.services.qf_dynamic import ensure_meta_tables_exist
-    ensure_meta_tables_exist()
-    print("  meta tables: ensured")
-
+    from packs.healthcare import seed as healthcare_seed
+    return healthcare_seed.seed_meta_tables()
 
 
 def seed_clinics():
-    from hms.models import Clinic
-    created = 0
-    for name, display_name, open_time, close_time, slot, days in DEFAULT_CLINICS:
-        clinic = Clinic.query.filter_by(name=name).first()
-        if not clinic:
-            clinic = Clinic(name=name, display_name=display_name,
-                            open_time=open_time, close_time=close_time,
-                            slot_minutes=slot, working_days=days, is_active=True)
-            db.session.add(clinic)
-            created += 1
-    db.session.commit()
-    print(f"  clinics: {created} created, {len(DEFAULT_CLINICS)} total")
+    from packs.healthcare import seed as healthcare_seed
+    return healthcare_seed.seed_clinics()
 
 
 def seed_demo_doctor():
-    from hms.models import Clinic, Role, User
-    from werkzeug.security import generate_password_hash
-
-    role = Role.query.filter_by(name='Doctor').first()
-    if not role:
-        return
-    clinic = Clinic.query.filter_by(name='general_medicine').first()
-    doctor_role_users = User.query.filter_by(role_id=role.id).all()
-    if doctor_role_users:
-        for user in doctor_role_users:
-            if not user.department_id and clinic:
-                user.department_id = clinic.id
-            if not user.doctor_level:
-                user.doctor_level = 'specialist'
-        db.session.commit()
-        print("  doctor: existing doctor profile updated")
-        return
-    user = User(
-        username='doctor', email='doctor@hms.local',
-        password_hash=generate_password_hash('doctor123'),
-        first_name='Demo', last_name='Doctor', employee_id='EMP-0002',
-        role_id=role.id, department_id=clinic.id if clinic else None,
-        doctor_level='consultant', active=True,
-    )
-    db.session.add(user)
-    db.session.commit()
-    print("  doctor: created demo doctor (doctor / doctor123)")
+    from packs.healthcare import seed as healthcare_seed
+    return healthcare_seed.seed_demo_doctor()
 
 
 def seed_workflows():
-    from hms.models import User
-    from hms.services.qf_workflow import sync_definitions
-
-    admin = User.query.filter_by(username=DEFAULT_ADMIN_USERNAME).first()
-    definitions = sync_definitions(actor_id=admin.id if admin else None)
-    db.session.commit()
-    print(f"  workflows: {len(definitions)} definitions synced")
+    return _core_seed('seed_workflows')
 
 
 def seed_pages():
-    from hms.models import User
-    from hms.services.pages import sync_pages
-
-    admin = User.query.filter_by(username=DEFAULT_ADMIN_USERNAME).first()
-    pages = sync_pages(actor_id=admin.id if admin else None)
-    db.session.commit()
-    print(f"  Qrokflow pages: {len(pages)} definitions synced")
+    return _core_seed('seed_pages')
 
 
 def seed_all():
+    """Seed auth baseline plus the active pack-owned seed profile.
+
+    Profiles are registered by connector packs (``core_platform``,
+    ``healthcare``, generic ``project``/``warehouse``/``oncology``). The
+    default follows the enabled packs: healthcare only when that pack loads.
+    """
     import os
-    profile = os.environ.get('QF_SEED_PROFILE', '')
+    profile = os.environ.get('QF_SEED_PROFILE', '').strip().lower()
     seed_roles()
     seed_admin()
-    if profile in ('warehouse', 'oncology'):
-        # Vertical-neutral demo: no healthcare clinics, patients or clinical
-        # meta tables. The QF-only project supplies its own pages/schema.
-        seed_modules()
-        seed_menu()
-        seed_quick_actions()
-        seed_workflows()
-        seed_pages()
-        return
-    seed_clinics()
-    seed_demo_doctor()
-    seed_modules()
-    seed_menu()
-    seed_quick_actions()
-    seed_meta_tables()
-    seed_workflows()
-    seed_pages()
+    if profile:
+        aliases = {'core': 'core_platform', 'hms': 'healthcare'}
+        name = aliases.get(profile, profile)
+    else:
+        from hms.services.qf_connectors import configured_packs
+        name = ('healthcare' if 'healthcare' in configured_packs()
+                else 'core_platform')
+    from hms.services.qf_seeders import SEED_PROFILES, run_seed_profile
+    if name in SEED_PROFILES:
+        run_seed_profile(name)
+    else:
+        print(f"  seed profile: {name!r} is not available for the active packs; skipped")
 
 
 def init_db(reset=False):

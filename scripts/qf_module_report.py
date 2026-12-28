@@ -78,6 +78,14 @@ def module_purity() -> dict:
                   if '__pycache__' not in p.parts)
     packs = sorted(p for p in (ROOT / 'packs').rglob('*.py')
                    if '__pycache__' not in p.parts)
+    legacy_page_yaml = sorted(
+        p for p in (ROOT / 'hms' / 'pages').rglob('*.yaml')
+        if '__pycache__' not in p.parts
+    ) if (ROOT / 'hms' / 'pages').is_dir() else []
+    pack_page_yaml = sorted(
+        p for p in (ROOT / 'packs').rglob('pages/*.yaml')
+        if p.is_file()
+    )
     unexpected = []
     categories: dict[str, list[str]] = {}
     for path in core:
@@ -91,6 +99,8 @@ def module_purity() -> dict:
     return {
         'core': core,
         'packs': packs,
+        'legacy_page_yaml': legacy_page_yaml,
+        'pack_page_yaml': pack_page_yaml,
         'allowed': allowed,
         'unexpected': unexpected,
         'categories': categories,
@@ -105,12 +115,20 @@ def main() -> int:
     print(f'  allowed infrastructure:    {stats["allowed"]}')
     print(f'  non-essential modules:     {len(stats["unexpected"])}')
     print(f'  pack connector modules:    {len(stats["packs"])}')
+    print(f'  pack page YAML files:      {len(stats["pack_page_yaml"])}')
+    print(f'  legacy hms page YAML:      {len(stats["legacy_page_yaml"])}')
     print(f'  core purity:               {stats["purity"]:.1f}%')
     print('\n  boundary categories:')
     for category in ('auth', 'io', 'api', 'engine'):
         names = stats['categories'].get(category, [])
         print(f'    {category:8s} {len(names):2d}  ' + ', '.join(
             Path(name).name for name in names))
+    if stats['legacy_page_yaml']:
+        print('\n  LEGACY CORE PAGE DEFINITIONS:')
+        for path in stats['legacy_page_yaml']:
+            print(f'    - {path.relative_to(ROOT)}')
+        print('\nFAIL: move page YAML into packs/<name>/pages/.')
+        return 1
     if stats['unexpected']:
         print('\n  NON-ESSENTIAL CORE MODULES:')
         for rel in stats['unexpected']:

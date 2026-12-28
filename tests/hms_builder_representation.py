@@ -36,10 +36,19 @@ assert summary['tables'] == 83, summary
 assert summary['relations'] == 230, summary
 assert summary['pages'] == 42, summary
 assert summary['services'] == 114, summary
-source_pages = {path.name for path in
-                (ROOT / 'hms' / 'pages' / 'definitions').glob('*.yaml')}
+source_pages = set()
+for pack_folder in (ROOT / 'packs' / 'core_platform' / 'pages',
+                    ROOT / 'packs' / 'healthcare' / 'pages'):
+    source_pages |= {path.name for path in pack_folder.glob('*.yaml')}
 project_pages = {path.name for path in (PROJECTS / 'healthos' / 'pages').glob('*.yaml')}
 assert source_pages == project_pages, (source_pages ^ project_pages)
+project = PROJECTS / 'healthos'
+assert (project / 'app.yaml').is_file(), 'import must materialise project identity'
+imported = qf_builder.load_project('healthos')
+assert imported['app']['app']['name'] == 'HealthOS'
+nav_labels = {group['label'] for group in
+              imported['navigation']['navigation']['groups']}
+assert {'Workspace', 'Clinical', 'Administration', 'Settings'} <= nav_labels, nav_labels
 print(f'OK imported {summary["pages"]} pages, {summary["tables"]} tables, '
       f'{summary["relations"]} relations, {summary["services"]} services')
 assert qf_builder.load_service('healthos', 'financial.deposit_balance')[
