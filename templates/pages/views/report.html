@@ -4,13 +4,13 @@
 <form method="get" class="row g-2 mb-3 align-items-end">
   {% for filter in filters %}
   <div class="col-md-{{ filter.get('col', 2) }}">
-    <label class="form-label small text-muted mb-1">{{ filter.label }}</label>
+    <label class="form-label small text-muted mb-1">{{ t(filter.label) }}</label>
     {% if filter.get('type') == 'select' %}
     <select class="form-select" name="{{ filter.param }}">
       {% for option in filter.get('options', []) %}
         {% set opt_value = option.value if option is mapping else option %}
         {% set opt_label = option.label if option is mapping else option %}
-        <option value="{{ opt_value }}" {{ 'selected' if request.args.get(filter.param, filter.get('default'))|string == opt_value|string else '' }}>{{ opt_label }}</option>
+        <option value="{{ opt_value }}" {{ 'selected' if request.args.get(filter.param, filter.get('default'))|string == opt_value|string else '' }}>{{ t(opt_label) }}</option>
       {% endfor %}
     </select>
     {% else %}
@@ -19,13 +19,13 @@
     {% endif %}
   </div>
   {% endfor %}
-  <div class="col-auto"><button class="btn btn-primary" type="submit">Apply</button></div>
+  <div class="col-auto"><button class="btn btn-primary" type="submit">{{ t('Apply') }}</button></div>
 </form>
 {% endif %}
 {% if data %}
 <div class="d-flex justify-content-end mb-2 no-print">
   <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">
-    <i class="fas fa-print me-1"></i>Print / PDF
+    <i class="fas fa-print me-1"></i>{{ t('Print / PDF') }}
   </button>
 </div>
 {% set metrics = view.get('metrics', []) %}
@@ -43,7 +43,7 @@
   <div class="col-sm-6 col-xl-3">
     <div class="card h-100">
       <div class="card-body">
-        <div class="text-muted small text-uppercase">{{ metric.label }}</div>
+        <div class="text-muted small text-uppercase">{{ t(metric.label) }}</div>
         <div class="fs-3 fw-semibold">
           {% if value in (none, '') %}—{% elif metric.get('money') %}{{ value|money }}{% else %}{{ value }}{{ metric.get('suffix', '') }}{% endif %}
         </div>
@@ -54,11 +54,11 @@
             <i class="fas fa-arrow-{{ 'down' if delta < 0 else 'up' }} me-1"></i>{{ '%.1f'|format(delta|abs) }}%
           </span>
           <span class="small text-muted">
-            vs {{ previous }}{{ metric.get('suffix', '') }} previous period
+            {{ t('vs') }} {{ previous }}{{ metric.get('suffix', '') }} {{ t('previous period') }}
           </span>
         </div>
         {% elif previous is number %}
-        <div class="small text-muted mt-1">Previous period: {{ previous }}{{ metric.get('suffix', '') }}</div>
+        <div class="small text-muted mt-1">{{ t('Previous period') }}: {{ previous }}{{ metric.get('suffix', '') }}</div>
         {% endif %}
       </div>
     </div>
@@ -71,7 +71,7 @@
   {% for key, value in data.items() if value is not mapping and (value is not sequence or value is string) %}
   <div class="col-sm-6 col-xl-3">
     <div class="card card-body">
-      <div class="text-muted small text-uppercase">{{ key|replace('_', ' ') }}</div>
+      <div class="text-muted small text-uppercase">{{ t(key|replace('_', ' ')) }}</div>
       <div class="fs-4 fw-semibold">{{ value }}</div>
     </div>
   </div>
@@ -81,10 +81,10 @@
 {% for key, rows in data.items() if rows is sequence and rows is not string and key != 'previous' %}
   {% if rows and rows[0] is mapping %}
   <div class="card mb-3">
-    <div class="card-header text-capitalize"><strong>{{ key|replace('_', ' ') }}</strong></div>
+    <div class="card-header text-capitalize"><strong>{{ t(key|replace('_', ' ')) }}</strong></div>
     <div class="table-responsive">
       <table class="table table-sm table-striped mb-0">
-        <thead><tr>{% for column in rows[0].keys() %}<th class="text-capitalize">{{ column|replace('_', ' ') }}</th>{% endfor %}</tr></thead>
+        <thead><tr>{% for column in rows[0].keys() %}<th class="text-capitalize">{{ t(column|replace('_', ' ')) }}</th>{% endfor %}</tr></thead>
         <tbody>
           {% for row in rows %}
           <tr>{% for column in row.keys() %}<td>{{ row[column] }}</td>{% endfor %}</tr>
@@ -96,7 +96,7 @@
   {% endif %}
 {% endfor %}
 {% else %}
-<div class="alert alert-secondary mb-0">{{ view.get('empty', 'No report data.') }}</div>
+<div class="alert alert-secondary mb-0">{{ t(view.get('empty', 'No report data.')) }}</div>
 {% endif %}
 <style>
 @media print {

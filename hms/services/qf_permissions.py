@@ -263,12 +263,18 @@ def enforce_payload(view: dict, data: dict, actor) -> list[str]:
                 data[sub_key] = sub_policy['value']
             if (sub_policy['required'] and sub_key in data
                     and data.get(sub_key) in (None, '', [])):
-                errors.append(f"{sub.get('label') or sub_key} is required.")
+                from hms.services.qf_locale import t as _t
+                label = sub.get('label') or sub_key
+                errors.append(_t('validation.field_required',
+                                 default='{field} is required.', field=label))
         if policy['required']:
             submitted = (payload_key in data) if payload_key else (key in data)
             value = data.get(payload_key) if payload_key else data.get(key)
             if submitted and value in (None, '', []):
-                errors.append(f"{field.get('label') or key} is required.")
+                from hms.services.qf_locale import t as _t
+                label = field.get('label') or key
+                errors.append(_t('validation.field_required',
+                                 default='{field} is required.', field=label))
     return errors
 
 

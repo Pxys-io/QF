@@ -5,6 +5,7 @@ from hms.models import User
 from hms.webforms import LoginForm, UserForm
 from hms.extensions import db
 from hms.utils import log_audit_event
+from hms.services.qf_locale import t, set_locale, supported_locale
 from datetime import datetime
 
 auth_bp = Blueprint('auth', __name__)
@@ -33,7 +34,7 @@ def login():
                 return redirect(next_page)
             return redirect(url_for('pages.page', key='home.dashboard'))
         else:
-            flash('Invalid username or password', 'error')
+            flash(t('auth.invalid_credentials'), 'error')
             log_audit_event('users', user.id if user else None, 'LOGIN_FAILED', 
                           new_values={'username': form.username.data})
     
@@ -45,7 +46,10 @@ def logout():
     """User logout"""
     log_audit_event('users', current_user.id, 'LOGOUT', user_id=current_user.id)
     logout_user()
-    flash('You have been logged out successfully', 'info')
+    from flask import session
+    for key in ('locale', 'lang', 'language'):
+        session.pop(key, None)
+    flash(t('auth.logged_out'), 'info')
     return redirect(url_for('auth.login'))
 
 @auth_bp.route('/register', methods=['GET', 'POST'])
@@ -55,7 +59,7 @@ def register():
     from hms.utils import has_permission
     
     if not has_permission(current_user, 'manage_users'):
-        flash('You do not have permission to register new users', 'error')
+        flash(t('auth.register_forbidden'), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
     
     form = UserForm()
@@ -68,7 +72,7 @@ def register():
         ).first()
         
         if existing_user:
-            flash('Username or email already exists', 'error')
+            flash(t('auth.user_exists'), 'error')
             return render_template('auth/register.html', form=form)
         
         # Create new user
@@ -94,7 +98,7 @@ def register():
                           'last_name': user.last_name
                       }, user_id=current_user.id)
         
-        flash(f'User {user.username} created successfully. Default password: password123', 'success')
+        flash(t('auth.user_created', username=user.username), 'success')
         return redirect(url_for('pages.page', key='staff.directory'))
     
     return render_template('auth/register.html', form=form)
@@ -114,19 +118,19 @@ def change_password():
     confirm_password = request.form.get('confirm_password')
     
     if not all([current_password, new_password, confirm_password]):
-        flash('All password fields are required', 'error')
+        flash(t('auth.password_fields_required'), 'error')
         return redirect(url_for('auth.profile'))
     
     if not check_password_hash(current_user.password_hash, current_password):
-        flash('Current password is incorrect', 'error')
+        flash(t('auth.current_password_incorrect'), 'error')
         return redirect(url_for('auth.profile'))
     
     if new_password != confirm_password:
-        flash('New passwords do not match', 'error')
+        flash(t('auth.password_mismatch'), 'error')
         return redirect(url_for('auth.profile'))
     
     if len(new_password) < 6:
-        flash('Password must be at least 6 characters long', 'error')
+        flash(t('auth.password_too_short'), 'error')
         return redirect(url_for('auth.profile'))
     
     current_user.password_hash = generate_password_hash(new_password)
@@ -134,5 +138,29 @@ def change_password():
     
     log_audit_event('users', current_user.id, 'PASSWORD_CHANGE', user_id=current_user.id)
     
-    flash('Password changed successfully', 'success')
+    flash(t('auth.password_changed'), 'success')
+    return redirect(url_for('auth.profile'))
+
+
+@auth_bp.route('/preferences', methods=['POST'])
+@login_required
+def preferences():
+    """Save the current user's preferred locale."""
+    requested = request.form.get('locale')
+    locale = supported_locale(requested)
+    if not locale:
+        flash(t('error.invalid_locale'), 'error')
+        return redirect(url_for('auth.profile'))
+    try:
+        current_user.preferred_locale = locale
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash(t('error.preference_save_failed'), 'error')
+        return redirect(url_for('auth.profile'))
+    set_locale(locale, persist_session=True)
+    log_audit_event('users', current_user.id, 'UPDATE_LOCALE',
+                    new_values={'preferred_locale': locale},
+                    user_id=current_user.id)
+    flash(t('flash.preferences_saved'), 'success')
     return redirect(url_for('auth.profile'))

@@ -5,12 +5,12 @@
       {% if widget.title %}
       <strong>
         {% if widget.icon %}<i class="{{ widget.icon }} me-1"></i>{% endif %}
-        {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ widget.title }}</a>{% else %}{{ widget.title }}{% endif %}
+        {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ t(widget.title) }}</a>{% else %}{{ t(widget.title) }}{% endif %}
       </strong>
       {% elif widget._url %}
-      <strong><a href="{{ widget._url }}" class="text-decoration-none">View</a></strong>
+      <strong><a href="{{ widget._url }}" class="text-decoration-none">{{ t('View') }}</a></strong>
       {% endif %}
-      {% if widget.subtitle %}<div class="small text-muted">{{ widget.subtitle }}</div>{% endif %}
+      {% if widget.subtitle %}<div class="small text-muted">{{ t(widget.subtitle) }}</div>{% endif %}
     </div>
     {% if widget.rows %}<span class="badge text-bg-secondary">{{ widget.rows|length }}</span>{% endif %}
   </div>
@@ -20,7 +20,7 @@
     <table class="table table-sm align-middle mb-0">
       <thead>
         <tr>
-          {% for column in widget.columns %}<th>{{ column.label }}</th>{% endfor %}
+          {% for column in widget.columns %}<th>{{ t(column.label) }}</th>{% endfor %}
         </tr>
       </thead>
       <tbody>
@@ -41,6 +41,6 @@
     </table>
   </div>
   {% else %}
-  <div class="card-body text-muted small">{{ widget.empty or 'No data.' }}</div>
+  <div class="card-body text-muted small">{{ t(widget.empty or 'No data.') }}</div>
   {% endif %}
 </div>

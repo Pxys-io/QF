@@ -50,6 +50,9 @@ def create_app(config_name=None, auto_migrate=True):
     _register_blueprints(app)
     _register_system_routes(app)
 
+    from hms.services.qf_locale import init_app as _init_locale
+    _init_locale(app)
+
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs
     from hms.services.pages import register_page_runtime
@@ -137,7 +140,8 @@ def _register_filters(app):
     @app.template_filter('money')
     def money_filter(value):
         try:
-            return f'{float(value):,.2f}'
+            from hms.services.qf_locale import format_number
+            return format_number(value, decimals=2)
         except (TypeError, ValueError):
             return value
 
@@ -203,9 +207,10 @@ def _register_system_routes(app):
     def not_found(error):
         if request.path.startswith(('/q/api/', '/api/')):
             return jsonify(error='Not found'), 404
+        from hms.services.qf_locale import t as _t
         return render_template('pages/error.html', code=404,
-                               title='Page not found',
-                               message='The page you asked for does not exist or was moved.'), 404
+                               title=_t('error.page_not_found'),
+                               message=_t('error.page_not_found_body')), 404
 
     @app.errorhandler(500)
     def server_error(error):
@@ -216,11 +221,10 @@ def _register_system_routes(app):
         app.logger.exception('Unhandled error on %s', request.path)
         if request.path.startswith(('/q/api/', '/api/')):
             return jsonify(error='The server could not complete the request.'), 500
+        from hms.services.qf_locale import t as _t
         return render_template('pages/error.html', code=500,
-                               title='Something went wrong',
-                               message='The last action could not be completed. '
-                                       'Nothing was saved twice; reload the page '
-                                       'and try again.'), 500
+                               title=_t('error.server_error'),
+                               message=_t('error.server_error_body')), 500
 
     @app.route('/health')
     def health():

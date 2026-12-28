@@ -204,3 +204,70 @@ Bend availability. `tests/bend_booking.py` runs `PROOF.bend`, proves unsafe
 booking/money/bed/vitals/dispense payloads are refused, races six bookings for
 one slot, and verifies the missing-Bend failure.
 
+
+## Localization, i18n and RTL
+
+QF supports metadata-driven localization. Locale catalogs live in
+`qf/locales/<locale>.yaml` (English and Arabic ship by default) and are keyed by
+the labels used in page definitions, navigation, forms, validation and messages.
+The default, enabled and RTL locales are declared in `qf/app.yaml`
+(`default_locale`, `enabled_locales`, `rtl_locales`); a deployment may also set
+`QF_DEFAULT_LOCALE`, `QF_ENABLED_LOCALES`, `QF_RTL_LOCALES` or `QF_LOCALES_DIR`.
+
+**Locale negotiation** order:
+
+1. URL parameter (`lang`, `locale`, `language`, `l`, `loc`) — persisted to the
+   session.
+2. Session locale (only written by an explicit URL choice or profile update).
+3. Signed-in user preference (`users.preferred_locale`, editable on the profile
+   page).
+4. `Accept-Language` header (quality values respected, matched to enabled
+   locales/base languages).
+5. App default locale.
+
+Unsupported locales fall back to the default, and catalog lookups follow
+`<locale>` → base language → default → `en`. Missing keys fall back to the
+original key/default and are recorded for the builder's missing-key report.
+
+**Definitions** can use bare label keys (translated through the catalog),
+localized maps (`label: {en: Patients, ar: المرضى}`), or explicit indirection
+(`label_key: nav.Patients`). Page titles, tabs, subtabs, field labels/help,
+options, actions, list/report headers and navigation are localized at render
+time through `localize_definition()`; flash, validation, error and email
+messages use the same catalogs.
+
+**Runtime helpers** are available in `hms.services.qf_locale` (re-exported by
+`hms.i18n`, `hms.services.i18n`, `...locale`, `...localization`,
+`...translation`, `...qf_i18n`, `...qf_locale`, `...qf_localization`,
+`...qf_translation`):
+
+- `t()` / `translate()` / `_()` / `gettext()` with interpolation and catalog
+  plural forms, `pluralize()` / `ngettext()`, `localize()`,
+  `localize_definition()`.
+- `format_date()`, `format_number()`, `format_currency()` are also registered as
+  Jinja filters; the `money` filter uses locale-aware number formatting.
+- `render_email(template, locale, **context)` and
+  `render_notification(template, locale, **context)` render catalog-backed
+  templates (`email.<template>.subject/body`,
+  `notification.<template>.title/body`).
+- `load_catalog()`, `export_catalog()`, `import_catalog()`,
+  `catalog_report(locale)`, `missing_keys()`, `supported_locale()`,
+  `available_locales()`, `locale_url()`, `locale_label()`, `is_rtl()`,
+  `direction()`, `fallback_chain()`.
+
+Templates receive `locale`, `dir`, `t`, `translate`, `pluralize`, formatting
+helpers, `locales` (code/label/active) and `locale_url()` via the context
+processor. The top bar and login page include a working language switcher. RTL
+locales set `<html lang="…" dir="rtl">`, load Bootstrap RTL CSS on both the main
+shell and login page, and custom CSS uses logical properties (`inset-inline-*`,
+`margin-inline-*`, start/end border radii) so navigation, tables, forms and
+chat bubbles mirror safely.
+
+**Builder catalog editor:** open `/builder/language` (admin) to pick a locale,
+edit its YAML catalog, save it, export it as `<locale>.yaml`, import an uploaded
+or pasted YAML catalog (merge or replace), and review missing keys compared with
+the default catalog plus runtime missing keys.
+
+Run the self-contained localization regression suite (it creates an isolated
+SQLite database under `/tmp`) with
+`TZ=UTC .venv/bin/python tests/test_qf_i18n_localization.py`.

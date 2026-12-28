@@ -1378,8 +1378,74 @@ def fragment_delete(slug, filename):
 
 @builder_bp.route('/language')
 def language():
+    from hms.services import qf_locale
+    catalogs = []
+    default = qf_locale.default_locale()
+    for code in qf_locale.list_catalog_locales():
+        report = qf_locale.catalog_report(code, base=default)
+        catalogs.append({'code': code, 'label': qf_locale.locale_label(code),
+                         'missing': len(report['missing']),
+                         'keys': report['keys']})
+    selected = qf_locale.supported_locale(
+        request.args.get('locale'), include_catalogs=True) or default
+    catalog_text = qf_locale.export_catalog(selected)
+    report = qf_locale.catalog_report(selected, base=default)
     return render_template('builder/language.html',
-                           manifest=qf_builder.language_manifest())
+                           manifest=qf_builder.language_manifest(),
+                           catalogs=catalogs, selected_locale=selected,
+                           catalog_text=catalog_text, catalog_report=report)
+
+
+@builder_bp.route('/locales/<locale>/export')
+def locale_export(locale):
+    from hms.services import qf_locale
+    code = qf_locale.supported_locale(locale, include_catalogs=True)
+    if not code:
+        abort(404)
+    text = qf_locale.export_catalog(code)
+    return send_file(BytesIO(text.encode('utf-8')),
+                     mimetype='text/yaml', as_attachment=True,
+                     download_name=f'{code}.yaml')
+
+
+@builder_bp.route('/locales/save', methods=['POST'])
+def locale_save():
+    from hms.services import qf_locale
+    code = (request.form.get('locale') or '').strip()
+    text = request.form.get('catalog') or ''
+    try:
+        result = qf_locale.import_catalog(code, text, merge=False)
+        flash(qf_locale.t('flash.catalog_saved',
+                          name=code, keys=result['keys']), 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('builder.language', locale=code or None))
+    return redirect(url_for('builder.language', locale=result['locale']))
+
+
+@builder_bp.route('/locales/import', methods=['POST'])
+def locale_import():
+    from hms.services import qf_locale
+    code = (request.form.get('locale') or '').strip()
+    upload = request.files.get('catalog_file')
+    if upload and upload.filename:
+        try:
+            text = upload.read().decode('utf-8')
+        except Exception:
+            text = ''
+        if not code:
+            code = os.path.splitext(os.path.basename(upload.filename))[0]
+    else:
+        text = request.form.get('catalog') or ''
+    merge = request.form.get('merge', '') not in ('0', 'false', 'no', '')
+    try:
+        result = qf_locale.import_catalog(code, text, merge=merge)
+        flash(qf_locale.t('flash.catalog_imported',
+                          name=code, keys=result['keys']), 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('builder.language', locale=code or None))
+    return redirect(url_for('builder.language', locale=result['locale']))
 
 
 # ---------------------------------------------------------------------------

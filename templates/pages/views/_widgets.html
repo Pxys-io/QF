@@ -5,8 +5,8 @@
     {% if widget.error %}
     <div class="card h-100 border-0 shadow-sm">
       <div class="card-body">
-        {% if widget.title %}<div class="text-muted small text-uppercase mb-2">{% if widget.icon %}<i class="{{ widget.icon }} me-1"></i>{% endif %}{{ widget.title }}</div>{% endif %}
-        <div class="alert alert-warning mb-0 py-2 small"><i class="fas fa-triangle-exclamation me-1"></i>{{ widget.error }}</div>
+        {% if widget.title %}<div class="text-muted small text-uppercase mb-2">{% if widget.icon %}<i class="{{ widget.icon }} me-1"></i>{% endif %}{{ t(widget.title) }}</div>{% endif %}
+        <div class="alert alert-warning mb-0 py-2 small"><i class="fas fa-triangle-exclamation me-1"></i>{{ t(widget.error) }}</div>
       </div>
     </div>
     {% elif widget.type == 'metric' %}{% include 'pages/widgets/metric.html' %}

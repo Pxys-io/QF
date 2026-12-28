@@ -1,0 +1,397 @@
+app.name: هيلث أو إس
+app.short_name: هيلث أو إس
+app.tagline: نظام معلومات المستشفى
+nav.Dashboard: لوحة التحكم
+nav.Worklists: قوائم العمل
+nav.Chat: المحادثة
+nav.Patients: المرضى
+nav.Appointments: المواعيد
+nav.Medical records: السجلات الطبية
+nav.Lab tests: الفحوصات المخبرية
+nav.Lab pipeline: مسار المختبر
+nav.Vital signs: العلامات الحيوية
+nav.Pharmacy: الصيدلية
+nav.Referrals: الإحالات
+nav.Service queue: قائمة الخدمة
+nav.Radiology: الأشعة
+nav.Radiology reports: تقارير الأشعة
+nav.Blood bank: بنك الدم
+nav.Blood inventory: مخزون الدم
+nav.Results: النتائج
+nav.Beds: الأسرة
+nav.Surgery: الجراحة
+nav.Dialysis: الغسيل الكلوي
+nav.Critical care: العناية المركزة
+nav.Billing: الفواتير
+nav.Revenue cycle: دورة الإيرادات
+nav.ER board: لوحة الطوارئ
+nav.Outpatient & Home: العيادات والمنزل
+nav.Admissions: التنويمات
+nav.Equipment: المعدات
+nav.Housekeeping: النظافة
+nav.Staff: الموظفون
+nav.Clinics: العيادات
+nav.Doctor leave: إجازة الطبيب
+nav.Clinical catalogs: الفهارس السريرية
+nav.Operations settings: إعدادات العمليات
+nav.Organisation settings: إعدادات المؤسسة
+nav.Table builder: منشئ الجداول
+nav.QF pages: صفحات QF
+nav.QF Builder: منشئ QF
+group.Workspace: مساحة العمل
+group.Clinical: سريري
+group.Revenue: الإيرادات
+group.Emergency: الطوارئ
+group.Operations: العمليات
+group.Administration: الإدارة
+group.Settings: الإعدادات
+page.title.dashboard: لوحة التحكم
+validation.required: هذا الحقل مطلوب.
+validation.email: الرجاء إدخال بريد إلكتروني صالح.
+error.not_found: السجل غير موجود.
+flash.saved: تم الحفظ.
+flash.deleted: تم الحذف.
+Dashboard: لوحة التحكم
+Overview: نظرة عامة
+Activity: النشاط
+Recent patients: أحدث المرضى
+Recent appointments: المواعيد الحديثة
+First name: الاسم الأول
+Last name: اسم العائلة
+MRN: رقم الملف
+Registered: تاريخ التسجيل
+Patient: المريض
+Appointment: الموعد
+Status: الحالة
+Workspace: مساحة العمل
+Clinical: سريري
+Revenue: الإيرادات
+Emergency: الطوارئ
+Operations: العمليات
+Administration: الإدارة
+Settings: الإعدادات
+Patients: المرضى
+Appointments: المواعيد
+Worklists: قوائم العمل
+Chat: المحادثة
+Medical records: السجلات الطبية
+Lab tests: الفحوصات المخبرية
+Lab pipeline: مسار المختبر
+Vital signs: العلامات الحيوية
+Pharmacy: الصيدلية
+Referrals: الإحالات
+Service queue: قائمة الخدمة
+Radiology: الأشعة
+Radiology reports: تقارير الأشعة
+Blood bank: بنك الدم
+Blood inventory: مخزون الدم
+Results: النتائج
+Beds: الأسرة
+Surgery: الجراحة
+Dialysis: الغسيل الكلوي
+Critical care: العناية المركزة
+Billing: الفواتير
+Revenue cycle: دورة الإيرادات
+ER board: لوحة الطوارئ
+Outpatient & Home: العيادات والمنزل
+Admissions: التنويمات
+Equipment: المعدات
+Housekeeping: النظافة
+Staff: الموظفون
+Clinics: العيادات
+Doctor leave: إجازة الطبيب
+Clinical catalogs: الفهارس السريرية
+Operations settings: إعدادات العمليات
+Organisation settings: إعدادات المؤسسة
+Table builder: منشئ الجداول
+QF pages: صفحات QF
+QF Builder: منشئ QF
+error.workflow_key_missing: مفتاح سير العمل مفقود.
+flash.workflow_started: تم بدء سير العمل.
+flash.step_completed: تم إكمال الخطوة.
+HealthOS: هيلث أو إس
+app.login_title: هيلث أو إس
+app.login_subtitle: يرجى تسجيل الدخول إلى حسابك
+Login: تسجيل الدخول
+Username: اسم المستخدم
+Password: كلمة المرور
+Sign In: تسجيل الدخول
+Please sign in to your account: يرجى تسجيل الدخول إلى حسابك
+'Default login: admin / admin123': 'تسجيل الدخول الافتراضي: admin / admin123'
+auth.invalid_credentials: اسم المستخدم أو كلمة المرور غير صحيحة
+auth.logged_out: تم تسجيل الخروج بنجاح
+auth.register_forbidden: ليس لديك صلاحية لتسجيل مستخدمين جدد
+auth.user_exists: اسم المستخدم أو البريد الإلكتروني مستخدم بالفعل
+auth.user_created: 'تم إنشاء المستخدم {username} بنجاح. كلمة المرور الافتراضية: password123'
+auth.password_fields_required: جميع حقول كلمة المرور مطلوبة
+auth.current_password_incorrect: كلمة المرور الحالية غير صحيحة
+auth.password_mismatch: كلمتا المرور الجديدتان غير متطابقتين
+auth.password_too_short: يجب أن تكون كلمة المرور 6 أحرف على الأقل
+auth.password_changed: تم تغيير كلمة المرور بنجاح
+auth.login_required: يرجى تسجيل الدخول للوصول إلى هذه الصفحة.
+error.invalid_locale: اللغة غير مدعومة
+error.preference_save_failed: تعذر حفظ تفضيل اللغة
+flash.preferences_saved: تم حفظ تفضيل اللغة
+flash.catalog_saved: تم حفظ الكتالوج {name} ({keys} مفاتيح)
+flash.catalog_imported: تم استيراد الكتالوج {name} ({keys} مفاتيح)
+User Profile: الملف الشخصي للمستخدم
+Register User: تسجيل مستخدم
+Register New User: تسجيل مستخدم جديد
+Profile: الملف الشخصي
+Logout: تسجيل الخروج
+Theme: السمة
+Light: فاتح
+Dark: داكن
+Auto: تلقائي
+Language: اللغة
+All rights reserved.: جميع الحقوق محفوظة.
+Change Password: تغيير كلمة المرور
+Current Password: كلمة المرور الحالية
+New Password: كلمة المرور الجديدة
+Confirm New Password: تأكيد كلمة المرور الجديدة
+Update Password: تحديث كلمة المرور
+Email: البريد الإلكتروني
+First Name: الاسم الأول
+Last Name: اسم العائلة
+Employee ID: رقم الموظف
+Role: الدور
+Clinic: العيادة
+Doctor Level: مستوى الطبيب
+Active: نشط
+Not a doctor: ليس طبيباً
+Consultant: استشاري
+Specialist: أخصائي
+Resident: مقيم
+Intern: متداول
+No clinic: بدون عيادة
+Leave blank to auto-generate: اتركه فارغاً للتوليد التلقائي
+Not assigned: غير معين
+No role assigned: لا يوجد دور معين
+Never: أبداً
+Last Login: آخر تسجيل دخول
+Member Since: عضو منذ
+Save: حفظ
+Save changes: حفظ التغييرات
+Admit patient: تنويم مريض
+Directory: الدليل
+Register patient: تسجيل مريض
+Edit patient: تعديل بيانات المريض
+Find a patient: البحث عن مريض
+Search by name, MRN, medical record number or phone: ابحث بالاسم أو رقم الملف أو السجل
+  الطبي أو الهاتف
+Care setting: مكان الرعاية
+Sex: الجنس
+Visits: الزيارات
+All patients: جميع المرضى
+All: الكل
+All statuses: جميع الحالات
+Open visits only: الزيارات المفتوحة فقط
+Include finished visits: تضمين الزيارات المنتهية
+Basic information: المعلومات الأساسية
+Identity verification: التحقق من الهوية
+Address: العنوان
+Emergency contact: جهة الاتصال في حالات الطوارئ
+Insurance: التأمين
+Visit: الزيارة
+Date of birth: تاريخ الميلاد
+Gender: الجنس
+Phone: الهاتف
+Contact codeword: كلمة التحقق
+Street address: عنوان الشارع
+City: المدينة
+State: المحافظة
+ZIP code: الرمز البريدي
+Country: الدولة
+Contact name: اسم جهة الاتصال
+Relationship: صلة القرابة
+Provider: مزود التأمين
+Policy number: رقم البوليصة
+Group number: رقم المجموعة
+Member ID: رقم العضوية
+Department: القسم
+Clinician: الطبيب المعالج
+Reason for visit: سبب الزيارة
+Register and open visit: تسجيل وفتح زيارة
+Ask for this word before discussing details by telephone.: اطلب هذه الكلمة قبل مناقشة
+  التفاصيل عبر الهاتف.
+Open chart: فتح الملف
+No patients match this filter.: لا يوجد مرضى يطابقون هذا الفلتر.
+No patients yet.: لا يوجد مرضى بعد.
+No appointments yet.: لا توجد مواعيد بعد.
+No records found.: لا توجد سجلات.
+Actions: الإجراءات
+Search: بحث
+Search…: بحث…
+Apply: تطبيق
+Reset: إعادة تعيين
+Show history: عرض السجل
+Previous: السابق
+Next: التالي
+Open: فتح
+Run: تشغيل
+Cancel: إلغاء
+Add row: إضافة صف
+Select…: اختر…
+Type to search…: اكتب للبحث…
+Searching…: جارٍ البحث…
+Saving…: جارٍ الحفظ…
+Preview: معاينة
+Recorded allergies: الحساسية المسجلة
+Unsaved changes: تغييرات غير محفوظة
+'Current:': 'الحالي:'
+Enabled: مفعّل
+Item: العنصر
+Appointments today: مواعيد اليوم
+Pending tests: فحوصات معلقة
+Pending bills: فواتير معلقة
+Scheduled appointments: المواعيد المجدولة
+Collected: المحصل
+Outstanding: المستحق
+When: الوقت
+No data.: لا توجد بيانات.
+No detail data.: لا توجد بيانات تفصيلية.
+No chart data.: لا توجد بيانات للرسم البياني.
+No record.: لا يوجد سجل.
+Print: طباعة
+Back: رجوع
+Print / PDF: طباعة / PDF
+No report data.: لا توجد بيانات للتقرير.
+Patient context: سياق المريض
+Clear patient context: مسح سياق المريض
+New record: سجل جديد
+Labs: المختبرات
+Bulk labs: فحوصات جماعية
+Bulk prescribe: وصف جماعي
+Claims: المطالبات
+Clear: مسح
+Selected: محدد
+'Yes': نعم
+'No': لا
+Page not found: الصفحة غير موجودة
+The page you asked for does not exist or was moved.: الصفحة التي طلبتها غير موجودة
+  أو تم نقلها.
+Something went wrong: حدث خطأ ما
+The last action could not be completed. Nothing was saved twice; reload the page and try again.: تعذر
+  إكمال آخر إجراء. لم يتم حفظ أي شيء مرتين؛ أعد تحميل الصفحة وحاول مرة أخرى.
+Go to dashboard: الذهاب إلى لوحة التحكم
+error.page_not_found: الصفحة غير موجودة
+error.page_not_found_body: الصفحة التي طلبتها غير موجودة أو تم نقلها.
+error.server_error: حدث خطأ ما
+error.server_error_body: تعذر إكمال آخر إجراء. لم يتم حفظ أي شيء مرتين؛ أعد تحميل
+  الصفحة وحاول مرة أخرى.
+error.permission_query: ليس لديك صلاحية لتشغيل هذا الاستعلام.
+error.permission_action: ليس لديك صلاحية لتنفيذ هذا الإجراء.
+error.permission_export: ليس لديك صلاحية لتصدير هذه البيانات.
+You do not have permission to run this query.: ليس لديك صلاحية لتشغيل هذا الاستعلام.
+You do not have permission to perform this action.: ليس لديك صلاحية لتنفيذ هذا الإجراء.
+You do not have permission to export this data.: ليس لديك صلاحية لتصدير هذه البيانات.
+Record already exists.: السجل موجود بالفعل.
+Record not found.: السجل غير موجود.
+validation.field_required: حقل {field} مطلوب.
+validation.number: يجب أن يكون {label} رقماً.
+validation.datetime: يجب أن يكون {label} تاريخاً ووقتاً صالحين.
+validation.whole_number: يجب أن يكون {label} عدداً صحيحاً.
+validation.missing_required: 'الحقول المطلوبة مفقودة: {fields}.'
+validation.failed: فشل التحقق.
+This field is required.: هذا الحقل مطلوب.
+This field is required: هذا الحقل مطلوب.
+Please enter a valid email address.: الرجاء إدخال بريد إلكتروني صالح.
+Invalid email address.: بريد إلكتروني غير صالح.
+Invalid email address: بريد إلكتروني غير صالح.
+Field must be between 3 and 50 characters long.: يجب أن يكون الحقل بين 3 و50 حرفاً.
+Field must be at most 100 characters long.: يجب ألا يتجاوز الحقل 100 حرف.
+Field must be at most 50 characters long.: يجب ألا يتجاوز الحقل 50 حرفاً.
+locale.en: English
+locale.ar: العربية
+email.welcome.subject: مرحباً بك في {app}
+email.welcome.body: مرحباً {name}، تم إنشاء حسابك.
+email.password_reset.subject: إعادة تعيين كلمة المرور
+email.password_reset.body: 'مرحباً {name}، استخدم هذا الرابط لإعادة تعيين كلمة المرور:
+  {link}'
+email.appointment_reminder.subject: تذكير بالموعد
+email.appointment_reminder.body: مرحباً {name}، لديك موعد بتاريخ {date}.
+notification.record_saved.title: تم حفظ السجل
+notification.record_saved.body: تم حفظ {name} بنجاح.
+notification.appointment_reminder.title: تذكير بالموعد
+notification.appointment_reminder.body: موعدك مجدول بتاريخ {date}.
+items.count:
+  zero: لا عناصر
+  one: عنصر واحد
+  two: عنصران
+  few: '{count} عناصر'
+  many: '{count} عنصراً'
+  other: '{count} عنصر'
+Assigned role: الدور المعين
+Close: إغلاق
+Collect vitals: جمع العلامات الحيوية
+Create User: إنشاء مستخدم
+? Every vital sign is plotted on its own scale. Read each card's values against its
+  own axis; do not compare the heights of two different cards.
+: تُرسم كل علامة حيوية على مقياسها الخاص. اقرأ قيم كل بطاقة مقابل محورها؛ لا تقارن
+  ارتفاعات البطاقات المختلفة.
+Latest: الأحدث
+No events yet.: لا توجد أحداث بعد.
+No published QF pages.: لا توجد صفحات QF منشورة.
+None recorded: لا يوجد مسجل
+Open QF Builder: فتح منشئ QF
+Open page: فتح الصفحة
+Previous period: الفترة السابقة
+Select: اختر
+Select a regimen and enter height/weight to preview calculated doses.: اختر نظاماً
+  وأدخل الطول/الوزن لمعاينة الجرعات المحسوبة.
+Started: بدأ
+Step: خطوة
+The user should change this password on first login.: يجب على المستخدم تغيير كلمة
+  المرور عند أول تسجيل دخول.
+'The user will be created with a default password:': 'سيتم إنشاء المستخدم بكلمة مرور
+  افتراضية:'
+This workflow is {status}. No pending task.: سير العمل هذا {status}. لا توجد مهمة
+  معلقة.
+This workflow view has no published definition.: لا يوجد تعريف منشور لعرض سير العمل
+  هذا.
+Timeline: الخط الزمني
+Version: الإصدار
+View: عرض
+'check before prescribing:': 'تحقق قبل الوصف:'
+of: من
+page: صفحة
+previous period: الفترة السابقة
+published page: صفحة منشورة
+published pages: صفحات منشورة
+reading: قراءة
+readings: قراءات
+records: سجلات
+sandboxed: معزول
+tab: تبويب
+tabs: تبويبات
+trend: الاتجاه
+view: عرض
+views: عروض
+vs: مقابل
+patient: مريض
+patients: مرضى
+bed: سرير
+beds: أسرّة
+session: جلسة
+sessions: جلسات
+case: حالة
+cases: حالات
+task: مهمة
+tasks: مهام
+No match. Type a free value or change the search.: لا يوجد تطابق. اكتب قيمة حرة أو غيّر البحث.
+New value — saved as typed.: قيمة جديدة — تُحفظ كما كُتبت.
+Select a value from the list.: اختر قيمة من القائمة.
+Choose a value from the list.: اختر قيمة من القائمة.
+match: تطابق
+matches: تطابقات
+'(local dictionary)': '(القاموس المحلي)'
+error.permission_tab: ليس لديك صلاحية لعرض هذا التبويب.
+error.permission_subtab: ليس لديك صلاحية لعرض هذا التبويب الفرعي.
+error.no_tabs: لا توجد تبويبات متاحة لهذا المستخدم.
+workflow.complete_task: إكمال المهمة
+workflow.start_workflow: بدء سير العمل
+'Qrokflow home dashboard with metrics, recent activity and tabbed views.': لوحة الصفحة الرئيسية لـ Qrokflow مع المؤشرات والنشاط الأخير والعروض المبوبة.
+Widget unavailable.: الأداة غير متاحة.
+Unable to load actions.: تعذّر تحميل الإجراءات.
+Unable to load custom widget.: تعذّر تحميل الأداة المخصصة.
+Unable to load widget data.: تعذّر تحميل بيانات الأداة.

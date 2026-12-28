@@ -4,24 +4,24 @@
     {% if widget.title %}
     <strong>
       {% if widget.icon %}<i class="{{ widget.icon }} me-1"></i>{% endif %}
-      {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ widget.title }}</a>{% else %}{{ widget.title }}{% endif %}
+      {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ t(widget.title) }}</a>{% else %}{{ t(widget.title) }}{% endif %}
     </strong>
     {% elif widget._url %}
-    <strong><a href="{{ widget._url }}" class="text-decoration-none">View</a></strong>
+    <strong><a href="{{ widget._url }}" class="text-decoration-none">{{ t('View') }}</a></strong>
     {% endif %}
-    {% if widget.subtitle %}<div class="small text-muted">{{ widget.subtitle }}</div>{% endif %}
+    {% if widget.subtitle %}<div class="small text-muted">{{ t(widget.subtitle) }}</div>{% endif %}
   </div>
   {% endif %}
   <div class="card-body">
     {% if widget.fields %}
     <dl class="row mb-0">
       {% for field in widget.fields %}
-      <dt class="col-sm-5 text-muted small fw-normal">{{ field.label }}</dt>
+      <dt class="col-sm-5 text-muted small fw-normal">{{ t(field.label) }}</dt>
       <dd class="col-sm-7 mb-1">{{ field.value }}</dd>
       {% endfor %}
     </dl>
     {% else %}
-    <div class="text-muted small">{{ widget.empty or 'No record.' }}</div>
+    <div class="text-muted small">{{ t(widget.empty or 'No record.') }}</div>
     {% endif %}
   </div>
 </div>

@@ -1,15 +1,15 @@
 {% set c = widget.custom %}
 {% if widget.missing or not c %}
 <div class="card h-100 border-0 shadow-sm">
-  <div class="card-body text-muted small">{{ widget.empty or 'Widget unavailable.' }}</div>
+  <div class="card-body text-muted small">{{ t(widget.empty or 'Widget unavailable.') }}</div>
 </div>
 {% else %}
 <div class="card h-100 border-0 shadow-sm qrokflow-custom-widget">
   <div class="card-header bg-transparent d-flex justify-content-between align-items-center gap-2">
     <strong>
-      {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ widget.title or c.name }}</a>{% else %}{{ widget.title or c.name }}{% endif %}
+      {% if widget._url %}<a href="{{ widget._url }}" class="text-decoration-none">{{ t(widget.title or c.name) }}</a>{% else %}{{ t(widget.title or c.name) }}{% endif %}
     </strong>
-    <span class="badge text-bg-secondary">sandboxed</span>
+    <span class="badge text-bg-secondary">{{ t('sandboxed') }}</span>
   </div>
   <div class="card-body p-0">
     <iframe id="qf-widget-frame-{{ widget.uid }}" sandbox="allow-scripts"

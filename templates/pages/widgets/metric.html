@@ -10,9 +10,9 @@
     </div>
     {% endif %}
     <div class="min-w-0">
-      {% if widget.title %}<div class="text-muted small text-uppercase">{{ widget.title }}</div>{% endif %}
+      {% if widget.title %}<div class="text-muted small text-uppercase">{{ t(widget.title) }}</div>{% endif %}
       <div class="fs-3 fw-semibold lh-sm">{{ widget.display }}</div>
-      {% if widget.subtitle %}<div class="small text-muted">{{ widget.subtitle }}</div>{% endif %}
+      {% if widget.subtitle %}<div class="small text-muted">{{ t(widget.subtitle) }}</div>{% endif %}
     </div>
   </div>
 {% if widget._url %}</a>{% else %}</div>{% endif %}

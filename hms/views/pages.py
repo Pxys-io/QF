@@ -59,7 +59,8 @@ def render_page(key: str, tab_key: str | None = None,
         context = build_page_context(key, current_user, tab_key, subtab_key,
                                      params=params)
     except (PageError, WorkflowError) as exc:
-        flash(str(exc), 'error')
+        from hms.services.qf_locale import t
+        flash(t(str(exc), default=str(exc)), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
     definition = context['page'].definition or {}
     for action_key, action in (definition.get('actions') or {}).items():
@@ -190,7 +191,8 @@ def workflow_start(key):
     tab_key = data.pop('_tab', None)
     patient_id = data.get('patient_id')
     if not wf_key:
-        flash('Workflow key is missing.', 'error')
+        from hms.services.qf_locale import t
+        flash(t('error.workflow_key_missing'), 'error')
         return redirect(request.referrer or url_for('pages.page', key=key))
     try:
         result = run_command('workflow.start', {'actor': current_user},
@@ -198,9 +200,12 @@ def workflow_start(key):
         db.session.commit()
     except WorkflowError as exc:
         db.session.rollback()
-        flash(str(exc), 'error')
+        from hms.services.qf_locale import t
+        flash(t(str(exc), default=str(exc)), 'error')
         return redirect(request.referrer or url_for('pages.page', key=key))
-    flash(result.get('message', 'Workflow started.'), 'success')
+    from hms.services.qf_locale import t
+    raw_message = result.get('message')
+    flash(t(raw_message, default=raw_message) if raw_message else t('flash.workflow_started'), 'success')
     return redirect(url_for('pages.tab', key=key, tab_key=tab_key,
                             instance_id=result['instance_id']) if tab_key
                     else url_for('pages.page', key=key,
@@ -220,9 +225,12 @@ def workflow_complete(key):
         db.session.commit()
     except WorkflowError as exc:
         db.session.rollback()
-        flash(str(exc), 'error')
+        from hms.services.qf_locale import t
+        flash(t(str(exc), default=str(exc)), 'error')
         return redirect(request.referrer or url_for('pages.page', key=key))
-    flash(result.get('message', 'Step completed.'), 'success')
+    from hms.services.qf_locale import t
+    raw_message = result.get('message')
+    flash(t(raw_message, default=raw_message) if raw_message else t('flash.step_completed'), 'success')
     instance_id = result.get('instance_id') or instance_id
     return redirect(url_for('pages.tab', key=key, tab_key=tab_key,
                             instance_id=instance_id) if tab_key
@@ -237,14 +245,16 @@ def export(key, export_key):
     try:
         spec, rows = run_page_export(key, export_key, current_user, params)
     except PageError as exc:
-        flash(str(exc), 'error')
+        from hms.services.qf_locale import t
+        flash(t(str(exc), default=str(exc)), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
+    from hms.services.qf_locale import t
     output = io.StringIO()
     writer = csv.writer(output)
     columns = spec.get('columns')
     if columns:
-        writer.writerow([column.get('label', column['key']) if isinstance(column, dict)
-                         else column for column in columns])
+        writer.writerow([t(column.get('label', column['key'])) if isinstance(column, dict)
+                         else t(column) for column in columns])
         keys = [column['key'] if isinstance(column, dict) else column
                 for column in columns]
     else:
@@ -271,7 +281,9 @@ def action(key, action_key):
         definition, result = run_page_action(key, action_key, current_user, data)
     except WorkflowError as exc:
         db.session.rollback()
-        flash(str(exc), 'error')
+        from hms.services.qf_locale import t as _t
+        message = _t(str(exc), default=str(exc))
+        flash(message, 'error')
         tab_key, subtab_key = _tab_for_action(key, action_key)
         if tab_key:
             params = dict(request.args.to_dict())
@@ -280,15 +292,18 @@ def action(key, action_key):
             try:
                 context = build_page_context(key, current_user, tab_key,
                                              subtab_key, params=params)
-                context['form_error'] = str(exc)
+                context['form_error'] = message
                 context['query_string'] = request.query_string.decode()
                 return render_template('pages/shell.html', **context)
             except PageError:
                 pass
         return redirect(request.referrer or url_for('pages.page', key=key))
     except PageError as exc:
-        flash(str(exc), 'error')
+        from hms.services.qf_locale import t as _t
+        flash(_t(str(exc), default=str(exc)), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
     db.session.commit()
-    flash(result.get('message') or definition.get('message', 'Saved.'), 'success')
+    from hms.services.qf_locale import t
+    raw_message = result.get('message') or definition.get('message')
+    flash(t(raw_message, default=raw_message) if raw_message else t('flash.saved'), 'success')
     return redirect(redirect_for(definition, result, key, data.get('_next')))

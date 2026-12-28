@@ -127,6 +127,7 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Localization & RTL | Delivered | Locale model (`default_locale`/`enabled_locales`/`rtl_locales`), URL/session/user/`Accept-Language` negotiation with fallback, `qf/locales/<locale>.yaml` catalogs, `t`/`pluralize`/`localize_definition`, localized maps and `label_key`/`title_key`/`help_key`, locale formatting, catalog-backed email/notification templates, RTL `dir` + Bootstrap RTL + logical CSS, builder catalog editor/import/export/missing-key report |
 
 ## 6. Primitive requests
 
@@ -193,6 +194,7 @@ If a migration needs a new QF primitive:
 | 2026-12-01 | lead | Dynamic MetaTable queries (`core.records`, `core.record`, `core.list_columns`, `core.form_fields`) | (this batch) | tests/qf_language.py, tests/post_flows.py, tests/post_flows_extended.py |
 | 2026-12-02 | qf-q1 | QF service bridge (query + command), `PYTHON_QUERIES`/`PYTHON_COMMANDS` snapshots, connector-aware purity report | 6d193c9 | tests/qf_language.py, tests/qf_global_queries.py, scripts/qf_purity_report.py |
 | 2026-12-02 | qf-q1 | 46 global query specs: 14 declarative, 32 service-wrapped; `clinical.lab_types`, `clinical.medications`, `financial.services`, `financial.patient_bills`, `financial.bill_context`, `rcm.claim_context`, `core.relationships`, `patient.medications_summary`, `system.quick_actions_api`, `system.tables_api`, `workflow.definitions/instances/start_fields/widget_form` | (this batch) | tests/qf_global_queries.py, tests/qf_language.py, tests/permission_coverage.py |
+| 2026-12-28 | focus #8 | Localization/i18n/RTL runtime: negotiation fallback chain, translation catalogs + plural forms, localized definitions and templates, locale formatting, catalog email/notification templates, builder catalog editor, RTL stylesheet/logical CSS | (this batch) | tests/test_qf_i18n_localization.py |
 
 ## 8. Agent start log
 

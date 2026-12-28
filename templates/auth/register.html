@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Register User - HealthOS{% endblock %}
+{% block title %}{{ t('Register User') }} - {{ t('app.name', default=app_config.name) }}{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -10,7 +10,7 @@
                 <div class="card-header">
                     <h3 class="card-title mb-0">
                         <i class="fas fa-user-plus me-2"></i>
-                        Register New User
+                        {{ t('Register New User') }}
                     </h3>
                 </div>
                 <div class="card-body">
@@ -20,22 +20,22 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    {{ form.first_name.label(class="form-label") }}
+                                    <label class="form-label" for="{{ form.first_name.id }}">{{ t(form.first_name.label.text) }}</label>
                                     {{ form.first_name(class="form-control") }}
                                     {% if form.first_name.errors %}
                                         <div class="text-danger small">
-                                            {% for error in form.first_name.errors %}{{ error }}{% endfor %}
+                                            {% for error in form.first_name.errors %}{{ t(error) }}{% endfor %}
                                         </div>
                                     {% endif %}
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    {{ form.last_name.label(class="form-label") }}
+                                    <label class="form-label" for="{{ form.last_name.id }}">{{ t(form.last_name.label.text) }}</label>
                                     {{ form.last_name(class="form-control") }}
                                     {% if form.last_name.errors %}
                                         <div class="text-danger small">
-                                            {% for error in form.last_name.errors %}{{ error }}{% endfor %}
+                                            {% for error in form.last_name.errors %}{{ t(error) }}{% endfor %}
                                         </div>
                                     {% endif %}
                                 </div>
@@ -45,22 +45,22 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    {{ form.username.label(class="form-label") }}
+                                    <label class="form-label" for="{{ form.username.id }}">{{ t(form.username.label.text) }}</label>
                                     {{ form.username(class="form-control") }}
                                     {% if form.username.errors %}
                                         <div class="text-danger small">
-                                            {% for error in form.username.errors %}{{ error }}{% endfor %}
+                                            {% for error in form.username.errors %}{{ t(error) }}{% endfor %}
                                         </div>
                                     {% endif %}
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    {{ form.email.label(class="form-label") }}
+                                    <label class="form-label" for="{{ form.email.id }}">{{ t(form.email.label.text) }}</label>
                                     {{ form.email(class="form-control") }}
                                     {% if form.email.errors %}
                                         <div class="text-danger small">
-                                            {% for error in form.email.errors %}{{ error }}{% endfor %}
+                                            {% for error in form.email.errors %}{{ t(error) }}{% endfor %}
                                         </div>
                                     {% endif %}
                                 </div>
@@ -70,23 +70,23 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    {{ form.employee_id.label(class="form-label") }}
+                                    <label class="form-label" for="{{ form.employee_id.id }}">{{ t(form.employee_id.label.text) }}</label>
                                     {{ form.employee_id(class="form-control") }}
-                                    <small class="form-text text-muted">Leave blank to auto-generate</small>
+                                    <small class="form-text text-muted">{{ t('Leave blank to auto-generate') }}</small>
                                     {% if form.employee_id.errors %}
                                         <div class="text-danger small">
-                                            {% for error in form.employee_id.errors %}{{ error }}{% endfor %}
+                                            {% for error in form.employee_id.errors %}{{ t(error) }}{% endfor %}
                                         </div>
                                     {% endif %}
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    {{ form.role_id.label(class="form-label") }}
+                                    <label class="form-label" for="{{ form.role_id.id }}">{{ t(form.role_id.label.text) }}</label>
                                     {{ form.role_id(class="form-select") }}
                                     {% if form.role_id.errors %}
                                         <div class="text-danger small">
-                                            {% for error in form.role_id.errors %}{{ error }}{% endfor %}
+                                            {% for error in form.role_id.errors %}{{ t(error) }}{% endfor %}
                                         </div>
                                     {% endif %}
                                 </div>
@@ -96,23 +96,23 @@
                         <div class="mb-3">
                             <div class="form-check">
                                 {{ form.is_active(class="form-check-input") }}
-                                {{ form.is_active.label(class="form-check-label") }}
+                                <label class="form-check-label" for="{{ form.is_active.id }}">{{ t(form.is_active.label.text) }}</label>
                             </div>
                         </div>
                         
                         <div class="alert alert-info">
                             <i class="fas fa-info-circle me-2"></i>
-                            The user will be created with a default password: <strong>password123</strong>
+                            {{ t('The user will be created with a default password:') }} <strong>password123</strong>
                             <br>
-                            The user should change this password on first login.
+                            {{ t('The user should change this password on first login.') }}
                         </div>
                         
                         <div class="d-flex justify-content-between">
                             <a href="{{ url_for('pages.page', key='staff.directory') }}" class="btn btn-secondary">
-                                <i class="fas fa-arrow-left me-2"></i>Cancel
+                                <i class="fas fa-arrow-left me-2"></i>{{ t('Cancel') }}
                             </a>
                             <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-user-plus me-2"></i>Create User
+                                <i class="fas fa-user-plus me-2"></i>{{ t('Create User') }}
                             </button>
                         </div>
                     </form>

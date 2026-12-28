@@ -70,6 +70,15 @@ ALLOWED_CORE = {
     'hms/services/dynamic.py': ('engine', 'MetaTable dynamic-model engine'),
     'hms/services/workflow.py': ('engine', 'workflow state machine'),
     'hms/widgets/__init__.py': ('engine', 'generic widget renderer'),
+    'hms/i18n/__init__.py': ('engine', 'localization package exports'),
+    'hms/services/i18n.py': ('engine', 'localization shim'),
+    'hms/services/locale.py': ('engine', 'localization shim'),
+    'hms/services/localization.py': ('engine', 'localization shim'),
+    'hms/services/qf_i18n.py': ('engine', 'localization engine'),
+    'hms/services/qf_locale.py': ('engine', 'locale negotiation and catalogs'),
+    'hms/services/qf_localization.py': ('engine', 'localization shim'),
+    'hms/services/qf_translation.py': ('engine', 'translation shim'),
+    'hms/services/translation.py': ('engine', 'translation shim'),
 }
 
 

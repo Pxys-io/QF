@@ -4,7 +4,7 @@
   {% for key, value in data.stats.items() %}
   <div class="col-sm-6 col-xl-3">
     <div class="card card-body">
-      <div class="text-muted small text-uppercase">{{ key|replace('_', ' ') }}</div>
+      <div class="text-muted small text-uppercase">{{ t(key|replace('_', ' ')) }}</div>
       <div class="fs-4 fw-semibold">{{ value }}</div>
     </div>
   </div>
@@ -15,7 +15,7 @@
   {% for lane in data.get('lanes', []) %}
   <div class="card flex-shrink-0" style="width: 18rem;">
     <div class="card-header d-flex justify-content-between align-items-center">
-      <strong>{{ lane.label }}</strong>
+      <strong>{{ t(lane.label) }}</strong>
       <span class="badge text-bg-{{ lane.get('color', 'secondary') }}">{{ lane.get('items', [])|length }}</span>
     </div>
     <div class="list-group list-group-flush">
@@ -30,11 +30,11 @@
           {% if item.get('badge') %}<span class="badge text-bg-{{ item.get('badge_color', 'secondary') }}">{{ item.badge }}</span>{% endif %}
         </div>
         {% if view.get('item_page') and item.get('id') %}
-        <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('pages.page', key=view.item_page, **{view.get('item_param', 'id'): item.id}) }}">{{ view.get('item_label', 'Open') }}</a>
+        <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('pages.page', key=view.item_page, **{view.get('item_param', 'id'): item.id}) }}">{{ t(view.get('item_label', 'Open')) }}</a>
         {% endif %}
       </div>
       {% else %}
-      <div class="list-group-item text-muted small">{{ lane.get('empty', 'Empty') }}</div>
+      <div class="list-group-item text-muted small">{{ t(lane.get('empty', 'Empty')) }}</div>
       {% endfor %}
     </div>
   </div>

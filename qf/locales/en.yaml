@@ -1,0 +1,397 @@
+app.name: HealthOS
+app.short_name: HealthOS
+app.tagline: Hospital information system
+nav.Dashboard: Dashboard
+nav.Worklists: Worklists
+nav.Chat: Chat
+nav.Patients: Patients
+nav.Appointments: Appointments
+nav.Medical records: Medical records
+nav.Lab tests: Lab tests
+nav.Lab pipeline: Lab pipeline
+nav.Vital signs: Vital signs
+nav.Pharmacy: Pharmacy
+nav.Referrals: Referrals
+nav.Service queue: Service queue
+nav.Radiology: Radiology
+nav.Radiology reports: Radiology reports
+nav.Blood bank: Blood bank
+nav.Blood inventory: Blood inventory
+nav.Results: Results
+nav.Beds: Beds
+nav.Surgery: Surgery
+nav.Dialysis: Dialysis
+nav.Critical care: Critical care
+nav.Billing: Billing
+nav.Revenue cycle: Revenue cycle
+nav.ER board: ER board
+nav.Outpatient & Home: Outpatient & Home
+nav.Admissions: Admissions
+nav.Equipment: Equipment
+nav.Housekeeping: Housekeeping
+nav.Staff: Staff
+nav.Clinics: Clinics
+nav.Doctor leave: Doctor leave
+nav.Clinical catalogs: Clinical catalogs
+nav.Operations settings: Operations settings
+nav.Organisation settings: Organisation settings
+nav.Table builder: Table builder
+nav.QF pages: QF pages
+nav.QF Builder: QF Builder
+group.Workspace: Workspace
+group.Clinical: Clinical
+group.Revenue: Revenue
+group.Emergency: Emergency
+group.Operations: Operations
+group.Administration: Administration
+group.Settings: Settings
+page.title.dashboard: Dashboard
+validation.required: This field is required.
+validation.email: Please enter a valid email address.
+error.not_found: Record not found.
+flash.saved: Saved.
+flash.deleted: Deleted.
+Dashboard: Dashboard
+Overview: Overview
+Activity: Activity
+Recent patients: Recent patients
+Recent appointments: Recent appointments
+First name: First name
+Last name: Last name
+MRN: MRN
+Registered: Registered
+Patient: Patient
+Appointment: Appointment
+Status: Status
+Workspace: Workspace
+Clinical: Clinical
+Revenue: Revenue
+Emergency: Emergency
+Operations: Operations
+Administration: Administration
+Settings: Settings
+Patients: Patients
+Appointments: Appointments
+Worklists: Worklists
+Chat: Chat
+Medical records: Medical records
+Lab tests: Lab tests
+Lab pipeline: Lab pipeline
+Vital signs: Vital signs
+Pharmacy: Pharmacy
+Referrals: Referrals
+Service queue: Service queue
+Radiology: Radiology
+Radiology reports: Radiology reports
+Blood bank: Blood bank
+Blood inventory: Blood inventory
+Results: Results
+Beds: Beds
+Surgery: Surgery
+Dialysis: Dialysis
+Critical care: Critical care
+Billing: Billing
+Revenue cycle: Revenue cycle
+ER board: ER board
+Outpatient & Home: Outpatient & Home
+Admissions: Admissions
+Equipment: Equipment
+Housekeeping: Housekeeping
+Staff: Staff
+Clinics: Clinics
+Doctor leave: Doctor leave
+Clinical catalogs: Clinical catalogs
+Operations settings: Operations settings
+Organisation settings: Organisation settings
+Table builder: Table builder
+QF pages: QF pages
+QF Builder: QF Builder
+error.workflow_key_missing: Workflow key is missing.
+flash.workflow_started: Workflow started.
+flash.step_completed: Step completed.
+HealthOS: HealthOS
+app.login_title: HealthOS
+app.login_subtitle: Please sign in to your account
+Login: Login
+Username: Username
+Password: Password
+Sign In: Sign In
+Please sign in to your account: Please sign in to your account
+'Default login: admin / admin123': 'Default login: admin / admin123'
+auth.invalid_credentials: Invalid username or password
+auth.logged_out: You have been logged out successfully
+auth.register_forbidden: You do not have permission to register new users
+auth.user_exists: Username or email already exists
+auth.user_created: 'User {username} created successfully. Default password: password123'
+auth.password_fields_required: All password fields are required
+auth.current_password_incorrect: Current password is incorrect
+auth.password_mismatch: New passwords do not match
+auth.password_too_short: Password must be at least 6 characters long
+auth.password_changed: Password changed successfully
+auth.login_required: Please log in to access this page.
+error.invalid_locale: Unsupported locale
+error.preference_save_failed: Could not save language preference
+flash.preferences_saved: Language preference saved
+flash.catalog_saved: Catalog {name} saved ({keys} keys)
+flash.catalog_imported: Catalog {name} imported ({keys} keys)
+User Profile: User Profile
+Register User: Register User
+Register New User: Register New User
+Profile: Profile
+Logout: Logout
+Theme: Theme
+Light: Light
+Dark: Dark
+Auto: Auto
+Language: Language
+All rights reserved.: All rights reserved.
+Change Password: Change Password
+Current Password: Current Password
+New Password: New Password
+Confirm New Password: Confirm New Password
+Update Password: Update Password
+Email: Email
+First Name: First Name
+Last Name: Last Name
+Employee ID: Employee ID
+Role: Role
+Clinic: Clinic
+Doctor Level: Doctor Level
+Active: Active
+Not a doctor: Not a doctor
+Consultant: Consultant
+Specialist: Specialist
+Resident: Resident
+Intern: Intern
+No clinic: No clinic
+Leave blank to auto-generate: Leave blank to auto-generate
+Not assigned: Not assigned
+No role assigned: No role assigned
+Never: Never
+Last Login: Last Login
+Member Since: Member Since
+Save: Save
+Save changes: Save changes
+Admit patient: Admit patient
+Directory: Directory
+Register patient: Register patient
+Edit patient: Edit patient
+Find a patient: Find a patient
+Search by name, MRN, medical record number or phone: Search by name, MRN, medical
+  record number or phone
+Care setting: Care setting
+Sex: Sex
+Visits: Visits
+All patients: All patients
+All: All
+All statuses: All statuses
+Open visits only: Open visits only
+Include finished visits: Include finished visits
+Basic information: Basic information
+Identity verification: Identity verification
+Address: Address
+Emergency contact: Emergency contact
+Insurance: Insurance
+Visit: Visit
+Date of birth: Date of birth
+Gender: Gender
+Phone: Phone
+Contact codeword: Contact codeword
+Street address: Street address
+City: City
+State: State
+ZIP code: ZIP code
+Country: Country
+Contact name: Contact name
+Relationship: Relationship
+Provider: Provider
+Policy number: Policy number
+Group number: Group number
+Member ID: Member ID
+Department: Department
+Clinician: Clinician
+Reason for visit: Reason for visit
+Register and open visit: Register and open visit
+Ask for this word before discussing details by telephone.: Ask for this word before
+  discussing details by telephone.
+Open chart: Open chart
+No patients match this filter.: No patients match this filter.
+No patients yet.: No patients yet.
+No appointments yet.: No appointments yet.
+No records found.: No records found.
+Actions: Actions
+Search: Search
+Search…: Search…
+Apply: Apply
+Reset: Reset
+Show history: Show history
+Previous: Previous
+Next: Next
+Open: Open
+Run: Run
+Cancel: Cancel
+Add row: Add row
+Select…: Select…
+Type to search…: Type to search…
+Searching…: Searching…
+Saving…: Saving…
+Preview: Preview
+Recorded allergies: Recorded allergies
+Unsaved changes: Unsaved changes
+'Current:': 'Current:'
+Enabled: Enabled
+Item: Item
+Appointments today: Appointments today
+Pending tests: Pending tests
+Pending bills: Pending bills
+Scheduled appointments: Scheduled appointments
+Collected: Collected
+Outstanding: Outstanding
+When: When
+No data.: No data.
+No detail data.: No detail data.
+No chart data.: No chart data.
+No record.: No record.
+Print: Print
+Back: Back
+Print / PDF: Print / PDF
+No report data.: No report data.
+Patient context: Patient context
+Clear patient context: Clear patient context
+New record: New record
+Labs: Labs
+Bulk labs: Bulk labs
+Bulk prescribe: Bulk prescribe
+Claims: Claims
+Clear: Clear
+Selected: Selected
+'Yes': 'Yes'
+'No': 'No'
+Page not found: Page not found
+The page you asked for does not exist or was moved.: The page you asked for does not
+  exist or was moved.
+Something went wrong: Something went wrong
+The last action could not be completed. Nothing was saved twice; reload the page and try again.: The
+  last action could not be completed. Nothing was saved twice; reload the page and
+  try again.
+Go to dashboard: Go to dashboard
+error.page_not_found: Page not found
+error.page_not_found_body: The page you asked for does not exist or was moved.
+error.server_error: Something went wrong
+error.server_error_body: The last action could not be completed. Nothing was saved
+  twice; reload the page and try again.
+error.permission_query: You do not have permission to run this query.
+error.permission_action: You do not have permission to perform this action.
+error.permission_export: You do not have permission to export this data.
+You do not have permission to run this query.: You do not have permission to run this
+  query.
+You do not have permission to perform this action.: You do not have permission to
+  perform this action.
+You do not have permission to export this data.: You do not have permission to export
+  this data.
+Record already exists.: Record already exists.
+Record not found.: Record not found.
+validation.field_required: '{field} is required.'
+validation.number: '{label} must be a number.'
+validation.datetime: '{label} must be a valid date and time.'
+validation.whole_number: '{label} must be a whole number.'
+validation.missing_required: 'Missing required fields: {fields}.'
+validation.failed: Validation failed.
+This field is required.: This field is required.
+This field is required: This field is required.
+Please enter a valid email address.: Please enter a valid email address.
+Invalid email address.: Invalid email address.
+Invalid email address: Invalid email address.
+Field must be between 3 and 50 characters long.: Field must be between 3 and 50 characters
+  long.
+Field must be at most 100 characters long.: Field must be at most 100 characters long.
+Field must be at most 50 characters long.: Field must be at most 50 characters long.
+locale.en: English
+locale.ar: العربية
+email.welcome.subject: Welcome to {app}
+email.welcome.body: Hello {name}, your account has been created.
+email.password_reset.subject: Reset your password
+email.password_reset.body: 'Hello {name}, use this link to reset your password: {link}'
+email.appointment_reminder.subject: Appointment reminder
+email.appointment_reminder.body: Hello {name}, you have an appointment on {date}.
+notification.record_saved.title: Record saved
+notification.record_saved.body: '{name} was saved successfully.'
+notification.appointment_reminder.title: Appointment reminder
+notification.appointment_reminder.body: Your appointment is scheduled for {date}.
+items.count:
+  one: '{count} item'
+  other: '{count} items'
+Assigned role: Assigned role
+Close: Close
+Collect vitals: Collect vitals
+Create User: Create User
+? Every vital sign is plotted on its own scale. Read each card's values against its
+  own axis; do not compare the heights of two different cards.
+: Every vital sign is plotted on its own scale. Read each card's values against its
+  own axis; do not compare the heights of two different cards.
+Latest: Latest
+No events yet.: No events yet.
+No published QF pages.: No published QF pages.
+None recorded: None recorded
+Open QF Builder: Open QF Builder
+Open page: Open page
+Previous period: Previous period
+Select: Select
+Select a regimen and enter height/weight to preview calculated doses.: Select a regimen
+  and enter height/weight to preview calculated doses.
+Started: Started
+Step: Step
+The user should change this password on first login.: The user should change this
+  password on first login.
+'The user will be created with a default password:': 'The user will be created with
+  a default password:'
+This workflow is {status}. No pending task.: This workflow is {status}. No pending
+  task.
+This workflow view has no published definition.: This workflow view has no published
+  definition.
+Timeline: Timeline
+Version: Version
+View: View
+'check before prescribing:': 'check before prescribing:'
+of: of
+page: page
+previous period: previous period
+published page: published page
+published pages: published pages
+reading: reading
+readings: readings
+records: records
+sandboxed: sandboxed
+tab: tab
+tabs: tabs
+trend: trend
+view: view
+views: views
+vs: vs
+patient: patient
+patients: patients
+bed: bed
+beds: beds
+session: session
+sessions: sessions
+case: case
+cases: cases
+task: task
+tasks: tasks
+No match. Type a free value or change the search.: No match. Type a free value or change the search.
+New value — saved as typed.: New value — saved as typed.
+Select a value from the list.: Select a value from the list.
+Choose a value from the list.: Choose a value from the list.
+match: match
+matches: matches
+'(local dictionary)': '(local dictionary)'
+error.permission_tab: You do not have permission to view this tab.
+error.permission_subtab: You do not have permission to view this subtab.
+error.no_tabs: No tabs are available for this user.
+workflow.complete_task: Complete task
+workflow.start_workflow: Start workflow
+'Qrokflow home dashboard with metrics, recent activity and tabbed views.': Qrokflow home dashboard with metrics, recent activity and tabbed views.
+Widget unavailable.: Widget unavailable.
+Unable to load actions.: Unable to load actions.
+Unable to load custom widget.: Unable to load custom widget.
+Unable to load widget data.: Unable to load widget data.
