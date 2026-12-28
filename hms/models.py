@@ -25,6 +25,10 @@ class User(UserMixin, db.Model):
     doctor_level = Column(String(30), default='specialist')
     role_id = Column(Integer, db.ForeignKey('roles.id'))
     active = Column(Boolean, default=True)
+    totp_secret = Column(String(128))
+    totp_enabled = Column(Boolean, default=False)
+    recovery_codes = Column(JSON)
+    webauthn_credentials = Column(JSON)
     last_login = Column(TIMESTAMP)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
@@ -61,8 +65,97 @@ class Role(db.Model):
     module_permissions = Column(JSON)  # Module-specific permissions
     is_system_role = Column(Boolean, default=False)
     is_db_admin = Column(Boolean, default=False)  # Full database access
+    requires_2fa = Column(Boolean, default=False)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
 
+
+
+class AuthProvider(db.Model):
+    __tablename__ = 'auth_providers'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(120), unique=True, nullable=False)
+    provider_type = Column(String(40), nullable=False)
+    tenant = Column(String(120))
+    app_key = Column(String(120))
+    enabled = Column(Boolean, default=True)
+    config = Column(JSON)
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
+                       onupdate=func.current_timestamp())
+
+
+class ServiceAccount(db.Model, UserMixin):
+    __tablename__ = 'service_accounts'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(120), unique=True, nullable=False)
+    description = Column(Text)
+    role_id = Column(Integer, db.ForeignKey('roles.id'), nullable=False)
+    active = Column(Boolean, default=True)
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(),
+                       onupdate=func.current_timestamp())
+
+    role = db.relationship('Role', backref='service_accounts')
+
+    @property
+    def is_active(self):
+        return self.active
+
+    @is_active.setter
+    def is_active(self, value):
+        self.active = value
+
+    @property
+    def username(self):
+        return self.name
+
+    @property
+    def email(self):
+        return None
+
+
+class ApiToken(db.Model):
+    __tablename__ = 'api_tokens'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(120), nullable=False)
+    token_hash = Column(String(256), unique=True, nullable=False)
+    token_prefix = Column(String(32))
+    user_id = Column(Integer, db.ForeignKey('users.id'))
+    service_account_id = Column(Integer, db.ForeignKey('service_accounts.id'))
+    scopes = Column(JSON)
+    expires_at = Column(TIMESTAMP)
+    revoked_at = Column(TIMESTAMP)
+    last_used_at = Column(TIMESTAMP)
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    user = db.relationship('User', foreign_keys=[user_id], backref='api_tokens')
+    service_account = db.relationship('ServiceAccount', backref='api_tokens')
+
+    @property
+    def is_revoked(self):
+        return self.revoked_at is not None
+
+    def is_expired(self, now=None):
+        from datetime import datetime
+        now = now or datetime.utcnow()
+        return self.expires_at is not None and self.expires_at < now
+
+    @property
+    def principal(self):
+        if self.service_account_id:
+            return self.service_account
+        return self.user
+
+
+# Backwards/issue-friendly aliases.
+PersonalAccessToken = ApiToken
+AccessToken = ApiToken
 
 
 def __getattr__(name):

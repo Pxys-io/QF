@@ -61,6 +61,21 @@ rules:
     create: "actor.has('manage_system')"
     update: "False"
     delete: "False"
+  api_tokens:
+    read: "actor.has('manage_users') or actor.has('manage_system')"
+    create: "actor.has('manage_users') or actor.has('manage_system')"
+    update: "actor.has('manage_users') or actor.has('manage_system')"
+    delete: "actor.has('manage_users') or actor.has('manage_system')"
+  auth_providers:
+    read: "actor.has('manage_users') or actor.has('manage_system')"
+    create: "actor.has('manage_users') or actor.has('manage_system')"
+    update: "actor.has('manage_users') or actor.has('manage_system')"
+    delete: "actor.has('manage_users') or actor.has('manage_system')"
+  service_accounts:
+    read: "actor.has('manage_users') or actor.has('manage_system')"
+    create: "actor.has('manage_users') or actor.has('manage_system')"
+    update: "actor.has('manage_users') or actor.has('manage_system')"
+    delete: "actor.has('manage_users') or actor.has('manage_system')"
   modules:
     read: "actor.has('view_dashboard') or actor.has('manage_system')"
     create: "actor.has('manage_system')"

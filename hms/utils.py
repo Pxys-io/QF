@@ -70,7 +70,7 @@ def get_user_permissions(user):
 
 def has_permission(user, permission_name, table_name=None, module_name=None):
     """Check if user has specific permission"""
-    if not user or not user.role:
+    if not user or not getattr(user, 'role', None):
         return False
 
     role = user.role
@@ -110,7 +110,7 @@ def has_module_permission(user, module_name, permission):
 
 def can_approve_submission(user, form_template):
     """Check if user can approve form submissions"""
-    if not user or not user.role:
+    if not user or not getattr(user, 'role', None):
         return False
 
     # DB admins can approve everything
