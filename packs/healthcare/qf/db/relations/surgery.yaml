@@ -1,0 +1,72 @@
+# Surgical services relations.
+#
+# ``name`` is the forward attribute the generated model exposes; ``backref`` is
+# the reverse attribute on the target model. Generated models only materialise
+# relations that declare ``name``, so explicit pack models are untouched.
+
+version: 1
+
+relations:
+  surgery_cases_patient:
+    type: belongs_to
+    from: surgery_cases
+    to: patients
+    foreign_key: patient_id
+    name: patient
+    backref: surgery_cases
+  surgery_cases_encounter:
+    type: belongs_to
+    from: surgery_cases
+    to: encounters
+    foreign_key: encounter_id
+    name: encounter
+    backref: surgery_cases
+  surgery_cases_surgeon:
+    type: belongs_to
+    from: surgery_cases
+    to: users
+    foreign_key: surgeon_id
+    name: surgeon
+    backref: surgery_cases_as_surgeon
+  surgery_cases_anaesthetist:
+    type: belongs_to
+    from: surgery_cases
+    to: users
+    foreign_key: anaesthetist_id
+    name: anaesthetist
+    backref: surgery_cases_as_anaesthetist
+  surgery_cases_team:
+    type: has_many
+    from: surgery_cases
+    to: surgery_team
+    foreign_key: case_id
+    name: team
+    backref: case
+  surgery_cases_checklist:
+    type: has_many
+    from: surgery_cases
+    to: surgery_checklist
+    foreign_key: case_id
+    name: checklist
+    backref: case
+  surgery_cases_notes:
+    type: has_many
+    from: surgery_cases
+    to: surgery_notes
+    foreign_key: case_id
+    name: notes
+    backref: case
+  surgery_team_user:
+    type: belongs_to
+    from: surgery_team
+    to: users
+    foreign_key: user_id
+    name: user
+    backref: surgery_team_entries
+  surgery_notes_author:
+    type: belongs_to
+    from: surgery_notes
+    to: users
+    foreign_key: author_id
+    name: author
+    backref: surgery_notes

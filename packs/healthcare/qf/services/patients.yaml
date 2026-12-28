@@ -1,0 +1,309 @@
+version: 1
+services:
+  patient.register:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Register a patient, open the visit, queue and draft invoice.
+    spec:
+      steps:
+        - assert:
+            expr: "bool((data.get('first_name') or '').strip() and (data.get('last_name') or '').strip())"
+            message: First name and last name are required.
+        - primitive:
+            name: create_patient
+            date_of_birth: {expr: "date(data.get('date_of_birth'))"}
+            as: patient
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            department_id: {data: department_id}
+            doctor_id: {data: doctor_id}
+            chief_complaint: {data: chief_complaint}
+            reuse: false
+            as: encounter
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: triage
+            priority: routine
+            as: queue
+        - primitive:
+            name: billing_draft
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            as: bill
+        - primitive:
+            name: chat_room
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            as: room
+        - return:
+            patient_id: '@patient.id'
+            patient_number: '@patient.patient_number'
+            encounter_id: '@encounter.id'
+            encounter_number: '@encounter.encounter_number'
+            queue_id: '@queue.id'
+            bill_id: '@bill.id'
+            room_id: '@room.id'
+
+  patient.update:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Update patient demographics and identity fields.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - assert:
+            expr: "bool((data.get('first_name') or '').strip() and (data.get('last_name') or '').strip())"
+            message: First name and last name are required.
+        - update:
+            model: Patient
+            lookup: {id: '$patient_id'}
+            fields:
+              first_name: {expr: "data.get('first_name','').strip()"}
+              last_name: {expr: "data.get('last_name','').strip()"}
+              date_of_birth: {expr: "date(data.get('date_of_birth'))"}
+              gender: {expr: "data.get('gender') or None"}
+              phone: {expr: "data.get('phone') or None"}
+              email: {expr: "data.get('email') or None"}
+              updated_at: {expr: "now()"}
+            as: patient
+        - primitive: {name: patient_details, patient_id: '@patient.id'}
+        - return:
+            patient_id: '@patient.id'
+            patient_number: '@patient.patient_number'
+
+  patient.profile.save:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Create or update a clinical profile entry with whitelisting.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - assert:
+            expr: "(data.get('category') or '').strip() in ('allergy','symptom','infection','lifestyle','risk_flag','diagnosis','note')"
+            message: Choose a valid clinical category.
+        - assert:
+            expr: "bool((data.get('name') or '').strip())"
+            message: Name is required.
+        - find:
+            model: PatientProfileEntry
+            where: [{field: id, op: eq, value: '$entry_id'}]
+            as: entry
+        - if:
+            expr: "bool(steps.entry)"
+            then:
+              - update:
+                  model: PatientProfileEntry
+                  lookup: {id: '$entry_id'}
+                  fields:
+                    patient_id: '@patient.id'
+                    category: {expr: "data.get('category','').strip()"}
+                    name: {expr: "data.get('name','').strip()"}
+                    code: {expr: "(data.get('code') or '').strip() or None"}
+                    severity: {expr: "((data.get('severity') or '').strip().lower() if (data.get('severity') or '').strip().lower() in ('mild','moderate','severe','critical') else None)"}
+                    status: {expr: "((data.get('status') or 'active').strip().lower() if (data.get('status') or 'active').strip().lower() in ('active','resolved') else 'active')"}
+                    onset_date: {expr: "date(data.get('onset_date'))"}
+                    notes: {expr: "(data.get('notes') or '').strip() or None"}
+                    recorded_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+                  as: entry
+            else:
+              - create:
+                  model: PatientProfileEntry
+                  fields:
+                    patient_id: '@patient.id'
+                    category: {expr: "data.get('category','').strip()"}
+                    name: {expr: "data.get('name','').strip()"}
+                    code: {expr: "(data.get('code') or '').strip() or None"}
+                    severity: {expr: "((data.get('severity') or '').strip().lower() if (data.get('severity') or '').strip().lower() in ('mild','moderate','severe','critical') else None)"}
+                    status: {expr: "((data.get('status') or 'active').strip().lower() if (data.get('status') or 'active').strip().lower() in ('active','resolved') else 'active')"}
+                    onset_date: {expr: "date(data.get('onset_date'))"}
+                    notes: {expr: "(data.get('notes') or '').strip() or None"}
+                    recorded_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+                  as: entry
+        - primitive:
+            name: audit
+            table: patient_profile_entries
+            record_id: '@entry.id'
+            action: {expr: "'UPDATE' if data.get('entry_id') else 'CREATE'"}
+            values:
+              patient_id: '@patient.id'
+              category: '@entry.category'
+              name: '@entry.name'
+              status: '@entry.status'
+        - return:
+            entry_id: '@entry.id'
+            patient_id: '@patient.id'
+            message: Profile entry saved.
+
+  patient.merge.preview:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Validate a duplicate-patient merge before confirming.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: target
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$duplicate_id'}]
+            as: duplicate
+        - assert:
+            expr: "bool(steps.target and steps.duplicate)"
+            message: Choose both the surviving and duplicate patient.
+        - assert:
+            expr: "steps.target.id != steps.duplicate.id"
+            message: Choose two different patients.
+        - return:
+            patient_id: '@target.id'
+            duplicate_id: '@duplicate.id'
+            message: Review the merge preview before confirming.
+
+  patient.merge:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Merge a duplicate patient into the surviving record.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: target
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$duplicate_id'}]
+            as: duplicate
+        - assert:
+            expr: "bool(steps.target and steps.duplicate)"
+            message: Choose both the surviving and duplicate patient.
+        - assert:
+            expr: "str(data.get('confirm','')).lower() in ('merge','yes','1')"
+            message: Confirm the merge before continuing.
+        - primitive:
+            name: merge_patients
+            target: '@target.id'
+            duplicate: '@duplicate.id'
+            as: merged
+        - primitive:
+            name: audit
+            table: patients
+            record_id: '@target.id'
+            values: {merged_from: '@duplicate.id', moved: '@merged.moved'}
+        - return:
+            patient_id: '@target.id'
+            message: {expr: "'Merged ' + steps.duplicate.first_name + ' ' + steps.duplicate.last_name + ' into ' + steps.target.first_name + ' ' + steps.target.last_name + '.'"}
+
+  patient.merge_preview:
+    kind: query
+    provider: qf
+    db_guard: false
+    description: Count records that would move in a patient merge.
+    spec:
+      steps:
+        - primitive:
+            name: merge_preview
+            patient_id: '$patient_id'
+            duplicate_id: '$duplicate_id'
+            as: preview
+      returns: preview
+
+  patient.audit:
+    kind: query
+    provider: qf
+    permission: view_medical_records
+    db_guard: false
+    description: Clinical audit trail for one patient.
+    spec:
+      steps:
+        - set:
+            since: {expr: "now() - timedelta(days=7)"}
+        - find:
+            model: AuditLog
+            where:
+              - {field: table_name, op: eq, value: patients}
+              - {field: record_id, op: eq, value: '$patient_id'}
+              - {field: timestamp, op: gte, value: {expr: "vars.since"}}
+            order: [{field: timestamp, dir: desc}]
+            first: false
+            limit: 300
+            select: {id: id, timestamp: timestamp, action: action, new_values: new_values, user_id: user_id, table_name: table_name, record_id: record_id}
+            as: audit_rows
+        - map:
+            items: {expr: "steps.audit_rows"}
+            as: item
+            into: audit_mapped
+            fields:
+              when: {expr: "vars.item['timestamp'].isoformat() if vars.item['timestamp'] else None"}
+              kind: record
+              event: {expr: "vars.item['action'].title() + ' · ' + str(audit_detail(vars.item['new_values']))"}
+              actor: {expr: "user_name(vars.item['user_id'])"}
+              url: {expr: "page_url('patient.workspace', {'patient_id': data.get('patient_id')})"}
+        - find:
+            model: Encounter
+            where: [{field: patient_id, op: eq, value: '$patient_id'}]
+            first: false
+            select: {id: id}
+            as: encounters
+        - if:
+            expr: "len(steps.encounters) > 0"
+            then:
+              - find:
+                  model: EncounterEvent
+                  where:
+                    - {field: encounter_id, op: in, value: {expr: "pluck(steps.encounters, 'id')"}}
+                    - {field: created_at, op: gte, value: {expr: "vars.since"}}
+                  order: [{field: created_at, dir: desc}]
+                  first: false
+                  limit: 200
+                  select: {id: id, created_at: created_at, event_type: event_type, message: message, user_id: user_id, encounter_id: encounter_id}
+                  as: event_rows
+              - map:
+                  items: {expr: "steps.event_rows"}
+                  as: item
+                  into: event_mapped
+                  fields:
+                    when: {expr: "vars.item['created_at'].isoformat() if vars.item['created_at'] else None"}
+                    kind: visit
+                    event: {expr: "vars.item['event_type'].replace('_',' ').title() + ' · ' + str(vars.item['message'] or '')"}
+                    actor: {expr: "user_name(vars.item['user_id'])"}
+                    url: {expr: "page_url('emergency.encounters', {'encounter_id': vars.item['encounter_id']}, 'view')"}
+        - set:
+            rows:
+              expr: "steps.audit_mapped + (steps.event_mapped if 'event_mapped' in steps else [])"
+        - sort: {items: {expr: "vars.rows"}, by: when, dir: desc, as: sorted_rows}
+      returns: sorted_rows
+
+  patient.related:
+    kind: query
+    provider: qf
+    permission: view_patients
+    db_guard: false
+    description: Every record related to a patient across dynamic tables.
+    spec:
+      steps:
+        - primitive:
+            name: related_records
+            patient_id: '$patient_id'
+            as: groups
+      returns: groups

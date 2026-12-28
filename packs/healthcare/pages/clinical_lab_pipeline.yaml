@@ -1,0 +1,352 @@
+key: clinical.lab_pipeline
+version: 1
+status: published
+name: Lab pipeline
+description: >-
+  Specimen chain of custody: barcode, collection, receipt, result, verification
+  and critical-value call-back, with turnaround time on every row.
+page:
+  title: Lab pipeline
+  actions:
+    - {type: link, label: New specimen, icon: 'fas fa-plus', page: clinical.lab_pipeline, tab: new, variant: primary, permission: enter_lab_results}
+  tabs:
+    - key: pipeline
+      label: Pipeline
+      icon: fas fa-vials
+      view: lab.pipeline
+      permission: view_lab_tests
+      default: true
+    - key: critical
+      label: Critical values
+      icon: fas fa-triangle-exclamation
+      view: lab.critical
+      permission: view_lab_results
+    - key: new
+      label: New specimen
+      icon: fas fa-plus
+      view: lab.new
+      permission: enter_lab_results
+      hidden: true
+    - key: specimen
+      label: Specimen
+      icon: fas fa-barcode
+      view: lab.specimen
+      permission: view_lab_tests
+      hidden: true
+    - key: reject
+      label: Reject specimen
+      icon: fas fa-ban
+      view: lab.reject
+      permission: enter_lab_results
+      hidden: true
+
+views:
+  lab.pipeline:
+    type: list
+    query: lab.pipeline
+    search:
+      param: q
+      placeholder: Barcode, patient or test
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All}, {value: collected, label: Collected}, {value: received, label: Received}, {value: resulted, label: Resulted}, {value: verified, label: Verified}, {value: rejected, label: Rejected}]}
+      - {label: Priority, param: priority, type: select, col: 2, default: all, options: [{value: all, label: All}, {value: routine, label: Routine}, {value: urgent, label: Urgent}, {value: stat, label: STAT}]}
+    columns:
+      - {key: barcode, label: Barcode}
+      - {key: patient, label: Patient}
+      - {key: test, label: Test}
+      - {key: type, label: Specimen}
+      - {key: priority, label: Priority, type: badge}
+      - {key: status, label: Status, type: badge}
+      - {key: collected, label: Collected}
+      - {key: tat, label: On bench}
+      - {key: critical, label: Critical, type: badge}
+    details:
+      summary:
+        - {label: Barcode, field: barcode}
+        - {label: Patient, field: patient}
+        - {label: Test, field: test}
+        - {label: Specimen, field: type}
+        - {label: Priority, field: priority, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Collected, field: collected, format: datetime}
+        - {label: Received, field: received, format: datetime}
+        - {label: Resulted, field: resulted, format: datetime}
+        - {label: Verified, field: verified, format: datetime}
+        - {label: Critical noted, field: critical_noted, format: datetime}
+        - {label: Rejection reason, field: rejection}
+      text:
+        - {label: Notes, field: notes}
+    row_page: clinical.lab_pipeline
+    row_tab: specimen
+    row_param: specimen_id
+    row_label: Open
+    row_actions:
+      - {label: Receive, action: lab.specimen.receive, params: {specimen_id: id}, variant: outline-primary, permission: enter_lab_results}
+      - {label: Result ready, action: lab.specimen.result, params: {specimen_id: id}, variant: outline-secondary, permission: enter_lab_results}
+      - {label: Verify, action: lab.specimen.verify, params: {specimen_id: id}, variant: outline-success, permission: enter_lab_results}
+    row_links:
+      - {label: Reject, field: id, param: specimen_id, page: clinical.lab_pipeline, tab: reject, variant: outline-danger, permission: enter_lab_results}
+    empty: No specimens match these filters.
+
+  lab.critical:
+    type: list
+    query: lab.critical
+    columns:
+      - {key: barcode, label: Barcode}
+      - {key: patient, label: Patient}
+      - {key: test, label: Test}
+      - {key: resulted, label: Resulted}
+      - {key: notified, label: Notified}
+      - {key: status, label: Status, type: badge}
+    row_page: clinical.lab_pipeline
+    row_tab: specimen
+    row_param: specimen_id
+    row_label: Open
+    row_actions:
+      - {label: Acknowledge, action: lab.critical.ack, params: {specimen_id: id}, variant: outline-danger, permission: enter_lab_results}
+    empty: No critical values outstanding.
+
+  lab.new:
+    type: form
+    action: lab.specimen.create
+    submit: Register specimen
+    fields:
+      - {use: patient_picker, with: {section: Specimen, icon: 'fas fa-vials'}}
+      - {key: barcode, label: Barcode, type: text, required: true, col: 4, section: Specimen, icon: 'fas fa-barcode', placeholder: Scan or type'}
+      - {key: specimen_type, label: Specimen type, type: select, value: blood, col: 4, section: Specimen, icon: 'fas fa-flask', options: [{value: blood, label: Blood}, {value: urine, label: Urine}, {value: stool, label: Stool}, {value: swab, label: Swab}, {value: tissue, label: Tissue}, {value: other, label: Other}]}
+      - {key: priority, label: Priority, type: select, value: routine, col: 4, section: Specimen, icon: 'fas fa-triangle-exclamation', options: [{value: routine, label: Routine}, {value: urgent, label: Urgent}, {value: stat, label: STAT}]}
+      - {key: critical_flag, label: Critical value expected, type: checkbox, value: '1', col: 4, section: Specimen, icon: 'fas fa-bell'}
+      - {use: notes_field, with: {section: Specimen}}
+
+  lab.specimen:
+    type: list
+    query: lab.specimen
+    paginate: false
+    columns:
+      - {key: barcode, label: Barcode}
+      - {key: patient, label: Patient}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Barcode, field: barcode}
+        - {label: Patient, field: patient}
+        - {label: Test, field: test}
+        - {label: Specimen, field: type}
+        - {label: Priority, field: priority, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Collected, field: collected, format: datetime}
+        - {label: Received, field: received, format: datetime}
+        - {label: Resulted, field: resulted, format: datetime}
+        - {label: Verified, field: verified, format: datetime}
+        - {label: Critical, field: critical}
+        - {label: Critical noted, field: critical_noted, format: datetime}
+        - {label: Rejection reason, field: rejection}
+      text:
+        - {label: Notes, field: notes}
+    empty: Select a specimen from the pipeline.
+
+  lab.reject:
+    type: form
+    action: lab.specimen.reject
+    submit: Reject specimen
+    hidden: {specimen_id: specimen_id}
+    fields:
+      - {key: rejection_reason, label: Reason, type: text, required: true, col: 12, section: Rejection, icon: 'fas fa-ban', placeholder: Haemolysed, insufficient volume, wrong tube…'}
+
+actions:
+  lab.specimen.create:
+    command: lab.specimen.create
+    permission: enter_lab_results
+    required: [patient_id, barcode]
+    message: Specimen registered.
+    redirect: {page: clinical.lab_pipeline, tab: pipeline}
+  lab.specimen.receive:
+    command: lab.specimen.receive
+    permission: enter_lab_results
+    required: [specimen_id]
+    message: Specimen received in the lab.
+    redirect: {page: clinical.lab_pipeline, tab: pipeline}
+  lab.specimen.result:
+    command: lab.specimen.result
+    permission: enter_lab_results
+    required: [specimen_id]
+    message: Specimen marked resulted.
+    redirect: {page: clinical.lab_pipeline, tab: pipeline}
+  lab.specimen.verify:
+    command: lab.specimen.verify
+    permission: enter_lab_results
+    required: [specimen_id]
+    message: Result verified.
+    redirect: {page: clinical.lab_pipeline, tab: pipeline}
+  lab.specimen.reject:
+    command: lab.specimen.reject
+    permission: enter_lab_results
+    required: [specimen_id, rejection_reason]
+    message: Specimen rejected.
+    redirect: {page: clinical.lab_pipeline, tab: pipeline}
+  lab.critical.ack:
+    command: lab.critical.ack
+    permission: enter_lab_results
+    required: [specimen_id]
+    message: Critical value acknowledged.
+    redirect: {page: clinical.lab_pipeline, tab: critical}
+
+queries:
+  lab.pipeline:
+    permission: view_lab_tests
+    model: LabSpecimens
+    rows:
+      id: id
+      barcode: barcode
+      patient: {field: patient, format: patient}
+      test: {expr: "(record.test.test_type if record.test else '—')"}
+      type: {expr: "title(record.specimen_type or 'other')"}
+      priority: priority
+      status: status
+      collected: {field: collected_at, format: datetime}
+      received: {field: received_at, format: datetime}
+      resulted: {field: resulted_at, format: datetime}
+      verified: {field: verified_at, format: datetime}
+      critical: {expr: "'Critical' if record.critical_flag else '—'"}
+      critical_noted: {field: critical_noted_at, format: datetime}
+      rejection: {expr: "record.rejection_reason or '—'"}
+      tat: {expr: "elapsed(record.collected_at) if record.collected_at else '—'"}
+      notes: notes
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+      - {param: priority, field: priority, op: eq, default: all, skip: [all]}
+    search: [barcode, notes, patient.first_name, patient.last_name]
+    order: [{field: collected_at, dir: asc}]
+    paginate: {page_param: page, size: 25}
+
+  lab.critical:
+    permission: view_lab_results
+    model: LabSpecimens
+    rows:
+      id: id
+      barcode: barcode
+      patient: {field: patient, format: patient}
+      test: {expr: "(record.test.test_type if record.test else '—')"}
+      resulted: {field: resulted_at, format: datetime}
+      notified: {expr: "record.critical_noted_at.strftime('%Y-%m-%d %H:%M') if record.critical_noted_at else 'Not yet'"}
+      status: status
+    filters:
+      - {field: critical_flag, op: eq, value: true}
+    order: [{field: resulted_at, dir: asc}]
+    paginate: false
+
+  lab.specimen:
+    permission: view_lab_tests
+    model: LabSpecimens
+    rows:
+      id: id
+      barcode: barcode
+      patient: {field: patient, format: patient}
+      test: {expr: "(record.test.test_type if record.test else '—')"}
+      type: {expr: "title(record.specimen_type or 'other')"}
+      priority: priority
+      status: status
+      collected: {field: collected_at, format: datetime}
+      received: {field: received_at, format: datetime}
+      resulted: {field: resulted_at, format: datetime}
+      verified: {field: verified_at, format: datetime}
+      critical: {expr: "'Yes' if record.critical_flag else 'No'"}
+      critical_noted: {field: critical_noted_at, format: datetime}
+      rejection: {expr: "record.rejection_reason or '—'"}
+      notes: notes
+    filters:
+      - {context: specimen_id, field: id, op: eq}
+    paginate: false
+
+commands:
+  lab.specimen.create:
+    model: LabSpecimens
+    operation: create
+    permission: enter_lab_results
+    required: [patient_id, barcode]
+    law: specimen_ok
+    law_args:
+      - {type: u32, value: {expr: "len(data.get('barcode') or '')"}}
+      - {type: u32, value: {expr: "0 if (data.get('specimen_type') or 'blood') == 'blood' else (1 if data.get('specimen_type') == 'urine' else (2 if data.get('specimen_type') == 'stool' else (3 if data.get('specimen_type') == 'swab' else (4 if data.get('specimen_type') == 'tissue' else 5))))"}}
+    law_message: Specimen needs a 4–40 character barcode and a valid type.
+    fields:
+      patient_id: {expr: "int(data.get('patient_id') or 0)"}
+      barcode: {expr: "(data.get('barcode') or '').strip().upper()"}
+      specimen_type: {expr: "data.get('specimen_type') or 'blood'"}
+      priority: {expr: "data.get('priority') or 'routine'"}
+      status: {value: collected}
+      collected_at: {expr: "now()"}
+      collected_by: {expr: "context.actor.id if context.actor else None"}
+      critical_flag: {expr: "data.get('critical_flag') in ['1', 'true', 'on', 'yes', True]"}
+      notes: {field: notes}
+    result: {specimen_id: id}
+
+  lab.specimen.receive:
+    model: LabSpecimens
+    operation: update
+    permission: enter_lab_results
+    lookup: {param: specimen_id, field: id}
+    required: [specimen_id]
+    set:
+      status: received
+      received_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') == 'collected'", message: Only a collected specimen can be received.}
+    result: {specimen_id: id}
+
+  lab.specimen.result:
+    model: LabSpecimens
+    operation: update
+    permission: enter_lab_results
+    lookup: {param: specimen_id, field: id}
+    required: [specimen_id]
+    set:
+      status: resulted
+      resulted_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') in ['received', 'resulted']", message: Receive the specimen before marking a result.}
+    result: {specimen_id: id}
+
+  lab.specimen.verify:
+    model: LabSpecimens
+    operation: update
+    permission: enter_lab_results
+    lookup: {param: specimen_id, field: id}
+    required: [specimen_id]
+    set:
+      status: verified
+      verified_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') == 'resulted'", message: Only a resulted specimen can be verified.}
+    result: {specimen_id: id}
+
+  lab.specimen.reject:
+    model: LabSpecimens
+    operation: update
+    permission: enter_lab_results
+    lookup: {param: specimen_id, field: id}
+    required: [specimen_id, rejection_reason]
+    set:
+      status: rejected
+      rejection_reason: {field: rejection_reason}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') not in ['verified', 'rejected']", message: This specimen is already closed.}
+    result: {specimen_id: id}
+
+  lab.critical.ack:
+    model: LabSpecimens
+    operation: update
+    permission: enter_lab_results
+    lookup: {param: specimen_id, field: id}
+    required: [specimen_id]
+    set:
+      critical_noted_at: {expr: "now()"}
+      critical_noted_by: {expr: "context.actor.id if context.actor else None"}
+    validate_fields: [critical_flag]
+    validate:
+      - {expr: "row.get('critical_flag') is True", message: This specimen is not flagged critical.}
+    result: {specimen_id: id}

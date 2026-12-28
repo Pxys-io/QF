@@ -1,0 +1,202 @@
+# Row/field-level permission equations (Firestore style).
+#
+# Evaluated by hms/services/qf_rules.py through qf_language.safe_eval; never
+# executed as Python. Context:
+#   actor      -> .id, .role, .has('capability')
+#   resource   -> stored row (attribute or mapping access); empty on create
+#   data       -> submitted payload
+#   table      -> table name
+#   operation  -> read | create | update | delete
+#
+# Contract: every table in qf/db/tables (or the QF schema registry) must declare
+# all four operations. Fields are `table.column` with `read` and/or `write`.
+# Unknown tables, fields or operations fail closed.
+
+version: 1
+rules:
+  catalogs:
+    read: actor.has('view_dashboard') or actor.has('manage_system')
+    create: actor.has('manage_system')
+    update: actor.has('manage_system')
+    delete: actor.has('manage_system')
+  catalog_items:
+    read: actor.has('view_dashboard') or actor.has('manage_system')
+    create: actor.has('manage_system')
+    update: actor.has('manage_system')
+    delete: actor.has('manage_system')
+  users:
+    read: actor.id == resource.id or actor.has('view_staff') or actor.has('manage_users')
+    create: actor.has('create_user') or actor.has('manage_users')
+    update: actor.id == resource.id or actor.has('edit_user') or actor.has('manage_roles') or actor.has('manage_user_status')
+    delete: actor.has('manage_users') or actor.role == 'Admin'
+  roles:
+    read: actor.has('view_staff') or actor.has('manage_roles')
+    create: actor.has('manage_roles')
+    update: actor.has('manage_roles')
+    delete: actor.has('manage_roles')
+  meta_tables:
+    read: actor.has('manage_data') or actor.has('manage_system')
+    create: actor.has('manage_data') and actor.has('manage_system')
+    update: actor.has('manage_data') and actor.has('manage_system')
+    delete: actor.has('manage_data') and actor.has('manage_system')
+  meta_fields:
+    read: actor.has('manage_data') or actor.has('manage_system')
+    create: actor.has('manage_data') and actor.has('manage_system')
+    update: actor.has('manage_data') and actor.has('manage_system')
+    delete: actor.has('manage_data') and actor.has('manage_system')
+  meta_relationships:
+    read: actor.has('manage_data') or actor.has('manage_system')
+    create: actor.has('manage_data') and actor.has('manage_system')
+    update: actor.has('manage_data') and actor.has('manage_system')
+    delete: actor.has('manage_data') and actor.has('manage_system')
+  system_settings:
+    read: actor.has('manage_system')
+    create: actor.has('manage_system')
+    update: actor.has('manage_system')
+    delete: actor.has('manage_system')
+  audit_logs:
+    read: actor.has('manage_system')
+    create: actor.has('manage_system')
+    update: 'False'
+    delete: 'False'
+  modules:
+    read: actor.has('view_dashboard') or actor.has('manage_system')
+    create: actor.has('manage_system')
+    update: actor.has('manage_system')
+    delete: actor.has('manage_system')
+  quick_actions:
+    read: actor.has('view_dashboard') or actor.has('manage_system')
+    create: actor.has('manage_system')
+    update: actor.has('manage_system')
+    delete: actor.has('manage_system')
+  menu_items:
+    read: actor.has('view_dashboard') or actor.has('manage_system')
+    create: actor.has('manage_system')
+    update: actor.has('manage_system')
+    delete: actor.has('manage_system')
+  form_templates:
+    read: actor.has('submit_forms') or actor.has('view_submissions') or actor.has('manage_forms')
+    create: actor.has('manage_forms')
+    update: actor.has('manage_forms')
+    delete: actor.has('manage_forms')
+  form_sections:
+    read: actor.has('submit_forms') or actor.has('view_submissions') or actor.has('manage_forms')
+    create: actor.has('manage_forms')
+    update: actor.has('manage_forms')
+    delete: actor.has('manage_forms')
+  form_fields:
+    read: actor.has('submit_forms') or actor.has('view_submissions') or actor.has('manage_forms')
+    create: actor.has('manage_forms')
+    update: actor.has('manage_forms')
+    delete: actor.has('manage_forms')
+  form_submissions:
+    read: actor.has('view_submissions') or actor.has('approve_submissions') or resource.submitted_by == actor.id
+    create: actor.has('submit_forms')
+    update: actor.has('approve_submissions')
+    delete: actor.has('manage_forms')
+  form_field_values:
+    read: actor.has('view_submissions') or actor.has('approve_submissions') or actor.has('manage_forms')
+    create: actor.has('submit_forms')
+    update: 'False'
+    delete: actor.has('manage_forms')
+  file_uploads:
+    read: actor.id == resource.uploaded_by or actor.has('manage_system') or actor.has('manage_forms')
+    create: actor.has('submit_forms') or actor.has('create_patient') or actor.has('create_medical_record') or actor.has('manage_forms')
+    update: actor.id == resource.uploaded_by or actor.has('manage_system')
+    delete: actor.id == resource.uploaded_by or actor.has('manage_system')
+  drawing_annotations:
+    read: actor.id == resource.created_by or actor.has('view_medical_records') or actor.has('manage_forms')
+    create: actor.has('submit_forms') or actor.has('create_medical_record')
+    update: actor.id == resource.created_by or actor.has('manage_forms')
+    delete: actor.id == resource.created_by or actor.has('manage_forms')
+  workflow_definitions:
+    read: actor.has('view_workflows') or actor.has('manage_workflows')
+    create: actor.has('manage_workflows')
+    update: actor.has('manage_workflows')
+    delete: actor.has('manage_workflows')
+  workflow_instances:
+    read: actor.has('view_workflows')
+    create: actor.has('start_workflow') or actor.has('manage_workflows')
+    update: actor.has('complete_workflow_task') or actor.has('manage_workflows')
+    delete: actor.has('manage_workflows')
+  workflow_tasks:
+    read: actor.has('view_workflows') or resource.assigned_to == actor.id
+    create: actor.has('manage_workflows')
+    update: actor.has('complete_workflow_task') or actor.has('manage_workflows')
+    delete: actor.has('manage_workflows')
+  workflow_events:
+    read: actor.has('view_workflows') or actor.has('manage_workflows')
+    create: actor.has('start_workflow') or actor.has('complete_workflow_task') or actor.has('manage_workflows')
+    update: 'False'
+    delete: 'False'
+  qrokflow_widgets:
+    read: actor.has('view_workflows') or actor.has('manage_workflows')
+    create: actor.has('manage_workflows')
+    update: actor.has('manage_workflows')
+    delete: actor.has('manage_workflows')
+  workflow_attachments:
+    read: actor.has('view_workflows') or actor.id == resource.uploaded_by
+    create: actor.has('complete_workflow_task') or actor.has('manage_workflows')
+    update: actor.id == resource.uploaded_by or actor.has('manage_workflows')
+    delete: actor.has('manage_workflows')
+  qrokflow_pages:
+    read: actor.has('view_dashboard') or actor.has('manage_workflows')
+    create: actor.has('manage_workflows')
+    update: actor.has('manage_workflows')
+    delete: actor.has('manage_workflows')
+fields:
+  users.role_id:
+    read: actor.has('view_staff') or actor.has('manage_roles')
+    write: actor.has('manage_roles')
+  users.active:
+    read: actor.has('view_staff') or actor.has('manage_roles')
+    write: actor.has('manage_user_status')
+  users.password_hash:
+    read: 'False'
+    write: actor.has('reset_password')
+  roles.permissions:
+    read: actor.has('manage_roles')
+    write: actor.has('manage_roles')
+  roles.table_permissions:
+    read: actor.has('manage_roles')
+    write: actor.has('manage_roles')
+  roles.module_permissions:
+    read: actor.has('manage_roles')
+    write: actor.has('manage_roles')
+  roles.is_db_admin:
+    read: actor.has('manage_roles')
+    write: actor.has('manage_roles')
+  roles.is_system_role:
+    read: actor.has('manage_roles')
+    write: actor.has('manage_roles')
+  form_submissions.status:
+    read: actor.has('view_submissions') or actor.has('approve_submissions')
+    write: actor.has('approve_submissions')
+  system_settings.value:
+    write: actor.has('manage_system')
+  modules.is_active:
+    write: actor.has('manage_system')
+  menu_items.permissions:
+    write: actor.has('manage_system')
+  quick_actions.permissions:
+    write: actor.has('manage_system')
+  catalogs.is_active:
+    write: actor.has('manage_system')
+  catalog_items.is_active:
+    write: actor.has('manage_system')
+  meta_tables.is_active:
+    write: actor.has('manage_data') and actor.has('manage_system')
+  file_uploads.file_path:
+    write: actor.has('manage_system')
+  drawing_annotations.annotation_svg:
+    write: actor.has('submit_forms') or actor.has('manage_forms')
+  qrokflow_widgets.html_template:
+    write: actor.has('manage_workflows')
+  qrokflow_widgets.css:
+    write: actor.has('manage_workflows')
+  qrokflow_widgets.js:
+    write: actor.has('manage_workflows')
+  qrokflow_pages.definition:
+    write: actor.has('manage_workflows')
+  workflow_definitions.definition:
+    write: actor.has('manage_workflows')

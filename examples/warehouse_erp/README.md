@@ -48,6 +48,22 @@ composes them with `widgets: [...]`. See
 "Build an ERP module in QF" guide covering pages, widgets, queries, commands,
 declarative tables/permissions, Bend laws and the builder workflow.
 
+## Installable pack
+
+This directory is also a self-contained QF pack (`pack.yaml`, name
+`warehouse_erp`, depending on `core_platform`). Install it into a fresh
+project with:
+
+```bash
+.venv/bin/python manage.py pack-install examples/warehouse_erp --root /tmp/wms
+.venv/bin/python manage.py pack-list --root /tmp/wms
+```
+
+The install locks `core_platform` + `warehouse_erp` in `qf/packs.lock.yaml`,
+applies the pack migration and item-category seeds, merges the navigation and
+serves the warehouse pages. The builder **Packs** tab offers the same flow;
+see [`docs/qf-packs.md`](../../docs/qf-packs.md).
+
 ## Why it is a QF project
 
 - Tables/relations/migrations/permissions are all in `qf/db/*.yaml`.

@@ -1,0 +1,29 @@
+name: warehouse_erp
+version: 1.0.0
+description: Warehouse ERP example pack (inventory, purchasing and fulfilment)
+qf: ">=1.0.0 <2.0.0"
+dependencies:
+  core_platform: ">=1.0.0 <2.0.0"
+tables:
+  - qf/db/tables/warehouse.yaml
+relations:
+  - qf/db/relations/warehouse.yaml
+migrations:
+  - qf/db/migrations/0001-warehouse-pack-init.yaml
+permissions:
+  - qf/db/permissions/warehouse_crud.yaml
+  - qf/db/permissions/warehouse_rules.yaml
+pages:
+  - pages
+queries:
+  - pages/_global.yaml
+commands:
+  - pages/_global.yaml
+navigation: qf/navigation.yaml
+services: []
+seeds:
+  - qf/seeds/warehouse.yaml
+connectors: []
+assets: []
+uninstall:
+  data: refuse

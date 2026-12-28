@@ -1,0 +1,53 @@
+name: healthcare
+version: 1.0.0
+description: Healthcare pack (clinical, operational, financial and emergency QF definitions)
+qf: ">=1.0.0 <2.0.0"
+dependencies:
+  core_platform: ">=1.0.0 <2.0.0"
+tables:
+  - qf/db/tables/healthcare.yaml
+  - qf/db/tables/surgery.yaml
+  - qf/db/tables/dialysis.yaml
+  - qf/db/tables/equipment.yaml
+  - qf/db/tables/housekeeping.yaml
+  - qf/db/tables/care.yaml
+  - qf/db/tables/lab.yaml
+  - qf/db/tables/radiology_reports.yaml
+  - qf/db/tables/blood.yaml
+relations:
+  - qf/db/relations/healthcare.yaml
+  - qf/db/relations/surgery.yaml
+  - qf/db/relations/dialysis.yaml
+  - qf/db/relations/equipment.yaml
+  - qf/db/relations/housekeeping.yaml
+  - qf/db/relations/care.yaml
+  - qf/db/relations/lab.yaml
+  - qf/db/relations/radiology_reports.yaml
+  - qf/db/relations/blood.yaml
+migrations:
+  - qf/db/migrations/0001-baseline.yaml
+  - qf/db/migrations/0002-wave1-modules.yaml
+  - qf/db/migrations/0003-critical-care.yaml
+  - qf/db/migrations/0004-lab-pipeline.yaml
+  - qf/db/migrations/0005-radiology-reports.yaml
+  - qf/db/migrations/0006-blood-bank.yaml
+permissions:
+  - qf/db/permissions/crud.yaml
+  - qf/db/permissions/rules.yaml
+pages:
+  - pages
+queries:
+  - pages/_global.yaml
+commands:
+  - pages/_global.yaml
+services:
+  - qf/services
+seeds: []
+connectors:
+  - connectors
+  - models.py
+  - permissions.py
+  - services
+assets: []
+uninstall:
+  data: refuse

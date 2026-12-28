@@ -1,0 +1,8 @@
+version: 1
+seeds:
+  - table: item_categories
+    key: [code]
+    rows:
+      - {code: RAW, name: Raw materials, is_active: true}
+      - {code: FIN, name: Finished goods, is_active: true}
+      - {code: MRO, name: Consumables, is_active: true}

@@ -1,0 +1,179 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+{% set installed = overview.installed %}
+{% set available = overview.available %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Installed packs</div><div class="h3 mb-0">{{ installed|length }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Enabled</div><div class="h3 mb-0">{{ installed|selectattr('enabled')|list|length }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Registry packs</div><div class="h3 mb-0">{{ available|length }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Validation</div><div class="h3 mb-0 {{ 'text-success' if overview.validation.ok else 'text-danger' }}">{{ 'OK' if overview.validation.ok else overview.validation.errors|length ~ ' errors' }}</div></div></div>
+</div>
+
+{% if not overview.validation.ok %}
+<div class="alert alert-danger py-2">
+  <strong>Pack validation issues</strong>
+  <ul class="mb-0 small mt-1">{% for error in overview.validation.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Installed packs</span>
+        <div class="d-flex gap-2">
+          <form method="post" action="{{ url_for('builder.pack_validate', slug=project.slug) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-secondary"><i class="fas fa-circle-check me-1"></i>Validate</button>
+          </form>
+          <form method="post" action="{{ url_for('builder.pack_lock', slug=project.slug) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-secondary"><i class="fas fa-lock me-1"></i>Recompute lockfile</button>
+          </form>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Pack</th><th>Version</th><th>Status</th><th>Dependencies</th><th>Checksum</th><th></th></tr></thead>
+          <tbody>
+          {% for item in installed %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ item.name }}</div>
+                <div class="small text-muted"><code>{{ item.path or 'not on disk' }}</code></div>
+                {% if item.error %}<div class="small text-danger">{{ item.error }}</div>{% endif %}
+              </td>
+              <td><code>{{ item.version or '—' }}</code></td>
+              <td>
+                {% if item.enabled %}<span class="badge text-bg-success">Enabled</span>
+                {% else %}<span class="badge text-bg-secondary">Disabled</span>{% endif %}
+              </td>
+              <td class="small">
+                {% for dep, constraint in (item.dependencies or {}).items() %}
+                  <div><code>{{ dep }}</code> {{ constraint }}</div>
+                {% else %}<span class="text-muted">None</span>{% endfor %}
+              </td>
+              <td class="small"><code>{{ (item.checksum or '—')[:24] }}{% if item.checksum and item.checksum|length > 24 %}…{% endif %}</code></td>
+              <td class="text-end">
+                <div class="d-flex flex-column gap-1 align-items-end">
+                  {% if item.enabled %}
+                  <form method="post" action="{{ url_for('builder.pack_disable', slug=project.slug, name=item.name) }}" class="d-inline" onsubmit="return confirm('Disable {{ item.name }}? Its pages and services stop loading; data is kept.')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-warning">Disable</button>
+                  </form>
+                  {% else %}
+                  <form method="post" action="{{ url_for('builder.pack_enable', slug=project.slug, name=item.name) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-success">Enable</button>
+                  </form>
+                  {% endif %}
+                  <form method="post" action="{{ url_for('builder.pack_upgrade', slug=project.slug) }}" class="d-flex gap-1">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="name" value="{{ item.name }}">
+                    <input class="form-control form-control-sm" name="version" placeholder=">= current" style="width: 7.5rem">
+                    <button class="btn btn-sm btn-outline-primary">Upgrade</button>
+                  </form>
+                  <form method="post" action="{{ url_for('builder.pack_uninstall', slug=project.slug) }}" onsubmit="return confirm('Uninstall {{ item.name }}? This cannot be undone unless you keep data or reinstall.')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="name" value="{{ item.name }}">
+                    <div class="d-flex align-items-center gap-2 justify-content-end">
+                      <label class="small text-muted mb-0"><input type="checkbox" name="keep_data" value="1"> keep data</label>
+                      <label class="small text-muted mb-0"><input type="checkbox" name="drop_data" value="1"> drop data</label>
+                      <button class="btn btn-sm btn-outline-danger">Uninstall</button>
+                    </div>
+                  </form>
+                  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.pack_export', slug=project.slug, name=item.name) }}"><i class="fas fa-download me-1"></i>Export</a>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="text-muted p-4">No packs installed yet. Install a pack from the registry, a local path/URL, or an archive.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header fw-semibold">Registry</div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Pack</th><th>Version</th><th>QF compat</th><th>Dependencies</th><th>Source</th><th></th></tr></thead>
+          <tbody>
+          {% for item in available %}
+            <tr>
+              <td><div class="fw-semibold">{{ item.name }}</div><div class="small text-muted">{{ item.description }}</div></td>
+              <td><code>{{ item.version }}</code></td>
+              <td><code>{{ item.qf }}</code></td>
+              <td class="small">{% for dep, constraint in (item.dependencies or {}).items() %}<div><code>{{ dep }}</code> {{ constraint }}</div>{% else %}<span class="text-muted">None</span>{% endfor %}</td>
+              <td class="small text-muted">{{ item.source or '—' }}</td>
+              <td class="text-end">
+                {% if item.name in installed|map(attribute='name')|list %}
+                  <span class="badge text-bg-success">Installed</span>
+                {% else %}
+                <form method="post" action="{{ url_for('builder.pack_install', slug=project.slug) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="source" value="{{ item.name }}">
+                  {% if request.args.get('registry') %}<input type="hidden" name="registry" value="{{ request.args.get('registry') }}">{% endif %}
+                  <button class="btn btn-sm btn-primary">Install</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="text-muted p-4">No pack manifests found in the configured registry. Set <code>QF_PACK_REGISTRY</code> or pass a local path/URL below.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Install pack</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.pack_install', slug=project.slug) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label small">Local path, archive or URL</label>
+            <input class="form-control" name="source" placeholder="packs/warehouse_erp or https://…" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Version constraint (optional)</label>
+            <input class="form-control" name="version" placeholder=">=1.0.0 <2.0.0">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Registry (optional)</label>
+            <input class="form-control" name="registry" placeholder="directory, URL or github:owner/repo">
+          </div>
+          <div class="form-check mb-2">
+            <input type="hidden" name="apply" value="0">
+            <input class="form-check-input" type="checkbox" name="apply" value="1" id="pack-apply" checked>
+            <label class="form-check-label small" for="pack-apply">Apply schema, migrations and seeds</label>
+          </div>
+          <button class="btn btn-primary w-100"><i class="fas fa-cube me-1"></i>Install pack</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Import pack archive</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.pack_import', slug=project.slug) }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input class="form-control mb-2" type="file" name="archive" accept=".zip,.tar,.gz,.tgz" required>
+          <button class="btn btn-outline-secondary w-100"><i class="fas fa-file-import me-1"></i>Import archive</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header fw-semibold">qf/packs.lock.yaml</div>
+      <div class="card-body">
+        <pre class="font-monospace small mb-0" style="max-height: 26rem; overflow: auto; white-space: pre-wrap">{{ overview.lock_text }}</pre>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

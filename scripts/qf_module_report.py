@@ -58,6 +58,7 @@ ALLOWED_CORE = {
     'hms/services/qf_seeders.py': ('engine', 'seeder registry'),
     'hms/services/qf_app.py': ('engine', 'QF app identity/navigation loader'),
     'hms/services/qf_builder.py': ('engine', 'QF visual builder engine'),
+    'hms/services/qf_packs.py': ('engine', 'installable pack format, resolver, lockfile and registry'),
     'hms/services/qf_services.py': ('engine', 'declarative service registry/runtime'),
     'hms/services/qf_steps.py': ('engine', 'QF declarative step engine and primitives'),
     'hms/services/qf_bend.py': ('engine', 'Bend booking proof and runtime guard'),

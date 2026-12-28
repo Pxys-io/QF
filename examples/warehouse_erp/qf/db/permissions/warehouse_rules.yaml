@@ -1,0 +1,68 @@
+version: 1
+rules:
+  customers:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  item_categories:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  items:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  locations:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  purchase_orders:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  sales_orders:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  shipments:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stock_levels:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stock_movements:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  suppliers:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  warehouses:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+fields:
+  items.sale_price:
+    write: actor.has('manage_data')
+  items.unit_cost:
+    write: actor.has('manage_data')
+  purchase_orders.unit_cost:
+    write: actor.has('manage_data')
+  sales_orders.unit_price:
+    write: actor.has('manage_data')
+  stock_levels.quantity:
+    write: actor.has('manage_data')

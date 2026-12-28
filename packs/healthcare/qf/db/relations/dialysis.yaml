@@ -1,0 +1,26 @@
+# Dialysis relations.
+
+version: 1
+
+relations:
+  dialysis_sessions_patient:
+    type: belongs_to
+    from: dialysis_sessions
+    to: patients
+    foreign_key: patient_id
+    name: patient
+    backref: dialysis_sessions
+  dialysis_sessions_machine:
+    type: belongs_to
+    from: dialysis_sessions
+    to: dialysis_machines
+    foreign_key: machine_id
+    name: machine
+    backref: sessions
+  dialysis_sessions_encounter:
+    type: belongs_to
+    from: dialysis_sessions
+    to: encounters
+    foreign_key: encounter_id
+    name: encounter
+    backref: dialysis_sessions

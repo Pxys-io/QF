@@ -1,0 +1,1119 @@
+version: 1
+services:
+  chat.patient.start:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Open the patient visit chat room.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - primitive:
+            name: chat_room
+            patient_id: '@patient.id'
+            encounter_id: '$encounter_id'
+            as: room
+        - primitive:
+            name: audit
+            table: chat_rooms
+            record_id: '@room.id'
+            action: CREATE
+            values: {patient_id: '@patient.id', encounter_id: '@room.encounter_id'}
+        - return:
+            room_id: '@room.id'
+            patient_id: '@patient.id'
+            message: {expr: "'Chat opened for ' + steps.patient.first_name + ' ' + steps.patient.last_name + '.'"}
+
+  chat.message.send:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Post a message to a patient chat room.
+    spec:
+      steps:
+        - primitive:
+            name: chat_post
+            room_id: '$room_id'
+            body: '$body'
+            as: message
+        - return:
+            room_id: '@message.room_id'
+            message_id: '@message.id'
+            patient_id: '@message.room.patient_id'
+            message: Message sent.
+
+  chat.thread:
+    kind: query
+    provider: qf
+    permission: view_patients
+    db_guard: false
+    description: Messages and members for a patient chat.
+    spec:
+      steps:
+        - primitive:
+            name: chat_thread
+            room_id: '$room_id'
+            patient_id: '$patient_id'
+            as: thread
+      returns: thread
+
+  nursing.order.create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Create a nursing order on the active visit.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - assert:
+            expr: "bool((data.get('title') or '').strip())"
+            message: Order title is required.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            as: encounter
+        - create:
+            model: NursingOrder
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              title: {expr: "data.get('title','').strip()"}
+              instructions: {expr: "(data.get('instructions') or '').strip() or None"}
+              frequency: {expr: "(data.get('frequency') or '').strip() or None"}
+              start_date: {expr: "date(data.get('start_date')) or today()"}
+              end_date: {expr: "date(data.get('end_date'))"}
+              status: active
+              ordered_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: order
+        - primitive:
+            name: audit
+            table: nursing_orders
+            record_id: '@order.id'
+            action: CREATE
+            values: {patient_id: '@patient.id', title: '@order.title'}
+        - return:
+            order_id: '@order.id'
+            patient_id: '@patient.id'
+            message: Nursing order created.
+
+  nursing.order_context:
+    kind: query
+    provider: qf
+    permission: view_medical_records
+    db_guard: false
+    description: Nursing order summary with recent history.
+    spec:
+      steps:
+        - find:
+            model: NursingOrder
+            where: [{field: id, op: eq, value: '$order_id'}]
+            as: order
+        - if:
+            expr: "not steps.order"
+            then:
+              - set: {context: {}}
+        - if:
+            expr: "bool(steps.order)"
+            then:
+              - find:
+                  model: NursingOrderLog
+                  where: [{field: order_id, op: eq, value: '@order.id'}]
+                  order: [{field: logged_at, dir: asc}]
+                  first: false
+                  limit: 6
+                  select: {action: action, notes: notes, logged_at: logged_at, user: user}
+                  as: logs
+              - map:
+                  items: {expr: "steps.logs"}
+                  as: item
+                  into: log_rows
+                  fields:
+                    text: {expr: "vars.item['action'].replace('_',' ') + (' by ' + vars.item['user'].first_name + ' ' + vars.item['user'].last_name if vars.item['user'] else '') + (' : ' + vars.item['notes'] if vars.item['notes'] else '') + ' (' + str(vars.item['logged_at']) + ')'"}
+              - set:
+                  context:
+                    expr: "{'order_id': steps.order.id, 'patient_id': steps.order.patient_id, 'title': steps.order.title, 'frequency': steps.order.frequency or '', 'instructions': steps.order.instructions or '', 'status': steps.order.status, 'recent': join_with(' · ', pluck(steps.log_rows, 'text')) or 'No history yet.'}"
+      returns: context
+
+  vitals.record:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Record vital signs and mirror them onto the clinical record.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - set:
+            systolic: {expr: "int(data.get('systolic') or (data.get('blood_pressure') or '0/0').split('/')[0])"}
+            diastolic: {expr: "int(data.get('diastolic') or (data.get('blood_pressure') or '0/0').split('/')[1])"}
+        - assert:
+            expr: "40 <= vars.systolic <= 300 and 20 <= vars.diastolic <= 200"
+            message: Blood pressure is outside a plausible range.
+        - assert:
+            expr: "vars.systolic > vars.diastolic"
+            message: Systolic pressure must be higher than diastolic.
+        - primitive:
+            name: bend_law
+            law: vitals_ok
+            args:
+              - {type: u32, value: {expr: "int(vars.systolic)"}}
+              - {type: u32, value: {expr: "int(vars.diastolic)"}}
+              - {type: u32, value: {expr: "int(data.get('pulse') or data.get('heart_rate') or 60)"}}
+              - {type: u32, value: {expr: "int(float(data.get('temperature') or 37) * 10)"}}
+              - {type: u32, value: {expr: "int(data.get('spo2') or data.get('oxygen_saturation') or 98)"}}
+            message: Bend refused the vital signs outside plausible ranges.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            as: encounter
+        - create:
+            model: VitalObservation
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              measured_at: {expr: "to_datetime(data.get('measured_at')) if data.get('measured_at') else now()"}
+              temperature: {expr: "float(data['temperature']) if data.get('temperature') not in (None,'') else None"}
+              pulse: {expr: "int(data.get('pulse') or data.get('heart_rate')) if (data.get('pulse') or data.get('heart_rate')) not in (None,'') else None"}
+              respiratory_rate: {expr: "int(data['respiratory_rate']) if data.get('respiratory_rate') not in (None,'') else None"}
+              systolic: {expr: "vars.systolic"}
+              diastolic: {expr: "vars.diastolic"}
+              spo2: {expr: "int(data['spo2']) if data.get('spo2') not in (None,'') else None"}
+              weight: {expr: "float(data['weight']) if data.get('weight') not in (None,'') else None"}
+              height: {expr: "float(data['height']) if data.get('height') not in (None,'') else None"}
+              pain_score: {expr: "int(data['pain_score']) if data.get('pain_score') not in (None,'') else None"}
+              gcs: {expr: "int(data['gcs']) if data.get('gcs') not in (None,'') else None"}
+              notes: {expr: "data.get('notes')"}
+              recorded_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: observation
+        - create:
+            model: MedicalRecord
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              doctor_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+              chief_complaint: {expr: "data.get('chief_complaint') or 'Vital signs'"}
+              vital_signs:
+                expr: "{'blood_pressure': str(vars.systolic) + '/' + str(vars.diastolic), 'systolic': vars.systolic, 'diastolic': vars.diastolic, 'temperature': data.get('temperature'), 'pulse': data.get('pulse') or data.get('heart_rate'), 'heart_rate': data.get('pulse') or data.get('heart_rate'), 'respiratory_rate': data.get('respiratory_rate'), 'spo2': data.get('spo2'), 'weight': data.get('weight'), 'height': data.get('height'), 'pain_score': data.get('pain_score'), 'gcs': data.get('gcs')}"
+              notes: {expr: "data.get('notes')"}
+            as: record
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: vitals
+            message: {expr: "'Vital signs recorded: BP ' + str(vars.systolic) + '/' + str(vars.diastolic) + '.'"}
+        - primitive:
+            name: audit
+            table: vital_observations
+            record_id: '@observation.id'
+            values:
+              blood_pressure: {expr: "str(vars.systolic) + '/' + str(vars.diastolic)"}
+              pulse: '@observation.pulse'
+              temperature: '@observation.temperature'
+              spo2: '@observation.spo2'
+        - return:
+            observation_id: '@observation.id'
+            record_id: '@record.id'
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            message: Vital signs recorded.
+
+  medical_record.create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Save a clinical record, dispense lines and procedure charges.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - primitive: {name: medical_payload, as: parsed}
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            data: {encounter_id: '$encounter_id'}
+            as: encounter
+        - create:
+            model: MedicalRecord
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              doctor_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+              chief_complaint: {expr: "data.get('chief_complaint')"}
+              treatment_plan: {expr: "data.get('treatment_plan')"}
+              notes: {expr: "data.get('notes')"}
+              diagnosis: {expr: "steps.parsed.get('diagnosis')"}
+              procedures: {expr: "steps.parsed.get('procedures')"}
+              treatment_codes: {expr: "steps.parsed.get('treatment_codes')"}
+              medications: {expr: "steps.parsed.get('medications')"}
+              vital_signs: {expr: "steps.parsed.get('vital_signs')"}
+            as: record
+        - primitive: {name: dispense_lines, record_id: '@record.id'}
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: clinical_record
+            message: {expr: "'Clinical record ' + str(steps.record.id) + ' saved.'"}
+        - primitive:
+            name: audit
+            table: medical_records
+            record_id: '@record.id'
+            action: CREATE
+            values: {patient_id: '@patient.id', encounter_id: '@encounter.id'}
+        - foreach:
+            items: {expr: "steps.parsed.get('procedures') or []"}
+            as: procedure
+            steps:
+              - primitive:
+                  name: auto_charge
+                  patient_id: '@patient.id'
+                  trigger_key: {expr: "'procedure:' + (vars.procedure.get('description') or 'procedure')"}
+                  description: {expr: "vars.procedure.get('description') or 'Procedure'"}
+        - return:
+            record_id: '@record.id'
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+
+  medical_record.update:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Update a clinical record and reset pending dispense lines.
+    spec:
+      steps:
+        - find:
+            model: MedicalRecord
+            where: [{field: id, op: eq, value: '$record_id'}]
+            as: record
+        - assert:
+            expr: "bool(steps.record)"
+            message: Medical record not found.
+        - primitive: {name: medical_payload, as: parsed}
+        - update:
+            model: MedicalRecord
+            lookup: {id: '$record_id'}
+            fields:
+              chief_complaint: {expr: "data.get('chief_complaint')"}
+              treatment_plan: {expr: "data.get('treatment_plan')"}
+              notes: {expr: "data.get('notes')"}
+              diagnosis: {expr: "steps.parsed.get('diagnosis')"}
+              procedures: {expr: "steps.parsed.get('procedures')"}
+              treatment_codes: {expr: "steps.parsed.get('treatment_codes')"}
+              medications: {expr: "steps.parsed.get('medications')"}
+              vital_signs: {expr: "steps.parsed.get('vital_signs')"}
+            as: record
+        - primitive: {name: reset_dispense, record_id: '@record.id'}
+        - primitive:
+            name: audit
+            table: medical_records
+            record_id: '@record.id'
+            values: {patient_id: '@record.patient_id'}
+        - return:
+            record_id: '@record.id'
+            patient_id: '@record.patient_id'
+
+  medication.bulk:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Prescribe several medications and create dispense lines.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - primitive: {name: medication_list, as: medications}
+        - assert:
+            expr: "len(steps.medications) > 0"
+            message: Add at least one medication.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            as: encounter
+        - create:
+            model: MedicalRecord
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              doctor_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+              chief_complaint: Medication order
+              medications: {expr: "steps.medications"}
+              notes: {expr: "data.get('notes') or None"}
+            as: record
+        - primitive: {name: dispense_lines, record_id: '@record.id'}
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: pharmacy
+            as: queue
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: prescription
+            message: {expr: "str(len(steps.medications)) + ' medication(s) ordered.'"}
+        - return:
+            record_id: '@record.id'
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            message: {expr: "str(len(steps.medications)) + ' medication(s) ordered.'"}
+
+  medication.administration_form:
+    kind: query
+    provider: qf
+    permission: view_medical_records
+    db_guard: false
+    description: Administration context for one dispense line.
+    spec:
+      steps:
+        - find:
+            model: PharmacyDispense
+            where: [{field: id, op: eq, value: '$dispense_id'}]
+            as: line
+        - if:
+            expr: "not steps.line"
+            then:
+              - set: {form: {}}
+        - if:
+            expr: "bool(steps.line)"
+            then:
+              - find:
+                  model: MedicationAdministration
+                  where: [{field: dispense_id, op: eq, value: '@line.id'}]
+                  order: [{field: administered_at, dir: desc}]
+                  first: false
+                  limit: 5
+                  select: {status: status, administered_at: administered_at}
+                  as: history
+              - map:
+                  items: {expr: "steps.history"}
+                  as: item
+                  into: history_rows
+                  fields:
+                    text: {expr: "vars.item['status'].replace('_',' ') + ' ' + str(vars.item['administered_at'])"}
+              - set:
+                  form:
+                    expr: "{'dispense_id': steps.line.id, 'patient': ((steps.line.patient.first_name + ' ' + steps.line.patient.last_name) if steps.line.patient else '-'), 'medication': steps.line.medication_name, 'dose': steps.line.dosage or '', 'route': steps.line.route or '', 'frequency': steps.line.frequency or '', 'instructions': steps.line.instructions or '', 'current_status': steps.line.status, 'recent': join_with(' · ', pluck(steps.history_rows, 'text')) or 'No doses recorded yet.'}"
+      returns: form
+
+  lab.create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Order one laboratory test and queue the patient.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - assert:
+            expr: "bool((data.get('test_type') or '').strip())"
+            message: Test type is required.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            data: {encounter_id: '$encounter_id'}
+            as: encounter
+        - create:
+            model: LaboratoryTest
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              ordered_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+              test_type: {expr: "data.get('test_type','').strip()"}
+              priority: {expr: "data.get('priority') or 'routine'"}
+              notes: {expr: "data.get('notes')"}
+              status: pending
+            as: lab
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: laboratory
+            priority: {expr: "steps.lab.priority or 'routine'"}
+            as: queue
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: lab_order
+            message: {expr: "'Laboratory ordered: ' + steps.lab.test_type + '.'"}
+        - primitive:
+            name: audit
+            table: laboratory_tests
+            record_id: '@lab.id'
+            action: CREATE
+            values: {patient_id: '@patient.id', test_type: '@lab.test_type', encounter_id: '@encounter.id'}
+        - primitive:
+            name: auto_charge
+            patient_id: '@patient.id'
+            trigger_key: {expr: "'lab:' + steps.lab.test_type"}
+            description: '@lab.test_type'
+        - return:
+            test_id: '@lab.id'
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+
+  lab.bulk_create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Order several laboratory tests from a checklist.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - primitive: {name: lab_selections, as: selections}
+        - assert:
+            expr: "len(steps.selections) > 0"
+            message: Select at least one laboratory test.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            data: {encounter_id: '$encounter_id'}
+            as: encounter
+        - foreach:
+            items: {expr: "steps.selections"}
+            as: selection
+            steps:
+              - create:
+                  model: LaboratoryTest
+                  fields:
+                    patient_id: '@patient.id'
+                    encounter_id: '@encounter.id'
+                    ordered_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+                    test_type: {expr: "vars.selection.get('test_type')"}
+                    priority: {expr: "vars.selection.get('urgency') or 'routine'"}
+                    notes: {expr: "vars.selection.get('notes') or None"}
+                    status: pending
+              - primitive:
+                  name: auto_charge
+                  patient_id: '@patient.id'
+                  trigger_key: {expr: "'lab:' + vars.selection.get('test_type')"}
+                  description: {expr: "vars.selection.get('test_type')"}
+          as: labs
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: laboratory
+            priority: {expr: "max_priority(pluck(steps.selections, 'urgency'))"}
+            notes: {expr: "str(len(steps.selections)) + ' test(s) ordered'"}
+            as: queue
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: lab_order
+            message: {expr: "str(len(steps.selections)) + ' laboratory test(s) ordered.'"}
+        - return:
+            patient_id: '@patient.id'
+            created: {expr: "len(steps.selections)"}
+            encounter_id: '@encounter.id'
+            message: {expr: "str(len(steps.selections)) + ' laboratory test(s) ordered.'"}
+
+  blood.request:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Request a blood product and queue the blood bank.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            data: {encounter_id: '$encounter_id'}
+            as: encounter
+        - create:
+            model: BloodRequest
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              blood_type: {expr: "data.get('blood_type') or 'O+'"}
+              product: {expr: "data.get('product') or 'packed cells'"}
+              units: {expr: "int(data.get('units') or 1)"}
+              urgency: {expr: "data.get('urgency') or 'routine'"}
+              availability: {expr: "data.get('availability') or 'unknown'"}
+              notes: {expr: "data.get('notes')"}
+              requested_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: request
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: bloodbank
+            priority: {expr: "steps.request.urgency or 'routine'"}
+            as: queue
+        - return:
+            blood_request_id: '@request.id'
+            encounter_id: '@encounter.id'
+            message: Blood product requested.
+
+  referral.create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Record an inbound, outbound or feedback referral.
+    spec:
+      steps:
+        - set:
+            direction: {expr: "data.get('direction') or 'in'"}
+        - assert:
+            expr: "vars.direction in ('in','out','feedback')"
+            message: Unsupported referral direction.
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "vars.direction != 'in' or steps.patient or bool(data.get('patient_name'))"
+            message: Patient name is required.
+        - assert:
+            expr: "vars.direction == 'in' or bool(steps.patient)"
+            message: A registered patient is required for referral out/feedback.
+        - assert:
+            expr: "vars.direction not in ('in','out') or bool(data.get('facility'))"
+            message: Facility is required.
+        - if:
+            expr: "bool(steps.patient)"
+            then:
+              - primitive:
+                  name: ensure_encounter
+                  patient_id: '@patient.id'
+                  encounter_type: outpatient
+                  data: {encounter_id: '$encounter_id'}
+                  as: encounter
+        - create:
+            model: Referral
+            fields:
+              direction: {expr: "vars.direction"}
+              patient_id: {expr: "steps.patient.id if steps.patient else None"}
+              encounter_id: {expr: "int(data['encounter_id']) if data.get('encounter_id') else (steps.encounter.id if steps.encounter else None)"}
+              patient_name: {expr: "data.get('patient_name') or (steps.patient.first_name + ' ' + steps.patient.last_name if steps.patient else None)"}
+              facility: {expr: "data.get('facility')"}
+              referral_number: {expr: "data.get('referral_number')"}
+              referral_date: {expr: "to_datetime(data.get('referral_date')) if data.get('referral_date') else now()"}
+              mode: {expr: "data.get('mode') or 'routine'"}
+              emergency: {expr: "str(data.get('emergency')).lower() in ('y','yes','true','1','on')"}
+              communication_flag: {expr: "str(data.get('communication_flag')).lower() in ('y','yes','true','1','on')"}
+              findings: {expr: "data.get('findings')"}
+              diagnosis: {expr: "data.get('diagnosis')"}
+              treatment: {expr: "data.get('treatment')"}
+              reason: {expr: "data.get('reason')"}
+              followed_by: {expr: "data.get('followed_by')"}
+              parent_referral_id: {expr: "int(data['parent_referral_id']) if data.get('parent_referral_id') else None"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: referral
+        - primitive:
+            name: audit
+            table: referrals
+            record_id: '@referral.id'
+            action: CREATE
+            values: {direction: '@referral.direction', facility: '@referral.facility'}
+        - return:
+            referral_id: '@referral.id'
+            message: Referral recorded.
+
+  result.record:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Record result access and notification.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            data: {encounter_id: '$encounter_id'}
+            as: encounter
+        - create:
+            model: ResultView
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              result_type: {expr: "data.get('result_type') or 'laboratory'"}
+              result_reference: {expr: "data.get('result_reference') or ''"}
+              notification_sent: {expr: "str(data.get('notification_sent')).lower() in ('y','yes','true','1','on')"}
+              viewed: true
+              provenance: {expr: "data.get('provenance')"}
+              notes: {expr: "data.get('notes')"}
+              viewed_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: view
+        - return:
+            result_view_id: '@view.id'
+            message: Result access recorded.
+
+  queue.add:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Add or reuse a patient queue entry.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: {expr: "data.get('encounter_type') or 'outpatient'"}
+            data: {encounter_id: '$encounter_id'}
+            as: encounter
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: {expr: "data.get('queue_type') or 'opd'"}
+            service_area_id: '$service_area_id'
+            priority: {expr: "data.get('priority') or 'routine'"}
+            notes: {expr: "data.get('notes')"}
+            as: queue
+        - return:
+            queue_id: '@queue.id'
+            created: {expr: "bool(steps.queue.created)"}
+            message: {expr: "'Patient queued.' if steps.queue.created else 'Patient already in this queue.'"}
+
+  radiology.order:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Order an imaging exam with an optional daily quota.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient not found.
+        - primitive:
+            name: ensure_encounter
+            patient_id: '@patient.id'
+            encounter_type: outpatient
+            data: {encounter_id: '$encounter_id'}
+            as: encounter
+        - find:
+            model: RadiologyExam
+            where: [{field: id, op: eq, value: '$exam_id'}]
+            as: exam
+        - if:
+            expr: "bool(steps.exam and steps.exam.quota_per_day)"
+            then:
+              - count:
+                  model: RadiologyOrder
+                  where:
+                    - {field: exam_id, op: eq, value: '@exam.id'}
+                    - {field: appointment_date, op: eq, value: {expr: "data.get('appointment_date') or today()"}}
+                    - {field: status, op: ne, value: cancelled}
+                  as: booked
+              - assert:
+                  expr: "steps.booked < steps.exam.quota_per_day"
+                  message: Daily quota for this examination is full.
+        - create:
+            model: RadiologyOrder
+            fields:
+              patient_id: '@patient.id'
+              encounter_id: '@encounter.id'
+              exam_id: {expr: "steps.exam.id if steps.exam else None"}
+              modality: {expr: "steps.exam.modality if steps.exam else (data.get('modality') or 'X-ray')"}
+              body_part: {expr: "steps.exam.body_part if steps.exam else (data.get('body_part') or '').strip()"}
+              urgency: {expr: "data.get('urgency') or 'routine'"}
+              appointment_date: {expr: "date(data.get('appointment_date'))"}
+              notes: {expr: "data.get('notes')"}
+              ordered_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: order
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: radiology
+            priority: {expr: "steps.order.urgency or 'routine'"}
+            as: queue
+        - return:
+            radiology_id: '@order.id'
+            encounter_id: '@encounter.id'
+            message: {expr: "(steps.exam.name if steps.exam else steps.order.body_part) + ' ordered.'"}
+
+  radiology.quota:
+    kind: query
+    provider: qf
+    permission: view_medical_records
+    db_guard: false
+    description: Daily imaging quota and bookings.
+    spec:
+      steps:
+        - find:
+            model: RadiologyExam
+            where: [{field: id, op: eq, value: '$exam_id'}]
+            as: exam
+        - if:
+            expr: "not steps.exam"
+            then:
+              - set: {quota: {quota_per_day: 0, booked: 0, remaining: null}}
+        - if:
+            expr: "bool(steps.exam)"
+            then:
+              - count:
+                  model: RadiologyOrder
+                  where:
+                    - {field: exam_id, op: eq, value: '@exam.id'}
+                    - {field: appointment_date, op: eq, value: {expr: "date(data.get('date')) or today()"}}
+                    - {field: status, op: ne, value: cancelled}
+                  as: booked
+              - set:
+                  quota:
+                    expr: "{'exam_id': steps.exam.id, 'quota_per_day': steps.exam.quota_per_day or 0, 'booked': steps.booked, 'remaining': max((steps.exam.quota_per_day or 0) - steps.booked, 0) if steps.exam.quota_per_day else None}"
+      returns: quota
+
+  pharmacy.stock.receive:
+    kind: command
+    provider: qf
+    permission: manage_pharmacy_stock
+    db_guard: false
+    description: Receive medication stock into a batch.
+    spec:
+      steps:
+        - set:
+            quantity: {expr: "int(data.get('quantity') or 0)"}
+            dispensary: {expr: "(data.get('dispensary') or 'Main pharmacy').strip()"}
+        - assert:
+            expr: "vars.quantity > 0"
+            message: Quantity must be greater than zero.
+        - primitive: {name: seed, seed_name: medications}
+        - find:
+            model: Medication
+            where: [{field: id, op: eq, value: '$medication_id'}]
+            as: medication
+        - if:
+            expr: "not steps.medication and bool(data.get('medication_name'))"
+            then:
+              - find:
+                  model: Medication
+                  where: [{field: name, op: eq, value: '$medication_name'}]
+                  as: medication
+        - assert:
+            expr: "bool(steps.medication)"
+            message: Medication not found.
+        - find:
+            model: PharmacyStock
+            where:
+              - {field: medication_id, op: eq, value: '@medication.id'}
+              - {field: dispensary, op: eq, value: {expr: "vars.dispensary"}}
+              - {field: batch, op: eq, value: {expr: "(data.get('batch') or '').strip() or None"}}
+              - {field: expiry_date, op: eq, value: {expr: "date(data.get('expiry_date'))"}}
+            as: stock
+        - if:
+            expr: "bool(steps.stock)"
+            then:
+              - update:
+                  model: PharmacyStock
+                  lookup: {id: '@stock.id'}
+                  fields:
+                    quantity: {expr: "int(steps.stock.quantity or 0) + vars.quantity"}
+                    reorder_level: {expr: "int(data.get('reorder_level') or steps.stock.reorder_level or 10)"}
+                  as: stock
+            else:
+              - create:
+                  model: PharmacyStock
+                  fields:
+                    medication_id: '@medication.id'
+                    dispensary: {expr: "vars.dispensary"}
+                    batch: {expr: "(data.get('batch') or '').strip() or None"}
+                    quantity: {expr: "vars.quantity"}
+                    expiry_date: {expr: "date(data.get('expiry_date'))"}
+                    reorder_level: {expr: "int(data.get('reorder_level') or 10)"}
+                  as: stock
+        - create:
+            model: PharmacyStockMovement
+            fields:
+              stock_id: '@stock.id'
+              medication_id: '@medication.id'
+              dispensary: {expr: "vars.dispensary"}
+              movement_type: receive
+              quantity: {expr: "vars.quantity"}
+              reference: {expr: "'stock:' + str(steps.stock.id)"}
+              notes: {expr: "data.get('notes')"}
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - primitive:
+            name: audit
+            table: pharmacy_stock
+            record_id: '@stock.id'
+            action: CREATE
+            values: {medication: '@medication.name', quantity: {expr: "vars.quantity"}, dispensary: {expr: "vars.dispensary"}}
+        - return:
+            stock_id: '@stock.id'
+            medication_id: '@medication.id'
+            quantity: '@stock.quantity'
+            message: {expr: "str(vars.quantity) + ' ' + steps.medication.name + ' received into ' + vars.dispensary + '.'"}
+
+  pharmacy.stock.adjust:
+    kind: command
+    provider: qf
+    permission: manage_pharmacy_stock
+    db_guard: false
+    description: Adjust a stock batch quantity with a movement record.
+    spec:
+      steps:
+        - find:
+            model: PharmacyStock
+            where: [{field: id, op: eq, value: '$stock_id'}]
+            as: stock
+        - assert:
+            expr: "bool(steps.stock)"
+            message: Stock batch not found.
+        - set:
+            delta: {expr: "int(data.get('delta') or 0)"}
+        - assert:
+            expr: "vars.delta != 0"
+            message: Adjustment cannot be zero.
+        - assert:
+            expr: "int(steps.stock.quantity or 0) + vars.delta >= 0"
+            message: Adjustment would make stock negative.
+        - assert:
+            expr: "bool((data.get('reason') or '').strip())"
+            message: A reason is required for a stock adjustment.
+        - primitive:
+            name: bend_law
+            law: movement_ok
+            args:
+              - {type: u32, value: {expr: "int(vars.delta) if vars.delta > 0 else int(-vars.delta)"}}
+              - {type: u32, value: {expr: "int(steps.stock.quantity or 0) + vars.delta"}}
+              - {type: u32, value: 2}
+            message: Bend refused the stock adjustment; resulting stock is invalid.
+        - update:
+            model: PharmacyStock
+            lookup: {id: '$stock_id'}
+            fields: {quantity: {expr: "int(steps.stock.quantity or 0) + vars.delta"}}
+            as: stock
+        - create:
+            model: PharmacyStockMovement
+            fields:
+              stock_id: '@stock.id'
+              medication_id: '@stock.medication_id'
+              dispensary: '@stock.dispensary'
+              movement_type: adjust
+              quantity: {expr: "vars.delta"}
+              reference: {expr: "'stock:' + str(steps.stock.id)"}
+              notes: '$reason'
+              user_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+        - primitive:
+            name: audit
+            table: pharmacy_stock
+            record_id: '@stock.id'
+            values: {delta: {expr: "vars.delta"}, quantity: '@stock.quantity', reason: '$reason'}
+        - return:
+            stock_id: '@stock.id'
+            quantity: '@stock.quantity'
+            message: Stock adjusted.
+
+  pharmacy.dispense:
+    kind: command
+    provider: qf
+    permission: dispense_medication
+    db_guard: false
+    description: Allocate stock and dispense a prescription line.
+    spec:
+      steps:
+        - find:
+            model: PharmacyDispense
+            where: [{field: id, op: eq, value: '$dispense_id'}]
+            as: line
+        - assert: {expr: "bool(steps.line)", message: Prescription line not found.}
+        - assert:
+            expr: "steps.line.status in ('pending','prepared','partial')"
+            message: This prescription line is already closed.
+        - set:
+            remaining: {expr: "max((steps.line.quantity_ordered or 1) - (steps.line.quantity_dispensed or 0), 0)"}
+            quantity: {expr: "int(data.get('quantity') or max((steps.line.quantity_ordered or 1) - (steps.line.quantity_dispensed or 0), 0))"}
+            dispensary: {expr: "(data.get('dispensary') or steps.line.dispensary or 'Main pharmacy').strip()"}
+        - assert: {expr: "vars.remaining > 0", message: Nothing remains to dispense.}
+        - assert: {expr: "1 <= vars.quantity <= vars.remaining", message: Dispense quantity exceeds what remains.}
+        - find:
+            model: PharmacyStock
+            where:
+              - {field: medication_id, op: eq, value: '@line.medication_id'}
+              - {field: quantity, op: gt, value: 0}
+              - {field: dispensary, op: eq, value: {expr: "vars.dispensary"}}
+            order: [{field: expiry_date, dir: asc}, {field: id, dir: asc}]
+            first: false
+            as: batches
+        - sum:
+            model: PharmacyStock
+            field: quantity
+            where:
+              - {field: medication_id, op: eq, value: '@line.medication_id'}
+              - {field: quantity, op: gt, value: 0}
+              - {field: dispensary, op: eq, value: {expr: "vars.dispensary"}}
+            as: available
+        - assert:
+            expr: "steps.available >= vars.quantity"
+            message: {expr: "'Insufficient stock: ' + str(int(steps.available)) + ' available, ' + str(vars.quantity) + ' requested.'"}
+        - primitive:
+            name: bend_law
+            law: dispense_ok
+            args:
+              - {type: u32, value: {expr: "int(vars.quantity)"}}
+              - {type: u32, value: {expr: "int(vars.remaining)"}}
+              - {type: u32, value: {expr: "int(steps.available)"}}
+            message: Bend refused the dispense allocation.
+        - primitive:
+            name: allocate_stock
+            batches: {expr: "steps.batches"}
+            quantity: {expr: "vars.quantity"}
+            reference: {expr: "'dispense:' + str(steps.line.id)"}
+            notes: {expr: "data.get('notes')"}
+            as: allocation
+        - set:
+            dispensed: {expr: "int(steps.line.quantity_dispensed or 0) + vars.quantity"}
+            status: {expr: "'dispensed' if (int(steps.line.quantity_dispensed or 0) + vars.quantity) >= int(steps.line.quantity_ordered or 1) else 'partial'"}
+        - update:
+            model: PharmacyDispense
+            lookup: {id: '@line.id'}
+            fields:
+              quantity_dispensed: {expr: "vars.dispensed"}
+              status: {expr: "vars.status"}
+              dispensary: {expr: "vars.dispensary"}
+              dispensed_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+              dispensed_at: {expr: "now()"}
+              notes: {expr: "data.get('notes') or steps.line.notes"}
+            as: line
+        - if:
+            expr: "bool(steps.line.encounter_id)"
+            then:
+              - primitive:
+                  name: event
+                  encounter_id: '@line.encounter_id'
+                  type: dispense
+                  message: {expr: "str(vars.quantity) + ' ' + steps.line.medication_name + ' dispensed.'"}
+        - primitive: {name: complete_pharmacy_queue, encounter_id: '@line.encounter_id'}
+        - primitive:
+            name: audit
+            table: pharmacy_dispenses
+            record_id: '@line.id'
+            values: {quantity: {expr: "vars.quantity"}, status: '@line.status', allocations: {expr: "steps.allocation['allocations']"}}
+        - return:
+            dispense_id: '@line.id'
+            status: '@line.status'
+            quantity_dispensed: '@line.quantity_dispensed'
+            message: {expr: "str(vars.quantity) + ' ' + steps.line.medication_name + ' dispensed.' if steps.line.status == 'dispensed' else str(vars.quantity) + ' dispensed; ' + str(vars.remaining - vars.quantity) + ' remaining.'"}
+
+  pharmacy.dispense_form:
+    kind: query
+    provider: qf
+    permission: dispense_medication
+    db_guard: false
+    description: Dispense quantities and stock availability.
+    spec:
+      steps:
+        - find:
+            model: PharmacyDispense
+            where: [{field: id, op: eq, value: '$dispense_id'}]
+            as: line
+        - if:
+            expr: "not steps.line"
+            then:
+              - set: {form: {}}
+        - if:
+            expr: "bool(steps.line)"
+            then:
+              - sum:
+                  model: PharmacyStock
+                  field: quantity
+                  where:
+                    - {field: medication_id, op: eq, value: '@line.medication_id'}
+                    - {field: quantity, op: gt, value: 0}
+                  as: available
+              - set:
+                  form:
+                    expr: "{'dispense_id': steps.line.id, 'patient': ((steps.line.patient.first_name + ' ' + steps.line.patient.last_name) if steps.line.patient else '-'), 'medication': steps.line.medication_name, 'dosage': steps.line.dosage, 'route': steps.line.route or '', 'frequency': steps.line.frequency, 'duration': steps.line.duration, 'instructions': steps.line.instructions or '', 'ordered': steps.line.quantity_ordered, 'already_dispensed': steps.line.quantity_dispensed, 'remaining': max((steps.line.quantity_ordered or 0) - (steps.line.quantity_dispensed or 0), 0), 'available': int(steps.available), 'status': steps.line.status, 'dispensary': steps.line.dispensary, 'notes': steps.line.notes, 'quantity': max((steps.line.quantity_ordered or 0) - (steps.line.quantity_dispensed or 0), 0)}"
+      returns: form
+
+  pharmacy.mark_unavailable:
+    kind: command
+    provider: qf
+    permission: dispense_medication
+    db_guard: false
+    description: Mark a prescription line unavailable and close its pharmacy queue.
+    spec:
+      steps:
+        - find:
+            model: PharmacyDispense
+            where: [{field: id, op: eq, value: '$dispense_id'}]
+            as: line
+        - assert:
+            expr: "bool(steps.line)"
+            message: Prescription line not found.
+        - assert:
+            expr: "steps.line.status != 'dispensed'"
+            message: This line is already dispensed.
+        - update:
+            model: PharmacyDispense
+            lookup: {id: '$dispense_id'}
+            fields:
+              status: unavailable
+              notes: {expr: "data.get('notes') or 'Unavailable at the pharmacy.'"}
+            as: line
+        - primitive: {name: complete_pharmacy_queue, encounter_id: '@line.encounter_id'}
+        - return:
+            dispense_id: '@line.id'
+            status: '@line.status'
+            message: Prescription marked unavailable.

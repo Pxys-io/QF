@@ -1,0 +1,194 @@
+key: clinical.appointments
+version: 1
+status: published
+name: Appointments
+description: Qrokflow appointment schedule, booking and editing.
+page:
+  title: Appointments
+  actions:
+    - {type: link, label: New appointment, icon: 'fas fa-calendar-plus', page: clinical.appointments, tab: new, variant: primary}
+  tabs:
+    - key: schedule
+      label: Schedule
+      icon: fas fa-calendar-check
+      view: appointment.schedule
+      permission: view_appointments
+      default: true
+    - key: new
+      label: New appointment
+      icon: fas fa-calendar-plus
+      view: appointment.new
+      permission: create_appointment
+    - key: edit
+      label: Edit appointment
+      icon: fas fa-calendar-pen
+      view: appointment.edit
+      permission: edit_appointment
+      hidden: true
+views:
+  appointment.schedule:
+    type: list
+    query: appointment.search
+    search:
+      param: q
+      placeholder: Filter by patient or doctor
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: appointment_statuses, use_code: true, all_label: 'All statuses'}}
+      - {label: Period, param: date, type: select, col: 2, default: today, options: [{value: all, label: All dates}, {value: today, label: Today}, {value: week, label: This week}, {value: upcoming, label: Upcoming}]}
+    columns:
+      - {key: patient, label: Patient}
+      - {key: doctor, label: Clinician}
+      - {key: date, label: When}
+      - {key: type, label: Type}
+      - {key: duration, label: Minutes}
+      - {key: encounter, label: Visit}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Clinician, field: doctor}
+        - {label: When, field: date, format: datetime}
+        - {label: Duration, field: duration, format: number}
+        - {label: Type, field: type, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Visit, field: encounter}
+        - {label: Booked, field: booked, format: datetime}
+      text:
+        - {label: Notes, field: notes}
+    row_page: clinical.appointments
+    row_tab: edit
+    row_param: appointment_id
+    row_label: Edit
+    row_actions:
+      - {label: Check in, action: appointment.checkin, params: {appointment_id: id}, variant: outline-success, all_permissions: [edit_appointment, view_medical_records]}
+    empty: No appointments match these filters.
+  appointment.new:
+    type: form
+    action: appointment.create
+    submit: Book appointment
+    fields:
+      - {key: status, type: hidden, value: scheduled, fixed_by_permission: {create_appointment: scheduled}}
+      - {use: patient_picker, with: {section: Appointment, icon: 'fas fa-calendar-plus'}}
+      - {use: clinic_picker, with: {section: Appointment, icon: 'fas fa-calendar-plus'}}
+      - {use: clinician_picker, with: {section: Appointment, icon: 'fas fa-calendar-plus'}}
+      - {key: appointment_date, label: Date, type: date, required: true, col: 6, section: Appointment, icon: 'fas fa-calendar-plus'}
+      - {key: appointment_time, label: Time, type: select, required: true, col: 4, section: Appointment, icon: 'fas fa-calendar-plus', options_query: clinical.appointment_times, options_value: value, options_label: label, depends_on: [doctor_id, appointment_date, clinic_id], placeholder: Choose a clinician and date'}
+      - {key: duration_minutes, label: Duration (minutes), type: number, col: 4, value: 30, section: Appointment, icon: 'fas fa-calendar-plus'}
+      - {use: catalog_select, with: {key: appointment_type, label: Type, catalog: appointment_types, default: consultation, section: Appointment, icon: 'fas fa-calendar-plus'}}
+      - {use: notes_field, with: {section: Appointment}}
+  appointment.edit:
+    type: form
+    query: appointment.form
+    action: appointment.update
+    submit: Save appointment
+    cancel_page: clinical.appointments
+    hidden: {appointment_id: appointment_id}
+    fields:
+      - {use: patient_picker, with: {section: Appointment, icon: 'fas fa-calendar-pen'}}
+      - {use: clinic_picker, with: {section: Appointment, icon: 'fas fa-calendar-pen'}, edit_permission: {all: [edit_appointment, view_medical_records]}}
+      - {use: clinician_picker, with: {section: Appointment, icon: 'fas fa-calendar-pen'}, edit_permission: {all: [edit_appointment, view_medical_records]}}
+      - {key: appointment_date, label: Date, type: date, required: true, col: 6, section: Appointment, icon: 'fas fa-calendar-pen'}
+      - {key: appointment_time, label: Time, type: select, required: true, col: 4, section: Appointment, icon: 'fas fa-calendar-pen', options_query: clinical.appointment_times, options_value: value, options_label: label, depends_on: [doctor_id, appointment_date, clinic_id]}
+      - {key: duration_minutes, label: Duration (minutes), type: number, col: 4, section: Appointment, icon: 'fas fa-calendar-pen'}
+      - {use: catalog_select, with: {key: appointment_type, label: Type, catalog: appointment_types, section: Appointment, icon: 'fas fa-calendar-pen'}}
+      - {use: catalog_select, with: {key: status, label: Status, catalog: appointment_statuses, required: true, section: Appointment, icon: 'fas fa-calendar-pen'}, edit_permission: {all: [edit_appointment, view_medical_records]}, field_rules: [{permission: edit_appointment, edit: false}, {permissions: {all: [edit_appointment, view_medical_records]}, edit: true, required: true}]}
+      - {use: notes_field, with: {section: Appointment}}
+actions:
+  appointment.create:
+    command: appointment.create
+    permission: create_appointment
+    required: [patient_id, doctor_id, appointment_date, appointment_time]
+    message: Appointment created successfully.
+    redirect: {page: clinical.appointments}
+  appointment.update:
+    command: appointment.update
+    permission: edit_appointment
+    required: [appointment_id, appointment_date, appointment_time]
+    message: Appointment updated successfully.
+    redirect: {page: clinical.appointments}
+  appointment.checkin:
+    command: appointment.checkin
+    all_permissions: [edit_appointment, view_medical_records]
+    required: [appointment_id]
+    message: Appointment checked in.
+    redirect: {page: clinical.appointments}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  appointment.search:
+    permission: view_appointments
+    model: Appointment
+    rows:
+      id: id
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      doctor:
+        expr: >-
+          ('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name)
+          if record.doctor else '—'
+      date: {field: appointment_date, format: datetime}
+      type: appointment_type
+      encounter: encounter.encounter_number
+      status: status
+      duration: duration_minutes
+      notes: notes
+      booked: {field: created_at, format: datetime}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+      - {param: date, field: appointment_date, op: period, default: today,
+         all_if_patient_context: true}
+    search: [patient.first_name, patient.last_name, doctor.first_name,
+             doctor.last_name]
+    order: [{field: appointment_date, dir: asc}]
+    paginate: {page_param: page, size: 20}
+
+  appointment.form:
+    permissions: [view_appointments, edit_appointment]
+    single:
+      model: Appointment
+      lookup: {param: appointment_id, field: id}
+      defaults:
+        appointment_id: ''
+        patient_id: {param: patient_id, default: ''}
+        doctor_id: ''
+        clinic_id: ''
+        appointment_date: ''
+        appointment_time: ''
+        duration_minutes: 30
+        appointment_type: consultation
+        status: scheduled
+        notes: ''
+    rows:
+      appointment_id: id
+      patient_id: patient_id
+      doctor_id: doctor_id
+      clinic_id: department_id
+      appointment_date:
+        expr: "record.appointment_date.strftime('%Y-%m-%d') if record else ''"
+      appointment_time:
+        expr: "record.appointment_date.strftime('%H:%M') if record else ''"
+      duration_minutes: duration_minutes
+      appointment_type: appointment_type
+      status: status
+      notes: notes
+
+commands:
+  # Booking: doctor slot-conflict detection, clinic/department fallback and
+  # the appointment charge stay in the connector.
+  appointment.create:
+    service: domain.clinical
+    service_name: appointment.create
+    permission: create_appointment
+    required: [patient_id, doctor_id, appointment_date, appointment_time]
+
+  # Reschedule: the same slot-conflict guard plus field-level role/status
+  # stripping handled by the action contract.
+  appointment.update:
+    service: domain.clinical
+    service_name: appointment.update
+    permission: edit_appointment
+    required: [appointment_id, appointment_date, appointment_time]

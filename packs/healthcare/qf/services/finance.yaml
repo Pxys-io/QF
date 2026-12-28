@@ -1,0 +1,38 @@
+# Declarative QF services for finance.
+version: 1
+services:
+  financial.deposit_balance:
+    kind: query
+    provider: qf
+    permissions: [view_billing, manage_deposits]
+    db_guard: false
+    description: Patient deposit balance computed from the payment ledger.
+    spec:
+      compose:
+        identity:
+          constant:
+            patient_id: {param: patient_id}
+        totals:
+          summary:
+            deposits:
+              model: Payment
+              sum: amount
+              filters:
+                - {field: patient_id, param: patient_id, op: eq}
+                - {field: direction, op: eq, value: deposit}
+            applied:
+              model: Payment
+              sum: amount
+              filters:
+                - {field: patient_id, param: patient_id, op: eq}
+                - {field: direction, op: eq, value: payment}
+                - {field: method, op: eq, value: deposit}
+            refunds:
+              model: Payment
+              sum: amount
+              filters:
+                - {field: patient_id, param: patient_id, op: eq}
+                - {field: direction, op: eq, value: refund}
+    result:
+      patient_id: "identity.patient_id"
+      balance: "totals.deposits - totals.applied - totals.refunds"

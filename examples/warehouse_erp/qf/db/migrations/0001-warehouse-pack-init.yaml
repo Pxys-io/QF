@@ -1,0 +1,18 @@
+# Warehouse ERP pack schema initialization.
+#
+# Tables are created from the registry specs in qf/db/tables/warehouse.yaml;
+# this file only declares order (parents before children).
+id: 0001-warehouse-pack-init
+description: Initialize warehouse ERP tables
+operations:
+  - {type: create_table, table: warehouses}
+  - {type: create_table, table: item_categories}
+  - {type: create_table, table: locations}
+  - {type: create_table, table: items}
+  - {type: create_table, table: suppliers}
+  - {type: create_table, table: customers}
+  - {type: create_table, table: stock_levels}
+  - {type: create_table, table: stock_movements}
+  - {type: create_table, table: purchase_orders}
+  - {type: create_table, table: sales_orders}
+  - {type: create_table, table: shipments}

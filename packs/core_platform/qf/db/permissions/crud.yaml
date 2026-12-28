@@ -1,0 +1,409 @@
+# Coarse table-level CRUD contract for the QF DB registry.
+#
+# This is the first permission gate: it answers only "may this role touch this
+# table at all?". The row/field-level equation layer is `rules.yaml`; a coarse
+# allow here never bypasses a rule, and a coarse deny here is final.
+# `hms/services/qf_crud.py` loads this file and exposes `allowed` / `require`.
+#
+# Roles: Admin, Doctor, Nurse, Receptionist, Lab Technician,
+#        Blood Bank Doctor, Pharmacist, User.
+# Operations: read, create, update, delete.
+# Every table declares all four operations. An empty list is an explicit deny
+# (for example a log with no user write path). Tables are sorted
+# alphabetically. Admin is a hard override in the engine.
+#
+# Keep this file human-readable and sorted.
+
+version: 1
+tables:
+  audit_logs:
+    read:
+    - Admin
+    - Doctor
+    create: []
+    update: []
+    delete: []
+  catalog_items:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  catalogs:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  drawing_annotations:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    update:
+    - Admin
+    delete:
+    - Admin
+  file_uploads:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    update:
+    - Admin
+    delete:
+    - Admin
+  form_field_values:
+    read:
+    - Admin
+    - Doctor
+    create:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    update:
+    - Admin
+    - Doctor
+    delete:
+    - Admin
+  form_fields:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  form_sections:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  form_submissions:
+    read:
+    - Admin
+    - Doctor
+    create:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    update:
+    - Admin
+    - Doctor
+    delete:
+    - Admin
+  form_templates:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  menu_items:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  meta_fields:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  meta_relationships:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  meta_tables:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  modules:
+    read:
+    - Admin
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  qrokflow_pages:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  qrokflow_widgets:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  quick_actions:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    - User
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  roles:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  system_settings:
+    read:
+    - Admin
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  users:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    - Lab Technician
+    - Blood Bank Doctor
+    - Pharmacist
+    create:
+    - Admin
+    update:
+    - Admin
+    delete: []
+  workflow_attachments:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    create:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    update:
+    - Admin
+    delete:
+    - Admin
+  workflow_definitions:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  workflow_events:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    create:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    update: []
+    delete: []
+  workflow_instances:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    create:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    update:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    delete:
+    - Admin
+  workflow_tasks:
+    read:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    create:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    update:
+    - Admin
+    - Doctor
+    - Nurse
+    - Receptionist
+    delete:
+    - Admin

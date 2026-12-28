@@ -1,0 +1,430 @@
+key: emergency.board
+version: 1
+status: published
+name: Emergency board
+description: Qrokflow emergency department board, triage, zone moves, orders, admissions and discharge.
+page:
+  title: Emergency department
+  actions:
+    - {type: link, label: New ER visit, icon: 'fas fa-truck-medical', page: emergency.board, tab: new, variant: primary}
+    - {type: link, label: Triage, icon: 'fas fa-notes-medical', page: emergency.board, tab: triage, params: {encounter_id: '$encounter_id'}, variant: outline-primary, when: [encounter_id], permission: triage_emergency}
+    - {type: link, label: Move zone, icon: 'fas fa-arrows-turn-right', page: emergency.board, tab: zone, params: {encounter_id: '$encounter_id'}, variant: outline-secondary, when: [encounter_id], permission: manage_emergency_zone}
+    - {type: link, label: Order service, icon: 'fas fa-vial', page: emergency.board, tab: order, params: {encounter_id: '$encounter_id'}, variant: outline-secondary, when: [encounter_id], permission: order_emergency}
+    - {type: link, label: Admit, icon: 'fas fa-bed-pulse', page: emergency.board, tab: admit, params: {encounter_id: '$encounter_id'}, variant: outline-warning, when: [encounter_id], permission: admit_emergency}
+    - {type: link, label: Discharge, icon: 'fas fa-door-open', page: emergency.board, tab: discharge, params: {encounter_id: '$encounter_id'}, variant: outline-danger, when: [encounter_id], permission: discharge_emergency}
+  tabs:
+    - key: board
+      label: Board
+      icon: fas fa-table-columns
+      view: emergency.board
+      permission: view_patients
+      default: true
+    - key: visits
+      label: Visits
+      icon: fas fa-list
+      view: emergency.visits
+      permission: view_patients
+    - key: visit
+      label: Visit
+      icon: fas fa-truck-medical
+      view: emergency.visit
+      permission: view_patients
+      hidden: true
+    - key: new
+      label: New visit
+      icon: fas fa-truck-medical
+      view: emergency.visit_new
+      permission: create_medical_record
+      hidden: true
+    - key: triage
+      label: Triage
+      icon: fas fa-notes-medical
+      view: emergency.triage
+      permission: triage_emergency
+      hidden: true
+    - key: zone
+      label: Move zone
+      icon: fas fa-arrows-turn-right
+      view: emergency.zone
+      permission: manage_emergency_zone
+      hidden: true
+    - key: order
+      label: Order service
+      icon: fas fa-vial
+      view: emergency.order
+      permission: order_emergency
+      hidden: true
+    - key: admit
+      label: Admit
+      icon: fas fa-bed-pulse
+      view: emergency.admit
+      permission: admit_emergency
+      hidden: true
+    - key: discharge
+      label: Discharge
+      icon: fas fa-door-open
+      view: emergency.discharge
+      permission: discharge_emergency
+      hidden: true
+views:
+  emergency.board:
+    type: board
+    query: emergency.board
+    item_page: emergency.board
+    item_param: encounter_id
+    item_label: Open visit
+  emergency.visits:
+    permission: view_patients
+    type: list
+    query: emergency.visits
+    search:
+      param: q
+      placeholder: Search patient or encounter number
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: {catalog: encounter_statuses, use_code: true, all_label: 'All statuses'}}
+    columns:
+      - {key: number, label: Encounter}
+      - {key: patient, label: Patient}
+      - {key: triage, label: Triage}
+      - {key: zone, label: Zone}
+      - {key: status, label: Status, type: badge}
+      - {key: arrived, label: Arrived}
+    details:
+      summary:
+        - {label: Patient, field: patient}
+        - {label: Visit, field: number}
+        - {label: Triage, field: triage}
+        - {label: Zone, field: zone}
+        - {label: Status, field: status, format: title}
+        - {label: Arrived, field: arrived, format: datetime}
+        - {label: Clinician, field: doctor}
+      text:
+        - {label: Chief complaint, field: chief_complaint}
+        - {label: Triage notes, field: triage_notes}
+    row_page: emergency.board
+    row_tab: visit
+    row_param: encounter_id
+    row_label: Open
+    empty: No ER visits match this filter.
+  emergency.visit:
+    permission: view_patients
+    type: detail
+    query: emergency.visit
+  emergency.visit_new:
+    type: form
+    action: emergency.visit.create
+    submit: Create ER visit
+    fields:
+      - {key: patient_id, label: Patient, type: autocomplete, required: true, col: 6, section: Arrival, icon: 'fas fa-truck-medical', options_query: clinical.patients, options_value: id, options_label: name}
+      - {key: doctor_id, label: Clinician, type: select, col: 6, section: Arrival, icon: 'fas fa-truck-medical', options_query: clinical.doctors, options_value: id, options_label: name}
+      - {key: chief_complaint, label: Chief complaint, type: textarea, rows: 2, col: 12, section: Arrival, icon: 'fas fa-truck-medical'}
+      - {key: triage_level, label: Triage level, type: select, col: 3, value: 3, edit_permission: triage_emergency, section: Triage, icon: 'fas fa-notes-medical', options: {catalog: triage_levels, use_code: true}}
+      - {key: zone, label: Zone, type: select, col: 3, value: waiting, edit_permission: manage_emergency_zone, section: Triage, icon: 'fas fa-notes-medical', options: [{value: waiting, label: Waiting room}, {value: triage, label: Triage}, {value: resuscitation, label: Resuscitation}, {value: short_stay, label: Short stay}, {value: er_icu, label: ER ICU}, {value: suturing, label: Suturing room}, {value: imaging, label: Imaging}, {value: labs, label: Labs / tests}]}
+      - {key: triage_notes, label: Triage notes, type: textarea, rows: 2, col: 12, edit_permission: triage_emergency, section: Triage, icon: 'fas fa-notes-medical'}
+      - {key: blood_pressure, label: Blood pressure, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: heart_rate, label: Heart rate, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: temperature, label: Temperature, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: respiratory_rate, label: Respiratory rate, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: oxygen_saturation, label: Oxygen saturation, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: gcs, label: GCS, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Vital signs, icon: 'fas fa-heart-pulse'}
+  emergency.triage:
+    type: form
+    action: emergency.triage
+    submit: Update triage
+    cancel_page: emergency.board
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: triage_level, label: Triage level, type: select, required: true, required_permission: triage_emergency, edit_permission: triage_emergency, col: 4, section: Triage, icon: 'fas fa-notes-medical', options: {catalog: triage_levels, use_code: true}}
+      - {key: triage_notes, label: Triage notes, type: textarea, rows: 2, col: 12, edit_permission: triage_emergency, section: Triage, icon: 'fas fa-notes-medical'}
+      - {key: blood_pressure, label: Blood pressure, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: heart_rate, label: Heart rate, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: temperature, label: Temperature, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: respiratory_rate, label: Respiratory rate, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: oxygen_saturation, label: Oxygen saturation, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+      - {key: gcs, label: GCS, type: text, col: 3, edit_permission: triage_emergency, section: Vital signs, icon: 'fas fa-heart-pulse'}
+  emergency.zone:
+    type: form
+    action: emergency.zone
+    submit: Move patient
+    cancel_page: emergency.board
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: zone, label: Destination, type: select, required: true, required_permission: manage_emergency_zone, edit_permission: manage_emergency_zone, col: 4, section: Zone, icon: 'fas fa-arrows-turn-right', options: [{value: waiting, label: Waiting room}, {value: triage, label: Triage}, {value: resuscitation, label: Resuscitation}, {value: short_stay, label: Short stay}, {value: er_icu, label: ER ICU}, {value: suturing, label: Suturing room}, {value: imaging, label: Imaging}, {value: labs, label: Labs / tests}]}
+  emergency.order:
+    type: form
+    action: emergency.order
+    submit: Order service
+    cancel_page: emergency.board
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: service_code, label: Service, type: select, required: true, col: 8, section: Order, icon: 'fas fa-vial', options_query: emergency.services, options_value: id, options_label: name}
+  emergency.admit:
+    type: form
+    action: emergency.admit
+    submit: Admit patient
+    cancel_page: emergency.board
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: ward, label: Ward, type: text, required: true, required_permission: admit_emergency, edit_permission: admit_emergency, col: 6, value: General ward, section: Admission, icon: 'fas fa-bed-pulse'}
+      - {key: bed, label: Bed, type: text, col: 3, edit_permission: admit_emergency, section: Admission, icon: 'fas fa-bed-pulse'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, edit_permission: admit_emergency, section: Admission, icon: 'fas fa-bed-pulse'}
+  emergency.discharge:
+    type: form
+    action: emergency.discharge
+    submit: Discharge patient
+    cancel_page: emergency.board
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: disposition, label: Disposition, type: select, col: 4, value: discharged, edit_permission: discharge_emergency, section: Discharge, icon: 'fas fa-door-open', options: {catalog: emergency_dispositions, use_code: true}}
+      - {key: disposition_notes, label: Discharge notes, type: textarea, rows: 2, col: 12, edit_permission: discharge_emergency, section: Discharge, icon: 'fas fa-door-open'}
+actions:
+  emergency.visit.create:
+    command: emergency.visit.create
+    permission: create_medical_record
+    required: [patient_id]
+    redirect: {page: emergency.board, tab: visit, params: {encounter_id: '$encounter_id'}}
+  emergency.triage:
+    command: emergency.triage
+    permission: triage_emergency
+    required: [encounter_id]
+    redirect: {page: emergency.board, tab: visit, params: {encounter_id: '$encounter_id'}}
+  emergency.zone:
+    command: emergency.zone
+    permission: manage_emergency_zone
+    required: [encounter_id, zone]
+    redirect: {page: emergency.board, tab: visit, params: {encounter_id: '$encounter_id'}}
+  emergency.order:
+    command: emergency.order
+    permission: order_emergency
+    required: [encounter_id, service_code]
+    redirect: {page: emergency.board, tab: visit, params: {encounter_id: '$encounter_id'}}
+  emergency.admit:
+    command: emergency.admit
+    permission: admit_emergency
+    required: [encounter_id]
+    redirect: {page: emergency.admissions}
+  emergency.discharge:
+    command: emergency.discharge
+    permission: discharge_emergency
+    required: [encounter_id]
+    redirect: {page: emergency.board}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  emergency.visits:
+    permission: view_patients
+    model: Encounter
+    rows:
+      id: id
+      number: encounter_number
+      patient: {field: patient, format: patient}
+      triage: triage_level
+      zone:
+        field: zone
+        format: choices
+        choices:
+          waiting: Waiting room
+          triage: Triage
+          resuscitation: Resuscitation
+          short_stay: Short stay
+          er_icu: ER ICU
+          suturing: Suturing room
+          imaging: Imaging
+          labs: Labs / tests
+      status: status
+      arrived: {field: arrival_time, format: datetime}
+      chief_complaint: chief_complaint
+      triage_notes: triage_notes
+      doctor:
+        expr: >-
+          ('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name)
+          if record.doctor else '—'
+    filters:
+      - {field: encounter_type, op: eq, value: er}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [encounter_number, patient.first_name, patient.last_name]
+    order: [{field: arrival_time, dir: desc}]
+    paginate: {page_param: page, size: 25}
+
+  emergency.visit:
+    permission: view_patients
+    single:
+      model: Encounter
+      lookup: {param: encounter_id, field: id}
+      defaults: {}
+    rows:
+      encounter_number: encounter_number
+      patient: {field: patient, format: patient}
+      patient_number: {expr: "record.patient.patient_number if record.patient else '—'"}
+      type: encounter_type
+      status: status
+      triage_level: triage_level
+      zone:
+        field: zone
+        format: choices
+        choices:
+          waiting: Waiting room
+          triage: Triage
+          resuscitation: Resuscitation
+          short_stay: Short stay
+          er_icu: ER ICU
+          suturing: Suturing room
+          imaging: Imaging
+          labs: Labs / tests
+      chief_complaint: chief_complaint
+      triage_notes: triage_notes
+      vital_signs: vital_signs
+      doctor:
+        expr: >-
+          ('Dr ' + record.doctor.first_name + ' ' + record.doctor.last_name)
+          if record.doctor else '—'
+      arrival_time: {field: arrival_time, format: datetime}
+      admitted_at: {field: admitted_at, format: datetime}
+      ward: ward
+      bed: bed
+      disposition: disposition
+      events:
+        relation: events
+        fields:
+          when: {field: created_at, format: datetime}
+          event: event_type
+          message: message
+
+  emergency.board:
+    permission: view_patients
+    board:
+      model: Encounter
+      group_by: zone
+      filters:
+        - {field: encounter_type, op: eq, value: er}
+        - {field: status, op: in, value: [active, triaged, admitted]}
+      lanes:
+        - {value: waiting, label: Waiting room, color: secondary, empty: No patients}
+        - {value: triage, label: Triage, color: info, empty: No patients}
+        - {value: resuscitation, label: Resuscitation, color: danger, empty: No patients}
+        - {value: short_stay, label: Short stay, color: warning, empty: No patients}
+        - {value: er_icu, label: ER ICU, color: danger, empty: No patients}
+        - {value: suturing, label: Suturing room, color: primary, empty: No patients}
+        - {value: imaging, label: Imaging, color: info, empty: No patients}
+        - {value: labs, label: Labs / tests, color: info, empty: No patients}
+      item:
+        id: id
+        title:
+          expr: "(record.patient.first_name + ' ' + record.patient.last_name) if record.patient else 'Unknown'"
+        subtitle: encounter_number
+        meta: {field: chief_complaint, default: ''}
+        badge: {expr: "'T' + str(record.triage_level or '—')"}
+        badge_color:
+          expr: "'danger' if (record.triage_level or 9) <= 2 else 'secondary'"
+      stats:
+        active:
+          model: Encounter
+          filters:
+            - {field: encounter_type, op: eq, value: er}
+            - {field: status, op: in, value: [active, triaged, admitted]}
+        critical:
+          model: Encounter
+          filters:
+            - {field: encounter_type, op: eq, value: er}
+            - {field: status, op: in, value: [active, triaged, admitted]}
+            - {field: triage_level, op: lte, value: 2}
+        waiting:
+          model: Encounter
+          filters:
+            - {field: encounter_type, op: eq, value: er}
+            - {field: status, op: in, value: [active, triaged, admitted]}
+            - {field: zone, op: eq, value: waiting}
+        admitted_today:
+          model: Encounter
+          filters:
+            - {field: encounter_type, op: eq, value: inpatient}
+            - {field: admitted_at, op: date, value: today}
+
+commands:
+  # ER arrival: encounter numbering, arrival event, triage queue priority and
+  # the ER-TRIAGE charge stay in the connector.
+  emergency.visit.create:
+    service: domain.clinical
+    service_name: emergency.visit.create
+    permission: create_medical_record
+    required: [patient_id]
+
+  # Triage updates the encounter plus a merge of the existing vital_signs
+  # dict; declarative expressions cannot merge dicts yet, so the connector
+  # keeps the merge and the triage event.
+  emergency.triage:
+    service: domain.clinical
+    service_name: emergency.triage
+    permission: triage_emergency
+    required: [encounter_id]
+
+  # Native zone move: validated against the ER zone set and audited by an
+  # EncounterEvent, exactly as the connector did.
+  emergency.zone:
+    model: Encounter
+    operation: update
+    lookup: {param: encounter_id, field: id}
+    permission: manage_emergency_zone
+    required: [encounter_id, zone]
+    validate:
+      - expr: "data.get('zone') in ['waiting', 'triage', 'resuscitation', 'short_stay', 'er_icu', 'suturing', 'imaging', 'labs']"
+        message: Unknown ER zone.
+    fields:
+      zone: {field: zone}
+    events:
+      - target: {expr: "record.id"}
+        type: zone_change
+        message:
+          expr: >-
+            'Moved to ' + {'waiting': 'Waiting room', 'triage': 'Triage',
+            'resuscitation': 'Resuscitation', 'short_stay': 'Short stay',
+            'er_icu': 'ER ICU', 'suturing': 'Suturing room',
+            'imaging': 'Imaging', 'labs': 'Labs / tests'}.get(data.get('zone'), str(data.get('zone'))) + '.'
+    result:
+      encounter_id: id
+      message: {expr: "'Patient moved to ' + str(data.get('zone')) + '.'"}
+
+  # ER service order: laboratory row creation, imaging event and the RCM
+  # charge capture stay in the connector.
+  emergency.order:
+    service: domain.clinical
+    service_name: emergency.order
+    permission: order_emergency
+    required: [encounter_id, service_code]
+
+  # Admission from the ER opens the inpatient encounter, links the parent and
+  # captures ADM-GEN, so the connector owns it.
+  emergency.admit:
+    service: domain.clinical
+    service_name: emergency.admit
+    permission: admit_emergency
+    required: [encounter_id]
+
+  # Native ER discharge: status/zone/disposition update plus the discharge
+  # EncounterEvent. Bed release is not part of an ER discharge.
+  emergency.discharge:
+    model: Encounter
+    operation: update
+    lookup: {param: encounter_id, field: id}
+    permission: discharge_emergency
+    required: [encounter_id]
+    fields:
+      status: {expr: "'discharged'"}
+      zone: {expr: "'discharged'"}
+      discharged_at: {expr: "now()"}
+      disposition: {expr: "data.get('disposition') or 'discharged'"}
+      disposition_notes: {field: disposition_notes}
+    events:
+      - target: {expr: "record.id"}
+        type: discharged
+        message:
+          expr: >-
+            'Discharged: ' + str(data.get('disposition') or 'discharged') + '. '
+            + str(data.get('disposition_notes') or '')
+    result:
+      encounter_id: id
+      message: Patient discharged.

@@ -1,0 +1,115 @@
+key: care.chat
+version: 1
+status: published
+name: Chat
+description: Encounter-centric clinical messaging. One room per visit, with the patient chart exposing the same transcript.
+page:
+  title: Chat
+  actions:
+    - {type: link, label: Patients, icon: 'fas fa-users', page: patient.list, variant: outline-secondary, permission: view_patients}
+  tabs:
+    - key: rooms
+      label: Conversations
+      icon: fas fa-comments
+      view: chat.rooms
+      permission: view_patients
+      default: true
+    - key: room
+      label: Conversation
+      icon: fas fa-comment-medical
+      view: chat.thread
+      permission: view_patients
+      hidden: true
+views:
+  chat.rooms:
+    type: list
+    query: chat.rooms
+    search:
+      param: q
+      placeholder: Search by patient or room name
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: open, options: {catalog: chat_room_statuses, use_code: true, all_label: 'All'}}
+    columns:
+      - {key: name, label: Conversation}
+      - {key: patient, label: Patient}
+      - {key: encounter, label: Visit}
+      - {key: members, label: Members}
+      - {key: last_message, label: Last message}
+      - {key: last_message_at, label: Last activity}
+    row_page: care.chat
+    row_tab: room
+    row_param: room_id
+    row_key: id
+    row_label: Open
+    empty: No conversations yet. Open a patient chart to start one.
+  chat.thread:
+    type: thread
+    query: chat.thread
+    action: chat.message.send
+    empty: No conversation exists for this patient yet.
+actions:
+  chat.message.send:
+    command: chat.message.send
+    permission: create_medical_record
+    required: [room_id, body]
+    message: Message sent.
+    redirect: {page: care.chat, tab: room, params: {room_id: '$room_id'}}
+  chat.patient.start:
+    command: chat.patient.start
+    permission: create_medical_record
+    required: [patient_id]
+    message: Chat started.
+    redirect: {page: care.chat, tab: room, params: {room_id: '$room_id'}}
+
+
+# ---------------------------------------------------------------------------
+# Qrokflow 1.1 native data layer
+# ---------------------------------------------------------------------------
+queries:
+  chat.rooms:
+    permission: view_patients
+    model: ChatRoom
+    rows:
+      id: id
+      name: name
+      patient_id: patient_id
+      patient: {field: patient, format: patient}
+      encounter: encounter.encounter_number
+      type: room_type
+      members: members
+      last_message: {expr: "(record._last_body or '')[:90]"}
+      last_message_at: {expr: "record._last_at or record.created_at", format: datetime}
+    counts:
+      members: {relation: participants}
+    aggregates:
+      _last_body:
+        relation: messages
+        field: body
+        order_by: created_at
+      _last_at:
+        relation: messages
+        field: created_at
+        order_by: created_at
+        format: datetime
+    filters:
+      - {param: status, field: is_archived, op: eq, default: open,
+         map: {open: false, archived: true}, skip: [all]}
+    search: [name, patient.first_name, patient.last_name]
+    order: [{field: last_message_at, dir: desc}]
+    paginate: false
+    limit: 150
+
+commands:
+  # Room reuse, the system message, participant join and room activity are
+  # domain side effects; the QF spec owns the permission/required contract.
+  chat.patient.start:
+    service: domain.clinical
+    service_name: chat.patient.start
+    permission: create_medical_record
+    required: [patient_id]
+
+  chat.message.send:
+    service: domain.clinical
+    service_name: chat.message.send
+    permission: create_medical_record
+    required: [room_id, body]

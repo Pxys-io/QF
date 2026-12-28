@@ -1,0 +1,271 @@
+key: operations.housekeeping
+version: 1
+status: published
+name: Housekeeping
+description: >-
+  Bed turnover and area cleaning board. Completing a bed task releases the bed
+  and records the quality score in one action.
+page:
+  title: Housekeeping
+  actions:
+    - {type: link, label: New task, icon: 'fas fa-plus', page: operations.housekeeping, tab: new, variant: primary, permission: manage_housekeeping}
+    - {type: command, label: Start, icon: 'fas fa-play', action: housekeeping.start, params: {task_id: $task_id}, when: [task_id], variant: outline-primary, permission: manage_housekeeping}
+    - {type: link, label: Complete, icon: 'fas fa-check', page: operations.housekeeping, tab: complete, params: {task_id: $task_id}, when: [task_id], variant: outline-success, permission: manage_housekeeping}
+  tabs:
+    - key: board
+      label: Cleaning board
+      icon: fas fa-broom
+      view: housekeeping.board
+      permission: view_housekeeping
+      default: true
+    - key: tasks
+      label: All tasks
+      icon: fas fa-list
+      view: housekeeping.list
+      permission: view_housekeeping
+    - key: new
+      label: New task
+      icon: fas fa-plus
+      view: housekeeping.new
+      permission: manage_housekeeping
+      hidden: true
+    - key: complete
+      label: Complete task
+      icon: fas fa-check
+      view: housekeeping.complete
+      permission: manage_housekeeping
+      hidden: true
+
+views:
+  housekeeping.board:
+    type: list
+    query: housekeeping.board
+    layout: cards
+    group_by: group
+    group_unit: task
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: pending, options: [{value: pending, label: Pending}, {value: in_progress, label: In progress}, {value: completed, label: Completed}, {value: all, label: All}]}
+    card:
+      title: task
+      subtitle: location
+      status: status
+      meta:
+        - {field: area, label: Area, icon: 'fas fa-location-dot'}
+        - {field: priority, label: Priority, icon: 'fas fa-triangle-exclamation'}
+        - {field: requested, label: Requested, icon: 'fas fa-clock'}
+        - {field: assignee, label: Cleaner, icon: 'fas fa-user'}
+    row_page: operations.housekeeping
+    row_tab: complete
+    row_param: task_id
+    row_key: id
+    row_label: Complete task
+    empty: No cleaning tasks in this state.
+
+  housekeeping.list:
+    type: list
+    query: housekeeping.list
+    search:
+      param: q
+      placeholder: Location, task or cleaner
+    filters:
+      - {label: Status, param: status, type: select, col: 2, default: all, options: [{value: all, label: All}, {value: pending, label: Pending}, {value: in_progress, label: In progress}, {value: completed, label: Completed}]}
+      - {label: Priority, param: priority, type: select, col: 2, default: all, options: [{value: all, label: All}, {value: routine, label: Routine}, {value: urgent, label: Urgent}, {value: emergency, label: Emergency}]}
+      - {label: Area, param: area_type, type: select, col: 2, default: all, options: [{value: all, label: All areas}, {value: bed, label: Bed}, {value: room, label: Room}, {value: common, label: Common area}, {value: emergency, label: Emergency}, {value: specialized, label: Specialised}]}
+    columns:
+      - {key: location, label: Location}
+      - {key: task, label: Task}
+      - {key: priority, label: Priority, type: badge}
+      - {key: status, label: Status, type: badge}
+      - {key: assignee, label: Cleaner}
+      - {key: requested, label: Requested}
+      - {key: score, label: Score}
+    details:
+      summary:
+        - {label: Location, field: location}
+        - {label: Area, field: area}
+        - {label: Task, field: task}
+        - {label: Priority, field: priority, format: title}
+        - {label: Status, field: status, format: title}
+        - {label: Bed, field: bed}
+        - {label: Cleaner, field: assignee}
+        - {label: Quality score, field: score}
+        - {label: Requested, field: requested, format: datetime}
+        - {label: Completed, field: completed, format: datetime}
+      text:
+        - {label: Notes, field: notes}
+    row_page: operations.housekeeping
+    row_tab: complete
+    row_param: task_id
+    row_label: Complete
+    row_actions:
+      - {label: Start, action: housekeeping.start, params: {task_id: id}, variant: outline-primary, permission: manage_housekeeping}
+    empty: No tasks match these filters.
+
+  housekeeping.new:
+    type: form
+    action: housekeeping.task.create
+    submit: Create task
+    fields:
+      - {key: area_type, label: Area type, type: select, value: bed, col: 4, section: Task, icon: 'fas fa-location-dot', options: [{value: bed, label: Bed}, {value: room, label: Room}, {value: common, label: Common area}, {value: emergency, label: Emergency}, {value: specialized, label: Specialised}]}
+      - {key: location, label: Location, type: text, required: true, col: 4, section: Task, icon: 'fas fa-map-pin', placeholder: Ward / room / area'}
+      - {key: bed_id, label: Bed (released on completion), type: select, col: 4, section: Task, icon: 'fas fa-bed', options_query: housekeeping.beds, options_value: id, options_label: name}
+      - {key: task_type, label: Task, type: select, value: discharge_clean, col: 4, section: Task, icon: 'fas fa-broom', options: [{value: discharge_clean, label: Discharge clean}, {value: terminal_clean, label: Terminal clean}, {value: daily, label: Daily clean}, {value: emergency, label: Emergency spill}, {value: specialised, label: Specialised clean}]}
+      - {key: priority, label: Priority, type: select, value: routine, col: 4, section: Task, icon: 'fas fa-triangle-exclamation', options: [{value: routine, label: Routine}, {value: urgent, label: Urgent}, {value: emergency, label: Emergency}]}
+      - {key: assigned_to, label: Cleaner, type: select, col: 4, section: Task, icon: 'fas fa-user', options_query: housekeeping.staff, options_value: id, options_label: name}
+      - {use: notes_field, with: {section: Task}}
+
+  housekeeping.complete:
+    type: form
+    action: housekeeping.task.complete
+    submit: Complete task
+    hidden: {task_id: task_id}
+    fields:
+      - {key: quality_score, label: Quality score (1–5), type: number, required: true, col: 4, section: Outcome, icon: 'fas fa-star'}
+      - {key: notes, label: Notes, type: textarea, rows: 3, col: 12, section: Outcome, icon: 'fas fa-note-sticky'}
+
+actions:
+  housekeeping.task.create:
+    command: housekeeping.task.create
+    permission: manage_housekeeping
+    required: [location]
+    message: Task created.
+    redirect: {page: operations.housekeeping, tab: board}
+  housekeeping.start:
+    command: housekeeping.start
+    permission: manage_housekeeping
+    required: [task_id]
+    message: Task started.
+    redirect: {page: operations.housekeeping, tab: board}
+  housekeeping.task.complete:
+    command: housekeeping.task.complete
+    permission: manage_housekeeping
+    required: [task_id, quality_score]
+    message: Task completed and bed released.
+    redirect: {page: operations.housekeeping, tab: board}
+
+queries:
+  housekeeping.board:
+    permission: view_housekeeping
+    model: HousekeepingTasks
+    rows:
+      id: id
+      location: location
+      task: {expr: "title((record.task_type or 'clean').replace('_', ' '))"}
+      area: {expr: "title(record.area_type or 'room')"}
+      priority: priority
+      status: status
+      assignee: {expr: "user_name(record.assigned_to) if record.assigned_to else 'Unassigned'"}
+      requested: {field: requested_at, format: datetime}
+      group: {expr: "record.location or 'Unassigned'"}
+    filters:
+      - {param: status, field: status, op: eq, default: pending, skip: [all]}
+    order: [{field: requested_at, dir: asc}]
+    paginate: false
+
+  housekeeping.list:
+    permission: view_housekeeping
+    model: HousekeepingTasks
+    rows:
+      id: id
+      location: location
+      task: {expr: "title((record.task_type or 'clean').replace('_', ' '))"}
+      area: {expr: "title(record.area_type or 'room')"}
+      priority: priority
+      status: status
+      assignee: {expr: "user_name(record.assigned_to) if record.assigned_to else '—'"}
+      requested: {field: requested_at, format: datetime}
+      completed: {field: completed_at, format: datetime}
+      score: quality_score
+      bed: {expr: "record.bed.bed_number if record.bed else '—'"}
+      notes: notes
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+      - {param: priority, field: priority, op: eq, default: all, skip: [all]}
+      - {param: area_type, field: area_type, op: eq, default: all, skip: [all]}
+    search: [location, notes]
+    order: [{field: requested_at, dir: desc}]
+    paginate: {page_param: page, size: 25}
+
+  housekeeping.beds:
+    permission: view_housekeeping
+    model: Bed
+    rows:
+      id: id
+      name: {expr: "record.ward + ' · ' + record.bed_number"}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: ward}, {field: bed_number}]
+    paginate: false
+
+  housekeeping.staff:
+    permission: view_housekeeping
+    model: User
+    filters:
+      - {field: is_active, op: eq, value: true}
+    rows:
+      id: id
+      name: {expr: "record.first_name + ' ' + record.last_name"}
+    order: [{field: last_name, dir: asc}]
+    paginate: false
+
+commands:
+  housekeeping.task.create:
+    model: HousekeepingTasks
+    operation: create
+    permission: manage_housekeeping
+    required: [location]
+    fields:
+      area_type: {expr: "data.get('area_type') or 'room'"}
+      location: {field: location}
+      bed_id: {expr: "int(data.get('bed_id')) if data.get('bed_id') else None"}
+      task_type: {expr: "data.get('task_type') or 'discharge_clean'"}
+      priority: {expr: "data.get('priority') or 'routine'"}
+      assigned_to: {expr: "int(data.get('assigned_to')) if data.get('assigned_to') else None"}
+      status: {value: pending}
+      notes: {field: notes}
+    result: {task_id: id}
+
+  housekeeping.start:
+    model: HousekeepingTasks
+    operation: update
+    permission: manage_housekeeping
+    lookup: {param: task_id, field: id}
+    required: [task_id]
+    set:
+      status: in_progress
+      started_at: {expr: "now()"}
+    validate_fields: [status]
+    validate:
+      - {expr: "row.get('status') == 'pending'", message: Only a pending task can start.}
+    result: {task_id: id}
+
+  housekeeping.task.complete:
+    permission: manage_housekeeping
+    law: housekeeping_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('quality_score') or 0)"}}
+    law_message: Quality score must be between 1 and 5.
+    steps:
+      - find:
+          model: HousekeepingTasks
+          lookup: {id: {data: task_id}}
+          as: task
+      - update:
+          model: HousekeepingTasks
+          lookup: {id: {expr: "steps.task.id"}}
+          set:
+            status: {value: completed}
+            quality_score: {expr: "int(data.get('quality_score') or 0)"}
+            completed_at: {expr: "now()"}
+            notes: {expr: "data.get('notes') or steps.task.notes"}
+      - if:
+          expr: "steps.task.bed_id"
+          then:
+            - update:
+                model: Bed
+                lookup: {id: {expr: "steps.task.bed_id"}}
+                set:
+                  status: {value: available}
+                  patient_id: {value: null}
+                  encounter_id: {value: null}
+      - return: {task_id: {data: task_id}}

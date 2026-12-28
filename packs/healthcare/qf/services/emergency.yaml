@@ -1,0 +1,570 @@
+version: 1
+services:
+  emergency.visit.create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Open an emergency visit with triage, queue and charge.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient is required.
+        - primitive: {name: next_number, prefix: ER, as: number}
+        - primitive: {name: vitals_payload, as: vitals}
+        - create:
+            model: Encounter
+            fields:
+              encounter_number: '@number'
+              patient_id: '@patient.id'
+              encounter_type: er
+              status: active
+              doctor_id: {expr: "int(data.get('doctor_id')) if data.get('doctor_id') else None"}
+              chief_complaint: {expr: "data.get('chief_complaint')"}
+              notes: {expr: "data.get('notes')"}
+              triage_level: {expr: "int(data.get('triage_level') or 3)"}
+              triage_notes: {expr: "data.get('triage_notes')"}
+              zone: {expr: "data.get('zone') or 'waiting'"}
+              vital_signs: {expr: "steps.vitals"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: encounter
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: arrival
+            message: {expr: "'Arrived with triage level ' + str(steps.encounter.triage_level) + '.'"}
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: er
+            priority: {expr: "'emergency' if (steps.encounter.triage_level or 9) <= 2 else 'urgent' if (steps.encounter.triage_level or 9) == 3 else 'routine'"}
+            as: queue
+        - primitive:
+            name: auto_charge
+            patient_id: '@patient.id'
+            trigger_key: 'service:ER-TRIAGE'
+            description: Emergency triage
+        - return:
+            encounter_id: '@encounter.id'
+            message: {expr: "'ER visit ' + steps.encounter.encounter_number + ' created.'"}
+
+  emergency.triage:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Record triage level, zone and vital signs on an ER encounter.
+    spec:
+      steps:
+        - find:
+            model: Encounter
+            where: [{field: id, op: eq, value: '$encounter_id'}]
+            as: encounter
+        - assert:
+            expr: "bool(steps.encounter)"
+            message: Encounter not found.
+        - primitive: {name: vitals_payload, as: vitals}
+        - update:
+            model: Encounter
+            lookup: {id: '$encounter_id'}
+            fields:
+              triage_level: {expr: "int(data.get('triage_level') or steps.encounter.triage_level or 3)"}
+              triage_notes: {expr: "data.get('triage_notes', steps.encounter.triage_notes)"}
+              zone: {expr: "'triage' if steps.encounter.zone in ('waiting','triage') else steps.encounter.zone"}
+              status: {expr: "'triaged' if steps.encounter.status == 'active' else steps.encounter.status"}
+            as: encounter
+        - if:
+            expr: "bool(steps.vitals)"
+            then:
+              - primitive:
+                  name: merge_vitals
+                  encounter_id: '@encounter.id'
+                  values: '@vitals'
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: triage
+            message: {expr: "'Triage recorded: level ' + str(steps.encounter.triage_level) + '.'"}
+        - return:
+            encounter_id: '@encounter.id'
+            message: Triage updated.
+
+  emergency.order:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Order a catalog service from the emergency encounter.
+    spec:
+      steps:
+        - find:
+            model: Encounter
+            where: [{field: id, op: eq, value: '$encounter_id'}]
+            as: encounter
+        - assert:
+            expr: "bool(steps.encounter)"
+            message: Encounter not found.
+        - find:
+            model: ServiceCatalog
+            where: [{field: code, op: eq, value: '$service_code'}]
+            as: service
+        - assert:
+            expr: "bool(steps.service)"
+            message: Unknown service.
+        - if:
+            expr: "steps.service.category == 'Laboratory'"
+            then:
+              - create:
+                  model: LaboratoryTest
+                  fields:
+                    patient_id: '@encounter.patient_id'
+                    encounter_id: '@encounter.id'
+                    ordered_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+                    test_type: '@service.name'
+                    priority: {expr: "'stat' if (steps.encounter.triage_level or 9) <= 2 else 'urgent'"}
+                    status: pending
+                    notes: {expr: "'Ordered from ER ' + steps.encounter.encounter_number"}
+              - primitive:
+                  name: event
+                  encounter_id: '@encounter.id'
+                  type: lab_order
+                  message: {expr: "'Laboratory ordered: ' + steps.service.name + '.'"}
+            else:
+              - primitive:
+                  name: event
+                  encounter_id: '@encounter.id'
+                  type: imaging_order
+                  message: {expr: "'Imaging ordered: ' + steps.service.name + '.'"}
+        - primitive:
+            name: auto_charge
+            patient_id: '@encounter.patient_id'
+            trigger_key: {expr: "'service:' + steps.service.code"}
+            description: '@service.name'
+        - return:
+            encounter_id: '@encounter.id'
+            message: {expr: "steps.service.name + ' ordered.'"}
+
+  emergency.admit:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Admit an ER encounter to an inpatient encounter.
+    spec:
+      steps:
+        - find:
+            model: Encounter
+            where: [{field: id, op: eq, value: '$encounter_id'}]
+            as: encounter
+        - assert:
+            expr: "bool(steps.encounter)"
+            message: Encounter not found.
+        - primitive: {name: next_number, prefix: ADM, as: number}
+        - create:
+            model: Encounter
+            fields:
+              encounter_number: '@number'
+              patient_id: '@encounter.patient_id'
+              encounter_type: inpatient
+              status: admitted
+              doctor_id: {expr: "steps.encounter.doctor_id or (context.get('actor').id if context.get('actor') else None)"}
+              department_id: '@encounter.department_id'
+              chief_complaint: '@encounter.chief_complaint'
+              ward: {expr: "data.get('ward') or 'General ward'"}
+              bed: {expr: "data.get('bed')"}
+              admitted_at: {expr: "now()"}
+              parent_encounter_id: '@encounter.id'
+              notes: {expr: "data.get('notes')"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: admission
+        - update:
+            model: Encounter
+            lookup: {id: '$encounter_id'}
+            fields: {status: admitted, zone: admitted, disposition: admitted}
+            as: encounter
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: admitted
+            message: {expr: "'Admitted to ' + steps.admission.ward + '.'"}
+        - primitive:
+            name: auto_charge
+            patient_id: '@encounter.patient_id'
+            trigger_key: 'service:ADM-GEN'
+            description: General admission
+        - return:
+            encounter_id: '@encounter.id'
+            admission_id: '@admission.id'
+            message: {expr: "'Patient admitted as ' + steps.admission.encounter_number + '.'"}
+
+  emergency.encounter.create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Open an outpatient or home-consultation encounter.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient is required.
+        - assert:
+            expr: "(data.get('encounter_type') or 'outpatient') in ('outpatient','home_consultation')"
+            message: Unsupported encounter type.
+        - primitive:
+            name: next_number
+            prefix: {expr: "'OPD' if (data.get('encounter_type') or 'outpatient') == 'outpatient' else 'HOME'"}
+            as: number
+        - primitive: {name: vitals_payload, as: vitals}
+        - create:
+            model: Encounter
+            fields:
+              encounter_number: '@number'
+              patient_id: '@patient.id'
+              encounter_type: {expr: "data.get('encounter_type') or 'outpatient'"}
+              status: active
+              doctor_id: {expr: "int(data.get('doctor_id')) if data.get('doctor_id') else None"}
+              chief_complaint: {expr: "data.get('chief_complaint')"}
+              notes: {expr: "data.get('notes')"}
+              vital_signs: {expr: "steps.vitals"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: encounter
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: started
+            message: {expr: "(data.get('encounter_type') or 'outpatient').replace('_',' ').title() + ' encounter started.'"}
+        - primitive:
+            name: enqueue
+            patient_id: '@patient.id'
+            encounter_id: '@encounter.id'
+            queue_type: opd
+            service_area_id: '@encounter.department_id'
+            as: queue
+        - primitive:
+            name: auto_charge
+            patient_id: '@patient.id'
+            trigger_key: {expr: "'service:CONS-OPD' if (data.get('encounter_type') or 'outpatient') == 'outpatient' else 'service:CONS-HOME'"}
+            description: Consultation
+        - return:
+            encounter_id: '@encounter.id'
+            encounter_type: '@encounter.encounter_type'
+            message: Encounter created.
+
+  emergency.admission.create:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Create an elective inpatient admission with an optional bed.
+    spec:
+      steps:
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: '$patient_id'}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: Patient is required.
+        - find:
+            model: Bed
+            where: [{field: id, op: eq, value: '$bed'}]
+            as: bed
+        - assert:
+            expr: "not steps.bed or steps.bed.status == 'available'"
+            message: That bed is no longer available.
+        - primitive: {name: next_number, prefix: ADM, as: number}
+        - create:
+            model: Encounter
+            fields:
+              encounter_number: '@number'
+              patient_id: '@patient.id'
+              encounter_type: inpatient
+              status: admitted
+              doctor_id: {expr: "int(data.get('doctor_id')) if data.get('doctor_id') else None"}
+              chief_complaint: {expr: "data.get('reason')"}
+              ward: {expr: "data.get('ward') or (steps.bed.ward if steps.bed else 'General ward')"}
+              bed: {expr: "steps.bed.bed_number if steps.bed else (str(data.get('bed')) if data.get('bed') not in (None,'') else None)"}
+              arrival_mode: {expr: "data.get('arrival_mode')"}
+              mobility: {expr: "data.get('mobility')"}
+              consciousness: {expr: "data.get('consciousness')"}
+              admitted_at: {expr: "now()"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: admission
+        - if:
+            expr: "bool(steps.bed)"
+            then:
+              - update:
+                  model: Bed
+                  lookup: {id: '@bed.id'}
+                  fields: {status: occupied, patient_id: '@patient.id', encounter_id: '@admission.id'}
+        - primitive:
+            name: event
+            encounter_id: '@admission.id'
+            type: admitted
+            message: {expr: "'Elective admission to ' + steps.admission.ward + '.'"}
+        - primitive:
+            name: auto_charge
+            patient_id: '@patient.id'
+            trigger_key: 'service:ADM-GEN'
+            description: General admission
+        - return:
+            encounter_id: '@admission.id'
+            message: Admission created.
+
+  emergency.admission.discharge:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Discharge an inpatient admission.
+    spec:
+      steps:
+        - find:
+            model: Encounter
+            where: [{field: id, op: eq, value: '$encounter_id'}]
+            as: admission
+        - assert:
+            expr: "bool(steps.admission)"
+            message: Encounter not found.
+        - assert:
+            expr: "steps.admission.encounter_type == 'inpatient'"
+            message: Not an inpatient admission.
+        - update:
+            model: Encounter
+            lookup: {id: '$encounter_id'}
+            fields:
+              status: discharged
+              discharged_at: {expr: "now()"}
+              disposition: {expr: "data.get('disposition') or 'discharged'"}
+            as: admission
+        - primitive:
+            name: event
+            encounter_id: '@admission.id'
+            type: discharged
+            message: {expr: "'Discharged from ' + (steps.admission.ward or 'ward') + '.'"}
+        - return:
+            encounter_id: '@admission.id'
+            message: Patient discharged from admission.
+
+  encounter.open:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Open an outpatient or home-consultation encounter from patient context.
+    spec:
+      steps:
+        - set:
+            patient_id: {expr: "data.get('patient_id') or (context.get('patient').id if context.get('patient') else None)"}
+        - find:
+            model: Patient
+            where: [{field: id, op: eq, value: {expr: 'vars.patient_id'}}]
+            as: patient
+        - assert:
+            expr: "bool(steps.patient)"
+            message: A patient is required before opening an encounter.
+        - assert:
+            expr: "(data.get('encounter_type') or 'outpatient') in ('outpatient','home_consultation')"
+            message: Qrokflow can open outpatient or home-consultation encounters here.
+        - primitive:
+            name: next_number
+            prefix: {expr: "'OPD' if (data.get('encounter_type') or 'outpatient') == 'outpatient' else 'HOME'"}
+            as: number
+        - create:
+            model: Encounter
+            fields:
+              encounter_number: '@number'
+              patient_id: '@patient.id'
+              encounter_type: {expr: "data.get('encounter_type') or 'outpatient'"}
+              status: active
+              doctor_id: {expr: "int(data.get('doctor_id')) if data.get('doctor_id') else None"}
+              department_id: {expr: "int(data.get('clinic_id') or data.get('department_id')) if (data.get('clinic_id') or data.get('department_id')) else None"}
+              chief_complaint: {expr: "data.get('chief_complaint')"}
+              notes: {expr: "data.get('notes')"}
+              created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+            as: encounter
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: started
+            message: {expr: "(data.get('encounter_type') or 'outpatient').replace('_',' ').title() + ' encounter started.'"}
+        - return:
+            encounter_id: '@encounter.id'
+            encounter_number: '@encounter.encounter_number'
+
+  encounter.move:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Move an inpatient to another bed or ward.
+    spec:
+      steps:
+        - find:
+            model: Encounter
+            where: [{field: id, op: eq, value: '$encounter_id'}]
+            as: encounter
+        - assert:
+            expr: "bool(steps.encounter) and steps.encounter.encounter_type == 'inpatient'"
+            message: Only inpatient admissions can be moved.
+        - find:
+            model: Bed
+            where: [{field: id, op: eq, value: {expr: "data.get('bed_id') or data.get('bed')"}}]
+            as: bed
+        - assert:
+            expr: "not steps.bed or not steps.bed.encounter_id or steps.bed.encounter_id == steps.encounter.id or steps.bed.status == 'available'"
+            message: That bed is no longer available.
+        - find:
+            model: Bed
+            where: [{field: encounter_id, op: eq, value: '$encounter_id'}]
+            as: old_bed
+        - if:
+            expr: "bool(steps.old_bed) and (not steps.bed or steps.old_bed.id != steps.bed.id)"
+            then:
+              - update:
+                  model: Bed
+                  lookup: {id: '@old_bed.id'}
+                  fields: {status: available, patient_id: null, encounter_id: null}
+        - if:
+            expr: "bool(steps.bed)"
+            then:
+              - update:
+                  model: Bed
+                  lookup: {id: '@bed.id'}
+                  fields: {status: occupied, patient_id: '@encounter.patient_id', encounter_id: '@encounter.id'}
+              - update:
+                  model: Encounter
+                  lookup: {id: '$encounter_id'}
+                  fields: {ward: '@bed.ward', bed: '@bed.bed_number'}
+                  as: encounter
+            else:
+              - update:
+                  model: Encounter
+                  lookup: {id: '$encounter_id'}
+                  fields:
+                    ward: {expr: "data.get('ward')"}
+                    bed: null
+                  as: encounter
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: moved
+            message: {expr: "'Moved to ' + (steps.encounter.ward or '') + ' / ' + (steps.encounter.bed or 'unassigned') + '.'"}
+        - return:
+            encounter_id: '@encounter.id'
+            message: {expr: "'Patient moved to ' + steps.encounter.ward + '.'"}
+
+  encounter.transfer:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Transfer an inpatient to another department or ward.
+    spec:
+      steps:
+        - find:
+            model: Encounter
+            where: [{field: id, op: eq, value: '$encounter_id'}]
+            as: encounter
+        - assert:
+            expr: "bool(steps.encounter) and steps.encounter.encounter_type == 'inpatient'"
+            message: Only inpatient admissions can be transferred.
+        - if:
+            expr: "bool(data.get('department_id'))"
+            then:
+              - update:
+                  model: Encounter
+                  lookup: {id: '$encounter_id'}
+                  fields: {department_id: {expr: "int(data.get('department_id'))"}}
+        - if:
+            expr: "bool((data.get('ward') or '').strip())"
+            then:
+              - update:
+                  model: Encounter
+                  lookup: {id: '$encounter_id'}
+                  fields: {ward: {expr: "data.get('ward').strip()"}, bed: null}
+                  as: encounter
+              - find:
+                  model: Bed
+                  where: [{field: encounter_id, op: eq, value: '$encounter_id'}]
+                  as: bed
+              - if:
+                  expr: "bool(steps.bed)"
+                  then:
+                    - update:
+                        model: Bed
+                        lookup: {id: '@bed.id'}
+                        fields: {status: available, patient_id: null, encounter_id: null}
+        - find:
+            model: Encounter
+            where: [{field: id, op: eq, value: '$encounter_id'}]
+            as: encounter
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: transferred
+            message: {expr: "'Transferred to ' + (steps.encounter.ward or 'another department') + '.'"}
+        - return:
+            encounter_id: '@encounter.id'
+            message: Patient transferred.
+
+  encounter.discharge:
+    kind: command
+    provider: qf
+    db_guard: false
+    description: Discharge any open encounter and release its bed.
+    spec:
+      steps:
+        - find:
+            model: Encounter
+            where: [{field: id, op: eq, value: '$encounter_id'}]
+            as: encounter
+        - assert:
+            expr: "bool(steps.encounter)"
+            message: Encounter not found.
+        - assert:
+            expr: "steps.encounter.status not in ('discharged','closed','cancelled')"
+            message: This encounter is already closed.
+        - update:
+            model: Encounter
+            lookup: {id: '$encounter_id'}
+            fields:
+              status: discharged
+              discharged_at: {expr: "now()"}
+              disposition: {expr: "data.get('disposition') or 'discharged'"}
+              disposition_notes: {expr: "data.get('notes') if data.get('notes') else steps.encounter.disposition_notes"}
+            as: encounter
+        - find:
+            model: Bed
+            where: [{field: encounter_id, op: eq, value: '$encounter_id'}]
+            as: bed
+        - if:
+            expr: "bool(steps.bed)"
+            then:
+              - update:
+                  model: Bed
+                  lookup: {id: '@bed.id'}
+                  fields: {status: available, patient_id: null, encounter_id: null}
+        - primitive:
+            name: event
+            encounter_id: '@encounter.id'
+            type: discharged
+            message: {expr: "'Discharged (' + (steps.encounter.disposition or 'discharged') + ').'"}
+        - return:
+            encounter_id: '@encounter.id'
+            message: Patient discharged.
+
+  encounter.timeline:
+    kind: query
+    provider: qf
+    permission: view_medical_records
+    db_guard: false
+    description: Unified clinical, diagnostic and financial timeline.
+    spec:
+      steps:
+        - primitive:
+            name: encounter_timeline
+            encounter_id: '$encounter_id'
+            as: events
+      returns: events
