@@ -56,6 +56,11 @@ rules:
     create: "actor.has('manage_system')"
     update: "actor.has('manage_system')"
     delete: "actor.has('manage_system')"
+  setting_overrides:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
   audit_logs:
     read: "actor.has('manage_system')"
     create: "actor.has('manage_system')"

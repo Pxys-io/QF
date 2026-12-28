@@ -1,0 +1,111 @@
+key: settings.flags
+version: 1
+status: published
+name: Feature flags & typed settings
+description: Typed settings registry and deterministic feature-flag rollout controls.
+page:
+  title: Feature flags & typed settings
+  tabs:
+    - key: flags
+      label: Feature flags
+      icon: fas fa-flag
+      view: settings.flags.list
+      permission: manage_system
+      default: true
+    - key: registry
+      label: Settings registry
+      icon: fas fa-list-check
+      view: settings.registry.list
+      permission: manage_system
+
+views:
+  settings.flags.list:
+    type: list
+    query: settings.flags
+    columns:
+      - {key: name, label: Flag}
+      - {key: key, label: Key}
+      - {key: description, label: Description}
+      - {key: owner, label: Owner}
+      - {key: default, label: Default}
+      - {key: percentage, label: Rollout %}
+      - {key: enabled, label: Enabled now}
+    filters:
+      - {key: key, label: Flag key, type: text}
+    actions:
+      - {label: Set flag override, action: settings.flag.set, class: primary}
+
+  settings.registry.list:
+    type: list
+    query: settings.registry
+    columns:
+      - {key: label, label: Setting}
+      - {key: key, label: Key}
+      - {key: type, label: Type}
+      - {key: scope, label: Scope}
+      - {key: group, label: Group}
+      - {key: value, label: Effective value}
+      - {key: source, label: Source}
+      - {key: env, label: Env override}
+    actions:
+      - {label: Set typed setting, action: settings.registry.set, class: primary}
+
+  settings.flag.set:
+    type: form
+    description: Set a system-scope feature-flag override. Leave empty to use definition/default behavior.
+    action: settings.flag.set
+    submit: Save flag
+    cancel_page: settings.flags
+    fields:
+      - {key: key, label: Flag key, type: text, required: true, col: 6, section: Flag}
+      - key: enabled
+        label: Enabled
+        type: select
+        col: 6
+        section: Flag
+        options:
+          - {value: 'true', label: Enabled (true)}
+          - {value: 'false', label: Disabled (false)}
+
+  settings.registry.set:
+    type: form
+    description: Set a typed system setting. Values are validated against the YAML registry; secrets are encrypted and masked.
+    action: settings.registry.set
+    submit: Save setting
+    cancel_page: settings.flags
+    fields:
+      - {key: key, label: Setting key, type: text, required: true, col: 6, section: Setting}
+      - {key: value, label: Value, type: text, col: 6, section: Setting}
+
+actions:
+  settings.flag.set:
+    command: settings.flag.set
+    permission: manage_system
+    open: {view: settings.flag.set}
+    message: Feature flag override saved.
+    redirect: {page: settings.flags, tab: flags}
+
+  settings.registry.set:
+    command: settings.registry.set
+    permission: manage_system
+    open: {view: settings.registry.set}
+    message: Setting saved.
+    redirect: {page: settings.flags, tab: registry}
+
+commands:
+  settings.flag.set:
+    operation: flag_set
+    permission: manage_system
+
+  settings.registry.set:
+    operation: setting_set
+    permission: manage_system
+
+queries:
+  settings.flags:
+    permission: manage_system
+    source: feature_flags
+
+  settings.registry:
+    permission: manage_system
+    source: settings_registry

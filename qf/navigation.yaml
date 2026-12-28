@@ -54,6 +54,7 @@ navigation:
       items:
         - {label: Clinical catalogs, icon: 'fas fa-book-medical', page: settings.catalogs, permission: manage_system}
         - {label: Operations settings, icon: 'fas fa-sliders', page: settings.operations, permission: manage_system}
+        - {label: Feature flags & settings, icon: 'fas fa-flag', page: settings.flags, permission: manage_system}
         - {label: Organisation settings, icon: 'fas fa-building', page: settings.organisation, permission: manage_system}
         - {label: Table builder, icon: 'fas fa-table-columns', page: core.tables, permission: manage_data}
         - {label: QF pages, icon: 'fas fa-table-list', page: admin.qf_pages, permission: manage_system}
