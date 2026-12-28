@@ -2,11 +2,16 @@ key: warehouse.stock
 version: 1
 status: published
 name: Stock
-description: Stock on hand and adjustments.
+description: Stock on hand, receiving, issuing, reservations, quarantine and adjustments.
 page:
   title: Stock
   actions:
-    - {type: link, label: Adjust stock, icon: 'fas fa-sliders', page: warehouse.stock, tab: adjust, variant: primary, permission: manage_data}
+    - {type: link, label: Receive stock, icon: 'fas fa-arrow-down', page: warehouse.stock, tab: receive, variant: primary, permission: manage_data}
+    - {type: link, label: Issue stock, icon: 'fas fa-arrow-up', page: warehouse.stock, tab: issue, variant: outline-primary, permission: manage_data}
+    - {type: link, label: Reserve stock, icon: 'fas fa-bookmark', page: warehouse.stock, tab: reserve, variant: outline-primary, permission: manage_data}
+    - {type: link, label: Release reservation, icon: 'fas fa-bookmark-slash', page: warehouse.stock, tab: release, variant: outline-secondary, permission: manage_data}
+    - {type: link, label: Quarantine batch, icon: 'fas fa-ban', page: warehouse.stock, tab: quarantine, variant: outline-warning, permission: manage_data}
+    - {type: link, label: Adjust stock, icon: 'fas fa-sliders', page: warehouse.stock, tab: adjust, variant: outline-secondary, permission: manage_data}
   tabs:
     - key: list
       label: Stock on hand
@@ -18,16 +23,44 @@ page:
       view: stock.adjust
       permission: manage_data
       hidden: true
+    - key: receive
+      label: Receive stock
+      view: stock.receive
+      permission: manage_data
+      hidden: true
+    - key: issue
+      label: Issue stock
+      view: stock.issue
+      permission: manage_data
+      hidden: true
+    - key: reserve
+      label: Reserve stock
+      view: stock.reserve
+      permission: manage_data
+      hidden: true
+    - key: release
+      label: Release reservation
+      view: stock.release
+      permission: manage_data
+      hidden: true
+    - key: quarantine
+      label: Quarantine batch
+      view: stock.quarantine
+      permission: manage_data
+      hidden: true
 views:
   stock.list:
     type: list
-    query: warehouse.stock
+    query: warehouse.stock_dimensions
     columns:
       - {key: item_name, label: Item}
       - {key: sku, label: SKU}
+      - {key: warehouse_name, label: Warehouse}
       - {key: location_name, label: Location}
+      - {key: bin, label: Bin}
       - {key: quantity, label: Quantity}
       - {key: reserved_quantity, label: Reserved}
+      - {key: available, label: Available}
       - {key: updated_at, label: Updated}
     empty: No stock levels yet.
   stock.adjust:
@@ -40,10 +73,90 @@ views:
       - {key: location_id, label: Location, type: select, required: true, col: 6, section: Stock, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
       - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Stock, icon: 'fas fa-layer-group'}
       - {key: movement_type, label: Movement, type: select, col: 3, value: adjustment, section: Movement, icon: 'fas fa-arrows-up-down', options: [{value: receipt, label: Receipt}, {value: issue, label: Issue}, {value: adjustment, label: Adjustment}]}
+      - {key: unit_cost, label: Unit cost, type: number, col: 3, section: Pricing, icon: 'fas fa-tag'}
+      - {key: batch_no, label: Batch / lot, type: text, col: 3, section: Traceability, icon: 'fas fa-barcode'}
+      - {key: lot_no, label: Lot number, type: text, col: 3, section: Traceability, icon: 'fas fa-hashtag'}
+      - {key: serial_no, label: Serial number, type: text, col: 3, section: Traceability, icon: 'fas fa-fingerprint'}
+      - {key: expiry_date, label: Expiry date, type: date, col: 3, section: Traceability, icon: 'fas fa-calendar-day'}
       - {key: reference, label: Reference, type: text, col: 6, section: Movement, icon: 'fas fa-hashtag'}
       - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Movement, icon: 'fas fa-note-sticky'}
+  stock.receive:
+    type: form
+    action: warehouse.stock.receive
+    submit: Receive stock
+    cancel_page: warehouse.stock
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Receipt, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 6, section: Receipt, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Receipt, icon: 'fas fa-layer-group'}
+      - {key: unit_cost, label: Unit cost, type: number, col: 3, section: Receipt, icon: 'fas fa-tag'}
+      - {key: batch_no, label: Batch / lot, type: text, col: 3, section: Traceability, icon: 'fas fa-barcode'}
+      - {key: lot_no, label: Lot number, type: text, col: 3, section: Traceability, icon: 'fas fa-hashtag'}
+      - {key: serial_no, label: Serial number, type: text, col: 3, section: Traceability, icon: 'fas fa-fingerprint'}
+      - {key: expiry_date, label: Expiry date, type: date, col: 3, section: Traceability, icon: 'fas fa-calendar-day'}
+      - {key: reference, label: Reference, type: text, col: 6, section: Receipt, icon: 'fas fa-hashtag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Receipt, icon: 'fas fa-note-sticky'}
+  stock.issue:
+    type: form
+    action: warehouse.stock.issue
+    submit: Issue stock
+    cancel_page: warehouse.stock
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Issue, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 6, section: Issue, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Issue, icon: 'fas fa-layer-group'}
+      - {key: movement_type, label: Movement, type: select, col: 3, value: issue, section: Issue, icon: 'fas fa-arrows-up-down', options: [{value: issue, label: Issue}, {value: ship, label: Ship}, {value: adjustment, label: Adjustment}]}
+      - {key: reservation_id, label: Fulfil reservation, type: select, col: 6, section: Issue, icon: 'fas fa-bookmark', options_query: warehouse.reservation_options, options_value: id, options_label: label, placeholder: None}
+      - {key: reference, label: Reference, type: text, col: 6, section: Issue, icon: 'fas fa-hashtag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Issue, icon: 'fas fa-note-sticky'}
+  stock.reserve:
+    type: form
+    action: warehouse.stock.reserve
+    submit: Reserve stock
+    cancel_page: warehouse.stock
+    fields:
+      - {key: item_id, label: Item, type: select, required: true, col: 6, section: Reservation, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name}
+      - {key: location_id, label: Location, type: select, required: true, col: 6, section: Reservation, icon: 'fas fa-location-dot', options_query: warehouse.location_options, options_value: id, options_label: name}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Reservation, icon: 'fas fa-layer-group'}
+      - {key: reference, label: Reference, type: text, col: 9, section: Reservation, icon: 'fas fa-hashtag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Reservation, icon: 'fas fa-note-sticky'}
+  stock.release:
+    type: form
+    action: warehouse.stock.release
+    submit: Release reservation
+    cancel_page: warehouse.stock
+    fields:
+      - {key: reservation_id, label: Reservation, type: select, required: true, col: 8, section: Reservation, icon: 'fas fa-bookmark', options_query: warehouse.reservation_options, options_value: id, options_label: label}
+  stock.quarantine:
+    type: form
+    action: warehouse.stock.quarantine
+    submit: Save quarantine status
+    cancel_page: warehouse.stock
+    fields:
+      - {key: batch_id, label: Batch, type: select, required: true, col: 8, section: Batch, icon: 'fas fa-barcode', options_query: warehouse.batch_options, options_value: id, options_label: label}
+      - {key: status, label: Status, type: select, col: 4, value: quarantined, section: Batch, icon: 'fas fa-circle-check', options: [{value: available, label: Available}, {value: quarantined, label: Quarantined}, {value: expired, label: Expired}]}
 actions:
   warehouse.stock.adjust:
     command: warehouse.stock.adjust
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.receive:
+    command: warehouse.stock.receive
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.issue:
+    command: warehouse.stock.issue
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.reserve:
+    command: warehouse.stock.reserve
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.release:
+    command: warehouse.stock.release
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.quarantine:
+    command: warehouse.stock.quarantine
     permission: manage_data
     redirect: {page: warehouse.stock}

@@ -7,6 +7,10 @@ navigation:
         - {label: Items, icon: 'fas fa-box', page: warehouse.items, permission: view_dashboard}
         - {label: Warehouses, icon: 'fas fa-warehouse', page: warehouse.warehouses, permission: view_dashboard}
         - {label: Stock, icon: 'fas fa-layer-group', page: warehouse.stock, permission: view_dashboard}
+        - {label: Inventory reports, icon: 'fas fa-chart-line', page: warehouse.inventory, permission: view_dashboard}
+        - {label: Transfers, icon: 'fas fa-arrows-left-right', page: warehouse.transfers, permission: view_dashboard}
+        - {label: Stocktakes, icon: 'fas fa-clipboard-check', page: warehouse.stocktakes, permission: view_dashboard}
+        - {label: Returns, icon: 'fas fa-rotate-left', page: warehouse.returns, permission: view_dashboard}
     - label: Partners
       icon: fas fa-handshake
       items:

@@ -1,0 +1,284 @@
+key: warehouse.inventory
+version: 1
+status: published
+name: Inventory reports
+description: Stock by item/dimension, low stock, expiring batches, valuation ledger and reorder requisitions.
+page:
+  title: Inventory
+  header_widgets:
+    - inventory_kpi_value
+    - inventory_low_stock
+    - inventory_expiring
+  actions:
+    - {type: link, label: Reorder suggestions, icon: 'fas fa-cart-plus', page: warehouse.inventory, tab: reorder, variant: primary, permission: manage_data}
+    - {type: link, label: Unit conversion, icon: 'fas fa-ruler-combined', page: warehouse.inventory, tab: uom-new, variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: stock
+      label: Stock by item
+      view: inventory.stock
+      permission: view_dashboard
+      default: true
+    - key: low
+      label: Low stock
+      view: inventory.low_stock
+      permission: view_dashboard
+    - key: expiring
+      label: Expiring batches
+      view: inventory.expiring
+      permission: view_dashboard
+    - key: batches
+      label: Batches
+      view: inventory.batches
+      permission: view_dashboard
+    - key: reservations
+      label: Reservations
+      view: inventory.reservations
+      permission: view_dashboard
+    - key: valuation
+      label: Valuation
+      view: inventory.valuation
+      permission: view_dashboard
+    - key: ledger
+      label: Stock ledger
+      view: inventory.ledger
+      permission: view_dashboard
+    - key: layers
+      label: Valuation layers
+      view: inventory.layers
+      permission: view_dashboard
+    - key: postings
+      label: Accounting hooks
+      view: inventory.postings
+      permission: view_dashboard
+    - key: requisitions
+      label: Purchase requisitions
+      view: inventory.requisitions
+      permission: view_dashboard
+    - key: uom
+      label: Unit conversions
+      view: inventory.uom
+      permission: view_dashboard
+    - key: reorder
+      label: Generate reorder requisitions
+      view: inventory.reorder
+      permission: manage_data
+      hidden: true
+    - key: uom-new
+      label: New unit conversion
+      view: inventory.uom_new
+      permission: manage_data
+      hidden: true
+widgets:
+  inventory_kpi_value:
+    type: metric
+    title: Stock valuation
+    subtitle: Valuation layers at cost
+    icon: fas fa-coins
+    col: 4
+    variant: success
+    permission: view_dashboard
+    query: warehouse.valuation_report
+    value: valuation_value
+    format: money
+    empty: No stock value
+    link: warehouse.inventory
+  inventory_low_stock:
+    type: list
+    title: Low stock
+    subtitle: Items at or below reorder level
+    icon: fas fa-triangle-exclamation
+    col: 4
+    permission: view_dashboard
+    query: warehouse.low_stock
+    columns:
+      - {key: sku, label: SKU}
+      - {key: name, label: Item}
+      - {key: available, label: Available}
+      - {key: reorder_level, label: Reorder at}
+    limit: 5
+    empty: No low-stock items.
+    link: warehouse.inventory
+  inventory_expiring:
+    type: list
+    title: Expiring batches
+    subtitle: Within 90 days
+    icon: fas fa-calendar-day
+    col: 4
+    permission: view_dashboard
+    query: warehouse.expiring_batches
+    columns:
+      - {key: batch_no, label: Batch}
+      - {key: item_name, label: Item}
+      - {key: expiry_date, label: Expiry}
+      - {key: remaining_quantity, label: Qty}
+    limit: 5
+    empty: No expiring batches.
+    link: warehouse.inventory
+views:
+  inventory.stock:
+    type: list
+    query: warehouse.stock_dimensions
+    columns:
+      - {key: item_name, label: Item}
+      - {key: sku, label: SKU}
+      - {key: warehouse_name, label: Warehouse}
+      - {key: location_name, label: Location}
+      - {key: bin, label: Bin}
+      - {key: quantity, label: On hand}
+      - {key: reserved_quantity, label: Reserved}
+      - {key: available, label: Available}
+      - {key: value, label: Value, format: money}
+    empty: No stock yet.
+  inventory.low_stock:
+    type: list
+    query: warehouse.low_stock
+    columns:
+      - {key: sku, label: SKU}
+      - {key: name, label: Item}
+      - {key: on_hand, label: On hand}
+      - {key: reserved, label: Reserved}
+      - {key: available, label: Available}
+      - {key: reorder_level, label: Reorder at}
+      - {key: suggested_qty, label: Suggested qty}
+      - {key: costing_method, label: Costing}
+    row_page: warehouse.inventory
+    row_tab: reorder
+    row_param: item_id
+    row_key: id
+    row_label: Reorder
+    empty: No items below their reorder level.
+  inventory.expiring:
+    type: list
+    query: warehouse.expiring_batches
+    columns:
+      - {key: batch_no, label: Batch}
+      - {key: serial_no, label: Serial}
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: expiry_date, label: Expiry}
+      - {key: days_to_expiry, label: Days left}
+      - {key: remaining_quantity, label: Remaining}
+      - {key: status, label: Status, type: badge}
+    empty: No batches expiring within 90 days.
+  inventory.batches:
+    type: list
+    query: warehouse.stock_batches
+    columns:
+      - {key: batch_no, label: Batch}
+      - {key: serial_no, label: Serial}
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: expiry_date, label: Expiry}
+      - {key: quantity, label: Received}
+      - {key: remaining_quantity, label: Remaining}
+      - {key: unit_cost, label: Cost, format: money}
+      - {key: status, label: Status, type: badge}
+    search: {param: q, placeholder: Search batch}
+    empty: No batches yet.
+  inventory.reservations:
+    type: list
+    query: warehouse.reservations
+    columns:
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: quantity, label: Qty}
+      - {key: status, label: Status, type: badge}
+      - {key: reference, label: Reference}
+      - {key: created_at, label: Created}
+      - {key: released_at, label: Released}
+    empty: No reservations yet.
+  inventory.valuation:
+    type: report
+    query: warehouse.valuation_report
+    empty: No valuation data.
+  inventory.ledger:
+    type: list
+    query: warehouse.stock_ledger
+    columns:
+      - {key: created_at, label: When}
+      - {key: item_name, label: Item}
+      - {key: movement_type, label: Movement}
+      - {key: quantity, label: Qty}
+      - {key: location_name, label: Location}
+      - {key: warehouse_name, label: Warehouse}
+      - {key: unit_cost, label: Cost, format: money}
+      - {key: total_cost, label: Value, format: money}
+      - {key: reference, label: Reference}
+    empty: No stock movements yet.
+  inventory.layers:
+    type: list
+    query: warehouse.valuation_layers
+    columns:
+      - {key: item_name, label: Item}
+      - {key: location_name, label: Location}
+      - {key: batch_no, label: Batch}
+      - {key: method, label: Method}
+      - {key: quantity, label: Received}
+      - {key: remaining_quantity, label: Remaining}
+      - {key: unit_cost, label: Cost, format: money}
+      - {key: value, label: Value, format: money}
+    empty: No valuation layers yet.
+  inventory.postings:
+    type: list
+    query: warehouse.accounting_postings
+    columns:
+      - {key: created_at, label: When}
+      - {key: entry_type, label: Entry}
+      - {key: debit_account, label: Debit}
+      - {key: credit_account, label: Credit}
+      - {key: amount, label: Amount, format: money}
+      - {key: reference, label: Reference}
+      - {key: status, label: Status, type: badge}
+    empty: No accounting hook postings yet.
+  inventory.requisitions:
+    type: list
+    query: warehouse.purchase_requisitions
+    columns:
+      - {key: pr_number, label: PR}
+      - {key: item_name, label: Item}
+      - {key: warehouse_name, label: Warehouse}
+      - {key: quantity, label: Qty}
+      - {key: estimated_cost, label: Est. cost, format: money}
+      - {key: status, label: Status, type: badge}
+      - {key: created_at, label: Created}
+    empty: No purchase requisitions yet.
+  inventory.uom:
+    type: list
+    query: warehouse.uom_conversions
+    columns:
+      - {key: item_name, label: Item}
+      - {key: from_uom, label: From}
+      - {key: to_uom, label: To}
+      - {key: factor, label: Factor}
+      - {key: created_at, label: Created}
+    empty: No unit conversions yet.
+  inventory.reorder:
+    type: form
+    action: warehouse.reorder.generate
+    query: warehouse.low_stock
+    submit: Generate purchase requisitions
+    cancel_page: warehouse.inventory
+    fields:
+      - {key: warehouse_id, label: Warehouse, type: select, required: true, col: 4, section: Reorder, icon: 'fas fa-warehouse', options_query: warehouse.warehouse_options, options_value: id, options_label: name}
+      - {key: item_id, label: Item, type: select, col: 4, section: Reorder, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name, placeholder: All low-stock items}
+      - {key: supplier_id, label: Supplier, type: select, col: 4, section: Reorder, icon: 'fas fa-truck', options_query: warehouse.supplier_options, options_value: id, options_label: name, placeholder: Unassigned}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Reorder, icon: 'fas fa-note-sticky'}
+  inventory.uom_new:
+    type: form
+    action: warehouse.uom.create
+    submit: Save conversion
+    cancel_page: warehouse.inventory
+    fields:
+      - {key: item_id, label: Item, type: select, col: 4, section: Conversion, icon: 'fas fa-box', options_query: warehouse.item_options, options_value: id, options_label: name, placeholder: Global conversion}
+      - {key: from_uom, label: From unit, type: text, required: true, col: 3, section: Conversion, icon: 'fas fa-ruler'}
+      - {key: to_uom, label: To unit, type: text, required: true, col: 3, section: Conversion, icon: 'fas fa-ruler'}
+      - {key: factor, label: Factor, type: number, required: true, col: 2, section: Conversion, icon: 'fas fa-calculator'}
+actions:
+  warehouse.reorder.generate:
+    command: warehouse.reorder.generate
+    permission: manage_data
+    redirect: {page: warehouse.inventory, tab: requisitions}
+  warehouse.uom.create:
+    command: warehouse.uom.create
+    permission: manage_data
+    redirect: {page: warehouse.inventory, tab: uom}

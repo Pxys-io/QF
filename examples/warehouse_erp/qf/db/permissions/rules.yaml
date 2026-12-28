@@ -5,11 +5,36 @@ fields:
     write: actor.has('manage_data')
   purchase_orders.unit_cost:
     write: actor.has('manage_data')
+  purchase_requisitions.status:
+    write: actor.has('manage_data')
   sales_orders.unit_price:
+    write: actor.has('manage_data')
+  stock_batches.remaining_quantity:
+    write: actor.has('manage_data')
+  stock_batches.status:
     write: actor.has('manage_data')
   stock_levels.quantity:
     write: actor.has('manage_data')
+  stock_reservations.quantity:
+    write: actor.has('manage_data')
+  stock_returns.status:
+    write: actor.has('manage_data')
+  stock_transfers.status:
+    write: actor.has('manage_data')
+  stocktake_lines.counted_quantity:
+    write: actor.has('manage_data')
+  stocktakes.status:
+    write: actor.has('manage_data')
+  valuation_layers.remaining_quantity:
+    write: actor.has('manage_data')
+  valuation_layers.total_cost:
+    write: actor.has('manage_data')
 rules:
+  accounting_postings:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
   audit_logs:
     create: actor.has('manage_data')
     delete: actor.has('manage_data')
@@ -110,6 +135,11 @@ rules:
     delete: actor.has('manage_data')
     read: actor.has('view_dashboard')
     update: actor.has('manage_data')
+  purchase_requisitions:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
   qrokflow_pages:
     create: actor.has('manage_data')
     delete: actor.has('manage_data')
@@ -140,12 +170,42 @@ rules:
     delete: actor.has('manage_data')
     read: actor.has('view_dashboard')
     update: actor.has('manage_data')
+  stock_batches:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
   stock_levels:
     create: actor.has('manage_data')
     delete: actor.has('manage_data')
     read: actor.has('view_dashboard')
     update: actor.has('manage_data')
   stock_movements:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stock_reservations:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stock_returns:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stock_transfers:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stocktake_lines:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  stocktakes:
     create: actor.has('manage_data')
     delete: actor.has('manage_data')
     read: actor.has('view_dashboard')
@@ -160,7 +220,17 @@ rules:
     delete: actor.has('manage_data')
     read: actor.has('view_dashboard')
     update: actor.has('manage_data')
+  uom_conversions:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
   users:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+  valuation_layers:
     create: actor.has('manage_data')
     delete: actor.has('manage_data')
     read: actor.has('view_dashboard')

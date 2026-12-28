@@ -1,4 +1,14 @@
 tables:
+  accounting_postings:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
   audit_logs:
     create:
     - Admin
@@ -198,6 +208,16 @@ tables:
     - User
     update:
     - Admin
+  purchase_requisitions:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
   qrokflow_pages:
     create:
     - Admin
@@ -258,6 +278,16 @@ tables:
     - User
     update:
     - Admin
+  stock_batches:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
   stock_levels:
     create:
     - Admin
@@ -269,6 +299,56 @@ tables:
     update:
     - Admin
   stock_movements:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_reservations:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_returns:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_transfers:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stocktake_lines:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stocktakes:
     create:
     - Admin
     delete:
@@ -298,7 +378,27 @@ tables:
     - User
     update:
     - Admin
+  uom_conversions:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
   users:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  valuation_layers:
     create:
     - Admin
     delete:

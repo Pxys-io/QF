@@ -10,6 +10,7 @@ import os
 from flask import (Blueprint, Response, current_app, flash, jsonify, redirect,
                    render_template, request, send_from_directory, session, url_for)
 from flask_login import current_user, login_required
+from sqlalchemy.exc import IntegrityError
 
 from hms.services.qf_queries import QueryError, run_query
 from hms.capabilities.registry import WorkflowError
@@ -269,9 +270,11 @@ def action(key, action_key):
     data = _form_payload()
     try:
         definition, result = run_page_action(key, action_key, current_user, data)
-    except WorkflowError as exc:
+    except (WorkflowError, IntegrityError) as exc:
         db.session.rollback()
-        flash(str(exc), 'error')
+        message = ('That entry conflicts with an existing record.'
+                   if isinstance(exc, IntegrityError) else str(exc))
+        flash(message, 'error')
         tab_key, subtab_key = _tab_for_action(key, action_key)
         if tab_key:
             params = dict(request.args.to_dict())
@@ -280,7 +283,7 @@ def action(key, action_key):
             try:
                 context = build_page_context(key, current_user, tab_key,
                                              subtab_key, params=params)
-                context['form_error'] = str(exc)
+                context['form_error'] = message
                 context['query_string'] = request.query_string.decode()
                 return render_template('pages/shell.html', **context)
             except PageError:

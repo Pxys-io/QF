@@ -196,6 +196,16 @@ LAW_MODULE = {
     'warehouse_stock_ok': 'Wh', 'purchase_order_ok': 'Wh',
     'sales_order_ok': 'Wh', 'shipment_ok': 'Wh',
     'shipment_transition_ok': 'Wh',
+    'inventory_receive_ok': 'Wh', 'inventory_issue_ok': 'Wh',
+    'inventory_tracking_ok': 'Wh', 'inventory_available_ok': 'Wh',
+    'inventory_reserve_ok': 'Wh', 'inventory_release_ok': 'Wh',
+    'inventory_movement_ok': 'Wh', 'inventory_batch_remaining_ok': 'Wh',
+    'inventory_transfer_ok': 'Wh', 'inventory_count_ok': 'Wh',
+    'inventory_variance_ok': 'Wh', 'inventory_return_ok': 'Wh',
+    'inventory_reorder_ok': 'Wh', 'inventory_quarantine_ok': 'Wh',
+    'inventory_valuation_ok': 'Wh', 'inventory_uom_ok': 'Wh',
+    'inventory_stocktake_create_ok': 'Wh',
+    'inventory_stocktake_approve_ok': 'Wh',
 }
 
 BEND_PRELUDE = [

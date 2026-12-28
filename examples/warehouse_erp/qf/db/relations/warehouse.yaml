@@ -15,11 +15,13 @@ relations:
     from: stock_levels
     to: items
     foreign_key: item_id
+    name: item
   stock_location:
     type: belongs_to
     from: stock_levels
     to: locations
     foreign_key: location_id
+    name: location
   po_supplier:
     type: belongs_to
     from: purchase_orders
@@ -45,3 +47,159 @@ relations:
     from: shipments
     to: sales_orders
     foreign_key: sales_order_id
+  items_stock_levels:
+    type: has_many
+    from: items
+    to: stock_levels
+    foreign_key: item_id
+    name: stock_levels
+  items_stock_batches:
+    type: has_many
+    from: items
+    to: stock_batches
+    foreign_key: item_id
+    name: stock_batches
+  items_valuation_layers:
+    type: has_many
+    from: items
+    to: valuation_layers
+    foreign_key: item_id
+    name: valuation_layers
+  items_uom_conversions:
+    type: has_many
+    from: items
+    to: uom_conversions
+    foreign_key: item_id
+    name: uom_conversions
+  items_stocktake_lines:
+    type: has_many
+    from: items
+    to: stocktake_lines
+    foreign_key: item_id
+    name: stocktake_lines
+  items_stock_returns:
+    type: has_many
+    from: items
+    to: stock_returns
+    foreign_key: item_id
+    name: stock_returns
+  items_purchase_requisitions:
+    type: has_many
+    from: items
+    to: purchase_requisitions
+    foreign_key: item_id
+    name: purchase_requisitions
+  stock_batches_item:
+    type: belongs_to
+    from: stock_batches
+    to: items
+    foreign_key: item_id
+    name: item
+  stock_batches_location:
+    type: belongs_to
+    from: stock_batches
+    to: locations
+    foreign_key: location_id
+    name: location
+  valuation_layers_item:
+    type: belongs_to
+    from: valuation_layers
+    to: items
+    foreign_key: item_id
+    name: item
+  valuation_layers_location:
+    type: belongs_to
+    from: valuation_layers
+    to: locations
+    foreign_key: location_id
+    name: location
+  valuation_layers_batch:
+    type: belongs_to
+    from: valuation_layers
+    to: stock_batches
+    foreign_key: batch_id
+    name: batch
+  stock_reservations_item:
+    type: belongs_to
+    from: stock_reservations
+    to: items
+    foreign_key: item_id
+    name: item
+  stock_reservations_location:
+    type: belongs_to
+    from: stock_reservations
+    to: locations
+    foreign_key: location_id
+    name: location
+  stock_transfers_item:
+    type: belongs_to
+    from: stock_transfers
+    to: items
+    foreign_key: item_id
+    name: item
+  stock_transfers_from_location:
+    type: belongs_to
+    from: stock_transfers
+    to: locations
+    foreign_key: from_location_id
+    name: from_location
+  stock_transfers_to_location:
+    type: belongs_to
+    from: stock_transfers
+    to: locations
+    foreign_key: to_location_id
+    name: to_location
+  stocktakes_location:
+    type: belongs_to
+    from: stocktakes
+    to: locations
+    foreign_key: location_id
+    name: location
+  stocktake_lines_stocktake:
+    type: belongs_to
+    from: stocktake_lines
+    to: stocktakes
+    foreign_key: stocktake_id
+    name: stocktake
+  stocktake_lines_item:
+    type: belongs_to
+    from: stocktake_lines
+    to: items
+    foreign_key: item_id
+    name: item
+  stock_returns_item:
+    type: belongs_to
+    from: stock_returns
+    to: items
+    foreign_key: item_id
+    name: item
+  stock_returns_location:
+    type: belongs_to
+    from: stock_returns
+    to: locations
+    foreign_key: location_id
+    name: location
+  purchase_requisitions_item:
+    type: belongs_to
+    from: purchase_requisitions
+    to: items
+    foreign_key: item_id
+    name: item
+  purchase_requisitions_warehouse:
+    type: belongs_to
+    from: purchase_requisitions
+    to: warehouses
+    foreign_key: warehouse_id
+    name: warehouse
+  purchase_requisitions_supplier:
+    type: belongs_to
+    from: purchase_requisitions
+    to: suppliers
+    foreign_key: supplier_id
+    name: supplier
+  uom_conversions_item:
+    type: belongs_to
+    from: uom_conversions
+    to: items
+    foreign_key: item_id
+    name: item

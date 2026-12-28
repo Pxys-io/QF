@@ -219,5 +219,10 @@ The first migration batches added these primitives to the runtime:
 - subquery membership filters (`op: in_query`)
 - composite-screen helpers (`age`, `page_url`, `elapsed`, `join_with`, `chips`, `audit_detail`)
 - expression-driven relation aggregates (`relation_aggregates` with `expr`)
+- command step composition (`steps: [{command: {name, params}, as}]`) to call
+  another registered QF command with resolved parameters inside the current
+  command (used by warehouse `stock.adjust` to route safe receive/issue)
+- safe expression conversion errors (`float`/`int` on malformed input) raise a
+  friendly `QFLanguageError`/`WorkflowError` instead of a raw `ValueError`
 
 Add a primitive here whenever a migration needs it; never one-off a page.

@@ -46,7 +46,8 @@ assert safe_eval("len(collect(data, 'result_'))",
                  {'data': {'result_a': '1', 'range_a': 'x'}}) == 1
 assert safe_eval("flatten_dict({'a': {'b': 1}}, 't_')") == {'t_a_b': 1}
 assert str(safe_eval("number_series('TST')")).startswith('TST-')
-for bad in ("decimal('nope')", "datetime('2026-01-02', '99:99')"):
+for bad in ("decimal('nope')", "datetime('2026-01-02', '99:99')",
+            "float('abc')", "int('abc')"):
     try:
         safe_eval(bad)
     except WorkflowError:
@@ -896,5 +897,120 @@ with app.app_context():
         else:
             raise AssertionError('a QF service command must enforce permission')
 print('OK QF service bridge enforces its own contract before the connector')
+
+# --- Command step composition -----------------------------------------------
+from hms.capabilities.registry import COMMANDS  # noqa: E402
+
+
+def _step_echo(context, payload):
+    return {'seen': payload.get('value'),
+            'double': int(payload.get('value') or 0) * 2,
+            'keys': sorted(payload.keys())}
+
+
+COMMANDS['test.step.echo'] = _step_echo
+try:
+    with app.app_context():
+        composed = run_command_spec({
+            'steps': [
+                {'command': {
+                    'name': 'test.step.echo',
+                    'params': {'value': {'expr': "int(data.get('n') or 0) * 3"}},
+                }, 'as': 'echo'},
+                {'return': {'echo_value': '@echo.seen', 'double': '@echo.double'}},
+            ],
+        }, {'actor': None, 'session': {}}, {'n': '4'})
+        assert composed == {'echo_value': 12, 'double': 24}, composed
+        isolated = run_command_spec({
+            'steps': [
+                {'command': {
+                    'name': 'test.step.echo',
+                    'params': {'value': '7'},
+                }, 'as': 'echo'},
+                {'return': {'keys': '@echo.keys'}},
+            ],
+        }, {'actor': None, 'session': {}}, {'n': '4', 'outer_only': 'leak'})
+        assert isolated == {'keys': ['value']}, isolated
+        defaulted = run_command_spec({
+            'defaults': {'n': {'value': '5'}},
+            'required': ['n'],
+            'validate': [{'expr': "int(data.get('n') or 0) >= 5",
+                          'message': 'Number too small.'}],
+            'steps': [{'return': {'n': '$n'}}],
+        }, {'actor': None, 'session': {}}, {})
+        assert defaulted == {'n': '5'}, defaulted
+        related_spec = {
+            'related': {'patient': {'model': 'Patient',
+                                    'param': 'patient_id'}},
+            'validate': [{'expr': "patient is not None",
+                          'message': 'Patient not found.'}],
+            'steps': [{'return': {'ok': True}}],
+        }
+        try:
+            run_command_spec(related_spec, {'actor': None, 'session': {}},
+                             {'patient_id': 'abc'})
+        except WorkflowError as error:
+            assert 'patient not found' in str(error).lower(), str(error)
+        else:
+            raise AssertionError('malformed related id must not bypass validate')
+        for spec, needle in (
+            ({'steps': [{'return': {'ok': True}}], 'required': ['n']}, 'required'),
+            ({'steps': [{'return': {'ok': True}}],
+              'validate': [{'expr': "int(data.get('n') or 0) > 10",
+                            'message': 'Number too small.'}]}, 'small'),
+            ({'steps': [{'command': {
+                'name': 'test.step.echo', 'params': [1]}}]}, 'mapping'),
+        ):
+            try:
+                run_command_spec(spec, {'actor': None, 'session': {}},
+                                 {'n': ''} if needle == 'required' else {'n': '4'})
+            except WorkflowError as error:
+                assert needle in str(error).lower(), str(error)
+            else:
+                raise AssertionError(f'step command must enforce {needle}')
+finally:
+    COMMANDS.pop('test.step.echo', None)
+print('OK command step composes registered QF commands and enforces its contract')
+
+# Command steps isolate payloads and refuse recursion cycles.
+def _step_cycle(context, payload):
+    return run_command_spec({
+        'steps': [{'command': {'name': 'test.step.cycle'}}],
+    }, context, payload)
+
+
+COMMANDS['test.step.cycle'] = _step_cycle
+try:
+    with app.app_context():
+        try:
+            run_command_spec({
+                'steps': [{'command': {'name': 'test.step.cycle'}}],
+            }, {'actor': None, 'session': {}}, {})
+        except WorkflowError as error:
+            message = str(error).lower()
+            assert 'cycle' in message or 'depth' in message, message
+        else:
+            raise AssertionError('command step cycle must be refused')
+finally:
+    COMMANDS.pop('test.step.cycle', None)
+print('OK command step refuses recursion cycles')
+
+# with_lock refreshes read snapshots without discarding flushed writes.
+from hms.services.qf_steps import run_steps  # noqa: E402
+
+
+with app.app_context():
+    run_steps({'steps': [
+        {'create': {'model': 'SystemSetting', 'fields': {
+            'key': {'expr': "data.get('key')"}, 'value': 'before'}, 'as': 'setting'}},
+        {'with_lock': {'key': 'qf-step-lock-test', 'steps': [
+            {'update': {'model': 'SystemSetting', 'lookup': {'id': '@setting.id'},
+                        'fields': {'value': 'after'}}}]}},
+    ]}, {'actor': None, 'session': {}}, {'key': 'qf_step_lock_preserve'})
+    row = SystemSetting.query.filter_by(key='qf_step_lock_preserve').one()
+    assert row.value == 'after', row.value
+    db.session.delete(row)
+    db.session.commit()
+print('OK with_lock preserves writes flushed by earlier steps')
 
 print('QF LANGUAGE TESTS PASSED')

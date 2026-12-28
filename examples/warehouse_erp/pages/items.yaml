@@ -32,6 +32,7 @@ views:
       - {key: name, label: Item}
       - {key: category_name, label: Category}
       - {key: uom, label: UOM}
+      - {key: costing_method, label: Costing}
       - {key: unit_cost, label: Cost}
       - {key: sale_price, label: Price}
       - {key: reorder_level, label: Reorder}
@@ -54,6 +55,11 @@ views:
       - {key: unit_cost, label: Unit cost, type: number, col: 3, value: 0, section: Pricing, icon: 'fas fa-tag'}
       - {key: sale_price, label: Sale price, type: number, col: 3, value: 0, section: Pricing, icon: 'fas fa-tag'}
       - {key: reorder_level, label: Reorder level, type: number, col: 3, value: 0, section: Pricing, icon: 'fas fa-triangle-exclamation'}
+      - {key: reorder_quantity, label: Reorder quantity, type: number, col: 3, value: 0, section: Pricing, icon: 'fas fa-cart-plus'}
+      - {key: costing_method, label: Costing method, type: select, col: 3, value: fifo, section: Pricing, icon: 'fas fa-calculator', options: [{value: fifo, label: FIFO}, {value: weighted_average, label: Weighted average}]}
+      - {key: track_batch, label: Track batches / lots, type: checkbox, section: Traceability, icon: 'fas fa-barcode'}
+      - {key: track_serial, label: Track serials, type: checkbox, section: Traceability, icon: 'fas fa-fingerprint'}
+      - {key: track_expiry, label: Track expiry, type: checkbox, section: Traceability, icon: 'fas fa-calendar-day'}
       - {key: is_active, label: Active, type: checkbox, value: '1', section: Item, icon: 'fas fa-circle-check'}
   items.edit:
     type: form
@@ -70,6 +76,11 @@ views:
       - {key: unit_cost, label: Unit cost, type: number, col: 3, section: Pricing, icon: 'fas fa-tag'}
       - {key: sale_price, label: Sale price, type: number, col: 3, section: Pricing, icon: 'fas fa-tag'}
       - {key: reorder_level, label: Reorder level, type: number, col: 3, section: Pricing, icon: 'fas fa-triangle-exclamation'}
+      - {key: reorder_quantity, label: Reorder quantity, type: number, col: 3, section: Pricing, icon: 'fas fa-cart-plus'}
+      - {key: costing_method, label: Costing method, type: select, col: 3, section: Pricing, icon: 'fas fa-calculator', options: [{value: fifo, label: FIFO}, {value: weighted_average, label: Weighted average}]}
+      - {key: track_batch, label: Track batches / lots, type: checkbox, section: Traceability, icon: 'fas fa-barcode'}
+      - {key: track_serial, label: Track serials, type: checkbox, section: Traceability, icon: 'fas fa-fingerprint'}
+      - {key: track_expiry, label: Track expiry, type: checkbox, section: Traceability, icon: 'fas fa-calendar-day'}
       - {key: is_active, label: Active, type: checkbox, section: Item, icon: 'fas fa-circle-check'}
 actions:
   warehouse.item.create:
