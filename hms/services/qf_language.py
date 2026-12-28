@@ -30,6 +30,22 @@ class QFLanguageError(WorkflowError):
     """A Qrokflow 1.1 definition is invalid or cannot be executed."""
 
 
+MAX_PK = 2 ** 63 - 1
+
+
+def _pk_int(value):
+    """Return a bounded positive database id or None for malformed input."""
+    if value in (None, '') or isinstance(value, bool):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if number <= 0 or number > MAX_PK:
+        return None
+    return number
+
+
 # Declarative page-widget types supported by the language/runtime.
 WIDGET_TYPES = ('metric', 'list', 'chart', 'detail', 'quick_actions', 'custom')
 
@@ -358,7 +374,8 @@ def _user_name(user_id):
     if not user_id:
         return 'System'
     from hms.models import User
-    user = db.session.get(User, int(user_id))
+    pk = _pk_int(user_id)
+    user = db.session.get(User, pk) if pk is not None else None
     return f'{user.first_name} {user.last_name}' if user else 'System'
 
 
@@ -486,9 +503,12 @@ def _to_json(value, indent=None):
 def _decimal(value, label='Value'):
     from decimal import Decimal, InvalidOperation
     try:
-        return Decimal(str(value).strip())
+        parsed = Decimal(str(value).strip())
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise WorkflowError(f'{label} must be a number.') from exc
+    if not parsed.is_finite():
+        raise WorkflowError(f'{label} must be a finite number.')
+    return parsed
 
 
 def _age(value):
@@ -801,7 +821,13 @@ def safe_eval(expression, scope: dict | None = None):
                         **{kw.arg: evaluate(kw.value) for kw in node.keywords})
         return None
 
-    return evaluate(tree)
+    try:
+        return evaluate(tree)
+    except (QFLanguageError, WorkflowError):
+        raise
+    except (ValueError, TypeError, ZeroDivisionError, ArithmeticError,
+            AttributeError, LookupError) as exc:
+        raise QFLanguageError(f'Invalid expression value: {exc}') from exc
 
 
 def expression_scope(row: dict | None = None, data: dict | None = None,
@@ -911,7 +937,7 @@ def build_details(spec: dict, row: dict, context: dict, params: dict) -> dict:
                 rows = run_query(
                     table['query'], context,
                     _detail_params(table.get('params'), row, params))
-            except (QueryError, QFLanguageError):
+            except (QueryError, QFLanguageError, WorkflowError):
                 rows = []
         elif table.get('dict'):
             data = _lookup(row, table['dict']) or {}
@@ -1103,11 +1129,12 @@ def _field_rows(table, flag):
 def _lookup_record(model_name: str, lookup: dict, params: dict):
     """Resolve a single record from a lookup spec, tolerating bad ids."""
     value = params.get(lookup.get('param', 'id'))
-    if value in (None, ''):
+    pk = _pk_int(value)
+    if pk is None:
         return None
     try:
-        return db.session.get(_model(model_name), int(value))
-    except (TypeError, ValueError):
+        return db.session.get(_model(model_name), pk)
+    except (OverflowError, ValueError, TypeError):
         return None
 
 
@@ -1961,10 +1988,11 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         lookup = single.get('lookup') or {}
         value = params.get(lookup.get('param', 'id'))
         record = None
-        if value not in (None, ''):
+        pk = _pk_int(value)
+        if pk is not None:
             try:
-                record = db.session.get(model, int(value))
-            except (TypeError, ValueError):
+                record = db.session.get(model, pk)
+            except (OverflowError, ValueError, TypeError):
                 record = None
         if record is None and single.get('resolve'):
             filters = {}
@@ -2366,7 +2394,13 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         for item in items:
             item_data = dict(data)
             item_data[bulk_as] = item
-            record = db.session.get(bulk_model, int(item.get('id')))
+            pk = _pk_int(item.get('id'))
+            if pk is None:
+                continue
+            try:
+                record = db.session.get(bulk_model, pk)
+            except (OverflowError, ValueError, TypeError):
+                continue
             if record is None:
                 continue
             for attribute, source in (bulk.get('fields') or {}).items():
@@ -2379,8 +2413,13 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if header:
             header_model = _model(header['model'])
             header_id = data.get(header.get('param') or 'id')
-            header_record = (db.session.get(header_model, int(header_id))
-                             if header_id not in (None, '') else None)
+            header_pk = _pk_int(header_id)
+            header_record = None
+            if header_pk is not None:
+                try:
+                    header_record = db.session.get(header_model, header_pk)
+                except (OverflowError, ValueError, TypeError):
+                    header_record = None
             if header_record is not None:
                 for attribute, source in (header.get('fields') or {}).items():
                     value = _command_value(source, data, data, context)
@@ -2501,8 +2540,15 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         related = {}
         for name, relation in (spec.get('related') or {}).items():
             value = params.get(relation.get('param'))
-            related[name] = (db.session.get(_model(relation['model']), int(value))
-                             if value not in (None, '') else None)
+            related_record = None
+            pk = _pk_int(value)
+            if pk is not None:
+                try:
+                    related_record = db.session.get(
+                        _model(relation['model']), pk)
+                except (OverflowError, ValueError, TypeError):
+                    related_record = None
+            related[name] = related_record
         for key, source in (spec.get('defaults') or {}).items():
             if data.get(key) in (None, ''):
                 data[key] = _command_value(source, data, params, context, related)
@@ -2585,10 +2631,11 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                                       data, params, context)
         if operation == 'create' and spec.get('upsert'):
             upsert_key = spec.get('upsert_key') or []
-            if lookup_value not in (None, '') and not upsert_key:
+            pk = _pk_int(lookup_value)
+            if pk is not None and not upsert_key:
                 try:
-                    record = db.session.get(model, int(lookup_value))
-                except (TypeError, ValueError):
+                    record = db.session.get(model, pk)
+                except (OverflowError, ValueError, TypeError):
                     record = None
             if record is None and upsert_key:
                 filters = {name: data.get(name) for name in upsert_key
@@ -2603,17 +2650,28 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                     if record is not None:
                         break
         elif lookup_value not in (None, ''):
-            try:
-                record = db.session.get(model, int(lookup_value))
-            except (TypeError, ValueError):
+            pk = _pk_int(lookup_value)
+            if pk is None:
                 record = None
+            else:
+                try:
+                    record = db.session.get(model, pk)
+                except (OverflowError, ValueError, TypeError):
+                    record = None
         if record is None and operation != 'create':
             raise QFLanguageError(spec.get('not_found', 'Record not found.'))
     related = {}
     for name, relation in (spec.get('related') or {}).items():
         value = params.get(relation.get('param'))
-        related[name] = (db.session.get(_model(relation['model']), int(value))
-                         if value not in (None, '') else None)
+        related_record = None
+        pk = _pk_int(value)
+        if pk is not None:
+            try:
+                related_record = db.session.get(
+                    _model(relation['model']), pk)
+            except (OverflowError, ValueError, TypeError):
+                related_record = None
+        related[name] = related_record
     for key, source in (spec.get('defaults') or {}).items():
         if data.get(key) in (None, ''):
             data[key] = _command_value(source, data, params, context, related)
@@ -2791,7 +2849,13 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                       else target_spec)
             if target in (None, ''):
                 continue
-            encounter = db.session.get(Encounter, int(target))
+            pk = _pk_int(target)
+            if pk is None:
+                continue
+            try:
+                encounter = db.session.get(Encounter, pk)
+            except (OverflowError, ValueError, TypeError):
+                continue
             if encounter is None:
                 continue
             message = event.get('message')

@@ -306,11 +306,31 @@ def seed_pages():
     print(f"  Qrokflow pages: {len(pages)} definitions synced")
 
 
+def seed_accounting():
+    """Seed the generic accounting kernel (chart of accounts, periods, tax,
+    currency, posting rules) for the accounting and warehouse demo profiles."""
+    try:
+        from packs.core_platform.connectors.accounting import seed_accounting_demo
+    except Exception as exc:  # pack not enabled in core-only deployments
+        print(f"  accounting: skipped ({exc})")
+        return
+    created = seed_accounting_demo()
+    print(f"  accounting: {created}")
+
+
 def seed_all():
     import os
     profile = os.environ.get('QF_SEED_PROFILE', '')
     seed_roles()
     seed_admin()
+    if profile == 'accounting':
+        seed_modules()
+        seed_menu()
+        seed_quick_actions()
+        seed_workflows()
+        seed_pages()
+        seed_accounting()
+        return
     if profile in ('warehouse', 'oncology'):
         # Vertical-neutral demo: no healthcare clinics, patients or clinical
         # meta tables. The QF-only project supplies its own pages/schema.
@@ -319,6 +339,8 @@ def seed_all():
         seed_quick_actions()
         seed_workflows()
         seed_pages()
+        if profile == 'warehouse':
+            seed_accounting()
         return
     seed_clinics()
     seed_demo_doctor()

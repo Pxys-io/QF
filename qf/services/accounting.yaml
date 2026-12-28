@@ -1,0 +1,370 @@
+# Accounting core services. The QF spec owns permission, required fields and
+# validation; the generic domain.finance connector owns double-entry logic.
+version: 1
+services:
+  accounting.account.create:
+    kind: command
+    provider: qf
+    permission: manage_system
+    db_guard: false
+    description: Create a chart-of-accounts entry with hierarchy validation.
+    spec:
+      service: domain.finance
+      service_name: accounting.account.create
+      required: [code, name, account_type]
+
+  accounting.account.update:
+    kind: command
+    provider: qf
+    permission: manage_system
+    db_guard: false
+    description: Update an account, rejecting hierarchy cycles.
+    spec:
+      service: domain.finance
+      service_name: accounting.account.update
+      required: [account_id, code, name, account_type]
+
+  accounting.period.create:
+    kind: command
+    provider: qf
+    permission: manage_system
+    db_guard: false
+    description: Create a non-overlapping open fiscal period.
+    spec:
+      service: domain.finance
+      service_name: accounting.period.create
+      required: [name, year_name, start_date, end_date]
+
+  accounting.period.close:
+    kind: command
+    provider: qf
+    permission: manage_system
+    db_guard: false
+    description: Close a fiscal period; subsequent postings are blocked.
+    spec:
+      service: domain.finance
+      service_name: accounting.period.close
+      required: [period_id]
+
+  accounting.period.reopen:
+    kind: command
+    provider: qf
+    permission: manage_system
+    db_guard: false
+    description: Reopen a closed fiscal period.
+    spec:
+      service: domain.finance
+      service_name: accounting.period.reopen
+      required: [period_id]
+
+  accounting.journal.post:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Post a balanced double-entry journal entry.
+    spec:
+      service: domain.finance
+      service_name: accounting.journal.post
+      required: [entry_date, memo]
+
+  accounting.journal.reverse:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Reverse a posted journal entry with swapped debit/credit lines.
+    spec:
+      service: domain.finance
+      service_name: accounting.journal.reverse
+      required: [entry_id]
+
+  accounting.document.post:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Post a sale/purchase document using a configured posting rule.
+    spec:
+      service: domain.finance
+      service_name: accounting.document.post
+      required: [document_type, amount]
+
+  accounting.ar.create:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Create an AR invoice with tax calculation and optional lines.
+    spec:
+      service: domain.finance
+      service_name: accounting.ar.create
+      required: [invoice_no, customer_name, invoice_date]
+
+  accounting.ar.post:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Post an AR invoice to the general ledger.
+    spec:
+      service: domain.finance
+      service_name: accounting.ar.post
+      required: [invoice_id]
+
+  accounting.ap.create:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Create an AP bill with tax calculation and optional lines.
+    spec:
+      service: domain.finance
+      service_name: accounting.ap.create
+      required: [bill_no, supplier_name, bill_date]
+
+  accounting.ap.post:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Post an AP bill to the general ledger.
+    spec:
+      service: domain.finance
+      service_name: accounting.ap.post
+      required: [bill_id]
+
+  accounting.payment.create:
+    kind: command
+    provider: qf
+    permission: process_payment
+    db_guard: false
+    description: Record an AR receipt or AP payment and post it to the GL.
+    spec:
+      service: domain.finance
+      service_name: accounting.payment.create
+      required: [payment_no, kind, partner_name, payment_date, amount]
+
+  accounting.payment.allocate:
+    kind: command
+    provider: qf
+    permission: process_payment
+    db_guard: false
+    description: Allocate a posted payment to an invoice or bill.
+    spec:
+      service: domain.finance
+      service_name: accounting.payment.allocate
+      required: [payment_id, kind, amount]
+
+  accounting.credit_note.create:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Create an AR/AP credit note and post it to the GL.
+    spec:
+      service: domain.finance
+      service_name: accounting.credit_note.create
+      required: [kind, partner_name, credit_date, amount]
+
+  accounting.credit_note.apply:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Apply a credit note to an outstanding invoice or bill.
+    spec:
+      service: domain.finance
+      service_name: accounting.credit_note.apply
+      required: [credit_note_id, kind]
+
+  accounting.revaluation.run:
+    kind: command
+    provider: qf
+    permission: create_bill
+    db_guard: false
+    description: Revalue a foreign-currency balance and post the FX difference.
+    spec:
+      service: domain.finance
+      service_name: accounting.revaluation.run
+      required: [account_id, gain_loss_account_id, new_rate, entry_date]
+
+  accounting.trial_balance:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: Trial balance per account with debit/credit totals.
+    spec:
+      service: domain.finance
+      service_name: accounting.trial_balance
+
+  accounting.pnl:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: Profit and loss grouped by income and expense accounts.
+    spec:
+      service: domain.finance
+      service_name: accounting.pnl
+
+  accounting.balance_sheet:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: Balance sheet with net income folded into equity.
+    spec:
+      service: domain.finance
+      service_name: accounting.balance_sheet
+
+  accounting.ar_aging:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: AR aging buckets for outstanding customer invoices.
+    spec:
+      service: domain.finance
+      service_name: accounting.ar_aging
+
+  accounting.ap_aging:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: AP aging buckets for outstanding supplier bills.
+    spec:
+      service: domain.finance
+      service_name: accounting.ap_aging
+
+  accounting.statement:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: Customer or supplier statement with running balance.
+    spec:
+      service: domain.finance
+      service_name: accounting.statement
+
+  accounting.partner_balances:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: Receivable and payable balances per partner.
+    spec:
+      service: domain.finance
+      service_name: accounting.partner_balances
+
+  accounting.deposits:
+    kind: query
+    provider: qf
+    permission: view_billing
+    db_guard: false
+    description: Unallocated receipts (customer deposits) and prepayments.
+    spec:
+      service: domain.finance
+      service_name: accounting.deposits
+
+  accounting.coa_tree:
+    kind: query
+    provider: qf
+    permission: view_billing
+    db_guard: false
+    description: Hierarchical chart of accounts with depth and indentation.
+    spec:
+      service: domain.finance
+      service_name: accounting.coa_tree
+
+  accounting.dashboard:
+    kind: query
+    provider: qf
+    permission: view_billing
+    db_guard: false
+    description: Accounting dashboard KPIs and outstanding balances.
+    spec:
+      service: domain.finance
+      service_name: accounting.dashboard
+
+  accounting.context:
+    kind: query
+    provider: qf
+    permission: view_billing
+    db_guard: false
+    description: Context bar summary for a selected accounting record.
+    spec:
+      service: domain.finance
+      service_name: accounting.context
+
+  accounting.tax.calculate:
+    kind: query
+    provider: qf
+    permission: view_billing
+    db_guard: false
+    description: Calculate exclusive/inclusive tax with configured rounding.
+    spec:
+      service: domain.finance
+      service_name: accounting.tax.calculate
+
+  accounting.fx.convert:
+    kind: query
+    provider: qf
+    permission: view_billing
+    db_guard: false
+    description: Convert an amount using the latest effective exchange rate.
+    spec:
+      service: domain.finance
+      service_name: accounting.fx.convert
+
+  accounting.trial_balance_summary:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: Trial balance totals and balanced status.
+    spec:
+      service: domain.finance
+      service_name: accounting.trial_balance_summary
+
+  accounting.pnl_summary:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: P&L total income, expense, net income and balanced status.
+    spec:
+      service: domain.finance
+      service_name: accounting.pnl_summary
+
+  accounting.balance_sheet_summary:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: Balance sheet totals and balanced status.
+    spec:
+      service: domain.finance
+      service_name: accounting.balance_sheet_summary
+
+  accounting.ar_aging_summary:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: AR aging bucket totals.
+    spec:
+      service: domain.finance
+      service_name: accounting.ar_aging_summary
+
+  accounting.ap_aging_summary:
+    kind: query
+    provider: qf
+    permission: view_financial_reports
+    db_guard: false
+    description: AP aging bucket totals.
+    spec:
+      service: domain.finance
+      service_name: accounting.ap_aging_summary

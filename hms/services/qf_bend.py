@@ -12,14 +12,18 @@ for an explicit degraded environment; the default fails closed.
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import subprocess
 import tempfile
 import uuid
 from datetime import date, datetime
+from decimal import Decimal, DecimalException, InvalidOperation, ROUND_HALF_UP
 from functools import lru_cache
 from pathlib import Path
+
+from hms.capabilities.registry import WorkflowError
 
 ROOT = Path(__file__).resolve().parents[2]
 BEND_DIR = ROOT / 'qf' / 'bend'
@@ -32,11 +36,12 @@ LAW_FILES = {
     'inventory': LAW_DIR / 'inventory.bend',
     'platform': LAW_DIR / 'platform.bend',
     'warehouse': LAW_DIR / 'warehouse.bend',
+    'accounting': LAW_DIR / 'accounting.bend',
 }
 PROOF = BEND_DIR / 'PROOF.bend'
 
 
-class BendError(RuntimeError):
+class BendError(WorkflowError):
     """Bend is missing, failed, or refused a write."""
 
 
@@ -149,6 +154,24 @@ COMMAND_LAWS = {
     'workflow.start': 'workflow_start',
     'workflow.task.complete': 'workflow_task',
     'workflow.widget.save': 'widget',
+    # accounting core
+    'accounting.account.create': 'accounting_account',
+    'accounting.account.update': 'accounting_account',
+    'accounting.period.create': 'accounting_period',
+    'accounting.period.close': 'accounting_period_close',
+    'accounting.period.reopen': 'accounting_period_reopen',
+    'accounting.journal.post': 'accounting_journal',
+    'accounting.journal.reverse': 'accounting_journal',
+    'accounting.document.post': 'accounting_document',
+    'accounting.ar.create': 'accounting_ar',
+    'accounting.ar.post': 'accounting_ar',
+    'accounting.ap.create': 'accounting_ap',
+    'accounting.ap.post': 'accounting_ap',
+    'accounting.payment.create': 'accounting_payment',
+    'accounting.payment.allocate': 'accounting_allocation',
+    'accounting.credit_note.create': 'accounting_credit',
+    'accounting.credit_note.apply': 'accounting_credit',
+    'accounting.revaluation.run': 'accounting_revaluation',
 }
 
 # Law name -> module alias used in generated Bend programs.
@@ -196,6 +219,16 @@ LAW_MODULE = {
     'warehouse_stock_ok': 'Wh', 'purchase_order_ok': 'Wh',
     'sales_order_ok': 'Wh', 'shipment_ok': 'Wh',
     'shipment_transition_ok': 'Wh',
+    # accounting
+    'journal_balanced_ok': 'Ac',
+    'journal_reversal_ok': 'Ac',
+    'period_open_ok': 'Ac',
+    'period_close_ok': 'Ac',
+    'period_reopen_ok': 'Ac',
+    'allocation_ok': 'Ac',
+    'tax_ok': 'Ac',
+    'tax_bounds_ok': 'Ac',
+    'fx_convert_ok': 'Ac',
 }
 
 BEND_PRELUDE = [
@@ -206,6 +239,7 @@ BEND_PRELUDE = [
     'import ./laws/inventory.bend as In',
     'import ./laws/platform.bend as Pl',
     'import ./laws/warehouse.bend as Wh',
+    'import ./laws/accounting.bend as Ac',
     '',
 ]
 
@@ -229,15 +263,20 @@ def _int(value):
     if isinstance(value, bool) or value is None:
         return None
     if isinstance(value, int):
-        return value
+        return value if abs(value) <= 10 ** 15 else None
     if isinstance(value, float):
+        if not math.isfinite(value) or abs(value) > 10 ** 15:
+            return None
         return int(round(value))
     text = str(value).strip().replace(',', '')
     if not text:
         return None
     try:
-        return int(float(text))
-    except ValueError:
+        number = float(text)
+        if not math.isfinite(number) or abs(number) > 10 ** 15:
+            return None
+        return int(number)
+    except (ValueError, OverflowError):
         return None
 
 
@@ -377,6 +416,192 @@ def _range_check(checks, value, lo, hi):
 def _positive_check(checks, value):
     if value is not None:
         checks.append(f'C.positive({value})')
+
+
+U32_MAX = 2 ** 32 - 1
+
+
+def _cents_value(value) -> int:
+    """Parse a money value into positive cents for a Bend U32 law."""
+    if isinstance(value, bool) or value in (None, ''):
+        return 0
+    try:
+        number = Decimal(str(value).replace(',', '').strip())
+        if (not number.is_finite() or number <= 0
+                or number > Decimal('9999999999.99')
+                or (number != 0 and number.adjusted() > 12)):
+            return 0
+        cents = int((number * 100).quantize(
+            Decimal('1'), rounding=ROUND_HALF_UP))
+    except (InvalidOperation, DecimalException, ValueError, OverflowError):
+        return 0
+    return U32_MAX + 1 if cents > U32_MAX else max(cents, 0)
+
+
+def _add_law(checks: list[str], values: tuple[int, ...],
+             expression: str) -> None:
+    if any(value > U32_MAX for value in values):
+        checks.append('C.positive(0)')
+        return
+    checks.append(expression)
+
+
+ACCOUNT_TYPE_CODES = {'asset': 0, 'liability': 1, 'equity': 2,
+                      'income': 3, 'expense': 4}
+
+
+def _journal_line_totals(data: dict):
+    lines = data.get('lines') or data.get('lines_json')
+    if isinstance(lines, str):
+        try:
+            lines = json.loads(lines)
+        except (TypeError, ValueError):
+            lines = None
+    if isinstance(lines, list) and lines:
+        debit = credit = 0
+        for item in lines:
+            if not isinstance(item, dict):
+                continue
+            debit += _cents_value(item.get('debit'))
+            credit += _cents_value(item.get('credit'))
+        return debit, credit, len(lines)
+    if any(key in data for key in ('debit_account_id', 'credit_account_id',
+                                   'amount')):
+        amount = _cents_value(data.get('amount'))
+        count = 2 if (data.get('debit_account_id') and data.get('credit_account_id')) else 1
+        return amount, amount, count
+    return None
+
+
+def _accounting_checks(name: str, checks: list[str], data: dict) -> bool:
+    """Append explicit Bend checks for accounting commands."""
+    for key in ('account_id', 'period_id', 'entry_id', 'invoice_id', 'bill_id',
+                'payment_id', 'credit_note_id', 'currency_id',
+                'cost_center_id', 'tax_code_id', 'debit_account_id',
+                'credit_account_id', 'parent_id', 'from_currency_id',
+                'to_currency_id', 'gain_loss_account_id', 'tax_account_id'):
+        if key in data and data.get(key) not in (None, ''):
+            checks.append(f'C.id_ok({_int(data.get(key)) or 0})')
+    if name in ('accounting.account.create', 'accounting.account.update'):
+        code = _text_at(data, 'code')
+        account_name = _text_at(data, 'name')
+        if code:
+            checks.append(f'C.text_ok({json.dumps(code)})')
+        if account_name:
+            checks.append(f'C.text_ok({json.dumps(account_name)})')
+        if data.get('account_type') not in (None, ''):
+            atype = str(data.get('account_type')).strip().lower()
+            code_value = ACCOUNT_TYPE_CODES.get(atype, 5)
+            checks.append(f'C.enum_ok({code_value}, 4)')
+        return True
+    if name == 'accounting.period.create':
+        if data.get('status') not in (None, ''):
+            code = 0 if str(data.get('status')).lower() == 'open' else 1
+            checks.append(f'Ac.period_open_ok({code})')
+        for key in ('start_date', 'end_date'):
+            if data.get(key) not in (None, ''):
+                y, m, d = _ymd(data.get(key))
+                if y:
+                    checks.append(f'C.date_ok({y}, {m}, {d})')
+                else:
+                    checks.append('C.positive(0)')
+        return True
+    if name == 'accounting.period.close':
+        code = 0 if str(data.get('status') or 'open').lower() == 'open' else 1
+        checks.append(f'Ac.period_close_ok({code}, 1)')
+        return True
+    if name == 'accounting.period.reopen':
+        if data.get('status') not in (None, ''):
+            code = 1 if str(data.get('status')).lower() == 'closed' else 0
+            checks.append(f'Ac.period_reopen_ok({code}, 0)')
+        return True
+    if name == 'accounting.journal.post':
+        totals = _journal_line_totals(data)
+        if totals is not None:
+            debit, credit, count = totals
+            _add_law(checks, (debit, credit),
+                     f'Ac.journal_balanced_ok({debit}, {credit}, {count})')
+            return True
+        return False
+    if name == 'accounting.journal.reverse':
+        if any(key in data for key in ('status', 'total_debit', 'total_credit',
+                                       'amount')):
+            status_code = 1 if str(data.get('status') or 'posted').lower() == 'posted' else 0
+            debit = _cents_value(data.get('total_debit') or data.get('amount'))
+            credit = _cents_value(data.get('total_credit') or data.get('amount'))
+            _add_law(checks, (debit, credit),
+                     f'Ac.journal_reversal_ok({status_code}, {debit}, {credit})')
+            return True
+        return False
+    if name in ('accounting.document.post', 'accounting.payment.create',
+                'accounting.credit_note.create'):
+        has_amount = any(key in data for key in ('amount', 'subtotal',
+                                                  'total_amount'))
+        if not has_amount:
+            return False
+        amount = _cents_value(data.get('amount') or data.get('subtotal')
+                              or data.get('total_amount'))
+        _add_law(checks, (amount,), f'Ac.allocation_ok({amount}, {amount})')
+        tax_amount = data.get('tax_amount')
+        if tax_amount not in (None, ''):
+            if data.get('tax_amount') is not None and str(tax_amount).strip().startswith('-'):
+                checks.append('C.positive(0)')
+            else:
+                tax_cents = _cents_value(tax_amount)
+                _add_law(checks, (amount, tax_cents),
+                         f'Ac.tax_bounds_ok({amount}, {tax_cents})')
+        return True
+    if name in ('accounting.ar.create', 'accounting.ap.create'):
+        has_amount = any(key in data for key in ('subtotal', 'total_amount'))
+        if not has_amount:
+            return False
+        subtotal = _cents_value(data.get('subtotal') or data.get('total_amount'))
+        if subtotal > U32_MAX:
+            checks.append('C.positive(0)')
+        else:
+            checks.append(f'C.positive({subtotal})')
+        tax_amount = data.get('tax_amount')
+        if tax_amount not in (None, ''):
+            if str(tax_amount).strip().startswith('-'):
+                checks.append('C.positive(0)')
+            else:
+                tax_cents = _cents_value(tax_amount)
+                _add_law(checks, (subtotal, tax_cents),
+                         f'Ac.tax_bounds_ok({subtotal}, {tax_cents})')
+        if data.get('total_amount') not in (None, ''):
+            total_cents = _cents_value(data.get('total_amount'))
+            if total_cents > U32_MAX or subtotal > U32_MAX:
+                checks.append('C.positive(0)')
+            else:
+                checks.append(f'Ac.tax_bounds_ok({total_cents}, {subtotal})')
+        return True
+    if name in ('accounting.payment.allocate',
+                'accounting.credit_note.apply'):
+        if data.get('amount') in (None, ''):
+            return False
+        amount = _cents_value(data.get('amount'))
+        limit = _cents_value(data.get('outstanding') or data.get('amount'))
+        _add_law(checks, (amount, limit),
+                 f'Ac.allocation_ok({amount}, {limit})')
+        return True
+    if name == 'accounting.revaluation.run':
+        if data.get('new_rate') not in (None, ''):
+            try:
+                rate = Decimal(str(data.get('new_rate')).strip())
+                if (not rate.is_finite() or rate <= 0
+                        or rate > Decimal('9999999999')):
+                    raise ValueError('rate out of range')
+                rate_bp = int((rate * Decimal('10000')).to_integral_value(
+                    rounding=ROUND_HALF_UP))
+            except (TypeError, ValueError, ArithmeticError):
+                rate_bp = 0
+            if rate_bp <= 0 or rate_bp > U32_MAX:
+                checks.append('C.positive(0)')
+            else:
+                checks.append(f'C.positive({rate_bp})')
+            return True
+        return False
+    return bool(checks)
 
 
 def _checks_for(name: str, data: dict) -> list[str]:
@@ -906,6 +1131,9 @@ def _checks_for(name: str, data: dict) -> list[str]:
             _len_at(data, 'name', 'title') or 1,
             _enum(data.get('kind') or data.get('widget_type'), WIDGET_KIND)))
 
+    elif name.startswith('accounting.'):
+        _accounting_checks(name, checks, data)
+
     if not checks:
         checks.append(_fallback_for(name))
     return checks
@@ -937,6 +1165,13 @@ def _fallback_for(name: str) -> str:
     if law in ('patient', 'patient_update', 'patient_context', 'patient_clear',
                'patient_view', 'merge', 'profile'):
         return 'Cl.patient_clear_ok(True{})'
+    if law in ('accounting_account', 'accounting_period',
+               'accounting_period_close', 'accounting_period_reopen',
+               'accounting_journal',
+               'accounting_document', 'accounting_ar', 'accounting_ap',
+               'accounting_payment', 'accounting_allocation',
+               'accounting_credit', 'accounting_revaluation'):
+        return 'Ac.journal_balanced_ok(1, 1, 2)'
     return 'C.nonnegative(0)'
 
 

@@ -26,3 +26,7 @@ def register() -> None:
     register_dynamic(_dynamic)
     register_workflow(_workflow)
     globals()['operations'] = _operations
+
+    # Accounting domain services (generic, reusable by any vertical).
+    from packs.core_platform.connectors import accounting as _accounting  # noqa: F401
+    globals()['accounting'] = _accounting

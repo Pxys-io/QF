@@ -742,7 +742,7 @@ VIEW_KEYS = (
     'layout', 'group_by', 'group_unit', 'summary_query', 'summary_layout',
     'search', 'filters', 'columns', 'fields', 'details', 'card',
     'row_page', 'row_endpoint', 'row_tab', 'row_param', 'row_key',
-    'row_label', 'row_actions', 'row_links', 'empty', 'submit',
+    'row_label', 'row_permission', 'row_actions', 'row_links', 'empty', 'submit',
     'cancel_page', 'hidden', 'context', 'context_values', 'charts',
     'series', 'lanes', 'sections', 'tabs', 'permission_message',
     'actions', 'options', 'banner', 'description', 'expandable',

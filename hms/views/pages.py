@@ -103,6 +103,8 @@ def query_api(name):
         data = run_query(name, {'actor': current_user}, params)
     except (QueryError, QFLanguageError) as exc:
         return jsonify({'error': str(exc)}), 404
+    except WorkflowError as exc:
+        return jsonify({'error': str(exc)}), 400
     return jsonify(data)
 
 

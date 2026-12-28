@@ -475,3 +475,16 @@ commands:
       ship_date: {field: ship_date, transform: date}
       carrier: {field: carrier}
       tracking_number: {field: tracking_number}
+
+  # Reusable accounting kernel: post a warehouse sale/purchase to the GL.
+  warehouse.sales_order.post_gl:
+    service: domain.finance
+    service_name: accounting.document.post
+    permission: manage_data
+    required: [source_id, amount, document_type]
+
+  warehouse.purchase_order.post_gl:
+    service: domain.finance
+    service_name: accounting.document.post
+    permission: manage_data
+    required: [source_id, amount, document_type]

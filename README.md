@@ -20,6 +20,13 @@ The legacy implementation is preserved on the `legacy-stable` branch.
 - **Clinical** — appointments (create/edit, slot API), medical records, lab orders
   and result entry.
 - **Financial** — bills, services, partial payments, printable invoice, financial report.
+- **Accounting core** — generic double-entry GL pack: hierarchical chart of accounts,
+  fiscal periods/locks, currencies and exchange rates, tax codes with inclusive/exclusive
+  rounding, cost centres, posting rules, balanced journals with reversal and audit trail,
+  AR/AP invoices and bills, payments, credit notes, deposits, allocations, aging,
+  statements, FX revaluation, trial balance, P&L and balance sheet
+  (`hms/pages/definitions/accounting_core.yaml`, 16 tables in `qf/db/tables/accounting.yaml`,
+  35 services in `qf/services/accounting.yaml`, Bend laws in `qf/bend/laws/accounting.bend`).
 - **Staff** — users, create/edit, activation, password reset; roles and granular
   permission management.
 - **Reporting** — dashboard, financial, patient activity, appointments, audit trail,
@@ -87,9 +94,10 @@ app's Administration → **QF pages** tab lists every published QF page.
 Services used by pages live in the project at `qf/services/*.yaml`. A service
 can be `provider: qf` (executed entirely by the QF language) or
 `provider: connector` (reserved for an external system). The builder's
-**Services** tab lists, edits, builds and runs them. The HMS project has 112
-declarative services, 2 external connectors and **0 internal services running
-Python**.
+**Services** tab lists, edits, builds and runs them. The HMS project has 147
+declarative QF services, 2 external connectors and **0 internal services running
+Python** (the accounting services are QF contracts backed by the generic
+`domain.finance` connector).
 
 ## Architecture
 
@@ -134,14 +142,18 @@ Default login: `admin` / `admin123`.
 
 - Default: SQLite at `instance/hms.db`.
 - WAL mode, foreign keys, and a 30s busy timeout are enabled per connection.
-- Schema is managed by Alembic (`migrations/`); `manage.py reset-db` drops
-  everything (including dynamic tables), upgrades to head, and seeds.
+- Schema is declared in `qf/db/tables/*.yaml` and applied by the QF schema
+  engine; `manage.py reset-db` drops everything and recreates/seeds it.
+- `QF_SEED_PROFILE=accounting` seeds a demo chart of accounts, four open 2026
+  fiscal quarters plus a closed FY2025 period, currencies/exchange rates, tax
+  codes, cost centres and posting rules. `QF_SEED_PROFILE=warehouse` also seeds
+  the accounting demo alongside the warehouse example.
 - Set `DATABASE_URL=postgresql://...` only if you install `psycopg2-binary`.
 
 ```bash
 python manage.py init-db      # migrate + seed an empty/existing DB
 python manage.py reset-db     # destructive full reset
-python manage.py seed         # roles/admin/modules/menu only
+python manage.py seed         # sync roles/pages and the active QF_SEED_PROFILE
 python manage.py create-admin # create/reset the admin account
 ```
 
@@ -156,7 +168,12 @@ the live data:
 
 It covers: full GET crawl, all create/edit/delete flows, route-URL resolution for
 dynamic menus/quick actions, link integrity, role permissions, security checks,
-uploads, 12-way concurrent writes, and a headless Chromium E2E run.
+uploads, 12-way concurrent writes, accounting core acceptance
+(`tests/accounting_core.py`: balanced/unbalanced journals, period lock, tax
+rounding, multi-currency/revaluation, AR/AP allocations/aging/statements, trial
+balance/P&L/balance sheet, seed profile and Bend laws) and a headless Chromium
+E2E run. See the accounting kernel walkthrough in
+[`docs/qf-erp-guide.md`](docs/qf-erp-guide.md#9-reusable-accounting-kernel-gl-arap-tax-multi-currency).
 
 ## Always-on service
 

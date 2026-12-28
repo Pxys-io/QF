@@ -1,0 +1,21 @@
+# Accounting core: chart of accounts, fiscal periods, currencies/rates, tax,
+# double-entry journals, AR/AP ledgers, payments, credit notes and allocations.
+id: 0007-accounting-core
+description: Accounting core (GL, chart of accounts, journals, AR/AP, tax, currency)
+operations:
+  - {type: create_table, table: currencies}
+  - {type: create_table, table: exchange_rates}
+  - {type: create_table, table: fiscal_periods}
+  - {type: create_table, table: gl_accounts}
+  - {type: create_table, table: cost_centers}
+  - {type: create_table, table: tax_codes}
+  - {type: create_table, table: posting_rules}
+  - {type: create_table, table: journal_entries}
+  - {type: create_table, table: journal_lines}
+  - {type: create_table, table: ar_invoices}
+  - {type: create_table, table: ar_invoice_lines}
+  - {type: create_table, table: ap_bills}
+  - {type: create_table, table: ap_bill_lines}
+  - {type: create_table, table: gl_payments}
+  - {type: create_table, table: gl_credit_notes}
+  - {type: create_table, table: gl_allocations}

@@ -132,10 +132,16 @@ def _apply_generated_relations() -> None:
                 column = getattr(source, foreign_key, None)
                 if column is None:
                     continue
+                options = {}
+                if target is source:
+                    # A self-referential hierarchy (for example
+                    # gl_accounts.parent_id) needs the local id as the
+                    # many-to-one remote side.
+                    options['remote_side'] = [getattr(source, 'id')]
                 prop = relationship(
                     target, foreign_keys=[column],
                     primaryjoin=lambda t=target, c=column: t.id == c,
-                    backref=spec.get('backref'))
+                    backref=spec.get('backref'), **options)
             elif kind == 'has_many':
                 column = getattr(target, foreign_key, None)
                 if column is None:

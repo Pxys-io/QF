@@ -127,6 +127,10 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Self-referential generated relations | Delivered | `belongs_to` relations where `from == to` (e.g. `gl_accounts.parent`) materialise with SQLAlchemy `remote_side` and backrefs, enabling generated-model trees |
+| Row-link permission gate | Delivered | List-view `row_permission` hides `row_page`/`row_tab` links for roles lacking the target permission (accounting accounts/payments/credit notes); covered by the doctor/viewer permission assertions in `tests/accounting_core.py` |
+| Confirmable action forms | Delivered | `confirm` on page/list actions renders a browser confirmation before destructive POST actions (journal reverse, period close/reopen, warehouse Post-to-GL); `_normalise_rows` resolves `{...}` action params and confirm text; covered by HTML assertions in `tests/accounting_core.py` and `tests/warehouse_erp.py` |
+| Accounting core services | Delivered | 16 tables, 35 `qf/services/accounting.yaml` services and `accounting.core` page/overview widgets; domain logic in `domain.finance` connector with Bend `accounting.bend` laws/proof |
 
 ## 6. Primitive requests
 
@@ -405,3 +409,29 @@ Remaining work is concentrated in patient audit, KPI/patient-activity reports,
 `core.foreign_options`, forms render/field builders, workflow widgets, and genuine
 domain commands (billing, RCM, pharmacy stock, appointments, encounters, staff
 credentials).
+
+
+## 12. Accounting core pack (2026-12-28)
+
+The generic accounting kernel adds 16 accounting tables (pack `accounting` in
+`qf/db/manifest.yaml`) and migration `0007-accounting-core`. Its QF surface is:
+
+- Page `accounting.core` with dashboard widgets, CoA tree, journals, AR/AP,
+  payments/allocation, credit notes, deposits, GL reports, aging, statements,
+  periods, currencies/rates, tax codes, cost centres, posting rules and FX
+  revaluation.
+- 35 QF service definitions (`qf/services/accounting.yaml`): 17 commands and
+  18 queries wrapping the `domain.finance` connector behind QF permission,
+  required-field and parameter contracts.
+- Bend laws `journal_balanced_ok`, `journal_reversal_ok`, `period_open_ok`,
+  `period_close_ok`, `period_reopen_ok`, `allocation_ok`, `tax_ok`,
+  `tax_bounds_ok`, `fx_convert_ok` in `qf/bend/laws/accounting.bend` with
+  executable proof in `qf/bend/proofs/accounting.bend`; accounting command
+  payloads run explicit Bend checks in `qf_bend._checks_for` (balancing,
+  period transitions, allocation bounds, tax bounds, positive rates), and page
+  actions (including vertical aliases such as warehouse Post-to-GL) invoke the
+  same Bend gate as services.
+- Test coverage in `tests/accounting_core.py`, `tests/warehouse_erp.py`,
+  `tests/bend_laws.py`, `tests/bend_warehouse.py` and the schema/permission
+  registry tests (99 tables total). `tests/qf_language.py` also asserts the
+  self-referential generated `GlAccounts.parent`/`children` relation.

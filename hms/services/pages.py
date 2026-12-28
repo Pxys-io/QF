@@ -55,6 +55,10 @@ class PageError(Exception):
     """A Qrokflow page definition or lookup is invalid."""
 
 
+# Declared page/shared command specs, used for the Bend law gate on page actions.
+COMMAND_SPECS = {}
+
+
 def _register_document_runtime(data: dict) -> None:
     """Register QF-native queries and commands declared by a page."""
     for name, spec in (data.get('queries') or {}).items():
@@ -65,6 +69,7 @@ def _register_document_runtime(data: dict) -> None:
         def _command(context, payload, _spec=spec):
             return run_command_spec(_spec, context, payload)
         COMMANDS[name] = _command
+        COMMAND_SPECS[name] = spec
 
 
 def load_page_file(path: str) -> dict:
@@ -980,12 +985,15 @@ def _normalise_rows(view: dict, view_data, params: dict, actor=None, action_perm
     key = view.get('row_key', 'id')
     param = view.get('row_param', 'id')
     tab = view.get('row_tab')
+    row_permission = view.get('row_permission')
     for row in rows:
         if not isinstance(row, dict):
             continue
         value = row.get(key)
         links = []
-        if row_page and value is not None:
+        allow_row_link = (actor is None or not row_permission
+                          or _permitted({'permission': row_permission}, actor))
+        if row_page and value is not None and allow_row_link:
             args = {param: value}
             for name, source in (view.get('row_extra') or {}).items():
                 if isinstance(source, str) and source.startswith('$'):
@@ -1041,10 +1049,14 @@ def _normalise_rows(view: dict, view_data, params: dict, actor=None, action_perm
                         resolved[name] = row.get(source)
                     else:
                         resolved[name] = source
+                confirm = action.get('confirm') or ''
+                if isinstance(confirm, str) and confirm.startswith('='):
+                    confirm = confirm[1:]
                 resolved_actions.append({
                     'label': action.get('label', 'Run'),
                     'action': action.get('action'),
                     'params': resolved,
+                    'confirm': confirm,
                     'variant': action.get('variant', 'outline-secondary'),
                 })
             row['_actions'] = resolved_actions
@@ -1180,7 +1192,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     elif view.get('query'):
         try:
             view_data = run_query(view['query'], {'actor': actor, 'session': session}, params)
-        except (QueryError, QFLanguageError):
+        except (QueryError, QFLanguageError, WorkflowError):
             view_data = None
 
     if view.get('details') and view_data:
@@ -1198,7 +1210,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         try:
             view_chips = run_query(view['chips_query'],
                                    {'actor': actor, 'session': session}, params)
-        except (QueryError, QFLanguageError):
+        except (QueryError, QFLanguageError, WorkflowError):
             view_chips = None
 
     view_summary = None
@@ -1206,7 +1218,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         try:
             view_summary = run_query(view['summary_query'],
                                      {'actor': actor, 'session': session}, params)
-        except (QueryError, QFLanguageError):
+        except (QueryError, QFLanguageError, WorkflowError):
             view_summary = None
 
     selection_context = None
@@ -1215,7 +1227,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
             selection_context = run_query(page_def['context_query'],
                                           {'actor': actor, 'session': session},
                                           params)
-        except (QueryError, QFLanguageError):
+        except (QueryError, QFLanguageError, WorkflowError):
             selection_context = None
 
     if view.get('columns_query'):
@@ -1224,7 +1236,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                                 {'actor': actor, 'session': session}, params)
             if isinstance(columns, list):
                 view['columns'] = columns
-        except (QueryError, QFLanguageError):
+        except (QueryError, QFLanguageError, WorkflowError):
             pass
 
     workflow_context = None
@@ -1236,8 +1248,14 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         definition = published_definition(wf_key) if wf_key else None
         if definition is None:
             raise PageError(f'Workflow {wf_key!r} is not published.')
-        instance = (db.session.get(WorkflowInstance, int(params['instance_id']))
-                    if params.get('instance_id') else None)
+        instance = None
+        if params.get('instance_id'):
+            try:
+                instance_id = int(params['instance_id'])
+            except (TypeError, ValueError, OverflowError):
+                instance_id = None
+            if instance_id and 0 < instance_id <= 2 ** 63 - 1:
+                instance = db.session.get(WorkflowInstance, instance_id)
         task = current_task(instance) if instance else None
         workflow_context = {'definition': definition, 'instance': instance,
                             'task': task}
@@ -1252,7 +1270,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                         'workflow.task_fields',
                         {'actor': actor, 'session': session},
                         {'task_id': task.id})
-                except (QueryError, QFLanguageError):
+                except (QueryError, QFLanguageError, WorkflowError):
                     view['fields'] = []
                 hidden['task_id'] = task.id
                 hidden['_instance'] = instance.id
@@ -1273,7 +1291,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
                 extra = extra.get(view['fields_path'])
             if isinstance(extra, list):
                 view['fields'] = extra + list(view.get('fields') or [])
-        except (QueryError, QFLanguageError):
+        except (QueryError, QFLanguageError, WorkflowError):
             pass
 
     option_params = dict(params)
@@ -1293,7 +1311,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
             view['banner'] = run_query(view['banner_query'],
                                        {'actor': actor, 'session': session},
                                        banner_params)
-        except (QueryError, QFLanguageError):
+        except (QueryError, QFLanguageError, WorkflowError):
             view['banner'] = None
     for filter_item in view.get('filters') or []:
         query_name = filter_item.get('options_query')
@@ -1310,7 +1328,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         try:
             options = run_query(query_name, {'actor': actor, 'session': session},
                                 filter_params)
-        except (QueryError, QFLanguageError):
+        except (QueryError, QFLanguageError, WorkflowError):
             continue
         if isinstance(options, list):
             resolved = [
@@ -1347,7 +1365,7 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
             try:
                 options = run_query(query_name, {'actor': actor, 'session': session},
                                     field_params)
-            except (QueryError, QFLanguageError):
+            except (QueryError, QFLanguageError, WorkflowError):
                 options = None
             if isinstance(options, list):
                 value_key = (field.get('options_value') or field.get('value_field')
@@ -1406,8 +1424,10 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
         try:
             from hms.services.qf_models import get_model
             Patient = get_model('Patient') or get_model('Patients')
-            patient = db.session.get(Patient, int(patient_id)) if Patient else None
-        except (TypeError, ValueError):
+            pk = int(patient_id)
+            patient = (db.session.get(Patient, pk)
+                       if Patient and 0 < pk <= 2 ** 63 - 1 else None)
+        except (TypeError, ValueError, OverflowError):
             patient = None
         if patient is not None:
             from hms.services.qf_context import get_provider
@@ -1515,10 +1535,25 @@ def run_page_action(key: str, action_key: str, actor, data: dict) -> tuple[dict,
             raise WorkflowError(
                 'Missing required fields: ' + ', '.join(missing) + '.')
     from flask import request
+    from hms.services import qf_bend
     context = {'actor': actor, 'files': request.files if has_request_context() else {}}
     if action.get('command_spec'):
         result = run_command_spec(action['command_spec'], context, data)
     else:
+        # Page actions must obey the same Bend domain-law gate as service
+        # commands, including commands that alias an accounting service (for
+        # example warehouse.sales_order.post_gl -> accounting.document.post).
+        bend_command = (command_name if command_name in qf_bend.COMMAND_LAWS
+                        else None)
+        if bend_command is None:
+            spec = (COMMAND_SPECS.get(command_name)
+                    or (definition.get('commands') or {}).get(command_name)
+                    or {})
+            service_name = spec.get('service_name')
+            if service_name in qf_bend.COMMAND_LAWS:
+                bend_command = service_name
+        if bend_command and bend_command.startswith('accounting.'):
+            qf_bend.validate_command(bend_command, data)
         result = run_command(command_name, context, data)
     return action, result
 

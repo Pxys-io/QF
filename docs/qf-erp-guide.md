@@ -358,3 +358,100 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+
+## 9. Reusable accounting kernel (GL, AR/AP, tax, multi-currency)
+
+The generic accounting pack lives in the core registry (16 tables in
+`qf/db/tables/accounting.yaml`, relations with named attributes in
+`qf/db/relations/accounting.yaml`, migration `0007-accounting-core`) and is
+reused by any vertical:
+
+- **Chart of accounts** (`gl_accounts`) — hierarchical `parent_id` tree with
+  cycle refusal, account types (`asset`, `liability`, `equity`, `income`,
+  `expense`), optional currency and active flag. `accounting.coa_tree` returns
+  indented rows for the tree view.
+- **Fiscal periods** (`fiscal_periods`) — non-overlapping open/closed periods.
+  Closed periods refuse backdated journal/document/AR/AP/payment/credit/reversal
+  postings (Bend `period_open_ok` / `period_close_ok` / `period_reopen_ok`
+  guards); reopening only works from closed to open.
+- **Currencies & rates** (`currencies`, `exchange_rates`) — base currency and
+  effective-dated rates used by `accounting.fx.convert` and foreign-currency
+  AR/AP posting/revaluation.
+- **Tax** (`tax_codes`) — exclusive/inclusive rates (0–100%) with rounding
+  modes (`half_up`, `half_even`, `up`, `down`), exposed through
+  `accounting.tax.calculate` and applied to invoice/bill/document lines. A tax
+  code's configured GL account is used on posting when set, falling back to
+  the posting-rule/default tax account. A
+  total-only document with a tax code reverse-solves net and tax instead of
+  taxing the gross twice.
+- **Dimensions** (`cost_centers`) — attached to journal lines.
+- **Journal engine** (`journal_entries`, `journal_lines`) — every posting must
+  have at least two lines, positive debit/credit totals and `debit == credit`
+  (Bend `journal_balanced_ok`); reversal posts swapped lines and marks the
+  original `reversed` so both remain in the ledger and net to zero (each entry
+  can be reversed only once). A closed original period is never mutated (both
+  posted entries still net to zero), and document-linked journals cannot be
+  reversed directly — post a credit note or correcting entry instead. Every mutation writes an `audit_logs` row. Approval
+  fields (`approval_status`, `approved_by`, `approved_at`) are recorded on each
+  posted journal alongside the role permissions that guard posting/reversal.
+- **Posting rules** (`posting_rules`) — configurable `document_type` + `event`
+  → debit/credit/tax accounts, used by `accounting.document.post` so a vertical
+  can post a sale or purchase without coupling to the kernel.
+- **AR/AP subledgers** (`ar_invoices`, `ar_invoice_lines`, `ap_bills`,
+  `ap_bill_lines`, `gl_payments`, `gl_credit_notes`, `gl_allocations`) —
+  invoice/bill creation from taxed lines, GL posting, receipts/payments
+  (posted to GL), unallocated deposits, credit notes, payment/credit
+  allocations (positive, bounded by outstanding and payment remainder, same
+  partner/currency/kind), aging buckets, partner balances and running
+  statements. Revaluation is incremental and idempotent, as-of the posting date
+  and skips later entries.
+
+The QF page is `accounting.core` (`hms/pages/definitions/accounting_core.yaml`):
+dashboard widgets, chart of accounts, journals/detail/reverse, AR/AP,
+payments/allocation, credit notes, deposits, trial balance, P&L, balance sheet,
+aging, statements, periods, currencies/rates, tax codes, cost centres, posting
+rules and FX revaluation. All reads/writes go through QF YAML queries/commands;
+the Python `domain.finance` connector only implements the domain algorithms and
+is listed as `qf/services/accounting.yaml` service definitions (35 services:
+17 commands and 18 queries, including trial-balance/P&L/balance-sheet/aging
+summary queries used by the report cards).
+
+Quick walkthrough:
+
+1. Create currencies (one base), a fiscal period covering the posting date, the
+   chart of accounts (asset/liability/equity/income/expense, optional parent),
+   tax codes, cost centres and posting rules.
+2. Post a journal on the **Post journal** tab (balanced debit/credit or a JSON
+   `lines` payload through the QF service contract), or create/post AR invoices
+   and AP bills. Posting and reversal require `create_bill`; period/account/
+   currency/tax/rule setup requires `manage_system`.
+3. Record a payment and click **Allocate** on the payment row (or apply a credit
+   note from the credit-note row). The selected record appears in the context
+   bar and allocation details expand on the payment/credit note.
+4. Review **Trial balance**, **P&L**, **Balance sheet**, **AR/AP aging** and
+   **Statements**; summary cards show totals and Balanced/Out of balance, and
+   report rows expand only where a meaningful detail table exists.
+
+Seeding demo data:
+
+```bash
+QF_SEED_PROFILE=accounting DATABASE_URL=sqlite:////tmp/accounting.db \
+  .venv/bin/python manage.py reset-db
+```
+
+The seed is idempotent and creates USD/EUR currencies, four open 2026 quarters
+and a closed FY2025 period, 13 accounts, 2 VAT codes, 2 cost centres, 8 posting
+rules and a EUR→USD rate. Opening `accounting.core` after seeding shows the
+demo chart of accounts and periods.
+
+The warehouse ERP example (`examples/warehouse_erp`) adds the accounting pack
+tables and a `warehouse.accounting` page; sales and purchase order rows have a
+**Post to GL** row action that calls `accounting.document.post` through the
+generic kernel and writes a balanced journal entry. Verify with:
+
+```bash
+.venv/bin/python tests/accounting_core.py
+.venv/bin/python tests/warehouse_erp.py
+.venv/bin/python tests/bend_laws.py
+```
