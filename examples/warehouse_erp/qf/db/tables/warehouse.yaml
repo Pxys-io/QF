@@ -52,6 +52,15 @@ tables:
       unit_cost: {type: "float", default: 0}
       sale_price: {type: "float", default: 0}
       reorder_level: {type: "float", default: 0}
+      base_uom: {type: "string(20)", default: "unit"}
+      track_batch: {type: "boolean", default: false}
+      track_serial: {type: "boolean", default: false}
+      track_expiry: {type: "boolean", default: false}
+      costing_method: {type: "string(20)", default: "weighted_average"}
+      reorder_policy: {type: "string(20)", default: "min_max"}
+      reorder_quantity: {type: "float", default: 0}
+      safety_stock: {type: "float", default: 0}
+      lead_time_days: {type: "integer", default: 0}
       is_active: {type: "boolean", default: true}
       created_at: {type: "timestamp", default: "current_timestamp"}
     indexes:
@@ -182,3 +191,137 @@ tables:
     foreign_keys:
       - {columns: ["sales_order_id"], target: "sales_orders.id"}
       - {columns: ["warehouse_id"], target: "warehouses.id"}
+
+  item_uom_conversions:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      from_uom: {type: "string(20)", nullable: false}
+      to_uom: {type: "string(20)", nullable: false}
+      factor: {type: "float", default: 1}
+      is_active: {type: "boolean", default: true}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+
+  stock_batches:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      batch_number: {type: "string(80)", nullable: false}
+      serial_number: {type: "string(80)"}
+      quantity: {type: "float", default: 0}
+      remaining_quantity: {type: "float", default: 0}
+      unit_cost: {type: "float", default: 0}
+      expiry_date: {type: "date"}
+      received_date: {type: "date"}
+      status: {type: "string(20)", default: "available"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_batches_item", columns: ["item_id"]}
+      - {name: "ix_stock_batches_location", columns: ["location_id"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+
+  stock_reservations:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      batch_id: {type: "integer"}
+      quantity: {type: "float", default: 0}
+      reference: {type: "string(120)"}
+      status: {type: "string(20)", default: "reserved"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}
+
+  stock_transfers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      transfer_number: {type: "string(60)", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      batch_id: {type: "integer"}
+      from_location_id: {type: "integer", nullable: false}
+      to_location_id: {type: "integer", nullable: false}
+      quantity: {type: "float", default: 0}
+      status: {type: "string(20)", default: "in_transit"}
+      shipped_at: {type: "timestamp"}
+      received_at: {type: "timestamp"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_stock_transfers_number", columns: ["transfer_number"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}
+      - {columns: ["from_location_id"], target: "locations.id"}
+      - {columns: ["to_location_id"], target: "locations.id"}
+
+  stocktakes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      reference: {type: "string(60)", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      status: {type: "string(20)", default: "draft"}
+      started_at: {type: "timestamp", default: "current_timestamp"}
+      approved_at: {type: "timestamp"}
+      notes: {type: "text"}
+    unique_constraints:
+      - {name: "uq_stocktakes_reference", columns: ["reference"]}
+    foreign_keys:
+      - {columns: ["location_id"], target: "locations.id"}
+
+  stocktake_lines:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      stocktake_id: {type: "integer", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      batch_id: {type: "integer"}
+      system_quantity: {type: "float", default: 0}
+      counted_quantity: {type: "float", default: 0}
+      variance: {type: "float", default: 0}
+      status: {type: "string(20)", default: "counted"}
+    foreign_keys:
+      - {columns: ["stocktake_id"], target: "stocktakes.id"}
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}
+
+  stock_returns:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      rma_number: {type: "string(60)", nullable: false}
+      item_id: {type: "integer", nullable: false}
+      batch_id: {type: "integer"}
+      location_id: {type: "integer", nullable: false}
+      quantity: {type: "float", default: 0}
+      reason: {type: "text"}
+      return_type: {type: "string(20)", default: "customer"}
+      status: {type: "string(20)", default: "requested"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_stock_returns_rma", columns: ["rma_number"]}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+
+  valuation_layers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      item_id: {type: "integer", nullable: false}
+      location_id: {type: "integer", nullable: false}
+      batch_id: {type: "integer"}
+      layer_type: {type: "string(20)", default: "receipt"}
+      quantity: {type: "float", default: 0}
+      remaining_quantity: {type: "float", default: 0}
+      unit_cost: {type: "float", default: 0}
+      total_value: {type: "float", default: 0}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["item_id"], target: "items.id"}
+      - {columns: ["location_id"], target: "locations.id"}
+      - {columns: ["batch_id"], target: "stock_batches.id"}

@@ -168,7 +168,7 @@ with app.app_context():
         text("select name from sqlite_master where type='table'"))]
     assert 'clinics' not in tables, 'healthcare pack must not be loaded'
     assert 'warehouses' in tables and 'items' in tables
-    assert len(tables) == 37, tables
+    assert len(tables) == 45, tables
 print('OK native shipment.create')
 
 # No warehouse Python connector was needed.

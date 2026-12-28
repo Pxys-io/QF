@@ -38,6 +38,7 @@ examples/warehouse_erp/
 - Purchase orders
 - Sales orders
 - Shipments + status
+- Inventory depth: batches/serials/expiry, reservations, transfers, stocktakes, returns, reorder, valuation
 
 ## Widgets and guide
 

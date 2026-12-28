@@ -237,6 +237,92 @@ queries:
       model: Shipments
       lookup: {param: shipment_id, field: id}
 
+
+  warehouse.batches:
+    permission: view_dashboard
+    model: StockBatches
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      batch_number: batch_number
+      serial_number: serial_number
+      quantity: quantity
+      remaining_quantity: remaining_quantity
+      unit_cost: {field: unit_cost, format: money}
+      expiry_date: {field: expiry_date, format: date}
+      status: status
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.transfers:
+    permission: view_dashboard
+    model: StockTransfers
+    rows:
+      id: id
+      transfer_number: transfer_number
+      item_id: item_id
+      from_location_id: from_location_id
+      to_location_id: to_location_id
+      quantity: quantity
+      status: status
+      created_at: {field: created_at, format: datetime}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.stocktakes:
+    permission: view_dashboard
+    model: Stocktakes
+    rows:
+      id: id
+      reference: reference
+      location_id: location_id
+      status: status
+      started_at: {field: started_at, format: datetime}
+    order: [{field: started_at, dir: desc}]
+    paginate: false
+
+  warehouse.returns:
+    permission: view_dashboard
+    model: StockReturns
+    rows:
+      id: id
+      rma_number: rma_number
+      item_id: item_id
+      location_id: location_id
+      quantity: quantity
+      status: status
+      created_at: {field: created_at, format: datetime}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.valuation:
+    permission: view_dashboard
+    model: ValuationLayers
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      layer_type: layer_type
+      quantity: quantity
+      remaining_quantity: remaining_quantity
+      unit_cost: {field: unit_cost, format: money}
+      total_value: {field: total_value, format: money}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  warehouse.reorder_suggestions:
+    permission: view_dashboard
+    model: StockLevels
+    rows:
+      id: id
+      item_id: item_id
+      location_id: location_id
+      quantity: quantity
+      reserved_quantity: reserved_quantity
+    order: [{field: quantity}]
+    paginate: false
+
 commands:
 
   warehouse.item.create:
@@ -475,3 +561,343 @@ commands:
       ship_date: {field: ship_date, transform: date}
       carrier: {field: carrier}
       tracking_number: {field: tracking_number}
+
+  warehouse.stock.receive:
+    model: StockLevels
+    permission: manage_data
+    operation: create
+    upsert: true
+    upsert_key: [item_id, location_id]
+    required: [item_id, location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: 0}
+    law_message: Received quantity must be positive.
+    validate:
+      - {expr: "float(data.get('quantity') or 0) > 0", message: "Quantity must be positive."}
+    fields:
+      item_id: {field: item_id, transform: int}
+      location_id: {field: location_id, transform: int}
+      quantity: {expr: "float(data.get('quantity') or 0) + float(record.quantity or 0)"}
+      reserved_quantity: {expr: "float(record.reserved_quantity or 0)"}
+    children:
+      - model: StockBatches
+        fields:
+          item_id: {field: item_id, transform: int}
+          location_id: {field: location_id, transform: int}
+          batch_number: {field: batch_number, transform: strip}
+          serial_number: {field: serial_number}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          remaining_quantity: {expr: "float(data.get('quantity') or 0)"}
+          unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+          expiry_date: {field: expiry_date, transform: date}
+          received_date: {field: received_date, transform: date}
+          status: {value: available}
+      - model: StockMovements
+        fields:
+          item_id: {field: item_id, transform: int}
+          location_id: {field: location_id, transform: int}
+          movement_type: {value: receipt}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          reference: {field: reference}
+          notes: {field: notes}
+      - model: ValuationLayers
+        fields:
+          item_id: {field: item_id, transform: int}
+          location_id: {field: location_id, transform: int}
+          layer_type: {value: receipt}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          remaining_quantity: {expr: "float(data.get('quantity') or 0)"}
+          unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+          total_value: {expr: "float(data.get('quantity') or 0) * float(data.get('unit_cost') or 0)"}
+    result: {stock_id: row.id}
+
+  warehouse.stock.issue:
+    model: StockLevels
+    permission: manage_data
+    operation: create
+    upsert: true
+    upsert_key: [item_id, location_id]
+    required: [item_id, location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: 1}
+    law_message: Issued quantity must be positive.
+    validate_fields: [quantity, reserved_quantity]
+    validate:
+      - {expr: "float(row.quantity or 0) >= float(data.get('quantity') or 0)", message: "Insufficient stock."}
+    fields:
+      item_id: {field: item_id, transform: int}
+      location_id: {field: location_id, transform: int}
+      quantity: {expr: "float(record.quantity or 0) - float(data.get('quantity') or 0)"}
+      reserved_quantity: {expr: "float(record.reserved_quantity or 0)"}
+    children:
+      - model: StockMovements
+        fields:
+          item_id: {field: item_id, transform: int}
+          location_id: {field: location_id, transform: int}
+          movement_type: {value: issue}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          reference: {field: reference}
+          notes: {field: notes}
+    result: {stock_id: row.id}
+
+  warehouse.stock.reserve:
+    model: StockLevels
+    permission: manage_data
+    operation: create
+    upsert: true
+    upsert_key: [item_id, location_id]
+    required: [item_id, location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: 2}
+    law_message: Reserved quantity must be positive.
+    validate_fields: [quantity, reserved_quantity]
+    validate:
+      - {expr: "float(row.quantity or 0) - float(row.reserved_quantity or 0) >= float(data.get('quantity') or 0)", message: "Not enough available stock to reserve."}
+    fields:
+      item_id: {field: item_id, transform: int}
+      location_id: {field: location_id, transform: int}
+      quantity: {expr: "float(record.quantity or 0)"}
+      reserved_quantity: {expr: "float(record.reserved_quantity or 0) + float(data.get('quantity') or 0)"}
+    children:
+      - model: StockReservations
+        fields:
+          item_id: {field: item_id, transform: int}
+          location_id: {field: location_id, transform: int}
+          batch_id: {field: batch_id, transform: int_or_none}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          reference: {field: reference}
+          status: {value: reserved}
+    result: {stock_id: row.id}
+
+  warehouse.stock.release:
+    model: StockLevels
+    permission: manage_data
+    operation: create
+    upsert: true
+    upsert_key: [item_id, location_id]
+    required: [item_id, location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: 2}
+    law_message: Released quantity must be positive.
+    fields:
+      item_id: {field: item_id, transform: int}
+      location_id: {field: location_id, transform: int}
+      quantity: {expr: "float(record.quantity or 0)"}
+      reserved_quantity: {expr: "max(0.0, float(record.reserved_quantity or 0) - float(data.get('quantity') or 0))"}
+    result: {stock_id: row.id}
+
+  warehouse.stock.transfer:
+    model: StockLevels
+    permission: manage_data
+    operation: create
+    upsert: true
+    upsert_key: [item_id, location_id]
+    required: [transfer_number, item_id, location_id, to_location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: 3}
+    law_message: Transfer quantity must be positive.
+    validate_fields: [quantity, reserved_quantity]
+    validate:
+      - {expr: "float(row.quantity or 0) >= float(data.get('quantity') or 0)", message: "Insufficient stock for transfer."}
+    fields:
+      item_id: {field: item_id, transform: int}
+      location_id: {field: location_id, transform: int}
+      quantity: {expr: "float(record.quantity or 0) - float(data.get('quantity') or 0)"}
+      reserved_quantity: {expr: "float(record.reserved_quantity or 0)"}
+    children:
+      - model: StockTransfers
+        fields:
+          transfer_number: {field: transfer_number, transform: strip}
+          item_id: {field: item_id, transform: int}
+          batch_id: {field: batch_id, transform: int_or_none}
+          from_location_id: {expr: "int(data.get('location_id') or 0)"}
+          to_location_id: {field: to_location_id, transform: int}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          status: {value: in_transit}
+          notes: {field: notes}
+    result: {stock_id: row.id}
+
+  warehouse.stock.transfer.receive:
+    permission: manage_data
+    required: [transfer_id]
+    steps:
+      - find:
+          model: StockTransfers
+          where: [{field: id, value: {param: transfer_id}}]
+          first: true
+          as: transfer
+      - assert:
+          expr: "transfer is not None"
+          message: "Transfer not found."
+      - find:
+          model: StockLevels
+          where: [{field: item_id, value: {expr: "transfer.item_id"}}, {field: location_id, value: {expr: "transfer.to_location_id"}}]
+          first: true
+          as: dest_stock
+      - if:
+          expr: "dest_stock is None"
+          then:
+            - create:
+                model: StockLevels
+                fields:
+                  item_id: {expr: "transfer.item_id"}
+                  location_id: {expr: "transfer.to_location_id"}
+                  quantity: {expr: "transfer.quantity"}
+                  reserved_quantity: {value: 0}
+                as: new_stock
+          else:
+            - update:
+                model: StockLevels
+                lookup: {id: {expr: "dest_stock.id"}}
+                fields:
+                  quantity: {expr: "float(dest_stock.quantity or 0) + float(transfer.quantity or 0)"}
+                as: updated_stock
+      - update:
+          model: StockTransfers
+          lookup: {id: {param: transfer_id}}
+          fields:
+            status: {value: received}
+    result: {received: true}
+
+  warehouse.stock.quarantine:
+    model: StockBatches
+    permission: manage_data
+    operation: update
+    lookup: {param: batch_id, field: id}
+    required: [batch_id]
+    fields:
+      status: {value: quarantined}
+    result: {batch_id: row.id}
+
+  warehouse.stock.return:
+    model: StockReturns
+    permission: manage_data
+    operation: create
+    required: [rma_number, item_id, location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: 2}
+    law_message: Return quantity must be positive.
+    fields:
+      rma_number: {field: rma_number, transform: strip}
+      item_id: {field: item_id, transform: int}
+      batch_id: {field: batch_id, transform: int_or_none}
+      location_id: {field: location_id, transform: int}
+      quantity: {expr: "float(data.get('quantity') or 0)"}
+      reason: {field: reason}
+      return_type: {field: return_type}
+      status: {value: requested}
+    result: {return_id: row.id}
+
+  warehouse.stock.return.receive:
+    model: StockReturns
+    permission: manage_data
+    operation: update
+    lookup: {param: return_id, field: id}
+    required: [return_id]
+    fields:
+      status: {value: received}
+    result: {return_id: row.id}
+
+  warehouse.stock.return.restock:
+    model: StockLevels
+    permission: manage_data
+    operation: create
+    upsert: true
+    upsert_key: [item_id, location_id]
+    required: [item_id, location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: 2}
+    law_message: Restock quantity must be positive.
+    fields:
+      item_id: {field: item_id, transform: int}
+      location_id: {field: location_id, transform: int}
+      quantity: {expr: "float(record.quantity or 0) + float(data.get('quantity') or 0)"}
+      reserved_quantity: {expr: "float(record.reserved_quantity or 0)"}
+    children:
+      - model: StockMovements
+        fields:
+          item_id: {field: item_id, transform: int}
+          location_id: {field: location_id, transform: int}
+          movement_type: {value: adjustment}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          reference: {field: reference}
+          notes: {field: notes}
+    result: {stock_id: row.id}
+
+  warehouse.stocktake.create:
+    model: Stocktakes
+    permission: manage_data
+    operation: create
+    required: [reference, location_id]
+    fields:
+      reference: {field: reference, transform: strip}
+      location_id: {field: location_id, transform: int}
+      status: {value: draft}
+      notes: {field: notes}
+    result: {stocktake_id: row.id}
+
+  warehouse.stocktake.count:
+    model: StocktakeLines
+    permission: manage_data
+    operation: create
+    required: [stocktake_id, item_id, counted_quantity]
+    fields:
+      stocktake_id: {field: stocktake_id, transform: int}
+      item_id: {field: item_id, transform: int}
+      batch_id: {field: batch_id, transform: int_or_none}
+      system_quantity: {expr: "float(data.get('system_quantity') or 0)"}
+      counted_quantity: {expr: "float(data.get('counted_quantity') or 0)"}
+      variance: {expr: "float(data.get('counted_quantity') or 0) - float(data.get('system_quantity') or 0)"}
+      status: {value: counted}
+    result: {line_id: row.id}
+
+  warehouse.stocktake.approve:
+    model: Stocktakes
+    permission: manage_data
+    operation: update
+    lookup: {param: stocktake_id, field: id}
+    required: [stocktake_id]
+    fields:
+      status: {value: approved}
+    result: {stocktake_id: row.id}
+
+  warehouse.reorder.requisition:
+    model: PurchaseOrders
+    permission: manage_data
+    operation: create
+    required: [po_number, supplier_id, warehouse_id, item_id, quantity]
+    law: purchase_order_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('supplier_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('warehouse_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(float(data.get('quantity') or 0))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('unit_cost') or 0) * 100))"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * float(data.get('unit_cost') or 0) * 100))"}}
+    law_message: A purchase order needs a supplier, warehouse and item, quantity 1-40000, and a total equal to quantity × unit cost.
+    fields:
+      po_number: {field: po_number, transform: strip}
+      supplier_id: {field: supplier_id, transform: int}
+      warehouse_id: {field: warehouse_id, transform: int}
+      item_id: {field: item_id, transform: int}
+      quantity: {expr: "float(data.get('quantity') or 0)"}
+      unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+      total_amount: {expr: "float(data.get('quantity') or 0) * float(data.get('unit_cost') or 0)"}
+      status: {value: draft}
+      order_date: {field: order_date, transform: date}
+      notes: {field: notes}
+    result: {po_id: row.id}
