@@ -1,106 +1,347 @@
 {% set data = view_data if view_data is mapping else {} %}
-{% set filters = view.get('filters', []) %}
+{% set filters = view.get('filters') or view.get('parameters') or [] %}
+{% set export_key = view.get('export_key') or (view.get('exports') or [none])[0] %}
 {% if filters %}
 <form method="get" class="row g-2 mb-3 align-items-end">
   {% for filter in filters %}
   <div class="col-md-{{ filter.get('col', 2) }}">
     <label class="form-label small text-muted mb-1">{{ filter.label }}</label>
     {% if filter.get('type') == 'select' %}
-    <select class="form-select" name="{{ filter.param }}">
+    <select class="form-select" name="{{ filter.param or filter.key }}">
       {% for option in filter.get('options', []) %}
         {% set opt_value = option.value if option is mapping else option %}
         {% set opt_label = option.label if option is mapping else option %}
-        <option value="{{ opt_value }}" {{ 'selected' if request.args.get(filter.param, filter.get('default'))|string == opt_value|string else '' }}>{{ opt_label }}</option>
+        <option value="{{ opt_value }}" {{ 'selected' if request.args.get(filter.param or filter.key, filter.get('default'))|string == opt_value|string else '' }}>{{ opt_label }}</option>
       {% endfor %}
     </select>
     {% else %}
-    <input class="form-control" type="{{ filter.get('type', 'text') }}" name="{{ filter.param }}"
-           value="{{ request.args.get(filter.param, filter.get('default', '')) }}">
+    <input class="form-control" type="{{ filter.get('type', 'text') }}" name="{{ filter.param or filter.key }}"
+           value="{{ request.args.get(filter.param or filter.key, filter.get('default', '')) }}">
     {% endif %}
   </div>
   {% endfor %}
   <div class="col-auto"><button class="btn btn-primary" type="submit">Apply</button></div>
+  <div class="col-auto no-print">
+    <button class="btn btn-outline-secondary" type="button" onclick="window.print()">
+      <i class="fas fa-print me-1"></i>Print
+    </button>
+  </div>
+  {% if view.get('export_key') or view.get('export_formats') %}
+  <div class="col-auto no-print">
+    <div class="btn-group">
+      {% set formats = view.get('export_formats') or ['csv'] %}
+      {% for fmt in formats %}
+      <a class="btn btn-outline-secondary js-report-export"
+         data-format="{{ fmt }}"
+         data-export-key="{{ view.get('export_key', '') }}"
+         href="#"><i class="fas fa-download me-1"></i>{{ fmt|upper }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 </form>
 {% endif %}
-{% if data %}
-<div class="d-flex justify-content-end mb-2 no-print">
-  <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">
-    <i class="fas fa-print me-1"></i>Print / PDF
-  </button>
-</div>
-{% set metrics = view.get('metrics', []) %}
-{% if metrics %}
-{% set metric_keys = metrics|map(attribute='key')|list %}
-<div class="row g-3 mb-4">
-  {% for metric in metrics %}
-  {% set value = data.get(metric.key) %}
-  {% set previous = (data.get('previous') or {}).get(metric.get('previous'))
-                    if metric.get('previous') else none %}
-  {% set delta = none %}
-  {% if value is number and previous is number and previous != 0 %}
-    {% set delta = ((value - previous) / previous) * 100 %}
+
+{% if data or view.get('sections') %}
+{% set sections = view.get('sections') %}
+{% if not sections %}
+  {# Backward compat: metrics + auto tables from flat query result #}
+  {% set metrics = view.get('metrics', []) %}
+  {% set ns = namespace(sections=[]) %}
+  {% if metrics %}
+    {% set ns.sections = ns.sections + [{'type':'metrics','metrics': metrics}] %}
   {% endif %}
-  <div class="col-sm-6 col-xl-3">
-    <div class="card h-100">
+  {% for key, rows in data.items() if rows is sequence and rows is not string and key != 'previous' %}
+    {% if rows and rows[0] is mapping %}
+      {% set ns.sections = ns.sections + [{'type':'table','title': key|replace('_',' ')|title, 'rows': rows, 'rows_key': key}] %}
+    {% endif %}
+  {% endfor %}
+  {% set sections = ns.sections %}
+{% endif %}
+
+{% for section in sections %}
+  {% set stype = section.get('type', 'table') %}
+  {% set section_title = section.get('title') or section.get('label') %}
+  {% if stype == 'metrics' %}
+    {% set metrics = section.get('metrics') or view.get('metrics') or [] %}
+    {% if metrics %}
+    <div class="row g-3 mb-4">
+      {% for metric in metrics %}
+      {% set value = data.get(metric.key) if metric.get('key') else none %}
+      {% set previous = (data.get('previous') or {}).get(metric.get('previous')) if metric.get('previous') else none %}
+      {% set delta = none %}
+      {% if value is number and previous is number and previous != 0 %}
+        {% set delta = ((value - previous) / previous) * 100 %}
+      {% endif %}
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="text-muted small text-uppercase">{{ metric.label or metric.key }}</div>
+            <div class="fs-3 fw-semibold">
+              {% if value in (none, '') %}—{% elif metric.get('money') %}{{ value|money }}{% elif metric.get('format') == 'percent' %}{{ value }}%{% else %}{{ value }}{{ metric.get('suffix', '') }}{% endif %}
+            </div>
+            {% if delta is not none %}
+            {% set better = (delta <= 0) if metric.get('direction') == 'down' else (delta >= 0) %}
+            <div class="mt-1">
+              <span class="badge text-bg-{{ 'success' if better else 'danger' }}">
+                <i class="fas fa-arrow-{{ 'down' if delta < 0 else 'up' }} me-1"></i>{{ '%.1f'|format(delta|abs) }}%
+              </span>
+              <span class="small text-muted">vs {{ previous }}{{ metric.get('suffix', '') }} previous period</span>
+            </div>
+            {% elif previous is number %}
+            <div class="small text-muted mt-1">Previous period: {{ previous }}{{ metric.get('suffix', '') }}</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+  {% elif stype == 'table' %}
+    {% set rows = section.get('rows') %}
+    {% if rows is none %}
+      {% set rows = data.get(section.get('rows_key') or section.get('key') or 'rows', []) %}
+    {% endif %}
+    {% if rows and rows is sequence and rows is not string and rows[0] is mapping %}
+    {% set columns = section.get('columns') or [] %}
+    {% if not columns %}
+      {% set ns2 = namespace(cols=[]) %}
+      {% for c in rows[0].keys() %}{% if not c|string|first == '_' %}{% set ns2.cols = ns2.cols + [{'key': c, 'label': c|replace('_',' ')|title}] %}{% endif %}{% endfor %}
+      {% set columns = ns2.cols %}
+    {% endif %}
+    <div class="card mb-3">
+      {% if section_title %}<div class="card-header"><strong>{{ section_title }}</strong></div>{% endif %}
+      <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+          <thead><tr>
+            {% for col in columns %}
+              {% set clabel = col.label if col is mapping else col|replace('_',' ')|title %}
+              <th class="text-capitalize">{{ clabel }}</th>
+            {% endfor %}
+          </tr></thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              {% for col in columns %}
+                {% set ckey = col.key if col is mapping else col %}
+                {% set cell = row.get(ckey) if row is mapping else '' %}
+                {% set fmt = col.get('format') if col is mapping else none %}
+                {% if fmt == 'money' and cell is not none %}{% set cell = cell|money %}{% endif %}
+                {% if fmt == 'datetime' and cell %}{% set cell = cell %}{% endif %}
+                {% set link = col.get('link') or col.get('drill_down') if col is mapping else none %}
+                {% set href = row.get('_links', {}).get(ckey) if row is mapping else none %}
+                {% if not href and link and row is mapping %}
+                  {% set href = link.url if link is mapping else link %}
+                {% endif %}
+                {% if href %}
+                  <td><a href="{{ href }}">{{ cell }}</a></td>
+                {% elif row is mapping and row.get('_row_url') and loop.first %}
+                  <td><a href="{{ row.get('_row_url') }}">{{ cell }}</a></td>
+                {% else %}
+                  <td>{{ cell }}</td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% if section.get('totals') %}
+          <tfoot>
+            <tr class="fw-semibold">
+              {% for col in columns %}
+                {% set ckey = col.key if col is mapping else col %}
+                {% set total = section.totals.get(ckey) if section.totals is mapping else none %}
+                <td>{% if total is not none %}{% if col is mapping and col.get('format') == 'money' %}{{ total|money }}{% else %}{{ total }}{% endif %}{% endif %}</td>
+              {% endfor %}
+            </tr>
+          </tfoot>
+          {% endif %}
+        </table>
+      </div>
+    </div>
+    {% elif section_title %}
+    <div class="card mb-3"><div class="card-header"><strong>{{ section_title }}</strong></div><div class="card-body text-muted">No rows.</div></div>
+    {% endif %}
+
+  {% elif stype == 'chart' %}
+    {% set chart = section.get('chart') or {} %}
+    {% set rows = section.get('rows') or data.get(section.get('rows_key') or section.get('key') or 'rows', []) %}
+    <div class="card mb-3">
+      {% if section_title %}<div class="card-header"><strong>{{ section_title }}</strong></div>{% endif %}
       <div class="card-body">
-        <div class="text-muted small text-uppercase">{{ metric.label }}</div>
-        <div class="fs-3 fw-semibold">
-          {% if value in (none, '') %}—{% elif metric.get('money') %}{{ value|money }}{% else %}{{ value }}{{ metric.get('suffix', '') }}{% endif %}
-        </div>
-        {% if delta is not none %}
-        {% set better = (delta <= 0) if metric.get('direction') == 'down' else (delta >= 0) %}
-        <div class="mt-1">
-          <span class="badge text-bg-{{ 'success' if better else 'danger' }}">
-            <i class="fas fa-arrow-{{ 'down' if delta < 0 else 'up' }} me-1"></i>{{ '%.1f'|format(delta|abs) }}%
-          </span>
-          <span class="small text-muted">
-            vs {{ previous }}{{ metric.get('suffix', '') }} previous period
-          </span>
-        </div>
-        {% elif previous is number %}
-        <div class="small text-muted mt-1">Previous period: {{ previous }}{{ metric.get('suffix', '') }}</div>
+        {% if rows and rows is sequence and rows is not string %}
+          <div class="qf-report-chart" data-chart='{{ {"kind": chart.get("kind","bar"), "x": chart.get("x"), "y": chart.get("y"), "rows": rows}|tojson }}'></div>
+          <noscript><pre class="small mb-0">{{ rows|tojson }}</pre></noscript>
+        {% else %}
+          <div class="text-muted">No chart data.</div>
         {% endif %}
       </div>
     </div>
-  </div>
-  {% endfor %}
-</div>
-{% else %}
-{% set metric_keys = [] %}
-<div class="row g-3 mb-3">
-  {% for key, value in data.items() if value is not mapping and (value is not sequence or value is string) %}
-  <div class="col-sm-6 col-xl-3">
-    <div class="card card-body">
-      <div class="text-muted small text-uppercase">{{ key|replace('_', ' ') }}</div>
-      <div class="fs-4 fw-semibold">{{ value }}</div>
+
+  {% elif stype == 'text' or stype == 'note' %}
+    <div class="card mb-3">
+      {% if section_title %}<div class="card-header"><strong>{{ section_title }}</strong></div>{% endif %}
+      <div class="card-body">{{ section.get('body') or section.get('text') or '' }}</div>
     </div>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-{% for key, rows in data.items() if rows is sequence and rows is not string and key != 'previous' %}
-  {% if rows and rows[0] is mapping %}
-  <div class="card mb-3">
-    <div class="card-header text-capitalize"><strong>{{ key|replace('_', ' ') }}</strong></div>
-    <div class="table-responsive">
-      <table class="table table-sm table-striped mb-0">
-        <thead><tr>{% for column in rows[0].keys() %}<th class="text-capitalize">{{ column|replace('_', ' ') }}</th>{% endfor %}</tr></thead>
-        <tbody>
-          {% for row in rows %}
-          <tr>{% for column in row.keys() %}<td>{{ row[column] }}</td>{% endfor %}</tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
   {% endif %}
 {% endfor %}
+
+{% if not sections %}
+  {# absolute fallback: legacy flat rendering #}
+  {% set metrics = view.get('metrics', []) %}
+  {% if not metrics %}
+  <div class="row g-3 mb-3">
+    {% for key, value in data.items() if value is not mapping and (value is not sequence or value is string) %}
+    <div class="col-sm-6 col-xl-3">
+      <div class="card card-body">
+        <div class="text-muted small text-uppercase">{{ key|replace('_', ' ') }}</div>
+        <div class="fs-4 fw-semibold">{{ value }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% for key, rows in data.items() if rows is sequence and rows is not string and key != 'previous' %}
+    {% if rows and rows[0] is mapping %}
+    <div class="card mb-3">
+      <div class="card-header text-capitalize"><strong>{{ key|replace('_', ' ') }}</strong></div>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+          <thead><tr>{% for column in rows[0].keys() %}<th class="text-capitalize">{{ column|replace('_', ' ') }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for row in rows %}<tr>{% for column in row.keys() %}<td>{{ row[column] }}</td>{% endfor %}</tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  {% endfor %}
+{% endif %}
+
 {% else %}
 <div class="alert alert-secondary mb-0">{{ view.get('empty', 'No report data.') }}</div>
 {% endif %}
+
+<div id="qf-export-job-status" class="mt-3 no-print"></div>
+
+<script>
+(function() {
+  function currentParams() {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('format');
+    params.delete('async');
+    return params.toString();
+  }
+  function statusEl() { return document.getElementById('qf-export-job-status'); }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function renderStatus(html, cls) {
+    const el = statusEl(); if (!el) return;
+    el.className = 'mt-3 no-print alert ' + (cls || 'alert-info');
+    el.innerHTML = html;
+  }
+  async function pollJob(jobId) {
+    try {
+      const r = await fetch('/q/api/jobs/' + jobId, {headers: {'Accept':'application/json'}});
+      const data = await r.json();
+      if (!r.ok) { renderStatus('Export failed: ' + esc(data.error || r.status), 'alert-danger'); return; }
+      if (data.status === 'succeeded') {
+        renderStatus('Export ready: <a class="alert-link" href="/q/api/jobs/' + encodeURIComponent(jobId) + '/download">Download ' + esc(data.filename || 'file') + '</a>' + (data.size_bytes ? ' (' + esc(data.size_bytes) + ' bytes)' : ''), 'alert-success');
+        return;
+      }
+      if (data.status === 'failed' || data.status === 'expired' || data.status === 'cancelled') {
+        renderStatus('Export ' + esc(data.status) + ': ' + esc(data.error || ''), 'alert-danger');
+        return;
+      }
+      renderStatus('Export ' + esc(data.status) + '... ' + esc(data.progress || 0) + '%', 'alert-info');
+      setTimeout(function(){ pollJob(jobId); }, 1500);
+    } catch (e) { renderStatus('Export status check failed: ' + esc(e), 'alert-danger'); }
+  }
+  document.querySelectorAll('.js-report-export').forEach(function(a) {
+    a.addEventListener('click', async function(ev) {
+      ev.preventDefault();
+      const fmt = a.dataset.format || 'csv';
+      const exportKey = a.dataset.exportKey || '';
+      if (!exportKey) { return; }
+      const params = currentParams();
+      const url = window.location.pathname.replace(/\/$/, '') + '/export/' + encodeURIComponent(exportKey) + (params ? '?' + params + '&' : '?') + 'format=' + encodeURIComponent(fmt);
+      // PDF/print can open in new tab for sync rendering; others try async.
+      if (fmt === 'print') { window.open(url, '_blank'); return; }
+      try {
+        renderStatus('Starting ' + fmt.toUpperCase() + ' export...', 'alert-info');
+        const r = await fetch(url, {headers: {'Accept': 'application/json', 'X-Requested-With': 'fetch'}});
+        const ct = (r.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('application/json')) {
+          const data = await r.json();
+          if (!r.ok) { renderStatus('Export failed: ' + esc(data.error || r.status), 'alert-danger'); return; }
+          if (data.job_id) { pollJob(data.job_id); return; }
+          if (data.download_url) { window.location = data.download_url; return; }
+          renderStatus('Export started.', 'alert-info');
+          return;
+        }
+        if (!r.ok) { renderStatus('Export failed: ' + r.status, 'alert-danger'); return; }
+        const blob = await r.blob();
+        const dl = document.createElement('a');
+        const href = URL.createObjectURL(blob);
+        dl.href = href;
+        const cd = r.headers.get('content-disposition') || '';
+        const m = cd.match(/filename="?([^";]+)"?/);
+        dl.download = m ? m[1] : (exportKey + '.' + fmt);
+        document.body.appendChild(dl); dl.click(); dl.remove();
+        URL.revokeObjectURL(href);
+        const el = statusEl(); if (el) { el.className=''; el.innerHTML=''; }
+      } catch (e) {
+        // fallback to navigation
+        window.location = url;
+      }
+    });
+  });
+
+  // Simple chart renderer (bar/line) using SVG, no external deps.
+  function renderCharts() {
+    document.querySelectorAll('.qf-report-chart[data-chart]').forEach(function(el) {
+      if (el.dataset.rendered) return;
+      el.dataset.rendered = '1';
+      let spec;
+      try { spec = JSON.parse(el.dataset.chart); } catch (e) { return; }
+      const rows = spec.rows || [];
+      const xKey = spec.x;
+      const yKey = spec.y;
+      if (!rows.length || !xKey || !yKey) { el.innerHTML = '<div class="text-muted small">Chart needs x/y fields and rows.</div>'; return; }
+      const labels = rows.map(r => String(r[xKey] ?? ''));
+      const values = rows.map(r => Number(r[yKey] ?? 0) || 0);
+      const w = Math.max(320, el.clientWidth || 600);
+      const h = 260, pad = 36, innerW = w - pad*2, innerH = h - pad*2;
+      const max = Math.max(...values, 1);
+      const kind = spec.kind || 'bar';
+      let svg = '<svg width="100%" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Chart">';
+      svg += '<line x1="'+pad+'" y1="'+(h-pad)+'" x2="'+(w-pad)+'" y2="'+(h-pad)+'" stroke="#ccc"/>';
+      svg += '<line x1="'+pad+'" y1="'+pad+'" x2="'+pad+'" y2="'+(h-pad)+'" stroke="#ccc"/>';
+      const bw = innerW / Math.max(values.length,1);
+      values.forEach((v,i) => {
+        const bh = (v/max) * innerH;
+        const x = pad + i*bw;
+        const y = h-pad-bh;
+        if (kind === 'line') {
+          const cx = x + bw/2; const cy = y;
+          if (i>0) { const px = pad + (i-1)*bw + bw/2; const py = h-pad - ((values[i-1]/max)*innerH); svg += '<line x1="'+px+'" y1="'+py+'" x2="'+cx+'" y2="'+cy+'" stroke="#0d6efd" stroke-width="2"/>'; }
+          svg += '<circle cx="'+cx+'" cy="'+cy+'" r="3" fill="#0d6efd"><title>'+labels[i]+': '+v+'</title></circle>';
+        } else {
+          svg += '<rect x="'+(x+4)+'" y="'+y+'" width="'+Math.max(4,bw-8)+'" height="'+bh+'" fill="#0d6efd" rx="2"><title>'+labels[i]+': '+v+'</title></rect>';
+        }
+        svg += '<text x="'+(x+bw/2)+'" y="'+(h-8)+'" text-anchor="middle" font-size="10" fill="#666">'+labels[i].slice(0,12)+'</text>';
+      });
+      svg += '<text x="4" y="'+(pad+6)+'" font-size="10" fill="#666">'+max+'</text>';
+      svg += '</svg>';
+      el.innerHTML = svg;
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderCharts); else renderCharts();
+})();
+</script>
 <style>
 @media print {
-  .no-print, .app-sidebar, .navbar, footer, .nav-tabs, form { display: none !important; }
+  .no-print, .app-sidebar, .navbar, footer, .nav-tabs, form .btn-group, #qf-export-job-status { display: none !important; }
   .app-content { padding: 0 !important; }
+  .card { break-inside: avoid; }
 }
 </style>

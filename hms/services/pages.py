@@ -20,6 +20,11 @@ from hms.services.qf_language import (
 from hms.services.qf_permissions import (
     enforce_payload, filter_view, item_permitted,
 )
+try:
+    from hms.services import qf_reporting  # noqa: F401
+except Exception:
+    qf_reporting = None
+
 from hms.extensions import db
 from hms.utils import has_permission
 
@@ -55,11 +60,55 @@ class PageError(Exception):
     """A Qrokflow page definition or lookup is invalid."""
 
 
+def _cache_key(name: str, params: dict, actor) -> str:
+    import hashlib, json
+    actor_id = getattr(actor, 'id', None)
+    raw = json.dumps({'q': name, 'p': params or {}, 'a': actor_id}, sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _run_query_spec_cached(name: str, spec: dict, context: dict, params: dict):
+    cache = spec.get('cache')
+    if not isinstance(cache, dict) or not cache.get('ttl_seconds'):
+        return run_query_spec(spec, context, params)
+    ttl = int(cache.get('ttl_seconds') or 0)
+    if ttl <= 0:
+        return run_query_spec(spec, context, params)
+    try:
+        from hms.services.qf_models import get_model
+        Cache = get_model('QfReportCache')
+        if Cache is None:
+            return run_query_spec(spec, context, params)
+        key = _cache_key(name, params or {}, (context or {}).get('actor'))
+        now = __import__('datetime').datetime.utcnow()
+        row = Cache.query.filter_by(cache_key=key).first()
+        if row and row.expires_at and row.expires_at > now and row.payload is not None:
+            return row.payload
+        result = run_query_spec(spec, context, params)
+        if row is None:
+            row = Cache(cache_key=key, query_name=name, params_hash=key[:128],
+                        payload=result, created_at=now,
+                        expires_at=now + __import__('datetime').timedelta(seconds=ttl))
+            db.session.add(row)
+        else:
+            row.payload = result
+            row.created_at = now
+            row.expires_at = now + __import__('datetime').timedelta(seconds=ttl)
+            row.query_name = name
+        try:
+            db.session.flush()
+        except Exception:
+            db.session.rollback()
+        return result
+    except Exception:
+        return run_query_spec(spec, context, params)
+
+
 def _register_document_runtime(data: dict) -> None:
     """Register QF-native queries and commands declared by a page."""
     for name, spec in (data.get('queries') or {}).items():
-        def _query(context, params, _spec=spec):
-            return run_query_spec(_spec, context, params)
+        def _query(context, params, _spec=spec, _name=name):
+            return _run_query_spec_cached(_name, _spec, context, params)
         QUERIES[name] = _query
     for name, spec in (data.get('commands') or {}).items():
         def _command(context, payload, _spec=spec):
@@ -964,6 +1013,120 @@ def _link(item: dict, params: dict) -> str | None:
     return None
 
 
+
+def _resolve_link(link, row: dict, params: dict) -> str | None:
+    """Resolve a declarative drill-down link against a row/current params."""
+    if not link:
+        return None
+    if isinstance(link, str):
+        return link
+    if not isinstance(link, dict):
+        return None
+    if link.get('url'):
+        return link['url']
+    page = link.get('page')
+    if not page:
+        return None
+    values = {}
+    for key, source in (link.get('params') or {}).items():
+        if isinstance(source, str) and source.startswith('$'):
+            name = source[1:]
+            if isinstance(row, dict) and name in row and row[name] not in (None, ''):
+                values[key] = row[name]
+            elif params.get(name) not in (None, ''):
+                values[key] = params.get(name)
+        elif isinstance(source, str) and source.startswith('='):
+            values[key] = source[1:]
+        else:
+            values[key] = source
+    for name in (link.get('preserve') or []):
+        if name in params and params[name] not in (None, '') and name not in values:
+            values[name] = params[name]
+    if not has_request_context():
+        return None
+    if link.get('tab'):
+        if link.get('subtab'):
+            return url_for('pages.subtab', key=page, tab_key=link['tab'], subtab_key=link['subtab'], **values)
+        return url_for('pages.tab', key=page, tab_key=link['tab'], **values)
+    return url_for('pages.page', key=page, **values)
+
+
+def _normalize_report_view(view: dict, view_data, params: dict) -> None:
+    """Normalize report sections: resolve drill-down links, compute totals."""
+    sections = view.get('sections') or []
+    if not isinstance(sections, list):
+        sections = []
+    data = view_data if isinstance(view_data, dict) else {}
+    if not sections:
+        metrics = view.get('metrics') or []
+        if metrics:
+            sections.append({'type': 'metrics', 'metrics': metrics})
+        if isinstance(data, dict):
+            for key, rows in data.items():
+                if key == 'previous':
+                    continue
+                if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+                    sections.append({'type': 'table', 'title': key.replace('_', ' ').title(),
+                                     'key': key, 'rows_key': key})
+        view['sections'] = sections
+    for section in sections:
+        if not isinstance(section, dict):
+            continue
+        stype = section.get('type', 'table')
+        if stype == 'table':
+            rows = section.get('rows')
+            if rows is None and isinstance(data, dict):
+                rows = data.get(section.get('rows_key') or section.get('key') or 'rows', [])
+            if not isinstance(rows, list):
+                rows = []
+            section['rows'] = rows
+            cols = section.get('columns') or []
+            if not cols and rows and isinstance(rows[0], dict):
+                cols = [{'key': k, 'label': k.replace('_', ' ').title()}
+                        for k in rows[0].keys() if not str(k).startswith('_')]
+                section['columns'] = cols
+            norm_cols = []
+            for col in cols:
+                if isinstance(col, str):
+                    col = {'key': col, 'label': col.replace('_', ' ').title()}
+                if isinstance(col, dict):
+                    norm_cols.append(dict(col))
+            section['columns'] = norm_cols
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                for col in norm_cols:
+                    link = col.get('link') or col.get('drill_down')
+                    if isinstance(link, dict) and link.get('page'):
+                        href = _resolve_link(link, row, params)
+                        if href:
+                            row.setdefault('_links', {})[col['key']] = href
+                row_link = section.get('drill_down') or section.get('row_link')
+                if isinstance(row_link, dict) and row_link.get('page'):
+                    href = _resolve_link(row_link, row, params)
+                    if href:
+                        row['_row_url'] = href
+            totals_spec = section.get('totals')
+            if isinstance(totals_spec, list):
+                totals = {}
+                for tkey in totals_spec:
+                    total = 0.0
+                    seen = False
+                    for row in rows:
+                        if isinstance(row, dict) and row.get(tkey) not in (None, ''):
+                            try:
+                                total += float(row.get(tkey) or 0)
+                                seen = True
+                            except Exception:
+                                pass
+                    totals[tkey] = round(total, 2) if seen else ''
+                section['totals'] = totals
+        elif stype == 'chart':
+            rows = section.get('rows')
+            if rows is None and isinstance(data, dict):
+                rows = data.get(section.get('rows_key') or section.get('key') or 'rows', [])
+            section['rows'] = rows if isinstance(rows, list) else []
+
 def _normalise_rows(view: dict, view_data, params: dict, actor=None, action_permissions=None) -> None:
     """Add declarative row links to list results."""
     if not view_data:
@@ -1379,6 +1542,10 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     filter_view(view, actor)
     _normalise_rows(view, view_data, params, actor,
                     {key: entry.get('permission') for key, entry in actions.items()})
+
+    # Report sections: normalize drill-down links and compute totals server-side.
+    if view.get('type') == 'report':
+        _normalize_report_view(view, view_data, params)
 
     # Declarative page widgets: active view refs resolved for this request.
     widget_refs = (view.get('widgets') if view.get('widgets') is not None
