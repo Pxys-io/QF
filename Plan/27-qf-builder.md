@@ -18,9 +18,12 @@ Qrokflow language, not a subset.
 
 An existing QF application can be imported with
 `scripts/import_qf_app.py` or **Projects → Import the current QF application**.
-The importer copies `app.yaml`, `navigation.yaml`, `qf/db/` and every page,
-and records connector query/command names in `qf/runtime.yaml`. Page validation
-accepts cross-page queries/commands and these runtime capabilities.
+The importer copies `app.yaml` to the project root and `qf/`, copies `qf/db/`
+and every page (reading manifest `pages.packs` directories and merging pack
+fragments), materialises merged pack navigation fragments into the project's
+`navigation.yaml`, and records connector query/command names in
+`qf/runtime.yaml`. Page validation accepts cross-page queries/commands and
+these runtime capabilities.
 
 Builder reads use libyaml (`CSafeLoader`) and are cached by file mtime/size. A
 34-page imported app opens its Page Studio in tens of milliseconds after the

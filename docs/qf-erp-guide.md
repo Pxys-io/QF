@@ -35,6 +35,71 @@ my_erp/
 Run `manage.py reset-db` after changing `qf/db/**` to create the tables and
 regenerate ORM models, then sync/validate the pages.
 
+## 1b. Pack-owned pages (reference application)
+
+For the repository's HealthOS application, page definitions, navigation,
+global/shared fragments and seed profiles are pack-owned rather than global:
+
+```text
+packs/core_platform/
+  pages/                 9 generic admin pages (core/forms/staff/system/settings)
+    _global.yaml         generic core/forms/staff/system/workflow queries
+    _shared.yaml         generic reusable definitions
+  navigation.yaml        generic sidebar fragment
+  seed.py                vertical-neutral seed profile
+packs/healthcare/
+  pages/                 33 healthcare pages (patient/clinical/finance/...)
+    _global.yaml         healthcare global queries
+    _shared.yaml         patient/clinician/clinic pickers and other fragments
+  navigation.yaml        healthcare sidebar fragment
+  seed.py                healthcare demo clinics/doctor seed profile
+
+qf/db/manifest.yaml:
+  pages:
+    packs:
+      core_platform:
+        dir: packs/core_platform/pages
+        navigation: packs/core_platform/navigation.yaml
+      healthcare:
+        dir: packs/healthcare/pages
+        navigation: packs/healthcare/navigation.yaml
+```
+
+**Loader precedence** (highest first):
+
+1. `QF_PAGES_DIR` (comma or `os.pathsep` separated) replaces pack discovery;
+   standalone projects such as `examples/warehouse_erp` use this.
+2. Enabled pack directories from `pages.packs` in `QF_PACKS` order (default
+   `core_platform,healthcare`).
+3. The active project's `pages/` directory when no manifest mapping exists.
+4. Legacy `hms/pages/definitions` only as a fallback for unconverted forks.
+
+Shared `_*.yaml` fragments merge in pack order (later pack wins duplicate
+definition/widget keys); global queries/commands register before page documents.
+Duplicate page keys or page filenames across active directories fail closed with
+`PageError`.
+`packs/core_platform` owns generic admin pages and connectors, so
+`QF_PACKS=core_platform manage.py reset-db` boots/seeds only generic pages and
+generic menu/module rows with no healthcare navigation or demo data;
+`QF_PACKS=core_platform,healthcare` restores all 42 HealthOS pages. `/` and
+`/dashboard` resolve to `home.dashboard` when published, otherwise to the
+first published page the signed-in role can open, so core-only builds land on
+a generic admin page instead of redirect-looping. Navigation fragments merge by group label and
+optional numeric `order`; an explicit project `navigation.yaml` /
+`qf/navigation.yaml` or `QF_NAVIGATION` replaces pack fragments.
+`QF_PACKS=healthcare` alone is normalised to `core_platform,healthcare`
+because the vertical depends on the generic platform connectors, pages and
+shared definitions. Seed profiles register through
+`hms.services.qf_seeders.register_seed_profile` and are selected by
+`QF_SEED_PROFILE` or the active packs; core-only seeds generic module/menu/
+quick-action rows without healthcare demo rows or meta tables.
+
+**Single source of truth:** pack page YAML is canonical for HealthOS. Do not
+keep a duplicate copy in `hms/pages/definitions` or `projects/healthos`;
+imported builder projects (`projects/<slug>/pages`) are generated copies, and
+the builder import materialises the merged pack navigation fragments into the
+project's `navigation.yaml`.
+
 ## 2. Page YAML skeleton
 
 Every page document is a YAML map:

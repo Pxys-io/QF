@@ -28,8 +28,23 @@ shutil.rmtree(BAD_DIR, ignore_errors=True)
 
 # Start from the real page definitions (so legacy system.admin widget preview
 # and existing queries stay available) and add/override test pages.
-shutil.copytree(ROOT / 'hms' / 'pages' / 'definitions', PAGES)
 PAGES.mkdir(parents=True, exist_ok=True)
+for pack_folder in (ROOT / 'packs' / 'core_platform' / 'pages',
+                    ROOT / 'packs' / 'healthcare' / 'pages'):
+    for source in sorted(pack_folder.glob('*.yaml')):
+        destination = PAGES / source.name
+        if source.name.startswith('_') and destination.exists():
+            incoming = yaml.safe_load(source.read_text(encoding='utf-8')) or {}
+            merged = yaml.safe_load(destination.read_text(encoding='utf-8')) or {}
+            for key, value in incoming.items():
+                if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                    merged[key] = {**merged[key], **value}
+                else:
+                    merged[key] = value
+            destination.write_text(yaml.safe_dump(merged, sort_keys=False),
+                                   encoding='utf-8')
+        else:
+            shutil.copyfile(source, destination)
 BAD_DIR.mkdir(parents=True, exist_ok=True)
 
 ENV = {

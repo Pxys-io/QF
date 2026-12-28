@@ -1,7 +1,9 @@
 """Healthcare vertical connector pack.
 
 This package is an external adapter; the QF core must boot without it. Enable it
-with ``QF_PACKS=healthcare`` (the default for this deployment).
+with ``QF_PACKS=core_platform,healthcare`` (the default for this deployment).
+Generic admin connectors (core/forms/staff/system/workflows) live in
+``packs.core_platform``.
 """
 from __future__ import annotations
 
@@ -20,9 +22,9 @@ def register() -> None:
     # decorators, which register the implementation with the generic core
     # domain dispatcher.
     from . import (  # noqa: F401
-        billing, chat, clinical, core, emergency, encounter, features,
-        financial, forms, locations, nursing, operations, patient, pharmacy,
-        profile, queries, rcm, staff, system, workflows,
+        billing, chat, clinical, emergency, encounter, features, financial,
+        locations, nursing, operations, patient, pharmacy, profile, queries,
+        rcm,
     )
 
     # Optional generic hooks the core exposes for packs.
@@ -42,3 +44,9 @@ def register() -> None:
     register_seeder('lab_test_types', ensure_lab_test_types)
     register_seeder('medications', ensure_medications)
     register_seeder('service_catalog', ensure_service_catalog)
+
+    # Pack-owned demo data and seed profile.
+    from hms.services.qf_seeders import register_seed_profile
+    from packs.healthcare import seed as _seed
+    register_seed_profile('healthcare', _seed.seed_profile)
+    register_seed_profile('hms', _seed.seed_profile)

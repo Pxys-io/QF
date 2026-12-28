@@ -178,6 +178,16 @@ def _register_system_routes(app):
         return {'navigation': navigation_for(current_user)}
 
     @app.context_processor
+    def inject_landing_page():
+        from hms.services.pages import fallback_page_key
+        actor = current_user if getattr(current_user, 'is_authenticated', False) else None
+        try:
+            key = fallback_page_key(actor)
+        except Exception:
+            key = None
+        return {'landing_page_key': key or 'home.dashboard'}
+
+    @app.context_processor
     def inject_patient_context():
         from flask import session
         from hms.services.qf_models import get_model

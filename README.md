@@ -4,6 +4,18 @@ Declarative, metadata-driven low-code application DSL/platform. This repo includ
 
 > **Platform backlog:** see [`docs/PLATFORM_GAPS.md`](docs/PLATFORM_GAPS.md) for the 65-issue FOCUS gap index, milestones, suggested execution waves and isolated-agent rules.
 
+## Packs and page ownership
+
+Default packs are `QF_PACKS=core_platform,healthcare`. Page YAML, navigation
+fragments, permissions and seed profiles are pack-owned under
+`packs/<pack>/` and mapped in `qf/db/manifest.yaml` (`pages.packs`). With
+`QF_PACKS=core_platform` the app boots and serves only the 9 generic admin
+pages; adding `healthcare` restores all 42 HealthOS pages. Explicit
+`QF_PAGES_DIR` overrides pack discovery for standalone projects such as
+`examples/warehouse_erp`. Pack page YAML is the single source of truth —
+`hms/pages/definitions` is removed and builder imports copy pack pages into
+`projects/<slug>/pages`. See `docs/qf-erp-guide.md` §1b for loader precedence.
+
 ## Reference application — HealthOS HMS
 
 A modular, customisable hospital information system. This is the clean rewrite of

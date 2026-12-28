@@ -1,7 +1,8 @@
 """Generic platform connector pack.
 
-Registers generic/admin ORM models, catalogs, settings and widgets. The QF core
-boots without it; enable with ``QF_PACKS=core_platform,healthcare``.
+Registers generic/admin ORM models, catalogs, settings, widgets and the generic
+Qrokflow connectors (core/forms/staff/system/workflows). The QF core boots
+without it; enable with ``QF_PACKS=core_platform,healthcare``.
 """
 from __future__ import annotations
 
@@ -26,3 +27,18 @@ def register() -> None:
     register_dynamic(_dynamic)
     register_workflow(_workflow)
     globals()['operations'] = _operations
+
+    # Generic QF connectors: @domain_query/@domain_command decorators register
+    # themselves with the generic domain dispatcher.
+    from . import (  # noqa: F401
+        core, forms, queries, staff, system, workflows,
+    )
+
+    # Pack-owned seed profiles (vertical-neutral platform data).
+    from hms.services.qf_seeders import register_seed_profile
+    from packs.core_platform import seed as _seed
+    register_seed_profile('core_platform', _seed.seed_profile)
+    register_seed_profile('core', _seed.seed_profile)
+    register_seed_profile('project', _seed.seed_profile)
+    register_seed_profile('warehouse', _seed.seed_profile)
+    register_seed_profile('oncology', _seed.seed_profile)

@@ -59,7 +59,10 @@ If a migration needs a new QF primitive:
 
 | Primitive | Status | Contract |
 |---|---|---|
-| Reusable definitions | Delivered | `definitions` + `use`/`with`, shared `_shared.yaml` |
+| Reusable definitions | Delivered | `definitions` + `use`/`with`, pack-owned `_shared.yaml` (generic core_platform + vertical healthcare) |
+| Pack page loader | Delivered | `qf/db/manifest.yaml` `pages.packs` mapping + `QF_PACKS`; precedence `QF_PAGES_DIR` > manifest packs (`QF_PACKS` order) > project `pages/` > legacy `hms/pages/definitions`; duplicate page keys/filenames fail closed |
+| Pack navigation fragments | Delivered | `packs/<pack>/navigation.yaml`, merged by group label and optional numeric `order`; explicit project navigation overrides pack fragments |
+| Pack seed profiles | Delivered | `qf_seeders.register_seed_profile`; `manage.py reset-db`/`seed` selects `QF_SEED_PROFILE` (aliases `core`/`hms`) or the active pack (`healthcare` else `core_platform`); core-only seeds generic rows only, healthcare adds its modules/menu/quick actions/meta tables/clinics/demo doctor |
 | Native catalogs | Delivered | `options: {catalog, use_code, all_label, all_value}` |
 | Safe expressions | Delivered | restricted AST; arithmetic, conditions, relations, string/list/dict/date methods |
 | Declarative details | Delivered | summary, tables, dict tables, text, query-backed tables |
@@ -276,7 +279,7 @@ Migrated in this run: `patient.census`, `patient.get`, `patient.timeline`,
 ## 9b. Query fleet (Q1) status - 2026-12-02
 
 All 46 pending page-facing Python queries are now QF-owned in
-`hms/pages/definitions/_global.yaml`. `scripts/qf_purity_report.py` reports
+pack-owned `_global.yaml` fragments (`packs/core_platform/pages/_global.yaml` + `packs/healthcare/pages/_global.yaml`). `scripts/qf_purity_report.py` reports
 **0 active Python queries**.
 
 ### Declarative (14) — Python implementation removed
@@ -397,7 +400,7 @@ everything`, `financial.report`, `reports.appointment_report`, `rcm.summary`,
 `core.list_columns`, `core.form_fields`. Sixteen Python query functions removed.
 
 2026-12-02 update: all 46 remaining page-facing Python queries are QF-owned in
-`_global.yaml` (14 declarative, 32 `service:` connectors). `qf_purity_report.py`
+the pack `_global.yaml` fragments (14 declarative, 32 `service:` connectors). `qf_purity_report.py`
 reports **0 active Python queries** and **100.0% function purity**; see §9b for
 the connector reasons.
 
@@ -405,3 +408,21 @@ Remaining work is concentrated in patient audit, KPI/patient-activity reports,
 `core.foreign_options`, forms render/field builders, workflow widgets, and genuine
 domain commands (billing, RCM, pharmacy stock, appointments, encounters, staff
 credentials).
+
+
+## 12. Pack-owned page loader (issue 5.1 / Plan 23, 2026-12-28)
+
+- `qf/db/manifest.yaml` now maps `pages.packs.<pack>.dir` and
+  `.navigation`; `hms.services.qf_connectors.pack_asset_paths()` resolves them
+  in configured `QF_PACKS` order.
+- `hms/services/pages.py` loads page YAML from the manifest packs; explicit
+  `QF_PAGES_DIR` still overrides discovery for standalone projects. Shared
+  `_*.yaml` fragments merge in pack order; duplicate page keys/filenames fail closed.
+- Page YAML moved to `packs/core_platform/pages/` (9 generic admin pages) and
+  `packs/healthcare/pages/` (33 clinical pages). Generic core/forms/staff/
+  system/workflow connectors moved to `packs/core_platform/connectors/`.
+- Navigation moved to `packs/<pack>/navigation.yaml` fragments and pack seed
+  profiles (`packs/core_platform/seed.py`, `packs/healthcare/seed.py`) own the
+  seed/demo data. `tests/qf_packs.py` proves core-only vs full pack boot and
+  duplicate-key refusal; `tests/qf_module_purity.py` blocks legacy page YAML
+  under `hms/`.

@@ -9,11 +9,22 @@ from datetime import datetime
 
 auth_bp = Blueprint('auth', __name__)
 
+
+def _landing_key() -> str:
+    from hms.services.pages import fallback_page_key
+    actor = current_user if getattr(current_user, 'is_authenticated', False) else None
+    return fallback_page_key(actor) or 'home.dashboard'
+
+
+def _landing_url() -> str:
+    from hms.services.pages import page_url
+    return page_url(_landing_key())
+
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
     """User login"""
     if current_user.is_authenticated:
-        return redirect(url_for('pages.page', key='home.dashboard'))
+        return redirect(_landing_url())
     
     form = LoginForm()
     
@@ -31,7 +42,7 @@ def login():
             # Only allow same-site relative redirects.
             if next_page and next_page.startswith('/') and not next_page.startswith('//'):
                 return redirect(next_page)
-            return redirect(url_for('pages.page', key='home.dashboard'))
+            return redirect(_landing_url())
         else:
             flash('Invalid username or password', 'error')
             log_audit_event('users', user.id if user else None, 'LOGIN_FAILED', 
@@ -56,7 +67,7 @@ def register():
     
     if not has_permission(current_user, 'manage_users'):
         flash('You do not have permission to register new users', 'error')
-        return redirect(url_for('pages.page', key='home.dashboard'))
+        return redirect(_landing_url())
     
     form = UserForm()
     

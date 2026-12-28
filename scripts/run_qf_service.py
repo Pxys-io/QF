@@ -3,6 +3,9 @@
 This runs in a separate process so the standalone builder never mixes the
 project's ORM models/database with the builder/admin database.
 
+``projects/<slug>`` is a generated builder import (its ``pages/`` directory is
+a copy of the canonical pack-owned pages, not a second source of truth):
+
     .venv/bin/python scripts/run_qf_service.py \
         --project projects/healthos --name financial.deposit_balance \
         --params '{"patient_id": 1}'

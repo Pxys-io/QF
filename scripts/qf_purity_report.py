@@ -107,9 +107,12 @@ def function_stats() -> dict:
         yaml_queries.update((data.get('queries') or {}).keys())
         yaml_commands.update((data.get('commands') or {}).keys())
     # Shared ``_*.yaml`` runtime files may declare global queries/commands.
-    definitions = ROOT / 'hms' / 'pages' / 'definitions'
-    if definitions.exists():
-        for path in sorted(definitions.glob('_*.yaml')):
+    from hms.services.pages import page_dirs
+    for directory in page_dirs():
+        folder = Path(directory)
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.glob('_*.yaml')):
             data = yaml.safe_load(path.read_text(encoding='utf-8')) or {}
             yaml_queries.update((data.get('queries') or {}).keys())
             yaml_commands.update((data.get('commands') or {}).keys())

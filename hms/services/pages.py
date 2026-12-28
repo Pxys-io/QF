@@ -23,26 +23,82 @@ from hms.services.qf_permissions import (
 from hms.extensions import db
 from hms.utils import has_permission
 
-_DEFAULT_PAGE_DIR = os.path.join(
+_LEGACY_PAGE_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
-PAGE_DIR = PAGE_DIRS[0]
+
+
+def page_dirs() -> list[str]:
+    """Return active page directories in precedence order.
+
+    Precedence (documented in docs/qf-erp-guide.md):
+    1. ``QF_PAGES_DIR`` (comma / pathsep separated) replaces pack discovery and
+       is used for standalone projects and isolated tests;
+    2. enabled packs from the project manifest ``pages.packs`` mapping, in
+       ``QF_PACKS`` order (default ``core_platform,healthcare``);
+    3. the active project's ``pages/`` directory when no manifest mapping is
+       configured;
+    4. legacy ``hms/pages/definitions`` for unconverted forks.
+    """
+    raw = os.environ.get('QF_PAGES_DIR', '')
+    if raw.strip():
+        return [part.strip() for part in raw.replace(os.pathsep, ',').split(',')
+                if part.strip()]
+    from hms.services.qf_connectors import pack_asset_paths, project_root
+    dirs = [str(path) for path in pack_asset_paths('pages')]
+    if dirs:
+        return dirs
+    project_pages = project_root() / 'pages'
+    if project_pages.is_dir():
+        return [str(project_pages)]
+    if os.path.isdir(_LEGACY_PAGE_DIR):
+        return [_LEGACY_PAGE_DIR]
+    return []
+
+
+PAGE_DIRS = page_dirs()
+PAGE_DIR = PAGE_DIRS[0] if PAGE_DIRS else ''
+
+
+def _yaml_files(directory: str, prefix: str = '') -> list[str]:
+    if not os.path.isdir(directory):
+        return []
+    return [os.path.join(directory, name) for name in sorted(os.listdir(directory))
+            if name.endswith(('.yaml', '.yml'))
+            and (name.startswith('_') if prefix == '_' else not name.startswith('_'))]
 
 
 def _merged_library() -> LibraryDefinitions:
     definitions = {}
     widgets = {}
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         library = load_library_definitions(directory)
         definitions.update(library)
         widgets.update(getattr(library, 'widgets', None) or {})
     return LibraryDefinitions(definitions, widgets)
+
+
+def _resolve_page_path(path: str) -> str:
+    if os.path.exists(path):
+        return path
+    name = os.path.basename(path)
+    if name.endswith(('.yaml', '.yml')):
+        for directory in page_dirs():
+            candidate = os.path.join(directory, name)
+            if os.path.isfile(candidate):
+                return candidate
+    return path
+
+
+def page_path(name: str) -> str:
+    """Resolve a page YAML filename across the active pack directories."""
+    resolved = _resolve_page_path(name)
+    if not os.path.isfile(resolved):
+        raise FileNotFoundError(f'QF page definition not found: {name}')
+    return resolved
+
 
 VIEW_TYPES = {
     'dashboard', 'list', 'detail', 'timeline', 'board', 'report', 'custom',
@@ -68,6 +124,7 @@ def _register_document_runtime(data: dict) -> None:
 
 
 def load_page_file(path: str) -> dict:
+    path = _resolve_page_path(path)
     with open(path, encoding='utf-8') as handle:
         data = yaml.load(handle, Loader=_YAML_LOADER) or {}
     library = _merged_library()
@@ -79,27 +136,17 @@ def load_page_file(path: str) -> dict:
 
 def page_files() -> list[str]:
     files = []
-    for directory in PAGE_DIRS:
-        if not os.path.isdir(directory):
-            continue
-        files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
-                     if name.endswith(('.yaml', '.yml'))
-                     and not name.startswith('_'))
-    return sorted(files)
+    for directory in page_dirs():
+        files.extend(_yaml_files(directory))
+    return files
 
 
 def global_runtime_files() -> list[str]:
     """Shared ``_*.yaml`` files that may declare global queries/commands."""
     files = []
-    for directory in PAGE_DIRS:
-        if not os.path.isdir(directory):
-            continue
-        files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
-                     if name.endswith(('.yaml', '.yml'))
-                     and name.startswith('_'))
-    return sorted(files)
+    for directory in page_dirs():
+        files.extend(_yaml_files(directory, '_'))
+    return files
 
 
 def register_page_runtime() -> list[dict]:
@@ -107,6 +154,9 @@ def register_page_runtime() -> list[dict]:
 
     This is deliberately independent of the database: a fresh database has no
     synced page rows yet, but its definitions must still be executable.
+    Pack global files register first, then page documents in pack order. A
+    duplicate page key or page filename across active packs is an error instead
+    of an ambiguous last-wins override.
     """
     library = _merged_library()
     # Global queries/commands live in shared ``_*.yaml`` files. Register them
@@ -117,9 +167,23 @@ def register_page_runtime() -> list[dict]:
         if shared.get('queries') or shared.get('commands'):
             _register_document_runtime(shared)
     documents = []
+    sources = {}
+    filenames = {}
     for path in page_files():
+        name = os.path.basename(path)
+        if name in filenames:
+            raise PageError(
+                f'Duplicate page filename {name!r} in '
+                f'{filenames[name]} and {path}.')
+        filenames[name] = path
         with open(path, encoding='utf-8') as handle:
             raw = yaml.load(handle, Loader=_YAML_LOADER) or {}
+        key = raw.get('key') if isinstance(raw, dict) else None
+        if key:
+            if key in sources:
+                raise PageError(
+                    f'Duplicate page key {key!r} in {sources[key]} and {path}.')
+            sources[key] = path
         documents.append(resolve_document(raw, library))
     for document in documents:
         _register_document_runtime(document)
@@ -140,7 +204,7 @@ def _declared_page_queries() -> set:
     widget) uses a query declared in another page or global file.
     """
     names = set()
-    for directory in PAGE_DIRS:
+    for directory in page_dirs():
         if not os.path.isdir(directory):
             continue
         try:
@@ -933,6 +997,45 @@ def published_page(key: str):
             .filter_by(key=key, status='published')
             .order_by(QrokflowPage.version.desc())
             .first())
+
+
+def page_url(key: str) -> str:
+    """Canonical URL for a page key, keeping ``home.dashboard`` on ``/``."""
+    if key == 'home.dashboard':
+        return url_for('pages.page')
+    return url_for('pages.page', key=key)
+
+
+def _page_accessible(definition: dict, actor) -> bool:
+    if actor is None:
+        return True
+    tabs = (definition.get('page') or {}).get('tabs') or []
+    return any(_permitted(tab, actor) for tab in tabs)
+
+
+def fallback_page_key(actor=None) -> str | None:
+    """Return a safe landing page key for the active pack set and actor.
+
+    Healthcare builds land on ``home.dashboard``; core-only builds fall back to
+    the first published generic page the actor can open so missing pages never
+    redirect in a loop.
+    """
+    from hms.services.qf_models import get_model
+    QrokflowPage = get_model('QrokflowPage')
+    if QrokflowPage is None:
+        return None
+    rows = (QrokflowPage.query.filter_by(status='published')
+            .order_by(QrokflowPage.key.asc(), QrokflowPage.version.desc())
+            .all())
+    ordered = sorted(rows, key=lambda row: (row.key != 'home.dashboard', row.key))
+    seen = set()
+    for row in ordered:
+        if row.key in seen:
+            continue
+        seen.add(row.key)
+        if _page_accessible(row.definition or {}, actor):
+            return row.key
+    return None
 
 
 def _permitted(item: dict, actor) -> bool:

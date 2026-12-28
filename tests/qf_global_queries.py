@@ -1,9 +1,11 @@
 """Global QF query registry regressions (Q1).
 
-Every query in ``hms/pages/definitions/_global.yaml`` must be QF-owned at
-runtime: either a declarative spec or a ``service:`` spec that wraps the
-Python connector. This test proves the registered shape and the permission
-contract on an isolated database (``/tmp/qf-q1.db``).
+Every query in the pack-owned ``pages/_global.yaml`` fragments
+(``packs/core_platform/pages/_global.yaml`` and
+``packs/healthcare/pages/_global.yaml``) must be QF-owned at runtime: either a
+declarative spec or a ``service:`` spec that wraps the Python connector. This
+test proves the registered shape and the permission contract on an isolated
+database (``/tmp/qf-q1.db``).
 
 Run with::
 
@@ -24,10 +26,13 @@ from hms.models import Billing, Claim, MetaTable, Patient, QrokflowWidget, User
 from hms.services.qf_language import QFLanguageError, run_query_spec
 
 app.config['WTF_CSRF_ENABLED'] = False
-DEFINITIONS = os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), 'hms', 'pages', 'definitions', '_global.yaml')
-with open(DEFINITIONS, encoding='utf-8') as handle:
-    SPECS = (yaml.safe_load(handle) or {}).get('queries') or {}
+ROOT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CORE_GLOBAL = os.path.join(ROOT_PATH, 'packs', 'core_platform', 'pages', '_global.yaml')
+HEALTH_GLOBAL = os.path.join(ROOT_PATH, 'packs', 'healthcare', 'pages', '_global.yaml')
+SPECS = {}
+for global_path in (CORE_GLOBAL, HEALTH_GLOBAL):
+    with open(global_path, encoding='utf-8') as handle:
+        SPECS.update((yaml.safe_load(handle) or {}).get('queries') or {})
 
 assert len(SPECS) == 46, f'expected 46 global queries, got {len(SPECS)}'
 

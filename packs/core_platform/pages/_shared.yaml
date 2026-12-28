@@ -1,0 +1,57 @@
+spec_version: '1.1'
+description: Shared Qrokflow 1.1 definitions owned by the core_platform pack.
+definitions:
+  notes_field:
+    params:
+      label: Notes
+      rows: 3
+      section: Notes
+      icon: fas fa-note-sticky
+    value:
+      key: notes
+      label: '{{ label }}'
+      type: textarea
+      rows: '{{ rows }}'
+      col: 12
+      section: '{{ section }}'
+      icon: '{{ icon }}'
+  catalog_select:
+    params:
+      key: ''
+      label: ''
+      catalog: ''
+      required: false
+      default: ''
+      col: 4
+      section: ''
+      icon: fas fa-list
+    value:
+      key: '{{ key }}'
+      label: '{{ label }}'
+      type: select
+      required: '{{ required }}'
+      col: '{{ col }}'
+      section: '{{ section }}'
+      icon: '{{ icon }}'
+      value: '{{ default }}'
+      options:
+        catalog: '{{ catalog }}'
+        use_code: true
+  catalog_filter:
+    params:
+      param: ''
+      label: ''
+      catalog: ''
+      default: all
+      all_label: All
+      col: 2
+    value:
+      param: '{{ param }}'
+      label: '{{ label }}'
+      type: select
+      col: '{{ col }}'
+      default: '{{ default }}'
+      options:
+        catalog: '{{ catalog }}'
+        use_code: true
+        all_label: '{{ all_label }}'
