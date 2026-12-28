@@ -21,7 +21,13 @@ from hms.services.qf_permission_catalog import (  # noqa: E402
 from hms.services.qf_connectors import load_packs
 load_packs()
 
-PAGE_DIR = ROOT / 'hms' / 'pages' / 'definitions'
+try:
+    from hms.services.pages import resolve_page_dirs
+    PAGE_DIRS = [Path(p) for p in resolve_page_dirs()]
+except Exception:
+    PAGE_DIRS = [ROOT / 'hms' / 'pages' / 'definitions']
+# Backward-compat name (first configured dir).
+PAGE_DIR = PAGE_DIRS[0] if PAGE_DIRS else ROOT / 'hms' / 'pages' / 'definitions'
 CAPABILITY_DIR = ROOT / 'hms' / 'capabilities'
 
 GUARD_KEYS = (
@@ -44,7 +50,11 @@ GROUP_SHORT = {
 
 
 def page_files() -> list[Path]:
-    return sorted(PAGE_DIR.glob('*.yaml'))
+    files = []
+    for directory in PAGE_DIRS:
+        if directory.is_dir():
+            files.extend(directory.glob('*.yaml'))
+    return sorted(files)
 
 
 def load_pages() -> list[tuple[Path, dict]]:

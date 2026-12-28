@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from urllib.parse import urlencode
 
 import yaml
@@ -23,16 +24,48 @@ from hms.services.qf_permissions import (
 from hms.extensions import db
 from hms.utils import has_permission
 
+_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_PAGE_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
-PAGE_DIR = PAGE_DIRS[0]
+
+
+def _pack_page_dirs() -> list[str]:
+    """Page directories owned by enabled connector packs, in pack order.
+
+    Precedence (documented): explicit ``QF_PAGES_DIR`` wins; otherwise page
+    dirs are loaded from ``QF_PACKS`` pack order (``packs/<name>/pages``).
+    A legacy ``hms/pages/definitions`` directory is used only when no pack
+    page dir exists, so moved definitions are not loaded twice.
+    """
+    try:
+        from hms.services.qf_connectors import configured_packs
+        names = configured_packs()
+    except Exception:
+        names = []
+    dirs = []
+    for name in names:
+        candidate = _ROOT / 'packs' / name / 'pages'
+        if candidate.is_dir():
+            dirs.append(str(candidate))
+    return dirs
+
+
+def resolve_page_dirs() -> list[str]:
+    explicit = [part for part in os.environ.get('QF_PAGES_DIR', '').replace(
+        os.pathsep, ',').split(',') if part.strip()]
+    if explicit:
+        return explicit
+    dirs = _pack_page_dirs()
+    if not dirs and os.path.isdir(_DEFAULT_PAGE_DIR):
+        dirs = [_DEFAULT_PAGE_DIR]
+    return dirs
+
+
+PAGE_DIRS = resolve_page_dirs()
+PAGE_DIR = PAGE_DIRS[0] if PAGE_DIRS else _DEFAULT_PAGE_DIR
 
 
 def _merged_library() -> LibraryDefinitions:
@@ -79,13 +112,20 @@ def load_page_file(path: str) -> dict:
 
 def page_files() -> list[str]:
     files = []
+    seen: dict[str, str] = {}
     for directory in PAGE_DIRS:
         if not os.path.isdir(directory):
             continue
-        files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
-                     if name.endswith(('.yaml', '.yml'))
-                     and not name.startswith('_'))
+        for name in sorted(os.listdir(directory)):
+            if not (name.endswith(('.yaml', '.yml')) and not name.startswith('_')):
+                continue
+            path = os.path.join(directory, name)
+            if name in seen and os.path.abspath(seen[name]) != os.path.abspath(path):
+                raise PageError(
+                    f'Duplicate page definition {name!r}: {seen[name]!r} and {path!r}. '
+                    'Pack page definitions must be unique (single source of truth).')
+            seen.setdefault(name, path)
+            files.append(path)
     return sorted(files)
 
 
