@@ -193,7 +193,13 @@ def _register_system_routes(app):
 
     @app.route('/uploads/<path:filename>')
     def uploaded_file(filename):
-        return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+        from hms.services.storage import safe_join, UnsafePathError
+        try:
+            safe_join(app.config['UPLOAD_FOLDER'], filename)
+        except UnsafePathError:
+            return ('', 404)
+        return send_from_directory(app.config['UPLOAD_FOLDER'], filename,
+                                   conditional=True)
 
     @app.route('/favicon.ico')
     def favicon():

@@ -312,14 +312,57 @@ class FileUpload(db.Model):
     uploaded_by = Column(Integer, db.ForeignKey('users.id'))
     form_submission_id = Column(Integer, db.ForeignKey('form_submissions.id'))
     form_field_id = Column(Integer, db.ForeignKey('form_fields.id'))
+    tenant_id = Column(String(80), index=True)  # tenant/org scope (P1.26)
+    entity_type = Column(String(80), index=True)  # linked entity kind
+    entity_id = Column(Integer, index=True)      # linked entity id
+    storage_backend = Column(String(40), default='local', nullable=False, index=True)
+    storage_key = Column(String(500))            # adapter key (may equal file_path)
+    content_hash = Column(String(128), index=True)  # sha256
+    width = Column(Integer)
+    height = Column(Integer)
+    thumbnail_path = Column(String(500))
+    version = Column(Integer, default=1, nullable=False)
     is_temporary = Column(Boolean, default=False)  # For temporary uploads before form submission
+    expires_at = Column(TIMESTAMP)  # temp expiry
     file_metadata = Column(JSON)  # Additional file metadata (dimensions, duration, etc.)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
     
     # Relationships
     uploader = db.relationship('User', foreign_keys=[uploaded_by], backref='uploaded_files')
     submission = db.relationship('FormSubmission', foreign_keys=[form_submission_id], backref='uploaded_files')
     field = db.relationship('FormField', foreign_keys=[form_field_id], backref='uploaded_files')
+
+
+class StorageQuota(db.Model):
+    """Per-tenant storage quota and usage accounting (P1.26)."""
+    __tablename__ = 'storage_quotas'
+
+    id = Column(Integer, primary_key=True)
+    tenant_id = Column(String(80), nullable=False, unique=True, index=True)
+    max_bytes = Column(Integer, nullable=False, default=0)  # 0 = unlimited
+    max_files = Column(Integer, nullable=False, default=0)
+    used_bytes = Column(Integer, nullable=False, default=0)
+    used_files = Column(Integer, nullable=False, default=0)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
+
+
+class FileVersion(db.Model):
+    """Audit trail of replaced file versions."""
+    __tablename__ = 'file_versions'
+
+    id = Column(Integer, primary_key=True)
+    file_upload_id = Column(Integer, db.ForeignKey('file_uploads.id', ondelete='CASCADE'), nullable=False, index=True)
+    version = Column(Integer, nullable=False)
+    storage_backend = Column(String(40), nullable=False, default='local')
+    storage_key = Column(String(500), nullable=False)
+    content_hash = Column(String(128))
+    file_size = Column(Integer, nullable=False, default=0)
+    mime_type = Column(String(100))
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    note = Column(Text)
 
 class DrawingAnnotation(db.Model):
     __tablename__ = 'drawing_annotations'
@@ -513,3 +556,20 @@ class QrokflowPage(db.Model):
 
     __table_args__ = (db.UniqueConstraint('key', 'version', name='uq_qrokflow_page_key_version'),)
     creator = db.relationship('User', foreign_keys=[created_by])
+
+
+# Back-compat / alternate names expected by storage consumers.
+StoredFile = FileUpload
+StorageFile = FileUpload
+FileMetadata = FileUpload
+StorageMetadata = FileUpload
+FileAsset = FileUpload
+StorageAsset = FileUpload
+UploadRecord = FileUpload
+StorageRecord = FileUpload
+FileAttachment = FileUpload
+Attachment = FileUpload
+StorageUsage = StorageQuota
+TenantStorageUsage = StorageQuota
+TenantStorageQuota = StorageQuota
+StorageQuotaRecord = StorageQuota
