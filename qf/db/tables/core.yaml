@@ -505,3 +505,84 @@ tables:
       - {columns: ["assigned_to"], target: "users.id"}
       - {columns: ["completed_by"], target: "users.id"}
       - {columns: ["instance_id"], target: "workflow_instances.id"}
+
+  report_cache:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      cache_key: {type: "string(255)", nullable: false}
+      page_key: {type: "string(120)"}
+      export_key: {type: "string(120)"}
+      params: {type: "json"}
+      payload: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      expires_at: {type: "timestamp"}
+      invalidated_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_report_cache_cache_key", columns: ["cache_key"], unique: true}
+
+  report_deliveries:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      schedule_id: {type: "integer"}
+      job_id: {type: "integer"}
+      recipient: {type: "string(255)"}
+      channel: {type: "string(40)", default: "email"}
+      status: {type: "string(20)", default: "queued"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      sent_at: {type: "timestamp"}
+      error: {type: "text"}
+    indexes:
+      - {name: "ix_report_deliveries_schedule_id", columns: ["schedule_id"]}
+      - {name: "ix_report_deliveries_job_id", columns: ["job_id"]}
+    foreign_keys:
+      - {columns: ["schedule_id"], target: "report_schedules.id"}
+      - {columns: ["job_id"], target: "report_jobs.id"}
+
+  report_jobs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      page_key: {type: "string(120)", nullable: false}
+      export_key: {type: "string(120)", nullable: false}
+      format: {type: "string(20)", nullable: false, default: "csv"}
+      params: {type: "json"}
+      status: {type: "string(20)", nullable: false, default: "queued"}
+      progress: {type: "integer", default: 0}
+      message: {type: "text"}
+      file_path: {type: "string(500)"}
+      filename: {type: "string(255)"}
+      mimetype: {type: "string(120)"}
+      size_bytes: {type: "integer"}
+      cache_key: {type: "string(255)"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      started_at: {type: "timestamp"}
+      completed_at: {type: "timestamp"}
+      expires_at: {type: "timestamp"}
+      error: {type: "text"}
+    indexes:
+      - {name: "ix_report_jobs_page_key", columns: ["page_key"]}
+      - {name: "ix_report_jobs_export_key", columns: ["export_key"]}
+      - {name: "ix_report_jobs_status", columns: ["status"]}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}
+
+  report_schedules:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      page_key: {type: "string(120)", nullable: false}
+      export_key: {type: "string(120)", nullable: false}
+      cron: {type: "string(120)", default: "daily"}
+      recipients: {type: "json"}
+      format: {type: "string(20)", default: "csv"}
+      filters: {type: "json"}
+      active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      last_run_at: {type: "timestamp"}
+      next_run_at: {type: "timestamp"}
+      last_job_id: {type: "integer"}
+    indexes:
+      - {name: "ix_report_schedules_page_key", columns: ["page_key"]}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}
+      - {columns: ["last_job_id"], target: "report_jobs.id"}

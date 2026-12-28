@@ -16,6 +16,7 @@ from hms.capabilities.registry import WorkflowError
 from hms.extensions import db
 from hms.services.pages import (PageError, build_page_context, redirect_for,
                                 run_page_action, run_page_export)
+from hms.services import reporting as report_service
 from hms.services.qf_language import QFLanguageError
 
 pages_bp = Blueprint('pages', __name__)
@@ -234,33 +235,130 @@ def workflow_complete(key):
 @login_required
 def export(key, export_key):
     params = request.args.to_dict()
+    # Optional asynchronous mode for large exports.
+    if params.get('async') in ('1', 'true', 'yes') or request.args.get('background'):
+        try:
+            job = report_service.submit_export_job(
+                key, export_key, current_user, params,
+                fmt=params.get('format'), app=current_app._get_current_object())
+        except PageError as exc:
+            return jsonify({'error': str(exc)}), 403
+        return jsonify({'job_id': job.id, 'status': job.status,
+                        'status_url': url_for('pages.job_status', job_id=job.id),
+                        'download_url': url_for('pages.job_download', job_id=job.id)})
     try:
         spec, rows = run_page_export(key, export_key, current_user, params)
     except PageError as exc:
         flash(str(exc), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
-    output = io.StringIO()
-    writer = csv.writer(output)
-    columns = spec.get('columns')
-    if columns:
-        writer.writerow([column.get('label', column['key']) if isinstance(column, dict)
-                         else column for column in columns])
-        keys = [column['key'] if isinstance(column, dict) else column
-                for column in columns]
-    else:
-        keys = list(rows[0].keys()) if rows else []
-        writer.writerow(keys)
-    for row in rows:
-        values = []
-        for key_name in keys:
-            value = row.get(key_name, '') if isinstance(row, dict) else ''
-            if isinstance(value, (dict, list)):
-                value = json.dumps(value)
-            values.append(value)
-        writer.writerow(values)
-    filename = spec.get('filename') or f'{export_key}.csv'
-    return Response(output.getvalue(), mimetype='text/csv',
+    fmt = params.get('format') or spec.get('format') or 'csv'
+    try:
+        content, mimetype, filename = report_service.render_export(
+            spec, rows, fmt, export_key)
+    except PageError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('pages.page', key='home.dashboard'))
+    # Optional materialized caching.
+    if params.get('cache') in ('1', 'true', 'yes') or spec.get('cache'):
+        cache_key = report_service.report_cache_key(key, export_key, params, current_user)
+        report_service.cache_set(cache_key, [r if isinstance(r, dict) else {} for r in rows],
+                                ttl_seconds=int(spec.get('cache_ttl', 300) or 300),
+                                page_key=key, export_key=export_key, params=params)
+    return Response(content, mimetype=mimetype,
                     headers={'Content-Disposition': f'attachment; filename={filename}'})
+
+
+@pages_bp.route('/jobs/<int:job_id>')
+@login_required
+def job_status(job_id):
+    job = report_service.get_job(job_id, current_user)
+    if job is None:
+        return jsonify({'error': 'Job not found.'}), 404
+    payload = {
+        'job_id': job.id,
+        'status': job.status,
+        'progress': job.progress,
+        'message': job.message,
+        'error': job.error,
+        'filename': job.filename,
+        'size_bytes': job.size_bytes,
+    }
+    if job.status == 'completed':
+        payload['download_url'] = url_for('pages.job_download', job_id=job.id)
+    return jsonify(payload)
+
+
+@pages_bp.route('/jobs/<int:job_id>/download')
+@login_required
+def job_download(job_id):
+    job = report_service.get_job(job_id, current_user)
+    if job is None or job.status != 'completed' or not job.file_path:
+        return jsonify({'error': 'Export not ready.'}), 404
+    from flask import send_file
+    return send_file(job.file_path, mimetype=job.mimetype or 'application/octet-stream',
+                     as_attachment=True, download_name=job.filename)
+
+
+@pages_bp.route('/<key>/export/<export_key>/async', methods=['POST', 'GET'])
+@login_required
+def export_async(key, export_key):
+    params = request.args.to_dict() if request.method == 'GET' else _form_payload()
+    params.update(request.args.to_dict())
+    try:
+        job = report_service.submit_export_job(
+            key, export_key, current_user, params,
+            fmt=params.get('format'), app=current_app._get_current_object())
+    except PageError as exc:
+        return jsonify({'error': str(exc)}), 403
+    return jsonify({'job_id': job.id, 'status': job.status,
+                    'status_url': url_for('pages.job_status', job_id=job.id),
+                    'download_url': url_for('pages.job_download', job_id=job.id)})
+
+
+@pages_bp.route('/<key>/cache/invalidate', methods=['POST', 'GET'])
+@login_required
+def invalidate_cache(key):
+    export_key = request.args.get('export_key') or request.form.get('export_key')
+    count = report_service.invalidate_report_cache(page_key=key, export_key=export_key)
+    return jsonify({'invalidated': count})
+
+
+@pages_bp.route('/schedules', methods=['POST'])
+@login_required
+def create_schedule():
+    from hms.services.qf_models import get_model
+    ReportSchedule = get_model('ReportSchedule')
+    data = _form_payload() if request.method == 'POST' else {}
+    data.update(request.args.to_dict())
+    import json as _json
+    recipients = data.get('recipients')
+    if isinstance(recipients, str):
+        try:
+            recipients = _json.loads(recipients)
+        except Exception:
+            recipients = [x.strip() for x in recipients.split(',') if x.strip()]
+    schedule = ReportSchedule(
+        page_key=data.get('page_key') or data.get('key'),
+        export_key=data.get('export_key'),
+        cron=data.get('cron') or 'daily',
+        recipients=recipients,
+        format=data.get('format') or 'csv',
+        filters=data.get('filters') or {},
+        active=True,
+        created_by=current_user.id,
+    )
+    db.session.add(schedule)
+    db.session.commit()
+    return jsonify({'schedule_id': schedule.id, 'status': 'created'})
+
+
+@pages_bp.route('/schedules/<int:schedule_id>/run', methods=['POST', 'GET'])
+@login_required
+def run_schedule(schedule_id):
+    job = report_service.run_schedule(schedule_id, app=current_app._get_current_object())
+    if job is None:
+        return jsonify({'error': 'Schedule not found or inactive.'}), 404
+    return jsonify({'job_id': job.id, 'status': job.status})
 
 
 @pages_bp.route('/<key>/action/<action_key>', methods=['POST'])
