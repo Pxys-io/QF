@@ -127,6 +127,9 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Global search index | Delivered | `search_indexes:` in YAML declares searchable models (`model`, `fields`, `title`, `subtitle`, `page`, `params`, `permission`, `tenant_scope`); engine builds SQLite FTS5 index, syncs on QF command create/update/delete, rebuilds via CLI |
+| Global search query | Delivered | `global_search: true|suggest|status` in a query spec returns permission-filtered grouped results with snippets/deep links; exposed via generic `/api/query/<name>` |
+| Faceted list queries | Delivered | `facets: [{field, label, catalog}]` on a list query returns facet counts alongside rows; list view renders facet links; filter params apply normally |
 
 ## 6. Primitive requests
 

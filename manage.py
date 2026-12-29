@@ -9,6 +9,8 @@ Usage:
     python manage.py schema-sync        # apply safe QF schema changes
     python manage.py schema-migration-status   # applied/pending migration specs
     python manage.py schema-migrate     # apply pending migration specs
+    python manage.py search-reindex     # rebuild QF search indexes
+    python manage.py search-status      # show QF search index health
     python manage.py create-admin       # create (or reset) the admin account
     python manage.py shell              # open a Python shell with the app context
 """
@@ -463,6 +465,7 @@ def main():
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
+        'search-reindex', 'search-status',
         'create-admin', 'shell',
     ])
     parser.add_argument('--destructive', action='store_true',
@@ -490,6 +493,30 @@ def main():
         return schema_migrate(destructive=args.destructive)
     elif args.command == 'schema-migration-status':
         return schema_migration_status()
+    elif args.command == 'search-reindex':
+        with create_app(auto_migrate=False).app_context():
+            from hms.services.pages import register_page_runtime
+            from hms.services.qf_search import rebuild_index, status as search_status
+            register_page_runtime()
+            result = rebuild_index()
+            print(f"  rebuilt: {result.get('total', 0)} document(s)")
+            for key, count in (result.get('rebuilt') or {}).items():
+                print(f"    - {key}: {count}")
+            st = search_status()
+            print(f"  indexes: {len(st.get('indexes') or [])}, documents: {st.get('documents', 0)}")
+        return 0
+    elif args.command == 'search-status':
+        with create_app(auto_migrate=False).app_context():
+            from hms.services.pages import register_page_runtime
+            from hms.services.qf_search import status as search_status
+            register_page_runtime()
+            st = search_status()
+            print(f"  sqlite_fts5: {st.get('sqlite_fts5')}")
+            print(f"  registered indexes: {st.get('registered', 0)}")
+            print(f"  documents: {st.get('documents', 0)}")
+            for row in (st.get('by_index') or []):
+                print(f"    - {row.get('index_key')}: {row.get('n')}")
+        return 0
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
             seed_admin()
