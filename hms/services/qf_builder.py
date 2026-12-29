@@ -303,11 +303,27 @@ def import_qf_app(source_root: str | Path, name: str | None = None,
     """
     source = Path(source_root).resolve()
     qf_source = source / 'qf'
-    page_candidates = [source / 'pages', source / 'hms' / 'pages' / 'definitions']
-    pages_source = next((path for path in page_candidates if path.is_dir()), None)
+    project_pages = source / 'pages'
+    legacy_pages = source / 'hms' / 'pages' / 'definitions'
+    pack_page_dirs = []
+    packs_root = source / 'packs'
+    if packs_root.is_dir():
+        for manifest_pack in (['core_platform', 'healthcare'] + sorted(
+                p.name for p in packs_root.iterdir() if p.is_dir())):
+            candidate = packs_root / manifest_pack / 'pages'
+            if candidate.is_dir() and candidate not in pack_page_dirs:
+                pack_page_dirs.append(candidate)
     if not (qf_source / 'db').is_dir():
         raise QFBuilderError(f'{source}: qf/db is missing')
-    if pages_source is None:
+    # Precedence (single source of truth): project pages/ dir, then pack-owned
+    # pages (packs/*/pages), then legacy hms/pages/definitions.
+    if project_pages.is_dir():
+        page_sources = [project_pages]
+    elif pack_page_dirs:
+        page_sources = pack_page_dirs
+    elif legacy_pages.is_dir():
+        page_sources = [legacy_pages]
+    else:
         raise QFBuilderError(f'{source}: no pages directory found')
     runtime = runtime_capabilities()
     app_data = _read_yaml(qf_source / 'app.yaml', {}) or {}
@@ -329,12 +345,85 @@ def import_qf_app(source_root: str | Path, name: str | None = None,
         shutil.move(saved_db, target / 'app.db')
     (target / 'qf').mkdir(parents=True, exist_ok=True)
     shutil.copytree(qf_source / 'db', target / 'qf' / 'db')
-    for filename in ('app.yaml', 'navigation.yaml'):
-        if (qf_source / filename).is_file():
-            shutil.copyfile(qf_source / filename, target / 'qf' / filename)
+    if (qf_source / 'app.yaml').is_file():
+        shutil.copyfile(qf_source / 'app.yaml', target / 'qf' / 'app.yaml')
+    # Navigation: compose pack fragments (source of truth) when present.
+    pack_nav_files = []
+    packs_root = source / 'packs'
+    if packs_root.is_dir():
+        for manifest_pack in (['core_platform', 'healthcare'] + sorted(
+                p.name for p in packs_root.iterdir() if p.is_dir())):
+            candidate = packs_root / manifest_pack / 'navigation.yaml'
+            if candidate.is_file() and candidate not in pack_nav_files:
+                pack_nav_files.append(candidate)
+    if pack_nav_files:
+        merged_groups = []
+        for nav_path in pack_nav_files:
+            nav_data = _read_yaml(nav_path, {}) or {}
+            nav = nav_data.get('navigation') or nav_data
+            groups = nav.get('groups') if isinstance(nav, dict) else []
+            if isinstance(groups, list):
+                for group in groups:
+                    if not isinstance(group, dict):
+                        continue
+                    label = group.get('label', '')
+                    existing = next((g for g in merged_groups if g.get('label') == label), None)
+                    if existing is None:
+                        existing = {'label': label, 'icon': group.get('icon', ''), 'items': []}
+                        merged_groups.append(existing)
+                    existing['icon'] = existing.get('icon') or group.get('icon', '')
+                    seen = {((i or {}).get('page'), (i or {}).get('url'), (i or {}).get('label'))
+                            for i in existing.get('items') or [] if isinstance(i, dict)}
+                    for item in group.get('items') or []:
+                        if not isinstance(item, dict):
+                            continue
+                        ident = (item.get('page'), item.get('url'), item.get('label'))
+                        if ident not in seen:
+                            existing.setdefault('items', []).append(item)
+                            seen.add(ident)
+        _write_yaml(target / 'qf' / 'navigation.yaml', {'navigation': {'groups': merged_groups}})
+    elif (qf_source / 'navigation.yaml').is_file():
+        shutil.copyfile(qf_source / 'navigation.yaml', target / 'qf' / 'navigation.yaml')
     (target / 'pages').mkdir(parents=True, exist_ok=True)
-    for path in sorted(pages_source.glob('*.yaml')):
-        shutil.copyfile(path, target / 'pages' / path.name)
+    copied_pages = {}
+    def _merge_yaml_file(dest: Path, src: Path) -> None:
+        base = _read_yaml(dest, {}) or {}
+        extra = _read_yaml(src, {}) or {}
+        if not isinstance(base, dict) or not isinstance(extra, dict):
+            raise QFBuilderError(f'cannot merge non-mapping YAML: {src}')
+        merged = dict(base)
+        for key, value in extra.items():
+            if isinstance(merged.get(key), dict) and isinstance(value, dict):
+                # Merge dict sections (queries/commands/definitions/widgets/etc.)
+                combined = dict(merged[key])
+                for inner_k, inner_v in value.items():
+                    if inner_k in combined and combined[inner_k] != inner_v:
+                        raise QFBuilderError(
+                            f'conflicting {key}.{inner_k} while merging {src.name}')
+                    combined.setdefault(inner_k, inner_v)
+                merged[key] = combined
+            elif key not in merged:
+                merged[key] = value
+            elif merged[key] != value:
+                # Metadata conflicts: keep base (deterministic, first-pack wins).
+                pass
+        _write_yaml(dest, merged)
+
+    def _copy_page_dir(directory):
+        for path in sorted(directory.glob('*.yaml')):
+            target_name = path.name
+            dest = target / 'pages' / target_name
+            if target_name in copied_pages:
+                # Shared fragments (_*.yaml) may exist per pack; merge them.
+                if target_name.startswith('_'):
+                    _merge_yaml_file(dest, path)
+                    continue
+                raise QFBuilderError(
+                    f'duplicate page definition {path.name!r} in {directory}')
+            shutil.copyfile(path, dest)
+            copied_pages[target_name] = path
+    for page_dir in page_sources:
+        _copy_page_dir(page_dir)
     (target / 'qf' / 'services').mkdir(parents=True, exist_ok=True)
     if (qf_source / 'services').is_dir():
         for path in sorted((qf_source / 'services').glob('*.yaml')):

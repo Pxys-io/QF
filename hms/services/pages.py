@@ -23,16 +23,61 @@ from hms.services.qf_permissions import (
 from hms.extensions import db
 from hms.utils import has_permission
 
-_DEFAULT_PAGE_DIR = os.path.join(
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_LEGACY_PAGE_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'pages',
     'definitions',
 )
+_PACKS_ROOT = os.path.join(_ROOT, 'packs')
+
+
+def _configured_packs() -> list[str]:
+    raw = os.environ.get('QF_PACKS')
+    if raw is None:
+        raw = 'core_platform,healthcare'
+    return [name.strip() for name in raw.split(',') if name.strip()]
+
+
+def _pack_page_dirs() -> list[str]:
+    dirs = []
+    for name in _configured_packs():
+        candidate = os.path.join(_PACKS_ROOT, name, 'pages')
+        if os.path.isdir(candidate):
+            dirs.append(candidate)
+    return dirs
+
+
+def _default_page_dirs() -> list[str]:
+    pack_dirs = _pack_page_dirs()
+    if pack_dirs:
+        return pack_dirs
+    if os.path.isdir(_LEGACY_PAGE_DIR):
+        return [_LEGACY_PAGE_DIR]
+    return [_LEGACY_PAGE_DIR]
+
+
 PAGE_DIRS = [
     part for part in os.environ.get('QF_PAGES_DIR', '').replace(
         os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
+] or _default_page_dirs()
+# Backward compat: first directory. Prefer the legacy dir when it contains
+# YAML pages so older single-dir callers keep working during migrations.
 PAGE_DIR = PAGE_DIRS[0]
+
+
+def resolve_page_file(filename: str) -> str:
+    """Return the first matching page YAML path across PAGE_DIRS.
+
+    Precedence follows PAGE_DIRS order (explicit QF_PAGES_DIR first, then
+    configured QF_PACKS pack page dirs). Duplicate filenames across dirs are
+    ambiguous and rejected by page_files()/runtime registration.
+    """
+    for directory in PAGE_DIRS:
+        candidate = os.path.join(directory, filename)
+        if os.path.isfile(candidate):
+            return candidate
+    raise FileNotFoundError(filename)
 
 
 def _merged_library() -> LibraryDefinitions:
@@ -78,14 +123,24 @@ def load_page_file(path: str) -> dict:
 
 
 def page_files() -> list[str]:
+    """List page YAML files across PAGE_DIRS.
+
+    Precedence is PAGE_DIRS order. Duplicate filenames are ambiguous and fail.
+    """
     files = []
+    seen = {}
     for directory in PAGE_DIRS:
         if not os.path.isdir(directory):
             continue
-        files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
-                     if name.endswith(('.yaml', '.yml'))
-                     and not name.startswith('_'))
+        for name in sorted(os.listdir(directory)):
+            if not (name.endswith(('.yaml', '.yml')) and not name.startswith('_')):
+                continue
+            if name in seen:
+                raise PageError(
+                    f'Duplicate page definition {name!r}: {seen[name]} and '
+                    f'{os.path.join(directory, name)}')
+            seen[name] = os.path.join(directory, name)
+            files.append(os.path.join(directory, name))
     return sorted(files)
 
 

@@ -36,8 +36,15 @@ assert summary['tables'] == 83, summary
 assert summary['relations'] == 230, summary
 assert summary['pages'] == 42, summary
 assert summary['services'] == 114, summary
-source_pages = {path.name for path in
-                (ROOT / 'hms' / 'pages' / 'definitions').glob('*.yaml')}
+# Source of truth is pack-owned pages (packs/*/pages), not a legacy flat dir.
+source_pages = set()
+for pack in ('core_platform', 'healthcare'):
+    page_dir = ROOT / 'packs' / pack / 'pages'
+    if page_dir.is_dir():
+        source_pages.update(path.name for path in page_dir.glob('*.yaml'))
+legacy = ROOT / 'hms' / 'pages' / 'definitions'
+if not source_pages and legacy.is_dir():
+    source_pages = {path.name for path in legacy.glob('*.yaml')}
 project_pages = {path.name for path in (PROJECTS / 'healthos' / 'pages').glob('*.yaml')}
 assert source_pages == project_pages, (source_pages ^ project_pages)
 print(f'OK imported {summary["pages"]} pages, {summary["tables"]} tables, '
