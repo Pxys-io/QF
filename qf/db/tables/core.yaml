@@ -505,3 +505,39 @@ tables:
       - {columns: ["assigned_to"], target: "users.id"}
       - {columns: ["completed_by"], target: "users.id"}
       - {columns: ["instance_id"], target: "workflow_instances.id"}
+
+  setting_overrides:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      key: {type: "string(120)", nullable: false}
+      scope: {type: "string(20)", nullable: false, default: "system"}
+      scope_id: {type: "string(120)"}
+      value: {type: "text"}
+      updated_by: {type: "integer"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_setting_overrides_key_scope", columns: ["key", "scope", "scope_id"], unique: true}
+      - {name: "ix_setting_overrides_key", columns: ["key"]}
+    foreign_keys:
+      - {columns: ["updated_by"], target: "users.id"}
+
+  feature_flag_overrides:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      key: {type: "string(120)", nullable: false}
+      scope: {type: "string(20)", nullable: false, default: "tenant"}
+      scope_id: {type: "string(120)"}
+      enabled: {type: "boolean"}
+      percentage: {type: "integer"}
+      roles: {type: "json"}
+      start_at: {type: "string(40)"}
+      end_at: {type: "string(40)"}
+      kill_switch: {type: "boolean", default: false}
+      note: {type: "text"}
+      updated_by: {type: "integer"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_feature_flag_overrides_key_scope", columns: ["key", "scope", "scope_id"], unique: true}
+      - {name: "ix_feature_flag_overrides_key", columns: ["key"]}
+    foreign_keys:
+      - {columns: ["updated_by"], target: "users.id"}

@@ -206,7 +206,7 @@ def create_project(name: str, slug: str | None = None,
         raise QFBuilderError(f'project {slug!r} already exists')
     path.mkdir(parents=True)
     for sub in ('qf/db/tables', 'qf/db/relations', 'qf/db/migrations',
-                'qf/db/permissions', 'qf/services', 'pages'):
+                'qf/db/permissions', 'qf/services', 'qf/settings', 'pages'):
         (path / sub).mkdir(parents=True, exist_ok=True)
 
     app = {
@@ -693,7 +693,7 @@ FILTER_OPS = (
 )
 COMMAND_OPERATIONS = (
     'create', 'update', 'upsert', 'delete', 'soft_delete', 'settings',
-    'service',
+    'service', 'setting_set', 'flag_set', 'flag_clear',
 )
 PAGE_STATUSES = ('draft', 'published', 'archived')
 ACTION_TYPES = ('command', 'link', 'route', 'endpoint', 'menu', 'modal')
@@ -769,7 +769,7 @@ QUERY_KEYS = (
     'relation_aggregates', 'computed', 'chips', 'dynamic', 'row_class',
     'prepend_rows', 'extra_rows', 'post_filters', 'fallback',
     'fallback_when', 'ensure', 'group_by', 'key', 'index',
-    'dynamic_fields',
+    'dynamic_fields', 'source', 'kind',
 )
 QUERY_MANAGED_KEYS = (
     'model', 'permission', 'service', 'service_name', 'search_param',
@@ -1781,6 +1781,14 @@ def _validate_project_uncached(slug: str) -> dict:
             pages.append(item['key'])
         except Exception as exc:
             errors.append(f"page {item['filename']}: {exc}")
+    # Validate typed settings / feature flag registry when present.
+    try:
+        settings_dir = _project_path(slug) / 'qf' / 'settings'
+        if settings_dir.is_dir():
+            from hms.services.qf_settings import validate_registry_dir
+            errors.extend(validate_registry_dir(settings_dir))
+    except Exception as exc:
+        errors.append(f'settings: {exc}')
     try:
         from hms.services.qf_services import validate as validate_services
         errors.extend(f'service: {error}'

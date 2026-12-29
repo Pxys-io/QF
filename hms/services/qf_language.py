@@ -363,10 +363,19 @@ def _user_name(user_id):
 
 
 def _setting(key, default=None):
-    from hms.services.qf_models import get_model
-    SystemSetting = get_model('SystemSetting')
-    row = SystemSetting.query.filter_by(key=key).first()
-    return row.value if row is not None and row.value not in (None, '') else default
+    from hms.services.qf_settings import resolve_setting, _MISSING
+    # Preserve explicit default None? No: callers pass None to mean "use schema default".
+    # Only use caller default when it was actually provided as non-None.
+    val = resolve_setting(key, _MISSING)
+    if val is _MISSING or val is None:
+        # fall back to explicit arg (legacy compat)
+        return default
+    return val
+
+def _flag_enabled_expr(key, default=None, tenant_id=None, user_id=None, role=None):
+    from hms.services.qf_settings import is_flag_enabled
+    return is_flag_enabled(key, tenant_id=tenant_id, user_id=user_id, role=role,
+                           default=default)
 
 
 def _join_parts(*values) -> str:
@@ -637,7 +646,8 @@ EXPRESSION_FUNCTIONS = {
     'join': lambda separator, values: separator.join(str(v) for v in values),
     'page_url': _page_url,
     'summary': _summary_text,
-    'setting': _setting, 'split_list': _split_list, 'str': str,
+    'setting': _setting, 'flag_enabled': _flag_enabled_expr, 'is_flag_enabled': _flag_enabled_expr,
+    'split_list': _split_list, 'str': str,
     'sum': _sum, 'title': _title, 'to_json': _to_json,
     'today': date.today,
     'upper': lambda value: str(value or '').upper(),
@@ -2530,38 +2540,42 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         return result if isinstance(result, dict) else {'result': result}
     operation = spec.get('operation', 'create')
     if operation == 'settings':
-        from hms.services.qf_models import get_model
-        SystemSetting = get_model('SystemSetting')
+        from hms.services.qf_settings import set_setting, get_setting_def, validate_setting_value, mask_value
         saved = {}
+        scope = spec.get('scope') or data.get('scope') or 'system'
+        scope_id = data.get('scope_id') or data.get('tenant_id') or data.get('user_id')
+        tenant_id = data.get('tenant_id')
+        user_id = data.get('user_id')
+        actor = context.get('actor')
         for item in spec.get('settings') or []:
             key = item.get('key')
             if not key:
                 continue
+            raw_present = key in data
             value = data.get(key)
-            if value in (None, ''):
+            if value in (None, '') and not item.get('allow_empty'):
                 continue
-            value = str(value).strip()
-            if item.get('integer'):
+            if isinstance(value, str):
+                value = value.strip()
+            sdef = get_setting_def(key) or {}
+            if item.get('integer') and not sdef:
                 try:
-                    value = str(max(int(value), 0))
+                    value = int(str(value).strip())
+                    value = max(int(value), 0)
                 except (TypeError, ValueError) as exc:
                     label = item.get('label') or key.replace('_', ' ').title()
                     raise QFLanguageError(
                         f'{label} must be a whole number.') from exc
-            row = SystemSetting.query.filter_by(key=key).first()
-            if row is None:
-                row = SystemSetting(key=key)
-                db.session.add(row)
-            row.value = value
-            row.updated_by = getattr(context.get('actor'), 'id', None)
-            saved[key] = value
+            try:
+                stored = set_setting(key, value, scope=scope, scope_id=scope_id,
+                                     tenant_id=tenant_id, user_id=user_id,
+                                     actor=actor, source='qf_command')
+            except Exception as exc:
+                label = item.get('label') or (sdef.get('label') if sdef else None) or key.replace('_', ' ').title()
+                raise QFLanguageError(str(exc) or f'{label} is invalid.') from exc
+            saved[key] = mask_value(key, stored, spec=sdef)
         db.session.flush()
-        if spec.get('audit'):
-            from hms.utils import log_audit_event
-            log_audit_event(spec['audit'].get('table', 'system_settings'), 0,
-                            'UPDATE', new_values=saved,
-                            user_id=getattr(context.get('actor'), 'id', None))
-        return {'saved': len(saved)}
+        return {'saved': len(saved), 'keys': list(saved.keys())}
     if operation == 'session':
         from flask import has_request_context, session as flask_session
         state = spec.get('session') or {}
@@ -2577,6 +2591,124 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         return {'set': state.get('set') or {}, 'clear': state.get('clear') or [],
                 **{key: data.get(key) for key in ('patient_id', 'encounter_id')
                    if data.get(key) not in (None, '')}}
+
+    if operation == 'flag_set':
+        from hms.services.qf_settings import set_flag_override, clear_flag_override
+        actor = context.get('actor')
+        key = str(data.get('key') or spec.get('key') or '').strip()
+        if not key:
+            raise QFLanguageError('Flag key is required.')
+        scope = str(data.get('scope') or spec.get('scope') or 'tenant').strip() or 'tenant'
+        scope_id = data.get('scope_id')
+        tenant_id = data.get('tenant_id')
+        user_id = data.get('user_id')
+        # normalize empty scope_id
+        if isinstance(scope_id, str):
+            scope_id = scope_id.strip() or None
+        if isinstance(tenant_id, str):
+            tenant_id = tenant_id.strip() or None
+        if isinstance(user_id, str):
+            user_id = user_id.strip() or None
+        do_clear = str(data.get('clear_override') or data.get('clear') or '').lower() in ('1', 'true', 'yes', 'on')
+        if do_clear:
+            try:
+                clear_flag_override(key, scope=scope, scope_id=scope_id,
+                                    tenant_id=tenant_id, user_id=user_id, actor=actor)
+            except Exception as exc:
+                raise QFLanguageError(str(exc) or 'Could not clear flag override.') from exc
+            db.session.flush()
+            return {'key': key, 'scope': scope, 'cleared': True}
+        enabled_raw = data.get('enabled')
+        enabled = None
+        if enabled_raw not in (None, ''):
+            text_enabled = str(enabled_raw).strip().lower()
+            if text_enabled in ('true', '1', 'yes', 'on'):
+                enabled = True
+            elif text_enabled in ('false', '0', 'no', 'off'):
+                enabled = False
+            elif text_enabled in ('inherit', 'default', 'none', 'null'):
+                enabled = None
+            else:
+                raise QFLanguageError('Enabled must be true, false, or inherit.')
+        percentage = data.get('percentage')
+        if isinstance(percentage, str):
+            percentage = percentage.strip()
+        if percentage == '':
+            percentage = None
+        roles = data.get('roles')
+        start_at = data.get('start_at') or None
+        end_at = data.get('end_at') or None
+        kill_switch = data.get('kill_switch')
+        if isinstance(kill_switch, str):
+            kill_switch = kill_switch.strip().lower() in ('1', 'true', 'yes', 'on') if kill_switch.strip() != '' else None
+        note = data.get('note') or None
+        try:
+            result = set_flag_override(key, scope=scope, scope_id=scope_id,
+                                       tenant_id=tenant_id, user_id=user_id,
+                                       enabled=enabled, percentage=percentage,
+                                       roles=roles, start_at=start_at, end_at=end_at,
+                                       kill_switch=kill_switch, note=note, actor=actor)
+        except Exception as exc:
+            raise QFLanguageError(str(exc) or 'Could not save flag override.') from exc
+        db.session.flush()
+        return result
+
+    if operation == 'flag_clear':
+        from hms.services.qf_settings import clear_flag_override
+        actor = context.get('actor')
+        key = str(data.get('key') or spec.get('key') or '').strip()
+        if not key:
+            raise QFLanguageError('Flag key is required.')
+        scope = str(data.get('scope') or spec.get('scope') or 'tenant').strip() or 'tenant'
+        scope_id = (data.get('scope_id') or None)
+        tenant_id = (data.get('tenant_id') or None)
+        user_id = (data.get('user_id') or None)
+        if isinstance(scope_id, str): scope_id = scope_id.strip() or None
+        if isinstance(tenant_id, str): tenant_id = tenant_id.strip() or None
+        if isinstance(user_id, str): user_id = user_id.strip() or None
+        try:
+            cleared = clear_flag_override(key, scope=scope, scope_id=scope_id,
+                                          tenant_id=tenant_id, user_id=user_id, actor=actor)
+        except Exception as exc:
+            raise QFLanguageError(str(exc) or 'Could not clear flag override.') from exc
+        db.session.flush()
+        return {'key': key, 'scope': scope, 'cleared': bool(cleared)}
+
+    if operation == 'setting_set':
+        from hms.services.qf_settings import set_setting, clear_setting_override, get_setting_def, mask_value
+        actor = context.get('actor')
+        key = str(data.get('key') or spec.get('key') or '').strip()
+        if not key:
+            raise QFLanguageError('Setting key is required.')
+        scope = str(data.get('scope') or spec.get('scope') or 'system').strip() or 'system'
+        scope_id = data.get('scope_id')
+        tenant_id = data.get('tenant_id')
+        user_id = data.get('user_id')
+        if isinstance(scope_id, str): scope_id = scope_id.strip() or None
+        if isinstance(tenant_id, str): tenant_id = tenant_id.strip() or None
+        if isinstance(user_id, str): user_id = user_id.strip() or None
+        do_clear = str(data.get('clear_override') or data.get('clear') or '').lower() in ('1', 'true', 'yes', 'on')
+        if do_clear:
+            try:
+                cleared = clear_setting_override(key, scope=scope, scope_id=scope_id,
+                                                 tenant_id=tenant_id, user_id=user_id, actor=actor)
+            except Exception as exc:
+                raise QFLanguageError(str(exc) or 'Could not clear setting override.') from exc
+            db.session.flush()
+            return {'key': key, 'scope': scope, 'cleared': bool(cleared)}
+        value = data.get('value')
+        if value is None and 'setting_value' in data:
+            value = data.get('setting_value')
+        sdef = get_setting_def(key) or {}
+        try:
+            stored = set_setting(key, value, scope=scope, scope_id=scope_id,
+                                 tenant_id=tenant_id, user_id=user_id,
+                                 actor=actor, source='qf_command')
+        except Exception as exc:
+            label = (sdef.get('label') if sdef else None) or key.replace('_', ' ').title()
+            raise QFLanguageError(str(exc) or f'{label} is invalid.') from exc
+        db.session.flush()
+        return {'key': key, 'scope': scope, 'value': mask_value(key, stored, spec=sdef)}
     model = _model(spec['model'])
     lookup = spec.get('lookup') or {}
     record = None

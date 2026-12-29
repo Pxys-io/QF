@@ -102,3 +102,9 @@ def _resolve_action(action_type, target):
     if action_type == 'relative':
         return target if target.startswith('/') else '/' + target
     return target
+
+# Ensure typed settings/flags queries are registered.
+try:
+    import hms.services.qf_settings  # noqa: F401
+except Exception:
+    pass
