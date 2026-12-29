@@ -17,3 +17,4 @@ botocore
 # Optional: only needed when running against PostgreSQL again.
 # psycopg2-binary>=2.9.10
 pyyaml>=6.0
+cryptography>=42.0.0

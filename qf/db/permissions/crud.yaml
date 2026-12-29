@@ -670,6 +670,18 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  setting_overrides:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  feature_flag_overrides:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   users:
     read:
       - Admin

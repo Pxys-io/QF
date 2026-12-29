@@ -1,0 +1,157 @@
+key: settings.flags
+version: 1
+status: published
+name: Settings & feature flags
+description: Typed settings registry and feature-flag rollout controls.
+page:
+  title: Settings & feature flags
+  actions:
+    - {type: link, label: All settings, icon: 'fas fa-sliders', page: settings.flags, tab: settings, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: Set setting, icon: 'fas fa-pen', page: settings.flags, tab: setting-edit, variant: primary, permission: manage_system}
+    - {type: link, label: Feature flags, icon: 'fas fa-flag', page: settings.flags, tab: flags, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: Set flag override, icon: 'fas fa-toggle-on', page: settings.flags, tab: flag-edit, variant: success, permission: manage_system}
+  tabs:
+    - key: settings
+      label: Settings
+      icon: fas fa-sliders
+      view: settings.registry.list
+      permission: manage_system
+      default: true
+    - key: flags
+      label: Feature flags
+      icon: fas fa-flag
+      view: settings.flags.list
+      permission: manage_system
+    - key: setting-edit
+      label: Set setting
+      icon: fas fa-pen
+      view: settings.setting_edit
+      permission: manage_system
+    - key: flag-edit
+      label: Flag override
+      icon: fas fa-toggle-on
+      view: settings.flag_edit
+      permission: manage_system
+
+views:
+  settings.registry.list:
+    type: list
+    query: settings.registry
+    search:
+      param: q
+      placeholder: Search settings
+    filters:
+      - {field: group, label: Group, param: group, options: [{value: '', label: All groups}, {value: operations, label: Operations}, {value: organisation, label: Organisation}, {value: ui, label: UI}, {value: integrations, label: Integrations}]}
+      - {field: scope, label: Scope, param: scope, options: [{value: '', label: All scopes}, {value: system, label: System}, {value: tenant, label: Tenant}, {value: user, label: User}, {value: page, label: Page}]}
+    columns:
+      - {key: key, label: Key}
+      - {key: label, label: Label}
+      - {key: type, label: Type}
+      - {key: scope, label: Scope}
+      - {key: value, label: Effective value}
+      - {key: default, label: Default}
+      - {key: group, label: Group}
+    row_page: settings.flags
+    row_tab: setting-edit
+    row_param: setting_key
+    row_key: key
+    row_links:
+      - {label: Edit, field: key, param: setting_key, page: settings.flags, tab: setting-edit, variant: outline-secondary}
+    empty: No settings declared in the registry.
+
+  settings.flags.list:
+    type: list
+    query: settings.flags
+    search:
+      param: q
+      placeholder: Search flags
+    filters:
+      - {field: source, label: Source, param: source, options: [{value: '', label: All sources}, {value: registry, label: Registry}, {value: tenant, label: Tenant override}, {value: user, label: User override}, {value: system, label: System override}]}
+    columns:
+      - {key: key, label: Key}
+      - {key: description, label: Description}
+      - {key: enabled, label: Enabled}
+      - {key: percentage, label: Rollout %}
+      - {key: source, label: Source}
+      - {key: reason, label: Reason}
+      - {key: owner, label: Owner}
+    row_page: settings.flags
+    row_tab: flag-edit
+    row_param: flag_key
+    row_key: key
+    row_links:
+      - {label: Override, field: key, param: flag_key, page: settings.flags, tab: flag-edit, variant: outline-primary}
+    empty: No feature flags declared in the registry.
+
+  settings.setting_edit:
+    type: form
+    query: settings.setting_detail
+    action: settings.setting.save
+    submit: Save setting
+    cancel_page: settings.flags
+    description: Set a typed system/tenant/user/page setting value. Secrets are encrypted and masked in lists. Leave value empty only when you intend to clear an override.
+    fields:
+      - {key: key, label: Setting key, type: text, required: true, col: 4, section: Setting, icon: 'fas fa-key'}
+      - {key: scope, label: Scope, type: select, col: 4, section: Setting, icon: 'fas fa-layer-group', options: [{value: system, label: System}, {value: tenant, label: Tenant}, {value: user, label: User}, {value: page, label: Page}]}
+      - {key: scope_id, label: Scope ID (tenant/user/page), type: text, col: 4, section: Setting, icon: 'fas fa-id-badge', placeholder: 'Required for tenant/user/page'}
+      - {key: tenant_id, label: Tenant ID (optional alias), type: text, col: 4, section: Target, icon: 'fas fa-building'}
+      - {key: user_id, label: User ID (optional alias), type: number, col: 4, section: Target, icon: 'fas fa-user'}
+      - {key: value, label: Value, type: text, col: 12, section: Value, icon: 'fas fa-pen', placeholder: 'Enter value (validated by type)'}
+      - {key: clear_override, label: Clear override instead of saving value, type: checkbox, col: 6, section: Value}
+
+  settings.flag_edit:
+    type: form
+    query: settings.flag_detail
+    action: settings.flag.save
+    submit: Save flag override
+    cancel_page: settings.flags
+    description: Configure a feature-flag override. Schedules and kill switch are evaluated before rollout percentage.
+    fields:
+      - {key: key, label: Flag key, type: text, required: true, col: 4, section: Flag, icon: 'fas fa-flag'}
+      - {key: scope, label: Scope, type: select, col: 4, section: Flag, icon: 'fas fa-layer-group', options: [{value: tenant, label: Tenant}, {value: user, label: User}, {value: system, label: System}]}
+      - {key: scope_id, label: Scope ID (tenant/user), type: text, col: 4, section: Flag, icon: 'fas fa-id-badge', placeholder: 'Required for tenant/user'}
+      - {key: tenant_id, label: Tenant ID (optional alias), type: text, col: 4, section: Target, icon: 'fas fa-building'}
+      - {key: user_id, label: User ID (optional alias), type: number, col: 4, section: Target, icon: 'fas fa-user'}
+      - {key: enabled, label: Enabled, type: select, col: 4, section: Rollout, icon: 'fas fa-toggle-on', options: [{value: '', label: Inherit/default}, {value: 'true', label: Enabled}, {value: 'false', label: Disabled}]}
+      - {key: percentage, label: Rollout percentage (0-100), type: number, col: 4, section: Rollout, icon: 'fas fa-percent'}
+      - {key: roles, label: Roles (comma-separated), type: text, col: 4, section: Rollout, icon: 'fas fa-user-shield', placeholder: 'Admin,Nurse'}
+      - {key: start_at, label: Start at (ISO datetime), type: text, col: 4, section: Schedule, icon: 'fas fa-calendar-plus', placeholder: '2026-01-01T00:00:00Z'}
+      - {key: end_at, label: End at (ISO datetime), type: text, col: 4, section: Schedule, icon: 'fas fa-calendar-minus', placeholder: '2026-12-31T23:59:59Z'}
+      - {key: kill_switch, label: Kill switch, type: select, col: 4, section: Schedule, icon: 'fas fa-skull-crossbones', options: [{value: '', label: Off}, {value: 'true', label: On (force disabled)}]}
+      - {key: note, label: Note, type: textarea, rows: 2, col: 12, section: Audit, icon: 'fas fa-note-sticky'}
+      - {key: clear_override, label: Clear override instead of saving, type: checkbox, col: 6, section: Audit}
+
+actions:
+  settings.setting.save:
+    command: settings.setting.save
+    permission: manage_system
+    message: Setting saved.
+    redirect: {page: settings.flags, tab: settings}
+  settings.flag.save:
+    command: settings.flag.save
+    permission: manage_system
+    message: Flag override saved.
+    redirect: {page: settings.flags, tab: flags}
+
+commands:
+  settings.setting.save:
+    operation: setting_set
+    permission: manage_system
+
+  settings.flag.save:
+    operation: flag_set
+    permission: manage_system
+
+queries:
+  settings.registry:
+    service: settings.registry
+    permission: manage_system
+  settings.flags:
+    service: settings.flags
+    permission: manage_system
+  settings.flag_detail:
+    service: settings.flag_detail
+    permission: manage_system
+  settings.setting_detail:
+    service: settings.setting_detail
+    permission: manage_system

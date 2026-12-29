@@ -1,0 +1,153 @@
+version: 1
+
+settings:
+  waiting_alarm_minutes:
+    type: int
+    default: 30
+    scope: system
+    group: operations
+    label: Waiting-room alarm after (minutes)
+    description: Minutes before a waiting-room alarm is raised.
+    validation: {min: 0, max: 1440}
+    permissions: {read: manage_system, write: manage_system}
+
+  task_before_minutes:
+    type: int
+    default: 30
+    scope: system
+    group: operations
+    label: Task warning before due (minutes)
+    description: Minutes before due time to warn about tasks.
+    validation: {min: 0, max: 1440}
+    permissions: {read: manage_system, write: manage_system}
+
+  task_after_minutes:
+    type: int
+    default: 30
+    scope: system
+    group: operations
+    label: Task overdue after (minutes)
+    description: Minutes after due time to mark tasks overdue.
+    validation: {min: 0, max: 1440}
+    permissions: {read: manage_system, write: manage_system}
+
+  procedure_warning_minutes:
+    type: int
+    default: 60
+    scope: system
+    group: operations
+    label: Procedure advance warning (minutes)
+    description: Minutes before a procedure to warn staff.
+    validation: {min: 0, max: 1440}
+    permissions: {read: manage_system, write: manage_system}
+
+  timezone:
+    type: string
+    default: UTC
+    scope: system
+    group: organisation
+    label: Organisation time zone
+    description: IANA timezone used for schedules and reports.
+    validation: {max_length: 80}
+    permissions: {read: manage_system, write: manage_system}
+
+  hospital_name:
+    type: string
+    default: HealthOS Hospital
+    scope: system
+    group: organisation
+    label: Hospital name
+    description: Display name for the organisation.
+    validation: {min_length: 1, max_length: 200}
+    permissions: {read: manage_system, write: manage_system}
+
+  country:
+    type: string
+    default: Ethiopia
+    scope: system
+    group: organisation
+    label: Country
+    validation: {max_length: 120}
+    permissions: {read: manage_system, write: manage_system}
+
+  phone:
+    type: string
+    default: ""
+    scope: system
+    group: organisation
+    label: Central phone
+    validation: {max_length: 60}
+    permissions: {read: manage_system, write: manage_system}
+
+  address:
+    type: string
+    default: ""
+    scope: system
+    group: organisation
+    label: Address
+    validation: {max_length: 500}
+    permissions: {read: manage_system, write: manage_system}
+
+  bed_count:
+    type: int
+    default: 0
+    scope: system
+    group: organisation
+    label: Number of beds
+    validation: {min: 0, max: 100000}
+    permissions: {read: manage_system, write: manage_system}
+
+  mrn_first_number:
+    type: int
+    default: 80000000
+    scope: system
+    group: organisation
+    label: First MRN number
+    validation: {min: 1}
+    permissions: {read: manage_system, write: manage_system}
+
+  mrn_digits:
+    type: int
+    default: 8
+    scope: system
+    group: organisation
+    label: MRN digits
+    validation: {min: 4, max: 20}
+    permissions: {read: manage_system, write: manage_system}
+
+  ui_theme:
+    type: enum
+    default: light
+    scope: user
+    allow_overrides: true
+    group: ui
+    label: UI theme
+    description: Per-user interface theme preference.
+    choices: [light, dark, system]
+    permissions: {read: manage_system, write: manage_system}
+
+  example_secret_api_key:
+    type: secret
+    default: ""
+    scope: system
+    group: integrations
+    label: Example integration API key
+    description: Example secret setting proving masked/encrypted storage.
+    permissions: {read: manage_system, write: manage_system}
+
+flags:
+  new_reports_ui:
+    default: false
+    description: Enable the new reports UI rollout.
+    owner: platform
+    kill_switch: false
+    percentage: 0
+    permissions: {read: manage_system, write: manage_system}
+
+  strict_waiting_alarm:
+    default: true
+    description: Use strict waiting-room alarm thresholds.
+    owner: operations
+    kill_switch: false
+    percentage: 100
+    permissions: {read: manage_system, write: manage_system}

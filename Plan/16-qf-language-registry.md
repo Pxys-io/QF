@@ -115,6 +115,8 @@ If a migration needs a new QF primitive:
 | Chart/composite helpers | Delivered | `age`, `page_url(page, params, tab)`, `elapsed`, `join_with`, `chips`, `audit_detail` |
 | Relation aggregate expressions | Delivered | `relation_aggregates` accept `expr` evaluated per related record for `sum`/`avg` |
 | Flattened composition | Delivered | `flatten_compose: true` merges dict sections into one report payload |
+| Typed settings/flags | Delivered | `qf/settings/*.yaml` registry; `setting()`/`resolve_setting()` schema defaults + env/user/tenant/system precedence; `operation: setting_set/flag_set/flag_clear`; `settings.registry`/`settings.flags` queries; secrets encrypted+masked |
+
 | Branch query | Delivered | `switch: {param, cases, default}` selects a full query spec from a parameter |
 | Summary expressions | Delivered | summary items accept `expr` to sum a per-record calculation |
 | Date grouping | Delivered | `aggregate.group_date: true` truncates a datetime group key to a date; `aggregate.rows` accepts `{expr}` mappings |
