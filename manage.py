@@ -14,6 +14,7 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -464,10 +465,22 @@ def main():
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'create-admin', 'shell',
+        'pack-validate', 'pack-install', 'pack-upgrade', 'pack-uninstall',
+        'pack-disable', 'pack-enable', 'pack-list', 'pack-lock',
+        'pack-export', 'pack-plan',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
+    parser.add_argument('--source', help='Pack source (path/URL/name) for pack commands')
+    parser.add_argument('--name', help='Pack name for pack commands')
+    parser.add_argument('--root', help='Project root (defaults to CWD / QF_PROJECT_ROOT)')
+    parser.add_argument('--out', help='Output path for pack-export')
+    parser.add_argument('--fmt', default='zip', help='Archive format for pack-export (zip/tar.gz)')
+    parser.add_argument('--force', action='store_true', help='Force pack install/replace')
+    parser.add_argument('--keep-data', action='store_true', help='Keep owned data/tables on uninstall/disable')
+    parser.add_argument('--drop-data', action='store_true', help='Drop owned tables on uninstall when safe')
+    parser.add_argument('--refresh', action='store_true', help='Rebuild lockfile from disk')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -497,6 +510,90 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command.startswith('pack-'):
+        from pathlib import Path
+        from hms.services import qf_packs
+        root = Path(args.root or os.environ.get('QF_PROJECT_ROOT') or os.getcwd()).resolve()
+        signing_key = os.environ.get('QF_PACK_SIGNING_KEY')
+        cmd = args.command
+        if cmd == 'pack-validate':
+            source = args.source or args.name
+            if not source:
+                print('pack-validate requires --source <path|archive>')
+                return 2
+            result = qf_packs.validate_pack(source, signing_key=signing_key)
+            print(json.dumps(result, indent=2, default=str))
+            return 0 if result.get('ok') else 1
+        if cmd == 'pack-plan':
+            source = args.source or args.name
+            if not source:
+                print('pack-plan requires --source <path|url|name>')
+                return 2
+            result = qf_packs.plan_install(source, root=root, signing_key=signing_key)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        if cmd == 'pack-install':
+            source = args.source or args.name
+            if not source:
+                print('pack-install requires --source <path|url|name>')
+                return 2
+            result = qf_packs.install_pack(source, root=root, signing_key=signing_key, force=args.force)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        if cmd == 'pack-upgrade':
+            source = args.source or args.name
+            if not source:
+                print('pack-upgrade requires --source <path|url|name>')
+                return 2
+            result = qf_packs.upgrade_pack(source, root=root, signing_key=signing_key)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        if cmd == 'pack-uninstall':
+            name = args.name or args.source
+            if not name:
+                print('pack-uninstall requires --name <pack>')
+                return 2
+            result = qf_packs.uninstall_pack(root, name, keep_data=args.keep_data, drop_data=args.drop_data)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        if cmd == 'pack-disable':
+            name = args.name or args.source
+            if not name:
+                print('pack-disable requires --name <pack>')
+                return 2
+            result = qf_packs.disable_pack(root, name, keep_data=(not args.drop_data))
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        if cmd == 'pack-enable':
+            name = args.name or args.source
+            if not name:
+                print('pack-enable requires --name <pack>')
+                return 2
+            result = qf_packs.enable_pack(root, name, signing_key=signing_key)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        if cmd == 'pack-list':
+            rows = qf_packs.list_installed_packs(root)
+            print(json.dumps({'packs': rows}, indent=2, default=str))
+            return 0
+        if cmd == 'pack-lock':
+            lock = qf_packs.build_lockfile(root, refresh=args.refresh)
+            print(json.dumps(lock, indent=2, default=str))
+            return 0
+        if cmd == 'pack-export':
+            source = args.source or args.name
+            if not source:
+                print('pack-export requires --source <pack-dir>')
+                return 2
+            out = args.out
+            if not out:
+                print('pack-export requires --out <archive-path>')
+                return 2
+            result = qf_packs.export_pack(source, out=out, fmt=args.fmt, signing_key=signing_key)
+            print(json.dumps(result, indent=2, default=str))
+            return 0
+        print(f'Unknown pack command: {cmd}')
+        return 2
     return 0
 
 
