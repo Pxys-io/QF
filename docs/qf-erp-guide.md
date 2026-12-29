@@ -335,7 +335,23 @@ as an admin, and create or import a project. Then:
 5. **Raw YAML** — edit the whole page document directly at any time.
 6. **Validate page** — checks queries, commands, actions, tabs and views.
 7. **Migrations** — generate a baseline or apply declared migrations.
-8. **Language** — shows the manifest, vocabulary and parity gaps.
+8. **Language** — shows the manifest, vocabulary and parity gaps, plus links to the generated reference artifacts.
+
+## 10. Generated DSL reference
+
+The authoritative QF reference is generated from runtime registries (no hand edits):
+
+```bash
+python manage.py docs-build   # regenerate docs/qf-reference.md, .json, docs/qf-reference/index.html
+python manage.py docs-check   # drift check (fails on undocumented/unknown runtime vocabulary)
+```
+
+The generator lives in `hms/services/qf_docs.py` and exports the language manifest/vocabulary
+(view/field/query/command/widget/action keys, filter operators, command operations, formatters,
+expression functions, schema types), a schema/page/example catalog, and validated YAML snippets.
+The output is offline/static (no CDN, no external service). When adding a QF primitive, update the
+runtime registry and curated description in `hms/services/qf_docs.py`, regenerate, and run
+`python tests/qf_docs.py`.
 
 Unknown YAML keys are preserved when editing through structured forms or
 full-YAML mode, so newer language features round-trip safely.

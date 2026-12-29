@@ -463,6 +463,7 @@ def main():
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
+        'docs-build', 'docs-check',
         'create-admin', 'shell',
     ])
     parser.add_argument('--destructive', action='store_true',
@@ -490,6 +491,22 @@ def main():
         return schema_migrate(destructive=args.destructive)
     elif args.command == 'schema-migration-status':
         return schema_migration_status()
+    elif args.command == 'docs-build':
+        from hms.services.qf_docs import build_reference
+        result = build_reference()
+        print(f"Wrote {result['markdown']}")
+        print(f"Wrote {result['json']}")
+        print(f"Wrote {result['html']}")
+        return 0
+    elif args.command == 'docs-check':
+        from hms.services.qf_docs import check_drift, collect_spec
+        errors = check_drift(collect_spec())
+        if errors:
+            for err in errors:
+                print(f'ERROR: {err}')
+            return 1
+        print('QF docs: OK (no drift)')
+        return 0
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
             seed_admin()
