@@ -1,0 +1,57 @@
+queries:
+  starter.items:
+    model: Items
+    rows:
+      id: id
+      sku: sku
+      name: name
+      category: category
+      quantity: quantity
+      unit_price: {field: unit_price, format: money}
+      is_active: is_active
+    search: [sku, name, category]
+    filters:
+      - {param: q, op: search}
+      - {param: category, field: category, op: eq, default: all, skip: [all, '']}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  starter.dashboard:
+    permission: view_dashboard
+    summary:
+      item_count: {model: Items}
+      active_count: {model: Items, where: {is_active: true}}
+
+commands:
+  starter.item.create:
+    model: Items
+    operation: create
+    fields:
+      sku: {field: sku, transform: strip}
+      name: {field: name, transform: strip}
+      category: {field: category, transform: strip}
+      quantity: {field: quantity, transform: int, default: 0}
+      unit_price: {field: unit_price, transform: decimal, default: 0}
+      is_active: {field: is_active, transform: bool, default: true}
+      notes: {field: notes, transform: strip}
+    required: [sku, name]
+    unique:
+      sku: {field: sku}
+    audit: {table: items, fields: [sku, name, category, quantity, unit_price, is_active]}
+    result: {item_id: id}
+
+  starter.item.update:
+    model: Items
+    operation: update
+    lookup: {param: item_id, field: id}
+    fields:
+      sku: {field: sku, transform: strip}
+      name: {field: name, transform: strip}
+      category: {field: category, transform: strip}
+      quantity: {field: quantity, transform: int, default: 0}
+      unit_price: {field: unit_price, transform: decimal, default: 0}
+      is_active: {field: is_active, transform: bool, default: true}
+      notes: {field: notes, transform: strip}
+    required: [sku, name]
+    audit: {table: items, fields: [sku, name, category, quantity, unit_price, is_active]}
+    result: {item_id: id}

@@ -1,0 +1,9 @@
+name: demo
+version: 0.1.0
+title: Demo
+packs:
+  - core_platform
+seed_profile: default
+database_url: sqlite:///instance/app.db
+qf_dir: qf
+pages_dir: pages

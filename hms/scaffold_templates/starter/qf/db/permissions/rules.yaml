@@ -1,0 +1,138 @@
+# Row/field permission rules for starter project.
+version: 1
+rules:
+  audit_logs:
+    read: "actor.role == 'Admin' or actor.has('manage_system')"
+    create: "actor.role == 'Admin' or actor.has('view_dashboard')"
+    update: "actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  catalog_items:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  catalogs:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  drawing_annotations:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  file_uploads:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  form_field_values:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  form_fields:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  form_sections:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  form_submissions:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  form_templates:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  items:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.has('manage_data') or actor.role == 'Admin'"
+  menu_items:
+    read: "actor.has('manage_system') or actor.has('manage_data') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  meta_fields:
+    read: "actor.has('manage_system') or actor.has('manage_data') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  meta_relationships:
+    read: "actor.has('manage_system') or actor.has('manage_data') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  meta_tables:
+    read: "actor.has('manage_system') or actor.has('manage_data') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  modules:
+    read: "actor.has('manage_system') or actor.has('manage_data') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  qrokflow_pages:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  qrokflow_widgets:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  quick_actions:
+    read: "actor.has('manage_system') or actor.has('manage_data') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  roles:
+    read: "actor.has('view_staff') or actor.has('manage_roles') or actor.role == 'Admin'"
+    create: "actor.has('manage_roles') or actor.role == 'Admin'"
+    update: "actor.has('manage_roles') or actor.role == 'Admin'"
+    delete: "actor.has('manage_roles') or actor.role == 'Admin'"
+  system_settings:
+    read: "actor.has('manage_system') or actor.has('manage_data') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  users:
+    read: "actor.id == resource.id or actor.has('view_staff') or actor.has('manage_users') or actor.role == 'Admin'"
+    create: "actor.has('create_user') or actor.has('manage_users') or actor.role == 'Admin'"
+    update: "actor.id == resource.id or actor.has('edit_user') or actor.has('manage_roles') or actor.role == 'Admin'"
+    delete: "actor.has('manage_users') or actor.role == 'Admin'"
+  workflow_attachments:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  workflow_definitions:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  workflow_events:
+    read: "actor.role == 'Admin' or actor.has('manage_system')"
+    create: "actor.role == 'Admin' or actor.has('view_dashboard')"
+    update: "actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  workflow_instances:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"
+  workflow_tasks:
+    read: "actor.has('view_dashboard') or actor.role == 'Admin'"
+    create: "actor.has('manage_data') or actor.role == 'Admin'"
+    update: "actor.has('manage_data') or actor.role == 'Admin'"
+    delete: "actor.role == 'Admin'"

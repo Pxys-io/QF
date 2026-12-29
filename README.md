@@ -117,6 +117,34 @@ migrations/            Alembic baseline
 Endpoint names and URL paths match the legacy app so the existing templates and
 bookmarks keep working.
 
+## QF CLI (developer workflow)
+
+Install editable and use the `qf` command:
+
+```bash
+pip install -e .
+qf --help
+```
+
+Scaffold and run a starter app:
+
+```bash
+qf new demo
+cd demo
+qf validate
+qf test          # runs smoke tests against an isolated temp SQLite DB
+qf db reset      # creates instance/app.db and seeds admin
+qf dev           # http://127.0.0.1:5000 (admin / admin123)
+```
+
+Other commands: `qf doctor`, `qf lint`, `qf fmt`, `qf build`, `qf export`,
+`qf pack list|install`, `qf db migrate|status`, `qf deploy --target docker|gunicorn|generic`.
+All commands support `--json` for CI-friendly output and non-zero exit codes on failure.
+
+Project layout is declared in `qf.project.yaml` (name, packs, db URL, qf/pages dirs).
+Relative SQLite URLs are resolved against the project root and the instance directory
+is created automatically.
+
 ## Quick start
 
 ```bash

@@ -1,0 +1,138 @@
+# CRUD permissions for starter project.
+version: 1
+tables:
+  audit_logs:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin, Doctor, Nurse, Receptionist, User]
+    update: []
+    delete: []
+  catalog_items:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  catalogs:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  drawing_annotations:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  file_uploads:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  form_field_values:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  form_fields:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  form_sections:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  form_submissions:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  form_templates:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  items:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  menu_items:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  meta_fields:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  meta_relationships:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  meta_tables:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  modules:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  qrokflow_pages:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  qrokflow_widgets:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  quick_actions:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  roles:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  system_settings:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  users:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  workflow_attachments:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  workflow_definitions:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  workflow_events:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin, Doctor, Nurse, Receptionist, User]
+    update: []
+    delete: []
+  workflow_instances:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+  workflow_tasks:
+    read: [Admin, Doctor, Nurse, Receptionist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]

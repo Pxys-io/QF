@@ -2,6 +2,8 @@
 
 import logging
 import os
+import sys
+from pathlib import Path
 
 try:
     from dotenv import load_dotenv
@@ -18,8 +20,27 @@ from hms.config import DevelopmentConfig, ProductionConfig, TestingConfig, confi
 from hms.extensions import csrf, db, login_manager, migrate
 
 
+def _resolve_paths():
+    """Find templates/static dirs for both repo and installed-package layouts."""
+    here = Path(__file__).resolve().parent
+    candidates_templates = [
+        here.parent / 'templates',          # repo layout: hms/../templates
+        here / 'templates',                 # packaged inside hms/
+        Path(sys.prefix) / 'share' / 'qf' / 'templates',
+    ]
+    candidates_static = [
+        here.parent / 'static',
+        here / 'static',
+        Path(sys.prefix) / 'share' / 'qf' / 'static',
+    ]
+    templates = next((p for p in candidates_templates if p.is_dir()), candidates_templates[0])
+    static = next((p for p in candidates_static if p.is_dir()), candidates_static[0])
+    return str(templates), str(static)
+
+
 def create_app(config_name=None, auto_migrate=True):
-    app = Flask(__name__, template_folder='../templates', static_folder='../static')
+    tpl, static = _resolve_paths()
+    app = Flask(__name__, template_folder=tpl, static_folder=static)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
     config_name = config_name or os.environ.get('FLASK_ENV', 'development')
