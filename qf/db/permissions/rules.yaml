@@ -444,6 +444,30 @@ rules:
     update: "actor.has('issue_blood')"
     delete: "actor.has('manage_system')"
 
+  # -------------------------------------------------------------------------
+  # Platform access control (scopes, sharing, delegation)
+  # -------------------------------------------------------------------------
+  org_units:
+    read: "actor.has('view_dashboard') or actor.has('manage_system') or actor.has('view_staff')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  org_memberships:
+    read: "actor.id == resource.user_id or actor.has('manage_system') or actor.has('view_staff')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  record_shares:
+    read: "actor.id == resource.granted_by or actor.has('manage_system') or actor.has('view_dashboard')"
+    create: "actor.has('view_dashboard')"
+    update: "actor.id == resource.granted_by or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  permission_delegations:
+    read: "actor.id == resource.delegator_id or actor.id == resource.delegate_id or actor.has('manage_system') or actor.has('manage_roles')"
+    create: "actor.id == data.get('delegator_id') or actor.has('manage_system') or actor.has('manage_roles')"
+    update: "actor.id == resource.delegator_id or actor.has('manage_system') or actor.has('manage_roles')"
+    delete: "actor.has('manage_system') or actor.has('manage_roles')"
+
 fields:
   # Identity and patient safety
   patients.codeword:

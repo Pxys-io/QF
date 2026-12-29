@@ -127,6 +127,7 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Record scope / ACL / delegation | Delivered | Query/command `scope:` metadata (`own/team/unit/territory/branch/tenant/all`, owner/unit/assignee field, role/permission bypass) enforced in `run_query_spec`/`run_command_spec`; `record_shares` (allow/deny, expiry, subject user/role/group/tenant) and `permission_delegations` (time-bounded, global/table/record) evaluated by `qf_permissions`; `access.simulator` query/command for effective-access simulation |
 
 ## 6. Primitive requests
 

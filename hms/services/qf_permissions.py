@@ -7,8 +7,14 @@ behaviour per permission.
 
 All enforcement is server-side. A hidden or readonly control is never trusted
 on submit; the action payload is re-checked against the same policy.
+
+P1.28 extends this with composable record scopes, record ACL/sharing and
+time-bounded permission delegation. The checks are generic and apply to
+declarative queries/commands, page actions/exports, widgets and API reads.
 """
 from __future__ import annotations
+
+from datetime import datetime
 
 from hms.utils import has_permission
 
@@ -27,7 +33,145 @@ def _names(spec):
     return [name for name in spec if name]
 
 
-def permitted(actor, spec, mode: str = 'any') -> bool:
+def _now():
+    return datetime.utcnow()
+
+
+def _active_window(row, now=None):
+    now = now or _now()
+    starts = getattr(row, 'starts_at', None)
+    ends = getattr(row, 'expires_at', None) or getattr(row, 'ends_at', None)
+    if starts and starts > now:
+        return False
+    if ends and ends < now:
+        return False
+    return bool(getattr(row, 'is_active', True))
+
+
+def _model(name):
+    from hms.services.qf_models import get_model
+    return get_model(name)
+
+
+def _role_name(actor):
+    role = getattr(actor, 'role', None)
+    if role is None:
+        return None
+    if isinstance(role, str):
+        return role
+    return getattr(role, 'name', None)
+
+
+def _actor_unit_ids(actor):
+    """Return active org-unit ids for actor (including ancestors)."""
+    if actor is None or not getattr(actor, 'id', None):
+        return set()
+    OrgMembership = _model('OrgMemberships')
+    OrgUnit = _model('OrgUnits')
+    if OrgMembership is None:
+        return set()
+    try:
+        memberships = (OrgMembership.query
+                       .filter_by(user_id=actor.id, is_active=True).all())
+    except Exception:
+        return set()
+    now = _now()
+    unit_ids = set()
+    for membership in memberships:
+        if not _active_window(membership, now):
+            continue
+        if membership.org_unit_id:
+            unit_ids.add(int(membership.org_unit_id))
+    if not unit_ids or OrgUnit is None:
+        return unit_ids
+    # include ancestors for hierarchical scope
+    try:
+        units = {u.id: u for u in OrgUnit.query.filter_by(is_active=True).all()}
+    except Exception:
+        return unit_ids
+    expanded = set(unit_ids)
+    for unit_id in list(unit_ids):
+        current = units.get(unit_id)
+        seen = set()
+        while current and current.parent_id and current.parent_id not in seen:
+            seen.add(current.parent_id)
+            expanded.add(int(current.parent_id))
+            current = units.get(current.parent_id)
+    return expanded
+
+
+def _actor_group_names(actor):
+    """Group names from active org memberships of type group."""
+    if actor is None or not getattr(actor, 'id', None):
+        return set()
+    OrgMembership = _model('OrgMemberships')
+    OrgUnit = _model('OrgUnits')
+    if OrgMembership is None or OrgUnit is None:
+        return set()
+    try:
+        memberships = (OrgMembership.query
+                       .filter_by(user_id=actor.id, is_active=True).all())
+    except Exception:
+        return set()
+    now = _now()
+    names = set()
+    for m in memberships:
+        if not _active_window(m, now):
+            continue
+        unit = None
+        try:
+            unit = _model('OrgUnits').query.get(m.org_unit_id)
+        except Exception:
+            unit = None
+        if unit and getattr(unit, 'unit_type', None) == 'group' and unit.is_active:
+            names.add(unit.name)
+            if getattr(unit, 'code', None):
+                names.add(unit.code)
+    return names
+
+
+def delegated_permissions(actor, table_name=None, record_id=None):
+    """Active delegated permission names for actor."""
+    if actor is None or not getattr(actor, 'id', None):
+        return set()
+    PermissionDelegation = _model('PermissionDelegations')
+    if PermissionDelegation is None:
+        return set()
+    try:
+        rows = (PermissionDelegation.query
+                .filter_by(delegate_id=actor.id, is_active=True).all())
+    except Exception:
+        return set()
+    now = _now()
+    result = set()
+    for row in rows:
+        if not _active_window(row, now):
+            continue
+        scope = (row.scope_type or 'global').lower()
+        if scope == 'global':
+            result.add(row.permission)
+        elif scope == 'table' and table_name and row.table_name == table_name:
+            result.add(row.permission)
+        elif scope == 'record' and table_name and row.table_name == table_name:
+            if record_id is not None and str(row.record_id) == str(record_id):
+                result.add(row.permission)
+        else:
+            # unknown scope types fail closed (no grant)
+            continue
+    return result
+
+
+def has_effective_permission(actor, permission_name, table_name=None,
+                             record_id=None, module_name=None):
+    """Direct role permission OR active delegation."""
+    if has_permission(actor, permission_name, table_name=table_name,
+                      module_name=module_name):
+        return True
+    return permission_name in delegated_permissions(actor, table_name, record_id)
+
+
+def permitted(actor, spec, mode: str = 'any', table_name=None,
+              record_id=None) -> bool:
     """True when the actor satisfies a permission string/list/dict."""
     names = _names(spec)
     if not names:
@@ -35,8 +179,10 @@ def permitted(actor, spec, mode: str = 'any') -> bool:
     if not actor or not getattr(actor, 'role', None):
         return False
     if mode == 'all' or (isinstance(spec, dict) and spec.get('all')):
-        return all(has_permission(actor, name) for name in names)
-    return any(has_permission(actor, name) for name in names)
+        return all(has_effective_permission(actor, name, table_name, record_id)
+                   for name in names)
+    return any(has_effective_permission(actor, name, table_name, record_id)
+               for name in names)
 
 
 def item_permitted(item: dict, actor) -> bool:
@@ -222,12 +368,7 @@ def filter_view(view: dict, actor) -> None:
 
 
 def enforce_payload(view: dict, data: dict, actor) -> list[str]:
-    """Re-apply field policy to a submitted action payload.
-
-    Hidden/readonly fields are removed so a tampered form cannot write them;
-    fixed fields are forced to their policy value; required fields are checked.
-    Returns validation errors.
-    """
+    """Re-apply field policy to a submitted action payload."""
     errors = []
     for field in view.get('fields') or []:
         policy = field_access(field, actor)
@@ -304,7 +445,9 @@ def query_permitted(name: str, actor, spec: dict | None = None) -> bool:
     if spec:
         if spec.get('all_permissions'):
             return permitted(actor, spec['all_permissions'], 'all')
-        return permitted(actor, spec.get('permission') or spec.get('permissions'))
+        spec_perm = spec.get('permission') or spec.get('permissions')
+        if spec_perm:
+            return permitted(actor, spec_perm)
     permission = LEGACY_QUERY_PERMISSIONS.get(name)
     return permitted(actor, permission) if permission else True
 
@@ -315,3 +458,302 @@ def command_permitted(spec: dict, actor) -> bool:
     if spec.get('all_permissions'):
         return permitted(actor, spec['all_permissions'], 'all')
     return permitted(actor, spec.get('permission') or spec.get('permissions'))
+
+
+# ---------------------------------------------------------------------------
+# Record scope / ACL / sharing (P1.28)
+# ---------------------------------------------------------------------------
+
+SCOPE_MODES = {'own', 'team', 'unit', 'territory', 'branch', 'tenant', 'all'}
+SHARE_ACTIONS = {'read': 1, 'comment': 1, 'edit': 2, 'share': 3, 'owner': 4}
+
+
+def _action_rank(action):
+    return SHARE_ACTIONS.get((action or 'read').lower(), 1)
+
+
+def _share_matches_subject(share, actor, unit_ids=None, group_names=None):
+    subject_type = (share.subject_type or '').lower()
+    if subject_type == 'user':
+        return actor is not None and str(share.subject_id) == str(getattr(actor, 'id', ''))
+    if subject_type == 'role':
+        role = _role_name(actor)
+        target = (share.subject_name or '').strip()
+        return bool(role and target and role.lower() == target.lower())
+    if subject_type in ('group', 'org_unit', 'team', 'unit', 'territory', 'branch'):
+        unit_ids = unit_ids if unit_ids is not None else _actor_unit_ids(actor)
+        if share.subject_id is not None and int(share.subject_id) in unit_ids:
+            return True
+        group_names = group_names if group_names is not None else _actor_group_names(actor)
+        target = (share.subject_name or '').strip()
+        return bool(target and target in group_names)
+    if subject_type == 'tenant':
+        # Single-tenant compatible: treat tenant shares as in-scope for
+        # authenticated actors in this tenant.
+        return actor is not None and getattr(actor, 'id', None) is not None
+    return False
+
+
+def active_record_shares(table_name, record_id):
+    RecordShare = _model('RecordShares')
+    if RecordShare is None or not table_name or record_id in (None, ''):
+        return []
+    try:
+        rows = (RecordShare.query
+                .filter_by(table_name=str(table_name), record_id=int(record_id),
+                           is_active=True)
+                .all())
+    except Exception:
+        return []
+    now = _now()
+    return [row for row in rows if _active_window(row, now)]
+
+
+def record_share_decision(actor, table_name, record_id, action='read'):
+    """Return 'allow', 'deny', or None based on active ACL rows.
+
+    Deny wins. Expired/inactive rows are ignored.
+    """
+    if actor is None or not getattr(actor, 'id', None):
+        return None
+    rows = active_record_shares(table_name, record_id)
+    if not rows:
+        return None
+    unit_ids = _actor_unit_ids(actor)
+    group_names = _actor_group_names(actor)
+    wanted = _action_rank(action)
+    decision = None
+    for row in rows:
+        if not _share_matches_subject(row, actor, unit_ids, group_names):
+            continue
+        row_rank = _action_rank(row.permission)
+        # share permission implies read/comment/edit as appropriate
+        if row_rank < wanted and not (row.permission == 'share' and wanted <= 3):
+            continue
+        if (row.effect or 'allow').lower() == 'deny':
+            return 'deny'
+        decision = 'allow'
+    return decision
+
+
+def _record_value(record, field):
+    if record is None or not field:
+        return None
+    if isinstance(record, dict):
+        return record.get(field)
+    return getattr(record, field, None)
+
+
+def scope_allows(actor, spec: dict | None, record=None, table_name=None,
+                 action='read'):
+    """Evaluate declarative record scope for a record/context.
+
+    If no scope is declared, returns True (backward compatible).
+    """
+    scope = (spec or {}).get('scope')
+    if not scope:
+        return True
+    if scope is True:
+        return True
+    if isinstance(scope, str):
+        scope = {'mode': scope}
+    if not isinstance(scope, dict):
+        return True
+    if actor is None or getattr(actor, 'id', None) is None:
+        return False
+
+    # explicit bypass roles/permissions (e.g. admin/break-glass capability)
+    allow_roles = _names(scope.get('allow_roles'))
+    role = _role_name(actor)
+    if allow_roles and role and role in allow_roles:
+        return True
+    allow_perms = scope.get('allow_permissions') or scope.get('bypass_permissions')
+    if allow_perms and permitted(actor, allow_perms):
+        return True
+
+    mode = (scope.get('mode') or scope.get('type') or 'all').lower()
+    if mode == 'all':
+        return True
+    if mode == 'tenant':
+        # No tenant model in this codebase yet (P0.1 dependency). In a
+        # single-tenant deployment, tenant scope means "authenticated user".
+        return True
+
+    owner_field = scope.get('owner_field') or scope.get('field') or 'created_by'
+    if mode in ('own', 'owner'):
+        owner = _record_value(record, owner_field)
+        return owner is not None and str(owner) == str(actor.id)
+
+    unit_ids = _actor_unit_ids(actor)
+    if mode in ('team', 'unit', 'branch', 'territory'):
+        unit_field = (scope.get('unit_field') or scope.get('team_field')
+                      or scope.get('territory_field') or scope.get('field')
+                      or 'org_unit_id')
+        value = _record_value(record, unit_field)
+        if value is None and mode == 'team':
+            # team fallback: same owner unit membership not available from row;
+            # deny unless explicit share/scope field matches.
+            return False
+        try:
+            return value is not None and int(value) in unit_ids
+        except Exception:
+            return False
+
+    if mode == 'assigned':
+        assignee_field = scope.get('assignee_field') or scope.get('field') or 'assigned_to'
+        value = _record_value(record, assignee_field)
+        return value is not None and str(value) == str(actor.id)
+
+    # Unknown scope mode fails closed.
+    return False
+
+
+def record_accessible(actor, spec=None, record=None, table_name='', action='read'):
+    """Combined scope + ACL decision for a concrete record."""
+    if actor is None or getattr(actor, 'id', None) is None:
+        # internal/system context
+        return True
+    scope = (spec or {}).get('scope') or {}
+    if isinstance(scope, dict):
+        allow_perms = scope.get('allow_permissions') or scope.get('bypass_permissions')
+        if allow_perms and permitted(actor, allow_perms):
+            return True
+        allow_roles = _names(scope.get('allow_roles'))
+        role = _role_name(actor)
+        if allow_roles and role and role in allow_roles:
+            return True
+    role = _role_name(actor)
+    if role == 'Admin' and not ((spec or {}).get('scope') or {}).get('strict_admin'):
+        # still honor explicit deny shares
+        pass
+    record_id = _record_value(record, 'id')
+    decision = record_share_decision(actor, table_name, record_id, action)
+    if decision == 'deny':
+        return False
+    if decision == 'allow':
+        return True
+    if not (spec or {}).get('scope'):
+        return True
+    owner_field = ((spec or {}).get('scope') or {}).get('owner_field') or 'created_by'
+    owner = _record_value(record, owner_field)
+    if owner is not None and str(owner) == str(getattr(actor, 'id', '')):
+        return True
+    if role == 'Admin' and not ((spec or {}).get('scope') or {}).get('strict_admin'):
+        return True
+    return scope_allows(actor, spec, record, table_name, action)
+
+
+def _shared_record_ids(actor, table_name, action='read', effect='allow'):
+    RecordShare = _model('RecordShares')
+    if RecordShare is None or actor is None or not getattr(actor, 'id', None):
+        return set()
+    try:
+        rows = (RecordShare.query
+                .filter_by(table_name=str(table_name), is_active=True)
+                .all())
+    except Exception:
+        return set()
+    now = _now()
+    unit_ids = _actor_unit_ids(actor)
+    group_names = _actor_group_names(actor)
+    wanted = _action_rank(action)
+    ids = set()
+    for row in rows:
+        if not _active_window(row, now):
+            continue
+        if (row.effect or 'allow').lower() != effect:
+            continue
+        if not _share_matches_subject(row, actor, unit_ids, group_names):
+            continue
+        row_rank = _action_rank(row.permission)
+        if row_rank < wanted and not (row.permission == 'share' and wanted <= 3):
+            continue
+        if row.record_id is not None:
+            ids.add(int(row.record_id))
+    return ids
+
+
+def _apply_deny_share_filter(query, model, actor, table_name, spec):
+    deny_ids = _shared_record_ids(actor, table_name, 'read', effect='deny')
+    if deny_ids and hasattr(model, 'id'):
+        query = query.filter(~model.id.in_(deny_ids))
+    return query
+
+
+def apply_scope_to_query(query, model, spec=None, actor=None, table_name=''):
+    """Apply declarative scope/ACL constraints to a SQLAlchemy query."""
+    scope = (spec or {}).get('scope')
+    if not scope or actor is None or getattr(actor, 'id', None) is None:
+        return query
+    if isinstance(scope, str):
+        scope = {'mode': scope}
+    if not isinstance(scope, dict):
+        return query
+
+    allow_roles = _names(scope.get('allow_roles'))
+    role = _role_name(actor)
+    if allow_roles and role and role in allow_roles:
+        return query
+    allow_perms = scope.get('allow_permissions') or scope.get('bypass_permissions')
+    if allow_perms and permitted(actor, allow_perms):
+        return query
+    if role == 'Admin' and not scope.get('strict_admin'):
+        return _apply_deny_share_filter(query, model, actor, table_name, spec)
+
+    mode = (scope.get('mode') or scope.get('type') or 'all').lower()
+    if mode == 'all':
+        return _apply_deny_share_filter(query, model, actor, table_name, spec)
+    if mode == 'tenant':
+        return _apply_deny_share_filter(query, model, actor, table_name, spec)
+
+    from sqlalchemy import or_
+    clauses = []
+    allow_ids = _shared_record_ids(actor, table_name, 'read', effect='allow')
+    deny_ids = _shared_record_ids(actor, table_name, 'read', effect='deny')
+    if allow_ids and hasattr(model, 'id'):
+        clauses.append(model.id.in_(allow_ids))
+
+    owner_field = scope.get('owner_field') or scope.get('field') or 'created_by'
+    if mode in ('own', 'owner'):
+        if hasattr(model, owner_field):
+            clauses.append(getattr(model, owner_field) == actor.id)
+        else:
+            clauses.append(False == True)  # noqa: E712
+    elif mode in ('team', 'unit', 'branch', 'territory'):
+        unit_field = (scope.get('unit_field') or scope.get('team_field')
+                      or scope.get('territory_field') or scope.get('field')
+                      or 'org_unit_id')
+        unit_ids = _actor_unit_ids(actor)
+        if hasattr(model, unit_field) and unit_ids:
+            clauses.append(getattr(model, unit_field).in_(list(unit_ids)))
+        elif hasattr(model, owner_field):
+            clauses.append(getattr(model, owner_field) == actor.id)
+        else:
+            clauses.append(False == True)  # noqa: E712
+    elif mode == 'assigned':
+        assignee_field = scope.get('assignee_field') or scope.get('field') or 'assigned_to'
+        if hasattr(model, assignee_field):
+            clauses.append(getattr(model, assignee_field) == actor.id)
+        else:
+            clauses.append(False == True)  # noqa: E712
+    else:
+        clauses.append(False == True)  # noqa: E712
+
+    if clauses:
+        query = query.filter(or_(*clauses))
+    if deny_ids and hasattr(model, 'id'):
+        query = query.filter(~model.id.in_(deny_ids))
+    return query
+
+
+def scope_summary(actor, spec=None, table_name=''):
+    scope = (spec or {}).get('scope') or {}
+    return {
+        'table': table_name,
+        'scope': scope,
+        'actor_id': getattr(actor, 'id', None),
+        'role': _role_name(actor),
+        'unit_ids': sorted(_actor_unit_ids(actor)),
+        'group_names': sorted(_actor_group_names(actor)),
+        'delegated_permissions': sorted(delegated_permissions(actor, table_name)),
+    }

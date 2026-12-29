@@ -1033,6 +1033,42 @@ def _db_rule_guard(spec, context, operation, resource=None, data=None):
             f'You do not have permission to {operation} {table}.')
 
 
+def _db_scope_guard(query, model, spec, context, operation='read'):
+    # Apply record-scope / ACL constraints (P1.28).
+    if spec.get('db_guard') is False or spec.get('skip_scope'):
+        return query
+    actor = (context or {}).get('actor')
+    if actor is None or not getattr(actor, 'role', None):
+        return query
+    table = _table_for_spec(spec)
+    if not table:
+        return query
+    try:
+        from hms.services.qf_permissions import apply_scope_to_query
+        return apply_scope_to_query(query, model, spec, actor, table)
+    except QFLanguageError:
+        raise
+    except Exception:
+        if (spec or {}).get('scope'):
+            raise QFLanguageError('Record scope check failed.')
+        return query
+
+
+def _db_record_access_guard(spec, context, record, operation='read'):
+    # Enforce scope/ACL on a concrete record (commands/detail reads).
+    if spec.get('db_guard') is False or spec.get('skip_scope'):
+        return
+    actor = (context or {}).get('actor')
+    if actor is None or not getattr(actor, 'role', None):
+        return
+    table = _table_for_spec(spec)
+    if not table:
+        return
+    from hms.services.qf_permissions import record_accessible
+    if not record_accessible(actor, spec, record, table, action=operation):
+        raise QFLanguageError(f'You do not have permission to {operation} this record.')
+
+
 def _db_field_guard(spec, context, attribute, resource, data):
     """Field write rule, only when the registry defines one for this column."""
     if spec.get('service') or not _actor_has_role(context.get('actor')):
@@ -1620,6 +1656,8 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                 from hms.services.qf_catalogs import ensure_catalogs
                 ensure_catalogs()
             query = db.session.query(summary_model)
+            scope_spec = item if item.get('scope') else spec
+            query = _db_scope_guard(query, summary_model, scope_spec, context, 'read')
             for filter_item in item.get('filters') or []:
                 query = _query_filter(query, filter_item,
                                       _model(item['model']), context, params)
@@ -1677,6 +1715,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         series_spec = spec['series']
         model = _model(series_spec['model'])
         query = db.session.query(model)
+        query = _db_scope_guard(query, model, series_spec if series_spec.get('scope') else spec, context, 'read')
         for item in series_spec.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         for order in series_spec.get('order') or []:
@@ -1757,6 +1796,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         board = spec['board']
         model = _model(board['model'])
         query = db.session.query(model)
+        query = _db_scope_guard(query, model, board if board.get('scope') else spec, context, 'read')
         for item in board.get('filters') or []:
             query = _query_filter(query, item, model, context, params)
         group_by = board.get('group_by', 'zone')
@@ -1802,6 +1842,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                                 ('summary', 'rows', 'single', 'counts'))):
                 stat_model = _model(section['model'])
                 stat_query = db.session.query(stat_model)
+                stat_query = _db_scope_guard(stat_query, stat_model, section if section.get('scope') else spec, context, 'read')
                 for item in section.get('filters') or []:
                     stat_query = _query_filter(stat_query, item, stat_model,
                                                context, params)
@@ -1974,6 +2015,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                     filters[item.get('field', 'id')] = value
             if filters:
                 query = model.query.filter_by(**filters)
+                query = _db_scope_guard(query, model, spec, context, 'read')
                 for order in single.get('order') or []:
                     column = getattr(model, order.get('field'), None)
                     if column is not None:
@@ -1982,6 +2024,8 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                             if str(order.get('dir', 'asc')).lower() == 'desc'
                             else column.asc())
                 record = query.first()
+        if record is not None:
+            _db_record_access_guard(spec, context, record, 'read')
         context_record = None
         if single.get('context_model') and params.get(single.get('context_param', 'id')):
             context_record = _lookup_record(
@@ -2059,6 +2103,7 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         return values
 
     query = db.session.query(model)
+    query = _db_scope_guard(query, model, spec, context, 'read')
     for item in spec.get('filters') or []:
         query = _query_filter(query, item, model, context, params)
     search = spec.get('search') or []
@@ -2609,6 +2654,9 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                 record = None
         if record is None and operation != 'create':
             raise QFLanguageError(spec.get('not_found', 'Record not found.'))
+    if record is not None:
+        _action = 'delete' if operation in ('delete', 'soft_delete') else 'edit'
+        _db_record_access_guard(spec, context, record, _action)
     related = {}
     for name, relation in (spec.get('related') or {}).items():
         value = params.get(relation.get('param'))
