@@ -52,4 +52,9 @@ def run_command(name: str, context: dict, payload: dict) -> dict:
     func = COMMANDS.get(name)
     if func is None:
         raise CapabilityError(f'Qrokflow capability {name!r} is not registered.')
-    return func(context, payload) or {}
+    try:
+        from hms.services.qf_tenancy import scoped_execution_context
+        context = scoped_execution_context(context)
+    except Exception:
+        context = context or {}
+    return func(context, payload or {}) or {}

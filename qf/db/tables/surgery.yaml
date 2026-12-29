@@ -12,6 +12,7 @@ tables:
 
   surgery_cases:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -50,6 +51,7 @@ tables:
 
   surgery_team:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       case_id: {type: "integer", nullable: false}
       user_id: {type: "integer", nullable: false}
@@ -66,6 +68,7 @@ tables:
 
   surgery_checklist:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       case_id: {type: "integer", nullable: false}
       phase: {type: "string(20)", nullable: false}
@@ -85,6 +88,7 @@ tables:
 
   surgery_notes:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       case_id: {type: "integer", nullable: false}
       note_type: {type: "string(30)", default: "operative"}

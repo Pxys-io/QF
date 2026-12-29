@@ -13,14 +13,20 @@ _MODELS_READY = False
 
 class User(UserMixin, db.Model):
     __tablename__ = 'users'
-    
+    __table_args__ = (
+        db.UniqueConstraint('tenant_id', 'username', name='uq_users_tenant_username'),
+        db.UniqueConstraint('tenant_id', 'email', name='uq_users_tenant_email'),
+        db.UniqueConstraint('tenant_id', 'employee_id', name='uq_users_tenant_employee_id'),
+    )
+
     id = Column(Integer, primary_key=True)
-    username = Column(String(50), unique=True, nullable=False)
-    email = Column(String(100), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'), index=True)
+    username = Column(String(50), nullable=False)
+    email = Column(String(100), nullable=False)
     password_hash = Column(String(256), nullable=False)
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
-    employee_id = Column(String(50), unique=True)
+    employee_id = Column(String(50))
     department_id = Column(Integer)  # clinic id
     doctor_level = Column(String(30), default='specialist')
     role_id = Column(Integer, db.ForeignKey('roles.id'))
@@ -28,7 +34,7 @@ class User(UserMixin, db.Model):
     last_login = Column(TIMESTAMP)
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
-    
+
     # Relationships
     role = db.relationship('Role', backref='users')
 
@@ -52,9 +58,13 @@ class User(UserMixin, db.Model):
 
 class Role(db.Model):
     __tablename__ = 'roles'
-    
+    __table_args__ = (
+        db.UniqueConstraint('tenant_id', 'name', name='uq_roles_tenant_name'),
+    )
+
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), unique=True, nullable=False)
+    tenant_id = Column(Integer, db.ForeignKey('tenants.id'), index=True)
+    name = Column(String(100), nullable=False)
     description = Column(Text)
     permissions = Column(JSON)  # General system permissions
     table_permissions = Column(JSON)  # Table-specific permissions

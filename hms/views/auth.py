@@ -5,28 +5,47 @@ from hms.models import User
 from hms.webforms import LoginForm, UserForm
 from hms.extensions import db
 from hms.utils import log_audit_event
+from hms.services.qf_tenancy import current_tenant_context, tenant_enforcement_required
 from datetime import datetime
 
 auth_bp = Blueprint('auth', __name__)
+
+
+def _scoped_user_query():
+    query = User.query
+    ctx = current_tenant_context()
+    if ctx.tenant_id is not None:
+        query = query.filter_by(tenant_id=ctx.tenant_id)
+    elif tenant_enforcement_required():
+        # No tenant context but tenants exist: fail closed.
+        query = query.filter(User.id == -1)
+    return query
+
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
     """User login"""
     if current_user.is_authenticated:
         return redirect(url_for('pages.page', key='home.dashboard'))
-    
+
     form = LoginForm()
-    
+
     if form.validate_on_submit():
-        user = User.query.filter_by(username=form.username.data).first()
-        
+        ctx = current_tenant_context()
+        if tenant_enforcement_required() and ctx.tenant_id is None:
+            flash('Tenant context is required. Use the correct tenant URL or configured tenant.', 'error')
+            return render_template('auth/login.html', form=form), 400
+
+        user = _scoped_user_query().filter_by(username=form.username.data).first()
+
         if user and user.is_active and check_password_hash(user.password_hash, form.password.data):
+            # Bind session to the user's tenant (authoritative).
             login_user(user)
             user.last_login = datetime.utcnow()
             db.session.commit()
-            
+
             log_audit_event('users', user.id, 'LOGIN', user_id=user.id)
-            
+
             next_page = request.args.get('next')
             # Only allow same-site relative redirects.
             if next_page and next_page.startswith('/') and not next_page.startswith('//'):
@@ -34,10 +53,11 @@ def login():
             return redirect(url_for('pages.page', key='home.dashboard'))
         else:
             flash('Invalid username or password', 'error')
-            log_audit_event('users', user.id if user else None, 'LOGIN_FAILED', 
+            log_audit_event('users', user.id if user else None, 'LOGIN_FAILED',
                           new_values={'username': form.username.data})
-    
+
     return render_template('auth/login.html', form=form)
+
 
 @auth_bp.route('/logout')
 @login_required
@@ -48,31 +68,42 @@ def logout():
     flash('You have been logged out successfully', 'info')
     return redirect(url_for('auth.login'))
 
+
 @auth_bp.route('/register', methods=['GET', 'POST'])
 @login_required
 def register():
     """User registration (admin only)"""
     from hms.utils import has_permission
-    
+
     if not has_permission(current_user, 'manage_users'):
         flash('You do not have permission to register new users', 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
-    
+
     form = UserForm()
-    
+
     if form.validate_on_submit():
-        # Check if username or email already exists
-        existing_user = User.query.filter(
-            (User.username == form.username.data) | 
+        ctx = current_tenant_context()
+        tenant_id = ctx.tenant_id or getattr(current_user, 'tenant_id', None)
+        if tenant_enforcement_required() and tenant_id is None:
+            flash('Tenant context is required to create users.', 'error')
+            return render_template('auth/register.html', form=form), 400
+
+        # Check if username or email already exists within tenant
+        query = User.query.filter(
+            (User.username == form.username.data) |
             (User.email == form.email.data)
-        ).first()
-        
+        )
+        if tenant_id is not None:
+            query = query.filter(User.tenant_id == tenant_id)
+        existing_user = query.first()
+
         if existing_user:
             flash('Username or email already exists', 'error')
             return render_template('auth/register.html', form=form)
-        
+
         # Create new user
         user = User(
+            tenant_id=tenant_id,
             username=form.username.data,
             email=form.email.data,
             password_hash=generate_password_hash('password123'),  # Default password
@@ -82,28 +113,31 @@ def register():
             role_id=form.role_id.data,
             active=form.is_active.data
         )
-        
+
         db.session.add(user)
         db.session.commit()
-        
-        log_audit_event('users', user.id, 'CREATE', 
+
+        log_audit_event('users', user.id, 'CREATE',
                       new_values={
                           'username': user.username,
                           'email': user.email,
                           'first_name': user.first_name,
-                          'last_name': user.last_name
+                          'last_name': user.last_name,
+                          'tenant_id': tenant_id,
                       }, user_id=current_user.id)
-        
+
         flash(f'User {user.username} created successfully. Default password: password123', 'success')
         return redirect(url_for('pages.page', key='staff.directory'))
-    
+
     return render_template('auth/register.html', form=form)
+
 
 @auth_bp.route('/profile')
 @login_required
 def profile():
     """User profile page"""
     return render_template('auth/profile.html', user=current_user)
+
 
 @auth_bp.route('/change_password', methods=['POST'])
 @login_required
@@ -112,27 +146,27 @@ def change_password():
     current_password = request.form.get('current_password')
     new_password = request.form.get('new_password')
     confirm_password = request.form.get('confirm_password')
-    
+
     if not all([current_password, new_password, confirm_password]):
         flash('All password fields are required', 'error')
         return redirect(url_for('auth.profile'))
-    
+
     if not check_password_hash(current_user.password_hash, current_password):
         flash('Current password is incorrect', 'error')
         return redirect(url_for('auth.profile'))
-    
+
     if new_password != confirm_password:
         flash('New passwords do not match', 'error')
         return redirect(url_for('auth.profile'))
-    
+
     if len(new_password) < 6:
         flash('Password must be at least 6 characters long', 'error')
         return redirect(url_for('auth.profile'))
-    
+
     current_user.password_hash = generate_password_hash(new_password)
     db.session.commit()
-    
+
     log_audit_event('users', current_user.id, 'PASSWORD_CHANGE', user_id=current_user.id)
-    
+
     flash('Password changed successfully', 'success')
     return redirect(url_for('auth.profile'))

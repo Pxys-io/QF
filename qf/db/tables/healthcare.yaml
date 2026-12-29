@@ -12,6 +12,7 @@ tables:
 
   clinics:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(100)", nullable: false, unique: true}
       display_name: {type: "string(200)", nullable: false}
@@ -26,6 +27,7 @@ tables:
 
   clinic_holidays:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       clinic_id: {type: "integer", nullable: false}
       holiday_date: {type: "date", nullable: false}
@@ -39,6 +41,7 @@ tables:
 
   clinical_codes:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       system: {type: "string(30)", nullable: false}
       code: {type: "string(50)", nullable: false}
@@ -54,6 +57,7 @@ tables:
 
   appointments:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
@@ -79,6 +83,7 @@ tables:
 
   beds:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       ward: {type: "string(100)", nullable: false}
       ward_id: {type: "integer"}
@@ -107,6 +112,7 @@ tables:
 
   blood_requests:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -130,6 +136,7 @@ tables:
 
   clinical_certificates:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer"}
       certificate_type: {type: "string(80)", nullable: false}
@@ -146,6 +153,7 @@ tables:
 
   encounter_events:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       encounter_id: {type: "integer", nullable: false}
       event_type: {type: "string(40)", nullable: false}
@@ -160,6 +168,7 @@ tables:
 
   encounters:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       encounter_number: {type: "string(50)", nullable: false, unique: true}
       patient_id: {type: "integer", nullable: false}
@@ -200,6 +209,7 @@ tables:
 
   lab_test_types:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(200)", nullable: false, unique: true}
       code: {type: "string(30)"}
@@ -213,6 +223,7 @@ tables:
 
   laboratory_tests:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
@@ -236,6 +247,7 @@ tables:
 
   medical_records:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
@@ -260,6 +272,7 @@ tables:
 
   nursing_order_logs:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       order_id: {type: "integer", nullable: false}
       action: {type: "string(30)", nullable: false}
@@ -275,6 +288,7 @@ tables:
 
   nursing_orders:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -297,6 +311,7 @@ tables:
 
   patient_profile_entries:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       category: {type: "string(40)", nullable: false}
@@ -319,6 +334,7 @@ tables:
 
   patients:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_number: {type: "string(50)", nullable: false, unique: true}
       first_name: {type: "string(100)", nullable: false}
@@ -348,6 +364,7 @@ tables:
 
   radiology_exams:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(160)", nullable: false}
       modality: {type: "string(80)", nullable: false}
@@ -362,6 +379,7 @@ tables:
 
   radiology_orders:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -392,6 +410,7 @@ tables:
 
   referrals:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       direction: {type: "string(20)", nullable: false}
       patient_id: {type: "integer"}
@@ -425,6 +444,7 @@ tables:
 
   result_views:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -446,6 +466,7 @@ tables:
 
   rooms:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       ward_id: {type: "integer", nullable: false}
       number: {type: "string(40)", nullable: false}
@@ -462,6 +483,7 @@ tables:
 
   service_queues:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -489,6 +511,7 @@ tables:
 
   vital_observations:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -517,6 +540,7 @@ tables:
 
   wards:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(120)", nullable: false, unique: true}
       department_id: {type: "integer"}
@@ -531,6 +555,7 @@ tables:
 
   medication_administrations:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -558,6 +583,7 @@ tables:
 
   medications:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(200)", nullable: false, unique: true}
       generic_name: {type: "string(200)"}
@@ -569,6 +595,7 @@ tables:
 
   pharmacy_dispenses:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -606,6 +633,7 @@ tables:
 
   pharmacy_stock:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       medication_id: {type: "integer", nullable: false}
       dispensary: {type: "string(100)", default: "Main pharmacy"}
@@ -623,6 +651,7 @@ tables:
 
   pharmacy_stock_movements:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       stock_id: {type: "integer"}
       medication_id: {type: "integer"}
@@ -643,6 +672,7 @@ tables:
 
   billing:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer"}
       encounter_id: {type: "integer"}
@@ -665,6 +695,7 @@ tables:
 
   charge_rules:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       trigger_key: {type: "string(120)", nullable: false, unique: true}
       service_code: {type: "string(30)", nullable: false}
@@ -674,6 +705,7 @@ tables:
 
   claim_events:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       claim_id: {type: "integer", nullable: false}
       event_type: {type: "string(40)", nullable: false}
@@ -689,6 +721,7 @@ tables:
 
   claim_lines:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       claim_id: {type: "integer", nullable: false}
       service_code: {type: "string(30)"}
@@ -704,6 +737,7 @@ tables:
 
   claims:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       claim_number: {type: "string(50)", nullable: false, unique: true}
       patient_id: {type: "integer", nullable: false}
@@ -731,6 +765,7 @@ tables:
 
   payers:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(200)", nullable: false, unique: true}
       code: {type: "string(30)", unique: true}
@@ -740,6 +775,7 @@ tables:
 
   payments:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       encounter_id: {type: "integer"}
@@ -769,6 +805,7 @@ tables:
 
   prior_authorizations:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       patient_id: {type: "integer", nullable: false}
       payer_id: {type: "integer"}
@@ -792,6 +829,7 @@ tables:
 
   service_catalog:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       code: {type: "string(30)", nullable: false, unique: true}
       name: {type: "string(200)", nullable: false}
@@ -802,6 +840,7 @@ tables:
 
   chat_messages:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       room_id: {type: "integer", nullable: false}
       user_id: {type: "integer"}
@@ -817,6 +856,7 @@ tables:
 
   chat_participants:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       room_id: {type: "integer", nullable: false}
       user_id: {type: "integer", nullable: false}
@@ -833,6 +873,7 @@ tables:
 
   chat_rooms:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       name: {type: "string(200)", nullable: false}
       room_type: {type: "string(30)", default: "patient"}

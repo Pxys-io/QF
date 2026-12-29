@@ -10,6 +10,9 @@ paths:
   permissions: permissions
 
 packs:
+  tenancy:
+    tables: [tenancy.yaml]
+    relations: [tenancy.yaml]
   core:
     tables: [core.yaml]
     relations: [core.yaml]
