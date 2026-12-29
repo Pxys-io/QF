@@ -2455,6 +2455,14 @@ def _run_step(step, scope):
             setattr(record, key, resolve(source, scope))
         db.session.add(record)
         db.session.flush()
+        try:
+            from hms.services import qf_metering
+            qf_metering.record('rows_created', 1, context=scope.get('context') or {},
+                               source='qf_steps.create',
+                               ref_type=config.get('model'),
+                               ref_key=getattr(record, 'id', None))
+        except Exception:
+            pass
         result = _record_result(record, config, scope) if config.get('select') else record
         if as_name:
             scope.setdefault('steps', {})[as_name] = result

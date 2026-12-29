@@ -670,6 +670,30 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  billing_records:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
+  usage_counters:
+    read: [Admin]
+    create: []
+    update: []
+    delete: []
+
+  usage_events:
+    read: [Admin]
+    create: []
+    update: []
+    delete: []
+
+  usage_plan_assignments:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
   users:
     read:
       - Admin

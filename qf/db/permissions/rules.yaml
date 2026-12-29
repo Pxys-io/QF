@@ -444,6 +444,27 @@ rules:
     update: "actor.has('issue_blood')"
     delete: "actor.has('manage_system')"
 
+  usage_events:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "False"
+    delete: "False"
+  usage_counters:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "False"
+  usage_plan_assignments:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "False"
+  billing_records:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "False"
+
 fields:
   # Identity and patient safety
   patients.codeword:

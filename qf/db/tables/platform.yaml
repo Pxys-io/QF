@@ -1,0 +1,88 @@
+# Platform metering, quotas and billing hooks (P1.26).
+# Local-first: no external billing/SaaS dependency.
+
+version: 1
+
+description: "Usage metering, quotas and billing hook records"
+
+tables:
+
+  usage_events:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_key: {type: "string(120)", nullable: false, default: "default"}
+      metric: {type: "string(80)", nullable: false}
+      quantity: {type: "numeric(18,4)", nullable: false, default: 1}
+      period_day: {type: "date"}
+      period_month: {type: "string(7)"}
+      actor_user_id: {type: "integer"}
+      source: {type: "string(80)"}
+      ref_type: {type: "string(80)"}
+      ref_key: {type: "string(200)"}
+      status: {type: "string(30)", default: "counted"}
+      metadata_json: {type: "json"}
+      occurred_at: {type: "timestamp", default: "current_timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_usage_events_tenant_metric", columns: ["tenant_key", "metric"]}
+      - {name: "ix_usage_events_occurred_at", columns: ["occurred_at"]}
+      - {name: "ix_usage_events_period_month", columns: ["period_month"]}
+      - {name: "ix_usage_events_tenant_day", columns: ["tenant_key", "period_day"]}
+    foreign_keys:
+      - {columns: ["actor_user_id"], target: "users.id"}
+
+  usage_counters:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_key: {type: "string(120)", nullable: false, default: "default"}
+      metric: {type: "string(80)", nullable: false}
+      period: {type: "string(10)", nullable: false}
+      bucket_start: {type: "date", nullable: false}
+      quantity: {type: "numeric(18,4)", nullable: false, default: 0}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_usage_counters_tenant_metric", columns: ["tenant_key", "metric"]}
+      - {name: "ix_usage_counters_bucket", columns: ["period", "bucket_start"]}
+    unique_constraints:
+      - {name: "uq_usage_counter_bucket", columns: ["tenant_key", "metric", "period", "bucket_start"]}
+
+  usage_plan_assignments:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_key: {type: "string(120)", nullable: false, default: "default"}
+      plan_key: {type: "string(80)", nullable: false, default: "free"}
+      status: {type: "string(30)", default: "active"}
+      notes: {type: "text"}
+      effective_from: {type: "date"}
+      effective_to: {type: "date"}
+      metadata_json: {type: "json"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_usage_plan_assignments_tenant", columns: ["tenant_key"]}
+      - {name: "ix_usage_plan_assignments_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_usage_plan_assignment_tenant", columns: ["tenant_key"]}
+
+  billing_records:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_key: {type: "string(120)", nullable: false, default: "default"}
+      plan_key: {type: "string(80)"}
+      period_month: {type: "string(7)"}
+      adapter: {type: "string(80)", default: "manual"}
+      status: {type: "string(30)", default: "pending"}
+      amount: {type: "numeric(18,4)", default: 0}
+      currency: {type: "string(10)", default: "USD"}
+      usage_snapshot: {type: "json"}
+      external_ref: {type: "string(200)"}
+      notes: {type: "text"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_billing_records_tenant", columns: ["tenant_key"]}
+      - {name: "ix_billing_records_period", columns: ["period_month"]}
+      - {name: "ix_billing_records_status", columns: ["status"]}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}
