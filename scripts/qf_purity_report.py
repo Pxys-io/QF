@@ -38,7 +38,12 @@ from scripts.permission_report import (  # noqa: E402
 
 FRAMEWORK_ENDPOINTS = {
     'auth.login', 'auth.logout', 'auth.profile', 'auth.register',
-    'auth.change_password', 'health', 'favicon', 'uploaded_file',
+    'auth.change_password', 'auth.tokens', 'auth.token_detail',
+    'auth.revoke_token', 'auth.service_accounts', 'auth.service_account_detail',
+    'auth.providers', 'auth.provider_detail', 'auth.provider_test',
+    'auth.twofa_enroll', 'auth.twofa_verify', 'auth.twofa_challenge',
+    'auth.twofa_disable', 'auth.sso_login', 'auth.sso_callback',
+    'auth.ldap_login', 'health', 'favicon', 'uploaded_file',
     'pages.theme', 'pages.upload', 'pages.download_attachment',
     'pages.download_file',
 }
