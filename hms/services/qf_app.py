@@ -60,8 +60,83 @@ def load_app_config() -> dict:
     return config
 
 
+def _configured_packs() -> list[str]:
+    raw = os.environ.get('QF_PACKS')
+    if raw is None:
+        raw = 'core_platform,healthcare'
+    return [name.strip() for name in raw.split(',') if name.strip()]
+
+
+def _pack_navigation_files() -> list[Path]:
+    files = []
+    for name in _configured_packs():
+        candidate = ROOT / 'packs' / name / 'navigation.yaml'
+        if candidate.is_file():
+            files.append(candidate)
+    return files
+
+
+def _merge_navigation(groups: list, extra: list) -> list:
+    by_label = {}
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        label = group.get('label', '')
+        by_label.setdefault(label, {'label': label, 'icon': group.get('icon', ''), 'items': []})
+        by_label[label]['icon'] = by_label[label]['icon'] or group.get('icon', '')
+        by_label[label]['items'].extend(group.get('items') or [])
+    for group in extra:
+        if not isinstance(group, dict):
+            continue
+        label = group.get('label', '')
+        if label not in by_label:
+            by_label[label] = {'label': label, 'icon': group.get('icon', ''), 'items': []}
+            groups.append(by_label[label])
+        by_label[label]['icon'] = by_label[label]['icon'] or group.get('icon', '')
+        existing = {((i or {}).get('page'), (i or {}).get('url'), (i or {}).get('label'))
+                    for i in by_label[label]['items'] if isinstance(i, dict)}
+        for item in group.get('items') or []:
+            if not isinstance(item, dict):
+                continue
+            ident = (item.get('page'), item.get('url'), item.get('label'))
+            if ident not in existing:
+                by_label[label]['items'].append(item)
+                existing.add(ident)
+    return groups
+
+
 def load_navigation() -> dict:
-    path = Path(os.environ.get('QF_NAVIGATION') or qf_dir() / 'navigation.yaml')
+    explicit = os.environ.get('QF_NAVIGATION')
+    if explicit:
+        path = Path(explicit)
+        data = _read(path)
+        nav = data.get('navigation') or data
+        groups = nav.get('groups') if isinstance(nav, dict) else []
+        return {'groups': groups if isinstance(groups, list) else []}
+
+    # Pack-owned fragments are the source of truth for the main HMS app.
+    # Standalone projects (custom QF_APP_DIR/QF_PAGES_DIR) keep their own
+    # navigation.yaml unless they opt in via QF_USE_PACK_NAV=1.
+    standalone = bool(os.environ.get('QF_APP_DIR') or os.environ.get('QF_PAGES_DIR'))
+    use_pack_nav = (os.environ.get('QF_USE_PACK_NAV') == '1') or not standalone
+    if use_pack_nav:
+        pack_files = _pack_navigation_files()
+        if pack_files:
+            merged = []
+            for path in pack_files:
+                data = _read(path)
+                nav = data.get('navigation') or data
+                groups = nav.get('groups') if isinstance(nav, dict) else []
+                if isinstance(groups, list):
+                    _merge_navigation(merged, groups)
+            return {'groups': merged}
+        # Explicit empty QF_PACKS means no pack nav; do not leak legacy full nav.
+        if os.environ.get('QF_PACKS') is not None and not _configured_packs():
+            return {'groups': []}
+        # If packs were configured but none found on disk, fall through to legacy.
+
+    # Legacy single-file fallback (project-local or main app).
+    path = qf_dir() / 'navigation.yaml'
     data = _read(path)
     nav = data.get('navigation') or data
     if not isinstance(nav, dict):

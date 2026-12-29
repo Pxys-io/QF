@@ -21,8 +21,14 @@ from hms.services.qf_permission_catalog import (  # noqa: E402
 from hms.services.qf_connectors import load_packs
 load_packs()
 
-PAGE_DIR = ROOT / 'hms' / 'pages' / 'definitions'
+PACK_PAGE_DIRS = [ROOT / 'packs' / name / 'pages' for name in ('core_platform', 'healthcare')]
+LEGACY_PAGE_DIR = ROOT / 'hms' / 'pages' / 'definitions'
 CAPABILITY_DIR = ROOT / 'hms' / 'capabilities'
+
+
+def _page_dirs():
+    dirs = [p for p in PACK_PAGE_DIRS if p.is_dir()]
+    return dirs or ([LEGACY_PAGE_DIR] if LEGACY_PAGE_DIR.is_dir() else [])
 
 GUARD_KEYS = (
     'permission', 'view_permission', 'edit_permission', 'required_permission',
@@ -44,7 +50,10 @@ GROUP_SHORT = {
 
 
 def page_files() -> list[Path]:
-    return sorted(PAGE_DIR.glob('*.yaml'))
+    files = []
+    for d in _page_dirs():
+        files.extend(d.glob('*.yaml'))
+    return sorted(files)
 
 
 def load_pages() -> list[tuple[Path, dict]]:
@@ -158,8 +167,8 @@ def service_connectors() -> tuple[set[str], set[str]]:
     sources: list[dict] = []
     for path, data in load_pages():
         sources.append(data)
-    if PAGE_DIR.exists():
-        for path in sorted(PAGE_DIR.glob('_*.yaml')):
+    for d in _page_dirs():
+        for path in sorted(d.glob('_*.yaml')):
             sources.append(yaml.safe_load(path.read_text(encoding='utf-8')) or {})
     for data in sources:
         for name, spec in (data.get('queries') or {}).items():
