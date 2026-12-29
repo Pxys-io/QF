@@ -358,3 +358,30 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `pages/_shared.yaml`, a recent-items list, a stock chart from the page-local
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
+
+## 9. Environment releases (publish / diff / rollback)
+
+The Builder **Releases** tab manages governed promotion of QF app metadata:
+
+- **Environments**: named environments (`dev`, `staging`, `prod` by default) with
+  per-tenant active pointers (`_default` = global).
+- **Immutable snapshots**: every publish captures the draft metadata
+  (`app.yaml`, `navigation.yaml`, `pages/`, `qf/db/` tables/relations/
+  permissions/migrations, `qf/services/`) as a content-hashed snapshot.
+- **Draft isolation**: builder edits mutate the draft workspace only. A runtime
+  serves the published snapshot when `QF_RELEASE_ENV` (and optionally
+  `QF_RELEASE_TENANT`, `QF_PROJECT_ROOT`) is set.
+- **Validation/migration gate**: publish is blocked on validation errors or
+  pending/failed migrations; the diff view shows changed elements and impact.
+- **Diff + rollback**: compare a snapshot to the current draft (or another
+  snapshot), then roll back by switching the environment pointer to any prior
+  snapshot. Rollback is audited in release history.
+- **CLI**:
+
+```bash
+python manage.py release-status --project <slug> --env staging --tenant _default
+python manage.py release-diff --project <slug> --env staging
+python manage.py release-publish --project <slug> --env staging --tenant _default --notes "release"
+python manage.py release-rollback --project <slug> --env staging --snapshot <id>
+python manage.py release-history --project <slug> --env staging
+```

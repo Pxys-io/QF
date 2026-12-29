@@ -1,0 +1,206 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <h2 class="h5 mb-0">Releases &amp; environments</h2>
+    <div class="text-muted small">Draft edits stay in the workspace until published. Published snapshots are immutable and can be rolled back.</div>
+  </div>
+</div>
+
+<form method="get" class="card mb-3">
+  <div class="card-body py-2">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Environment</label>
+        <select class="form-select form-select-sm" name="env">
+          {% for e in status.environments %}
+          <option value="{{ e.name }}" {{ 'selected' if e.name == selected_env }}>{{ e.label or e.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Tenant</label>
+        <input class="form-control form-control-sm" name="tenant" value="{{ tenant }}" placeholder="_default">
+        <div class="form-text">Use <code>_default</code> for the global release pointer.</div>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-outline-primary" type="submit">Switch</button>
+      </div>
+      <div class="col-md-4 text-md-end small text-muted">
+        Active snapshot:
+        {% if status.active %}
+          <code>{{ status.active.id }}</code>
+          <span class="ms-1">{{ status.active.created_at }}</span>
+        {% else %}
+          <span class="text-warning">none published</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Publish draft</div>
+      <div class="card-body">
+        <div class="small mb-2">
+          Validation: {% if gate and gate.ok %}<span class="text-success fw-semibold">ready</span>{% else %}<span class="text-danger fw-semibold">blocked</span>{% endif %}
+        </div>
+        {% if gate and gate.errors %}
+        <div class="alert alert-danger py-2 small">
+          <div class="fw-semibold mb-1">Publish blocked</div>
+          <ul class="mb-0">{% for err in gate.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        {% if gate and gate.migrations %}
+          <div class="small text-muted mb-2">
+            Migrations: {{ gate.migrations.applied|length }} applied, {{ gate.migrations.pending|length }} pending, {{ gate.migrations.failed|length }} failed.
+          </div>
+        {% endif %}
+        <form method="post" action="{{ url_for('builder.releases_publish', slug=project.slug) }}">
+          <input type="hidden" name="env" value="{{ selected_env }}">
+          <input type="hidden" name="tenant" value="{{ tenant }}">
+          <div class="mb-2">
+            <label class="form-label small mb-1">Release notes</label>
+            <textarea class="form-control form-control-sm" name="notes" rows="2" placeholder="What changed in this release?"></textarea>
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit" {% if not gate or not gate.ok %}disabled{% endif %}>
+            <i class="fas fa-rocket me-1"></i>Publish draft to {{ selected_env }} / {{ tenant }}
+          </button>
+          {% if not gate or not gate.ok %}
+          <div class="form-text text-danger">Resolve validation/migration issues before publishing.</div>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Environment pointers</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Environment</th><th>Active snapshot</th><th>Published at</th></tr></thead>
+          <tbody>
+            {% for e in status.environments %}
+            {% set ptr = status.pointers.get(e.name) %}
+            <tr class="{{ 'table-active' if e.name == selected_env }}">
+              <td><a href="{{ url_for('builder.releases', slug=project.slug, env=e.name, tenant=tenant) }}">{{ e.name }}</a></td>
+              <td>{% if ptr %}<code>{{ ptr.snapshot_id }}</code>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+              <td class="small text-muted">{{ ptr.published_at if ptr else '' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header fw-semibold">Diff / impact</div>
+      <div class="card-body">
+        {% if diff %}
+          {% if diff.error %}
+            <div class="text-danger small">{{ diff.error }}</div>
+          {% else %}
+            <div class="small text-muted mb-2">
+              Comparing snapshot <code>{{ diff.snapshot_id }}</code> to <strong>{{ diff.against }}</strong>.
+              {% if not diff.has_changes %}<span class="text-success ms-1">No changes.</span>{% endif %}
+            </div>
+            {% if diff.impact %}
+            <div class="mb-2 small">
+              <span class="fw-semibold">Impact:</span>
+              {% if diff.impact.pages %}<span class="badge text-bg-secondary me-1">pages {{ diff.impact.pages|length }}</span>{% endif %}
+              {% if diff.impact.queries %}<span class="badge text-bg-secondary me-1">queries {{ diff.impact.queries|length }}</span>{% endif %}
+              {% if diff.impact.commands %}<span class="badge text-bg-secondary me-1">commands {{ diff.impact.commands|length }}</span>{% endif %}
+              {% if diff.impact.tables %}<span class="badge text-bg-secondary me-1">tables {{ diff.impact.tables|length }}</span>{% endif %}
+              {% if diff.impact.relations %}<span class="badge text-bg-secondary me-1">relations {{ diff.impact.relations|length }}</span>{% endif %}
+              {% if diff.impact.permissions %}<span class="badge text-bg-secondary me-1">permissions {{ diff.impact.permissions|length }}</span>{% endif %}
+              {% if diff.impact.migrations %}<span class="badge text-bg-warning me-1">migrations {{ diff.impact.migrations|length }}</span>{% endif %}
+              {% if diff.impact.navigation_changed %}<span class="badge text-bg-info me-1">navigation</span>{% endif %}
+              {% if diff.impact.app_changed %}<span class="badge text-bg-info me-1">app identity</span>{% endif %}
+              {% if not diff.has_changes %}<span class="text-muted">none</span>{% endif %}
+            </div>
+            {% endif %}
+            {% if diff.changes %}
+            <div class="table-responsive" style="max-height: 320px; overflow:auto;">
+              <table class="table table-sm small mb-0">
+                <thead><tr><th>Action</th><th>Kind</th><th>Name</th><th>Path</th></tr></thead>
+                <tbody>
+                {% for c in diff.changes %}
+                  <tr>
+                    <td><span class="badge {{ 'text-bg-success' if c.action == 'added' else ('text-bg-danger' if c.action == 'removed' else 'text-bg-warning') }}">{{ c.action }}</span></td>
+                    <td>{{ c.kind }}</td>
+                    <td><code>{{ c.name }}</code></td>
+                    <td class="text-muted">{{ c.path }}</td>
+                  </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
+          {% endif %}
+        {% else %}
+          <div class="text-muted small">No published snapshot selected. Publish first to see a diff.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Snapshot history ({{ selected_env }})</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Snapshot</th><th>Created</th><th>Author</th><th>Tenant</th><th>Notes</th><th>Hash</th><th></th></tr></thead>
+      <tbody>
+        {% for snap in snapshots %}
+        <tr>
+          <td><code>{{ snap.id }}</code>{% if status.active and status.active.id == snap.id %} <span class="badge text-bg-success">active</span>{% endif %}</td>
+          <td class="small text-muted">{{ snap.created_at }}</td>
+          <td class="small">{{ snap.author }}</td>
+          <td class="small">{{ snap.tenant }}</td>
+          <td class="small">{{ snap.notes }}</td>
+          <td class="small text-muted"><code>{{ (snap.content_hash or '')[:12] }}</code></td>
+          <td class="text-end">
+            <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('builder.releases', slug=project.slug, env=selected_env, tenant=tenant, snapshot=snap.id, against='draft') }}">Diff vs draft</a>
+            <form method="post" action="{{ url_for('builder.releases_rollback', slug=project.slug) }}" class="d-inline">
+              <input type="hidden" name="env" value="{{ selected_env }}">
+              <input type="hidden" name="tenant" value="{{ tenant }}">
+              <input type="hidden" name="snapshot_id" value="{{ snap.id }}">
+              <input type="hidden" name="notes" value="Rollback to {{ snap.id }}">
+              <button class="btn btn-outline-warning btn-sm" type="submit" {% if status.active and status.active.id == snap.id %}disabled{% endif %}>Rollback</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted small">No snapshots yet. Publish the draft to create the first snapshot.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header fw-semibold">Release audit history ({{ selected_env }})</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Time</th><th>Action</th><th>Snapshot</th><th>Tenant</th><th>Author</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td class="small text-muted">{{ item.at }}</td>
+          <td><span class="badge {{ 'text-bg-primary' if item.action == 'publish' else 'text-bg-warning' }}">{{ item.action }}</span></td>
+          <td><code>{{ item.snapshot_id }}</code></td>
+          <td class="small">{{ item.tenant }}</td>
+          <td class="small">{{ item.author }}</td>
+          <td class="small">{{ item.notes }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted small">No release actions yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -32,11 +32,25 @@ DEFAULT_APP = {
 
 
 def qf_dir() -> Path:
+    active = _active_release()
+    if active and active.get('qf_dir'):
+        return Path(active['qf_dir']).resolve()
     if os.environ.get('QF_APP_DIR'):
         return Path(os.environ['QF_APP_DIR']).resolve()
     if os.environ.get('QF_DB_DIR'):
         return Path(os.environ['QF_DB_DIR']).resolve().parent
     return ROOT / 'qf'
+
+
+def _active_release() -> dict | None:
+    env = (os.environ.get('QF_RELEASE_ENV') or '').strip()
+    if not env:
+        return None
+    try:
+        from hms.services.qf_releases import resolve_runtime_paths
+        return resolve_runtime_paths(env=env)
+    except Exception:
+        return None
 
 
 def _read(path: Path) -> dict:
@@ -50,7 +64,25 @@ def _read(path: Path) -> dict:
 
 
 def load_app_config() -> dict:
-    path = Path(os.environ.get('QF_APP_CONFIG') or qf_dir() / 'app.yaml')
+    explicit = os.environ.get('QF_APP_CONFIG')
+    if explicit:
+        path = Path(explicit)
+    else:
+        active = _active_release()
+        if active and active.get('snapshot_root'):
+            snap = Path(active['snapshot_root'])
+            # snapshot stores app.yaml at root (builder layout) and/or qf/app.yaml
+            root_app = snap / 'app.yaml'
+            qf_app = snap / 'qf' / 'app.yaml'
+            path = root_app if root_app.is_file() else (qf_app if qf_app.is_file() else root_app)
+        else:
+            # prefer project-root app.yaml for builder layout, else qf/app.yaml
+            qd = qf_dir()
+            root_candidate = qd.parent / 'app.yaml' if qd.name == 'qf' else None
+            if root_candidate and root_candidate.is_file():
+                path = root_candidate
+            else:
+                path = qd / 'app.yaml'
     data = _read(path)
     app = data.get('app') or data
     config = dict(DEFAULT_APP)
@@ -61,7 +93,23 @@ def load_app_config() -> dict:
 
 
 def load_navigation() -> dict:
-    path = Path(os.environ.get('QF_NAVIGATION') or qf_dir() / 'navigation.yaml')
+    explicit = os.environ.get('QF_NAVIGATION')
+    if explicit:
+        path = Path(explicit)
+    else:
+        active = _active_release()
+        if active and active.get('snapshot_root'):
+            snap = Path(active['snapshot_root'])
+            root_nav = snap / 'navigation.yaml'
+            qf_nav = snap / 'qf' / 'navigation.yaml'
+            path = root_nav if root_nav.is_file() else (qf_nav if qf_nav.is_file() else root_nav)
+        else:
+            qd = qf_dir()
+            root_candidate = qd.parent / 'navigation.yaml' if qd.name == 'qf' else None
+            if root_candidate and root_candidate.is_file():
+                path = root_candidate
+            else:
+                path = qd / 'navigation.yaml'
     data = _read(path)
     nav = data.get('navigation') or data
     if not isinstance(nav, dict):
