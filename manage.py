@@ -15,6 +15,7 @@ Usage:
 
 import argparse
 import os
+from pathlib import Path
 import sys
 
 from hms import create_app
@@ -458,16 +459,139 @@ def schema_migration_status():
         return 1
 
 
+def _release_project_root(args):
+    if getattr(args, 'project', None):
+        from hms.services import qf_builder
+        return qf_builder._project_path(args.project)
+    root = os.environ.get('QF_PROJECT_ROOT')
+    if root:
+        return Path(root).resolve()
+    # fall back to cwd
+    return Path.cwd().resolve()
+
+
+def release_status_cmd(args):
+    from hms.services import qf_releases
+    root = _release_project_root(args)
+    status = qf_releases.release_status(root, env=getattr(args, 'env', None),
+                                        tenant=getattr(args, 'tenant', '_default'))
+    print(f'Project: {root}')
+    print(f'Tenant: {status["tenant"]}')
+    for env in status['environments']:
+        name = env['name']
+        ptr = (status.get('pointers') or {}).get(name)
+        active = ptr.get('snapshot_id') if ptr else None
+        when = ptr.get('published_at') if ptr else ''
+        marker = '*' if name == status['selected_env'] else ' '
+        print(f' {marker} {name:<10} {active or "-":<40} {when}')
+    active = status.get('active')
+    if active:
+        print(f'Active ({status["selected_env"]}): {active["id"]} hash={active.get("content_hash")}')
+    else:
+        print(f'Active ({status["selected_env"]}): no published snapshot')
+    return 0
+
+
+def release_publish_cmd(args):
+    from hms.services import qf_releases
+    root = _release_project_root(args)
+    slug = getattr(args, 'project', None)
+    result = qf_releases.publish(root, env=args.env,
+                                 tenant=getattr(args, 'tenant', '_default'),
+                                 author=getattr(args, 'author', '') or 'cli',
+                                 notes=getattr(args, 'notes', '') or '',
+                                 slug=slug)
+    if not result.get('ok'):
+        print('PUBLISH BLOCKED')
+        for err in result.get('errors') or []:
+            print(f'  - {err}')
+        return 1
+    snap = result['snapshot']
+    print(f'Published {snap["id"]} to {args.env}/{getattr(args, "tenant", "_default")}')
+    print(f'  hash: {snap.get("content_hash")}')
+    return 0
+
+
+def release_rollback_cmd(args):
+    from hms.services import qf_releases
+    root = _release_project_root(args)
+    result = qf_releases.rollback(root, env=args.env, snapshot_id=args.snapshot,
+                                  tenant=getattr(args, 'tenant', '_default'),
+                                  author=getattr(args, 'author', '') or 'cli',
+                                  notes=getattr(args, 'notes', '') or '')
+    snap = result['snapshot']
+    print(f'Rolled back {args.env}/{getattr(args, "tenant", "_default")} to {snap["id"]}')
+    return 0
+
+
+def release_diff_cmd(args):
+    from hms.services import qf_releases
+    root = _release_project_root(args)
+    snapshot_id = args.snapshot
+    if not snapshot_id:
+        # default to active snapshot for env
+        active = qf_releases.resolve_active_snapshot(root, args.env,
+                                                     getattr(args, 'tenant', '_default'))
+        if not active:
+            print('No active snapshot to diff against.')
+            return 1
+        snapshot_id = active['id']
+    if getattr(args, 'against', None):
+        diff = qf_releases.diff_snapshots(root, snapshot_id, args.against)
+        target = args.against
+    else:
+        diff = qf_releases.diff_snapshot_to_draft(root, snapshot_id)
+        target = 'draft'
+    print(f'Diff {snapshot_id} -> {target}')
+    print(f'  changed files: {len(diff.get("files_changed") or [])}')
+    print(f'  added files: {len(diff.get("files_added") or [])}')
+    print(f'  removed files: {len(diff.get("files_removed") or [])}')
+    for change in diff.get('changes') or []:
+        print(f'  [{change["action"]}] {change["kind"]}: {change["name"]} ({change["path"]})')
+    impact = diff.get('impact') or {}
+    for key in ('pages', 'queries', 'commands', 'tables', 'relations', 'permissions', 'migrations'):
+        vals = impact.get(key) or []
+        if vals:
+            print(f'  impact.{key}: {", ".join(vals)}')
+    if impact.get('navigation_changed'):
+        print('  impact.navigation: changed')
+    if impact.get('app_changed'):
+        print('  impact.app: changed')
+    return 0
+
+
+def release_history_cmd(args):
+    from hms.services import qf_releases
+    root = _release_project_root(args)
+    items = qf_releases.list_history(root, args.env,
+                                     limit=getattr(args, 'limit', 50) or 50)
+    for item in items:
+        print(f"{item.get('at','')} {item.get('action',''):<8} {item.get('snapshot_id','')} tenant={item.get('tenant','')} author={item.get('author','')} {item.get('notes','')}")
+    if not items:
+        print('No release history.')
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
+        'release-status', 'release-publish', 'release-rollback',
+        'release-diff', 'release-history',
         'create-admin', 'shell',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
+    parser.add_argument('--project', help='Builder project slug (for release commands)')
+    parser.add_argument('--env', default='dev', help='Release environment')
+    parser.add_argument('--tenant', default='_default', help='Release tenant key')
+    parser.add_argument('--snapshot', help='Snapshot id (rollback/diff)')
+    parser.add_argument('--against', help='Compare snapshot id for diff')
+    parser.add_argument('--notes', default='', help='Release notes')
+    parser.add_argument('--author', default='', help='Release author')
+    parser.add_argument('--limit', type=int, default=50, help='History limit')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -490,6 +614,16 @@ def main():
         return schema_migrate(destructive=args.destructive)
     elif args.command == 'schema-migration-status':
         return schema_migration_status()
+    elif args.command == 'release-status':
+        return release_status_cmd(args)
+    elif args.command == 'release-publish':
+        return release_publish_cmd(args)
+    elif args.command == 'release-rollback':
+        return release_rollback_cmd(args)
+    elif args.command == 'release-diff':
+        return release_diff_cmd(args)
+    elif args.command == 'release-history':
+        return release_history_cmd(args)
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
             seed_admin()

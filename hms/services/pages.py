@@ -28,17 +28,39 @@ _DEFAULT_PAGE_DIR = os.path.join(
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
+
+
+def _configured_page_dirs() -> list[str]:
+    dirs = [
+        part for part in os.environ.get('QF_PAGES_DIR', '').replace(
+            os.pathsep, ',').split(',') if part.strip()
+    ]
+    return dirs or [_DEFAULT_PAGE_DIR]
+
+
+def _page_dirs() -> list[str]:
+    env = (os.environ.get('QF_RELEASE_ENV') or '').strip()
+    if env:
+        try:
+            from hms.services.qf_releases import resolve_runtime_paths
+            active = resolve_runtime_paths(env=env)
+            if active and active.get('pages_dir'):
+                pages_dir = active['pages_dir']
+                if os.path.isdir(pages_dir):
+                    return [pages_dir]
+        except Exception:
+            pass
+    return _configured_page_dirs()
+
+
+PAGE_DIRS = _configured_page_dirs()
 PAGE_DIR = PAGE_DIRS[0]
 
 
 def _merged_library() -> LibraryDefinitions:
     definitions = {}
     widgets = {}
-    for directory in PAGE_DIRS:
+    for directory in _page_dirs():
         library = load_library_definitions(directory)
         definitions.update(library)
         widgets.update(getattr(library, 'widgets', None) or {})
@@ -79,7 +101,7 @@ def load_page_file(path: str) -> dict:
 
 def page_files() -> list[str]:
     files = []
-    for directory in PAGE_DIRS:
+    for directory in _page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -92,7 +114,7 @@ def page_files() -> list[str]:
 def global_runtime_files() -> list[str]:
     """Shared ``_*.yaml`` files that may declare global queries/commands."""
     files = []
-    for directory in PAGE_DIRS:
+    for directory in _page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -140,7 +162,7 @@ def _declared_page_queries() -> set:
     widget) uses a query declared in another page or global file.
     """
     names = set()
-    for directory in PAGE_DIRS:
+    for directory in _page_dirs():
         if not os.path.isdir(directory):
             continue
         try:

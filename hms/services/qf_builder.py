@@ -280,6 +280,7 @@ def _run_script(seed_profile: str = 'warehouse',
 set -euo pipefail
 ROOT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")/../.." && pwd)"
 PROJECT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
+export QF_PROJECT_ROOT="$PROJECT"
 export QF_APP_DIR="$PROJECT"
 export QF_DB_DIR="$PROJECT/qf/db"
 export QF_DB_MANIFEST="$QF_DB_DIR/manifest.yaml"
@@ -288,6 +289,10 @@ export QF_SERVICES_DIR="$PROJECT/qf/services"
 export QF_PACKS="${{QF_PACKS:-{packs}}}"
 export QF_SEED_PROFILE="${{QF_SEED_PROFILE:-{seed_profile}}}"
 export DATABASE_URL="${{DATABASE_URL:-sqlite:///$PROJECT/app.db}}"
+# Set QF_RELEASE_ENV=staging (and optionally QF_RELEASE_TENANT) to serve a
+# published snapshot instead of the mutable draft workspace.
+export QF_RELEASE_ENV="${{QF_RELEASE_ENV:-}}"
+export QF_RELEASE_TENANT="${{QF_RELEASE_TENANT:-}}"
 cd "$ROOT"
 exec .venv/bin/python manage.py "$@"
 '''
@@ -1840,6 +1845,55 @@ def apply_schema(slug: str, allow_destructive: bool = False) -> dict:
 def migration_status(slug: str) -> dict:
     from hms.services import qf_migrations
     return qf_migrations.status(_engine(slug), directory=_migrations_dir(slug))
+
+
+# ---------------------------------------------------------------------------
+# Releases / environments
+# ---------------------------------------------------------------------------
+
+def release_status(slug: str, env: str | None = None,
+                   tenant: str | None = None) -> dict:
+    from hms.services import qf_releases
+    return qf_releases.release_status(_project_path(slug), env=env,
+                                      tenant=tenant or qf_releases.DEFAULT_TENANT)
+
+
+def publish_release(slug: str, *, env: str, tenant: str = '_default',
+                    author: str = '', notes: str = '') -> dict:
+    from hms.services import qf_releases
+    return qf_releases.publish(_project_path(slug), env=env, tenant=tenant,
+                               author=author, notes=notes, slug=slug)
+
+
+def rollback_release(slug: str, *, env: str, snapshot_id: str,
+                     tenant: str = '_default', author: str = '',
+                     notes: str = '') -> dict:
+    from hms.services import qf_releases
+    return qf_releases.rollback(_project_path(slug), env=env,
+                                snapshot_id=snapshot_id, tenant=tenant,
+                                author=author, notes=notes)
+
+
+def release_diff(slug: str, *, snapshot_id: str | None = None,
+                 against: str = 'draft') -> dict:
+    from hms.services import qf_releases
+    root = _project_path(slug)
+    if snapshot_id is None:
+        # diff active env snapshot vs draft? caller should pass snapshot_id
+        raise QFBuilderError('snapshot_id is required')
+    if against == 'draft':
+        return qf_releases.diff_snapshot_to_draft(root, snapshot_id)
+    return qf_releases.diff_snapshots(root, snapshot_id, against)
+
+
+def release_history(slug: str, env: str, limit: int = 50) -> list[dict]:
+    from hms.services import qf_releases
+    return qf_releases.list_history(_project_path(slug), env, limit=limit)
+
+
+def release_snapshots(slug: str, env: str | None = None) -> list[dict]:
+    from hms.services import qf_releases
+    return qf_releases.list_snapshots(_project_path(slug), env=env)
 
 
 # ---------------------------------------------------------------------------

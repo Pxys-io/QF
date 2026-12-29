@@ -181,6 +181,84 @@ def save_navigation(slug):
     return redirect(url_for('builder.identity', slug=slug))
 
 
+@builder_bp.route('/<slug>/releases')
+def releases(slug):
+    summary = _project(slug)
+    env = (request.args.get('env') or '').strip() or None
+    tenant = (request.args.get('tenant') or '_default').strip() or '_default'
+    status = qf_builder.release_status(slug, env=env, tenant=tenant)
+    selected_env = status['selected_env']
+    snapshots = qf_builder.release_snapshots(slug, env=selected_env)
+    history = qf_builder.release_history(slug, selected_env)
+    active = status.get('active')
+    diff = None
+    compare_id = (request.args.get('snapshot') or '').strip()
+    against = (request.args.get('against') or 'draft').strip() or 'draft'
+    target_id = compare_id or (active.get('id') if active else None)
+    if target_id:
+        try:
+            diff = qf_builder.release_diff(slug, snapshot_id=target_id,
+                                           against=against)
+            diff['snapshot_id'] = target_id
+            diff['against'] = against
+        except Exception as exc:
+            diff = {'error': str(exc), 'snapshot_id': target_id,
+                    'against': against}
+    # Gate preview (for publish button context)
+    gate = None
+    try:
+        from hms.services import qf_releases
+        gate = qf_releases.publish_gate(qf_builder._project_path(slug), slug=slug)
+    except Exception:
+        gate = None
+    return render_template('builder/releases.html', project=summary,
+                           status=status, snapshots=snapshots,
+                           history=history, diff=diff, gate=gate,
+                           selected_env=selected_env, tenant=tenant)
+
+
+@builder_bp.route('/<slug>/releases/publish', methods=['POST'])
+def releases_publish(slug):
+    env = (request.form.get('env') or '').strip()
+    tenant = (request.form.get('tenant') or '_default').strip() or '_default'
+    notes = (request.form.get('notes') or '').strip()
+    author = getattr(current_user, 'username', None) or getattr(current_user, 'email', None) or 'admin'
+    try:
+        result = qf_builder.publish_release(slug, env=env, tenant=tenant,
+                                            author=author, notes=notes)
+        if result.get('ok'):
+            snap = result.get('snapshot') or {}
+            flash(f"Published snapshot {snap.get('id')} to {env}/{tenant}.", 'success')
+        else:
+            errors = result.get('errors') or ['Publish blocked.']
+            flash('Publish blocked: ' + '; '.join(errors[:4]), 'error')
+    except QFBuilderError as exc:
+        flash(str(exc), 'error')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug, env=env, tenant=tenant))
+
+
+@builder_bp.route('/<slug>/releases/rollback', methods=['POST'])
+def releases_rollback(slug):
+    env = (request.form.get('env') or '').strip()
+    tenant = (request.form.get('tenant') or '_default').strip() or '_default'
+    snapshot_id = (request.form.get('snapshot_id') or '').strip()
+    notes = (request.form.get('notes') or '').strip()
+    author = getattr(current_user, 'username', None) or getattr(current_user, 'email', None) or 'admin'
+    try:
+        result = qf_builder.rollback_release(slug, env=env, snapshot_id=snapshot_id,
+                                             tenant=tenant, author=author,
+                                             notes=notes)
+        snap = result.get('snapshot') or {}
+        flash(f"Rolled back {env}/{tenant} to snapshot {snap.get('id')}.", 'success')
+    except QFBuilderError as exc:
+        flash(str(exc), 'error')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug, env=env, tenant=tenant))
+
+
 @builder_bp.route('/<slug>/navigation', methods=['GET', 'POST'])
 def navigation(slug):
     if request.method == 'POST':
