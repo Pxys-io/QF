@@ -8,6 +8,7 @@ tables:
 
   equipment_assets:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       asset_tag: {type: "string(60)", nullable: false, unique: true}
       name: {type: "string(150)", nullable: false}
@@ -37,6 +38,7 @@ tables:
 
   equipment_maintenance:
     columns:
+      tenant_id: {type: "integer"}
       id: {type: "integer", primary_key: true, autoincrement: true}
       asset_id: {type: "integer", nullable: false}
       maintenance_type: {type: "string(30)", default: "preventive"}

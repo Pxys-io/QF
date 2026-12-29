@@ -45,7 +45,9 @@ def run_query(name: str, context: dict, params: dict | None = None):
     if func is None:
         raise QueryError(f'Qrokflow query {name!r} is not registered.')
     from hms.services.qf_permissions import query_permitted
-    if not query_permitted(name, (context or {}).get('actor')):
+    from hms.services.qf_tenancy import scoped_execution_context
+    context = scoped_execution_context(context)
+    if not query_permitted(name, context.get('actor')):
         raise QueryError('You do not have permission to run this query.')
     return func(context, params or {})
 

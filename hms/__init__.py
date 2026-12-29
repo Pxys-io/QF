@@ -49,6 +49,7 @@ def create_app(config_name=None, auto_migrate=True):
     _register_filters(app)
     _register_blueprints(app)
     _register_system_routes(app)
+    _register_tenancy_hooks(app)
 
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs
@@ -148,6 +149,33 @@ def _register_blueprints(app):
 
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(pages_bp, url_prefix='/q')
+
+
+def _register_tenancy_hooks(app):
+    from flask import g
+    from hms.services.qf_tenancy import resolve_request_tenant, TenantContext, register_tenant_listeners
+    register_tenant_listeners()
+
+    @app.before_request
+    def _qf_bind_tenant():
+        # Resolve tenant for every request. For authenticated users the tenant
+        # comes from the user record (authoritative). Request headers/args/form
+        # never override an authenticated tenant (issue #3 / PR 69 feedback).
+        try:
+            g.qf_tenant_context = resolve_request_tenant()
+        except Exception:
+            # Fail closed: no tenant context.
+            g.qf_tenant_context = TenantContext(source='resolution-error')
+
+    @app.context_processor
+    def inject_tenant_context():
+        ctx = getattr(g, 'qf_tenant_context', None)
+        return {
+            'tenant_context': ctx,
+            'current_tenant': ctx.tenant if ctx else None,
+            'current_org': ctx.org if ctx else None,
+            'current_facility': ctx.facility if ctx else None,
+        }
 
 
 def _register_system_routes(app):

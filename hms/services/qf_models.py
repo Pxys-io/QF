@@ -33,6 +33,52 @@ def _class_name(table_name: str) -> str:
     return ''.join(part.capitalize() for part in table_name.split('_'))
 
 
+def ensure_tenant_id_attributes() -> int:
+    """Expose tenant_id as mapped attribute when table has it but class does not.
+
+    Pack/core Python models may predate tenant_id; the YAML schema/DB has the
+    column. Exposing the column keeps ORM filters/stamping working.
+    """
+    from sqlalchemy import inspect as sa_inspect, Column, Integer
+    patched = 0
+    skip_tables = {'tenants', 'alembic_version', 'qf_schema_migrations'}
+    for model in list(MODELS.values()):
+        table = getattr(model, '__table__', None)
+        if table is None or table.name in skip_tables:
+            continue
+        # Ensure the table metadata has tenant_id column if DB/YAML expects it.
+        if 'tenant_id' not in table.c:
+            # Add column to metadata so ORM can map it; DB column is handled by schema engine.
+            try:
+                col = Column('tenant_id', Integer, nullable=True)
+                table.append_column(col)
+            except Exception:
+                continue
+        if 'tenant_id' not in table.c:
+            continue
+        try:
+            mapper = sa_inspect(model).mapper
+        except Exception:
+            mapper = None
+        if mapper is not None:
+            cols = {c.key for c in mapper.column_attrs}
+            if 'tenant_id' in cols:
+                continue
+            try:
+                mapper.add_property('tenant_id', table.c.tenant_id)
+                patched += 1
+                continue
+            except Exception:
+                pass
+        if not hasattr(model, 'tenant_id'):
+            try:
+                setattr(model, 'tenant_id', table.c.tenant_id)
+                patched += 1
+            except Exception:
+                continue
+    return patched
+
+
 def load_schema_models(manifest=None) -> list[str]:
     """Generate declarative models for schema tables without an explicit class.
 
@@ -90,6 +136,7 @@ def load_schema_models(manifest=None) -> list[str]:
         setattr(core_models, cls.__name__, cls)
         generated.append(cls.__name__)
     _apply_generated_relations()
+    ensure_tenant_id_attributes()
     return generated
 
 

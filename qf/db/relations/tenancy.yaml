@@ -1,0 +1,26 @@
+version: 1
+description: "Tenant hierarchy relations"
+relations:
+  organizations.tenant:
+    type: belongs_to
+    from: organizations
+    to: tenants
+    foreign_key: tenant_id
+    name: tenant
+    backref: organizations
+
+  facilities.tenant:
+    type: belongs_to
+    from: facilities
+    to: tenants
+    foreign_key: tenant_id
+    name: tenant
+    backref: facilities
+
+  facilities.organization:
+    type: belongs_to
+    from: facilities
+    to: organizations
+    foreign_key: organization_id
+    name: organization
+    backref: facilities
