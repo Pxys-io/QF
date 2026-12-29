@@ -21,6 +21,13 @@
     <div class="card mb-3">
       <div class="card-header fw-semibold">Vocabulary</div>
       <div class="card-body small">
+        {% if manifest.reference %}
+        <div class="mb-3">
+          <div class="fw-semibold text-uppercase text-muted small">Generated reference</div>
+          <div class="small mt-1">Built from the same runtime manifest. Run <code>{{ manifest.reference.build_command }}</code>.</div>
+          <div class="small mt-1 text-muted">Markdown: <code>{{ manifest.reference.markdown }}</code><br>JSON: <code>{{ manifest.reference.json }}</code><br>HTML: <code>{{ manifest.reference.html }}</code></div>
+        </div>
+        {% endif %}
         {% for label, values in [
           ('View types', manifest.view_types),
           ('Field types', manifest.field_types),

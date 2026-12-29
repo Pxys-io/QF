@@ -1412,6 +1412,12 @@ def language_manifest() -> dict:
         'field_keys': list(FIELD_KEYS),
         'column_keys': sorted(COLUMN_KEYS),
         'parity_errors': parity,
+        'reference': {
+            'markdown': 'docs/qf-reference.md',
+            'json': 'docs/qf-reference.json',
+            'html': 'docs/qf-reference/index.html',
+            'build_command': 'python manage.py docs-build',
+        },
         'coverage': [
             {'language': 'Page metadata', 'builder': 'Pages → Overview'},
             {'language': 'Tabs and subtabs', 'builder': 'Pages → Tabs'},
