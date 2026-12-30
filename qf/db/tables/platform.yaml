@@ -1,0 +1,100 @@
+# Platform access-control tables: org hierarchy, record sharing and delegation.
+version: 1
+
+description: "Record scopes, sharing, org hierarchy and delegated permissions"
+
+tables:
+
+  org_units:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      code: {type: "string(80)"}
+      unit_type: {type: "string(40)", nullable: false, default: "team"}
+      parent_id: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      extra: {type: "json"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_org_units_parent_id", columns: ["parent_id"]}
+      - {name: "ix_org_units_type", columns: ["unit_type"]}
+      - {name: "ix_org_units_code", columns: ["code"]}
+    foreign_keys:
+      - {columns: ["parent_id"], target: "org_units.id"}
+
+  org_memberships:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      org_unit_id: {type: "integer", nullable: false}
+      role_in_unit: {type: "string(40)", default: "member"}
+      is_primary: {type: "boolean", default: false}
+      is_active: {type: "boolean", default: true}
+      starts_at: {type: "timestamp"}
+      ends_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_org_memberships_user_id", columns: ["user_id"]}
+      - {name: "ix_org_memberships_org_unit_id", columns: ["org_unit_id"]}
+      - {name: "ix_org_memberships_active", columns: ["is_active"]}
+    unique_constraints:
+      - {name: "uq_org_membership_user_unit", columns: ["user_id", "org_unit_id"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["org_unit_id"], target: "org_units.id", ondelete: "CASCADE"}
+
+  record_shares:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      table_name: {type: "string(120)", nullable: false}
+      record_id: {type: "integer", nullable: false}
+      subject_type: {type: "string(30)", nullable: false}
+      subject_id: {type: "integer"}
+      subject_name: {type: "string(200)"}
+      permission: {type: "string(40)", nullable: false, default: "read"}
+      effect: {type: "string(10)", nullable: false, default: "allow"}
+      expires_at: {type: "timestamp"}
+      reason: {type: "string(500)"}
+      granted_by: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      revoked_at: {type: "timestamp"}
+      revoked_by: {type: "integer"}
+    indexes:
+      - {name: "ix_record_shares_table_record", columns: ["table_name", "record_id"]}
+      - {name: "ix_record_shares_subject", columns: ["subject_type", "subject_id"]}
+      - {name: "ix_record_shares_active", columns: ["is_active"]}
+      - {name: "ix_record_shares_expires_at", columns: ["expires_at"]}
+    foreign_keys:
+      - {columns: ["granted_by"], target: "users.id"}
+      - {columns: ["revoked_by"], target: "users.id"}
+
+  permission_delegations:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      delegator_id: {type: "integer", nullable: false}
+      delegate_id: {type: "integer", nullable: false}
+      permission: {type: "string(120)", nullable: false}
+      scope_type: {type: "string(30)", default: "global"}
+      table_name: {type: "string(120)"}
+      record_id: {type: "integer"}
+      starts_at: {type: "timestamp"}
+      expires_at: {type: "timestamp"}
+      reason: {type: "string(500)"}
+      is_active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      revoked_at: {type: "timestamp"}
+      revoked_by: {type: "integer"}
+    indexes:
+      - {name: "ix_permission_delegations_delegate", columns: ["delegate_id"]}
+      - {name: "ix_permission_delegations_delegator", columns: ["delegator_id"]}
+      - {name: "ix_permission_delegations_permission", columns: ["permission"]}
+      - {name: "ix_permission_delegations_active", columns: ["is_active"]}
+      - {name: "ix_permission_delegations_expires_at", columns: ["expires_at"]}
+    foreign_keys:
+      - {columns: ["delegator_id"], target: "users.id"}
+      - {columns: ["delegate_id"], target: "users.id"}
+      - {columns: ["created_by"], target: "users.id"}
+      - {columns: ["revoked_by"], target: "users.id"}

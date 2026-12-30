@@ -115,6 +115,10 @@ def register_page_runtime() -> list[dict]:
     This is deliberately independent of the database: a fresh database has no
     synced page rows yet, but its definitions must still be executable.
     """
+    try:
+        import hms.services.qf_access  # noqa: F401  register platform queries
+    except Exception:
+        pass
     library = _merged_library()
     # Global queries/commands live in shared ``_*.yaml`` files. Register them
     # first so a page can reuse a global spec without declaring it twice.

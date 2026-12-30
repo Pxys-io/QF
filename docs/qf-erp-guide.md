@@ -359,6 +359,17 @@ The dashboard (`home.dashboard`) demonstrates metric KPIs from the
 `warehouse.stock_by_item` query, and quick-action buttons wired to the real
 item/warehouse/purchase-order/sales-order/stock/shipment forms.
 
+## Record scopes, sharing and delegation (P1.28)
+
+QF enforces composable record access in the generic runtime (no per-screen routes):
+
+- **Scope metadata** on a query/command spec: `scope: {mode: own|team|unit|territory|branch|tenant|all, owner_field, unit_field, assignee_field, allow_roles, allow_permissions, strict_admin}`. Scoped reads filter list/summary/board/series/single results (count/summary leakage blocked) and scoped commands deny unauthorized record updates/deletes.
+- **Record ACL** (`record_shares`): grant read/comment/edit/share to a user/role/group/org unit/tenant with optional expiry and reason; `effect: deny` wins over allow. Grants/revocations are audited.
+- **Delegation** (`permission_delegations`): time-bounded permission delegation (global/table/record scope) with grant/revoke audit fields; effective permissions include active, non-expired delegations.
+- **Org hierarchy** (`org_units`/`org_memberships`): hierarchical units (company/region/branch/team/territory/group) for unit/team/territory scope resolution.
+- **Simulator**: `access.simulator` query/command (and `system.access` QF page) evaluates direct vs delegated vs scoped/ACL record access for a selected user.
+
+Performance note: scope filters apply on the base SQL query (owner/unit/assignee fields) and deny-share ids are excluded; add indexes on owner/unit fields used by high-volume scoped models in production.
 
 ## Search, indexing and facets
 

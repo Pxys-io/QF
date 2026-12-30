@@ -1,0 +1,225 @@
+key: system.access
+version: 1
+status: published
+name: Access control
+description: Record scopes, sharing, delegation and permission simulator.
+page:
+  title: Access control
+  icon: fas fa-user-shield
+  tabs:
+    - key: shares
+      label: Record shares
+      view: access.shares
+      permission: manage_system
+      default: true
+    - key: grant
+      label: Grant share
+      view: access.share_form
+      permission: manage_system
+      hidden: true
+    - key: delegations
+      label: Delegations
+      view: access.delegations
+      permission: manage_system
+    - key: delegate
+      label: Delegate permission
+      view: access.delegation_form
+      permission: manage_system
+      hidden: true
+    - key: simulator
+      label: Simulator
+      view: access.simulator
+      permission: manage_system
+  actions:
+    - {type: link, label: Grant share, icon: 'fas fa-share-alt',
+       page: system.access, tab: grant, variant: primary,
+       permission: manage_system}
+    - {type: link, label: Delegate permission, icon: 'fas fa-user-clock',
+       page: system.access, tab: delegate, variant: secondary,
+       permission: manage_system}
+
+views:
+  access.shares:
+    type: list
+    query: access.shares
+    columns:
+      - {key: id, label: ID}
+      - {key: table_name, label: Table}
+      - {key: record_id, label: Record}
+      - {key: subject_type, label: Subject type}
+      - {key: subject_name, label: Subject}
+      - {key: permission, label: Permission}
+      - {key: effect, label: Effect}
+      - {key: expires_at, label: Expires}
+      - {key: is_active, label: Active}
+    empty: No record shares.
+
+  access.share_form:
+    type: form
+    action: access.share.grant
+    submit: Grant share
+    cancel_page: system.access
+    fields:
+      - {key: table_name, label: Table name, type: text, required: true, col: 4, section: Share}
+      - {key: record_id, label: Record ID, type: number, required: true, col: 2, section: Share}
+      - {key: subject_type, label: Subject type, type: select, required: true, col: 3, section: Share,
+         options: [{value: user, label: User}, {value: role, label: Role}, {value: group, label: Group/org unit}, {value: tenant, label: Tenant}]}
+      - {key: subject_id, label: Subject ID (user/org unit), type: number, col: 3, section: Share}
+      - {key: subject_name, label: Subject name (role/group), type: text, col: 4, section: Share}
+      - {key: permission, label: Permission level, type: select, required: true, col: 3, section: Share,
+         options: [{value: read, label: Read}, {value: comment, label: Comment}, {value: edit, label: Edit}, {value: share, label: Share}]}
+      - {key: effect, label: Effect, type: select, required: true, col: 2, section: Share,
+         options: [{value: allow, label: Allow}, {value: deny, label: Deny}]}
+      - {key: expires_at, label: Expires at (ISO), type: text, col: 3, section: Share, help: 'Optional, e.g. 2026-12-31T23:59:00'}
+      - {key: reason, label: Reason, type: text, col: 6, section: Share}
+
+  access.delegations:
+    type: list
+    query: access.delegations
+    columns:
+      - {key: id, label: ID}
+      - {key: delegator_name, label: Delegator}
+      - {key: delegate_name, label: Delegate}
+      - {key: permission, label: Permission}
+      - {key: scope_type, label: Scope}
+      - {key: table_name, label: Table}
+      - {key: record_id, label: Record}
+      - {key: expires_at, label: Expires}
+      - {key: is_active, label: Active}
+    empty: No permission delegations.
+
+  access.delegation_form:
+    type: form
+    action: access.delegation.grant
+    submit: Grant delegation
+    cancel_page: system.access
+    fields:
+      - {key: delegate_id, label: Delegate user ID, type: number, required: true, col: 3, section: Delegation}
+      - {key: permission, label: Permission, type: text, required: true, col: 4, section: Delegation}
+      - {key: scope_type, label: Scope type, type: select, required: true, col: 3, section: Delegation,
+         options: [{value: global, label: Global}, {value: table, label: Table}, {value: record, label: Record}]}
+      - {key: table_name, label: Table name, type: text, col: 4, section: Delegation}
+      - {key: record_id, label: Record ID, type: number, col: 2, section: Delegation}
+      - {key: starts_at, label: Starts at (ISO), type: text, col: 3, section: Delegation}
+      - {key: expires_at, label: Expires at (ISO), type: text, col: 3, section: Delegation}
+      - {key: reason, label: Reason, type: text, col: 6, section: Delegation}
+
+  access.simulator:
+    type: form
+    action: access.simulate.run
+    submit: Evaluate access
+    fields:
+      - {key: user_id, label: User ID, type: number, required: true, col: 3, section: Simulate}
+      - {key: permission, label: Permission, type: text, col: 4, section: Simulate}
+      - {key: table_name, label: Table name, type: text, col: 3, section: Simulate}
+      - {key: model, label: Model name, type: text, col: 3, section: Simulate}
+      - {key: record_id, label: Record ID, type: number, col: 2, section: Simulate}
+      - {key: action, label: Action, type: select, col: 2, section: Simulate,
+         options: [{value: read, label: Read}, {value: edit, label: Edit}, {value: delete, label: Delete}, {value: share, label: Share}]}
+      - {key: scope_mode, label: Scope mode, type: select, col: 3, section: Simulate,
+         options: [{value: '', label: (no scope)}, {value: own, label: Own}, {value: team, label: Team/unit}, {value: territory, label: Territory}, {value: branch, label: Branch}, {value: all, label: All}, {value: tenant, label: Tenant}]}
+      - {key: owner_field, label: Owner field, type: text, col: 3, section: Simulate, value: created_by}
+      - {key: unit_field, label: Unit field, type: text, col: 3, section: Simulate, value: org_unit_id}
+    details:
+      summary:
+        - {label: Result, field: result_text}
+
+queries:
+  access.shares:
+    permission: manage_system
+    model: RecordShares
+    rows:
+      id: id
+      table_name: table_name
+      record_id: record_id
+      subject_type: subject_type
+      subject_name: subject_name
+      subject_id: subject_id
+      permission: permission
+      effect: effect
+      expires_at: {field: expires_at, format: datetime}
+      is_active: is_active
+      reason: reason
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  access.delegations:
+    permission: manage_system
+    model: PermissionDelegations
+    rows:
+      id: id
+      delegator_name: {expr: "record.delegator.username if record.delegator else ''"}
+      delegate_name: {expr: "record.delegate.username if record.delegate else ''"}
+      permission: permission
+      scope_type: scope_type
+      table_name: table_name
+      record_id: record_id
+      starts_at: {field: starts_at, format: datetime}
+      expires_at: {field: expires_at, format: datetime}
+      is_active: is_active
+      reason: reason
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+commands:
+  access.share.grant:
+    model: RecordShares
+    operation: create
+    permission: manage_system
+    required: [table_name, record_id, subject_type, permission]
+    fields:
+      table_name: {field: table_name, transform: strip}
+      record_id: {field: record_id, transform: int}
+      subject_type: {field: subject_type, transform: strip}
+      subject_id: {expr: "int(data.get('subject_id')) if str(data.get('subject_id') or '').strip() else None"}
+      subject_name: {field: subject_name, transform: strip}
+      permission: {field: permission, transform: strip}
+      effect: {expr: "(data.get('effect') or 'allow').strip()"}
+      expires_at: {expr: "str(data.get('expires_at')).strip() or None"}
+      reason: {field: reason, transform: strip}
+      granted_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+      is_active: {expr: "True"}
+    audit: {table: record_shares, fields: [table_name, record_id, subject_type, subject_name, permission, effect, expires_at, reason]}
+    result: {share_id: row.id}
+
+  access.delegation.grant:
+    model: PermissionDelegations
+    operation: create
+    permission: manage_system
+    required: [delegate_id, permission, scope_type]
+    fields:
+      delegator_id: {expr: "context.get('actor').id if context.get('actor') else None"}
+      delegate_id: {field: delegate_id, transform: int}
+      permission: {field: permission, transform: strip}
+      scope_type: {field: scope_type, transform: strip}
+      table_name: {field: table_name, transform: strip}
+      record_id: {expr: "int(data.get('record_id')) if str(data.get('record_id') or '').strip() else None"}
+      starts_at: {expr: "str(data.get('starts_at')).strip() or None"}
+      expires_at: {expr: "str(data.get('expires_at')).strip() or None"}
+      reason: {field: reason, transform: strip}
+      is_active: {expr: "True"}
+      created_by: {expr: "context.get('actor').id if context.get('actor') else None"}
+    audit: {table: permission_delegations, fields: [delegate_id, permission, scope_type, table_name, record_id, starts_at, expires_at, reason]}
+    result: {delegation_id: row.id}
+
+  access.simulate.run:
+    permission: manage_system
+    service: access.simulator
+    result: {allowed: allowed}
+
+actions:
+  access.share.grant:
+    command: access.share.grant
+    permission: manage_system
+    redirect: {page: system.access, tab: shares}
+    message: Share granted.
+  access.delegation.grant:
+    command: access.delegation.grant
+    permission: manage_system
+    redirect: {page: system.access, tab: delegations}
+    message: Delegation granted.
+  access.simulate.run:
+    command: access.simulate.run
+    permission: manage_system
+    redirect: {page: system.access, tab: simulator}
+    message: Simulation evaluated.

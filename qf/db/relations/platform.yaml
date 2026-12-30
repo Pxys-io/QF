@@ -1,0 +1,49 @@
+# Relations for platform access-control tables.
+version: 1
+
+description: "Access control relations"
+
+relations:
+
+  org_unit.parent:
+    type: belongs_to
+    source: {table: org_units, key: parent_id}
+    target: {table: org_units, key: id}
+    name: parent
+    backref: {name: children}
+
+  org_membership.user:
+    type: belongs_to
+    source: {table: org_memberships, key: user_id}
+    target: {table: users, key: id}
+    name: user
+
+  org_membership.org_unit:
+    type: belongs_to
+    source: {table: org_memberships, key: org_unit_id}
+    target: {table: org_units, key: id}
+    name: org_unit
+
+  record_share.granter:
+    type: belongs_to
+    source: {table: record_shares, key: granted_by}
+    target: {table: users, key: id}
+    name: granter
+
+  record_share.revoker:
+    type: belongs_to
+    source: {table: record_shares, key: revoked_by}
+    target: {table: users, key: id}
+    name: revoker
+
+  permission_delegation.delegator:
+    type: belongs_to
+    source: {table: permission_delegations, key: delegator_id}
+    target: {table: users, key: id}
+    name: delegator
+
+  permission_delegation.delegate:
+    type: belongs_to
+    source: {table: permission_delegations, key: delegate_id}
+    target: {table: users, key: id}
+    name: delegate
