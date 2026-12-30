@@ -281,4 +281,51 @@ queries:
     permission: view_reports
     service: domain.system
     service_name: reports.patient_activity
+  # -------------------------------------------------------------------------
+  # Global search (QF search index)
+  # -------------------------------------------------------------------------
+  qf.search:
+    global_search: true
+    description: Permission-filtered global search across indexed QF records.
+
+  qf.search.suggest:
+    global_search: suggest
+    description: Autocomplete suggestions for global search.
+
+  qf.search.status:
+    permission: system_admin
+    global_search: status
+    description: Search index status and document counts.
+
 commands: {}
+
+search_indexes:
+  patients:
+    model: Patient
+    entity_type: patient
+    fields: [first_name, last_name, patient_number, phone, email, mrn]
+    title: first_name
+    subtitle: patient_number
+    page: patient.workspace
+    params: {patient_id: id}
+    permission: view_patients
+
+  appointments:
+    model: Appointment
+    entity_type: appointment
+    fields: [appointment_number, status, reason, notes]
+    title: appointment_number
+    subtitle: status
+    page: clinical.appointments
+    params: {appointment_id: id}
+    permission: view_appointments
+
+  bills:
+    model: Billing
+    entity_type: bill
+    fields: [invoice_number, payment_status, total_amount, notes]
+    title: invoice_number
+    subtitle: payment_status
+    page: financial.billing
+    params: {bill_id: id}
+    permission: view_billing

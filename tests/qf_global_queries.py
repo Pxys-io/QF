@@ -34,7 +34,7 @@ for global_path in (CORE_GLOBAL, HEALTH_GLOBAL):
     with open(global_path, encoding='utf-8') as handle:
         SPECS.update((yaml.safe_load(handle) or {}).get('queries') or {})
 
-assert len(SPECS) == 46, f'expected 46 global queries, got {len(SPECS)}'
+assert len(SPECS) == 49, f'expected 49 global queries, got {len(SPECS)}'
 
 
 class _DeniedRole:
@@ -69,7 +69,7 @@ with app.app_context():
     # Fully declarative specs no longer have a Python implementation.
     declarative = [name for name, spec in SPECS.items() if not spec.get('service')]
     services = [name for name, spec in SPECS.items() if spec.get('service')]
-    assert len(declarative) == 14, len(declarative)
+    assert len(declarative) == 17, len(declarative)
     assert len(services) == 32, len(services)
     for name in declarative:
         assert name not in PYTHON_QUERIES, f'{name} still has a Python @query'
@@ -89,6 +89,15 @@ with app.app_context():
         db.session.add(patient)
         db.session.flush()
     assert patient is not None, 'seed a patient first'
+
+    # --- Global search (QF declarative search-index contract) --------------
+    search = run_query('qf.search', context, {'q': patient.first_name})
+    assert isinstance(search, dict), search
+    assert {'q', 'results', 'groups', 'total'} <= set(search)
+    suggestions = run_query('qf.search.suggest', context, {'q': patient.first_name})
+    assert isinstance(suggestions, dict) and 'suggestions' in suggestions
+    status = run_query('qf.search.status', context, {})
+    assert isinstance(status, dict) and 'indexes' in status
 
     # --- Declarative projections -------------------------------------------
     lab_types = run_query('clinical.lab_types', context, {'q': 'CBC'})

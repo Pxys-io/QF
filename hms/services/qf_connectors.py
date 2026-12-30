@@ -22,9 +22,41 @@ LOADED_PACKS: dict[str, object] = {}
 _LOADING = False
 
 
+def _lockfile_enabled_packs() -> list[str]:
+    # Optional runtime integration: if a project lockfile exists, it can
+    # declare enabled packs. This is used only when QF_PACKS is not set.
+    root = os.environ.get('QF_PROJECT_ROOT') or os.getcwd()
+    lock_path = os.path.join(root, 'qf', 'packs.lock.yaml')
+    if not os.path.exists(lock_path):
+        return []
+    try:
+        import yaml
+        data = yaml.safe_load(open(lock_path, encoding='utf-8')) or {}
+        packs = (data.get('packs') or {})
+        if not isinstance(packs, dict):
+            return []
+        out = []
+        for name, entry in packs.items():
+            if not isinstance(name, str) or not isinstance(entry, dict):
+                continue
+            if entry.get('enabled', True) is False:
+                continue
+            out.append(name)
+        return out
+    except Exception:
+        return []
+
+
 def configured_packs() -> list[str]:
-    raw = os.environ.get('QF_PACKS', 'core_platform,healthcare')
-    packs = [name.strip() for name in raw.split(',') if name.strip()]
+    raw = os.environ.get('QF_PACKS')
+    if raw is None:
+        locked = _lockfile_enabled_packs()
+        if locked:
+            packs = list(locked)
+        else:
+            raw = 'core_platform,healthcare'
+    if raw is not None:
+        packs = [name.strip() for name in raw.split(',') if name.strip()]
     if 'healthcare' in packs and 'core_platform' not in packs:
         # The healthcare vertical depends on the generic platform connector,
         # pages, navigation and shared definitions. Normalise legacy

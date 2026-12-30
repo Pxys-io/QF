@@ -9,6 +9,10 @@ navigation:
       icon: fas fa-gauge-high
       page: home.dashboard
       permission: view_dashboard
+    - label: Search
+      icon: fas fa-magnifying-glass
+      page: system.search
+      permission: view_dashboard
     - label: Worklists
       icon: fas fa-list-check
       page: care.worklists

@@ -251,10 +251,39 @@ def workflow_complete(key):
                                  instance_id=instance_id))
 
 
+@pages_bp.route('/api/jobs/<int:job_id>')
+@login_required
+def job_status(job_id):
+    from hms.services import qf_jobs
+    data = qf_jobs.get_job(job_id)
+    if data is None:
+        return jsonify({'error': 'Job not found.'}), 404
+    return jsonify(data)
+
+
+@pages_bp.route('/api/jobs/<int:job_id>/download')
+@login_required
+def job_download(job_id):
+    from hms.services import qf_jobs
+    result = qf_jobs.download_job(job_id)
+    if result is None:
+        return jsonify({'error': 'Job not ready.'}), 404
+    path, filename, mimetype = result
+    from flask import send_file
+    return send_file(path, mimetype=mimetype, as_attachment=True,
+                     download_name=filename)
+
+
 @pages_bp.route('/<key>/export/<export_key>')
 @login_required
 def export(key, export_key):
     params = request.args.to_dict()
+    fmt = (params.get('format') or params.get('export_format') or 'csv').lower()
+    async_mode = str(params.get('async') or params.get('background') or params.get('job') or '').lower() in ('1', 'true', 'yes')
+    if async_mode:
+        from hms.services import qf_jobs
+        job = qf_jobs.enqueue_job(key, export_key, current_user, params, fmt=fmt)
+        return jsonify(job)
     try:
         spec, rows = run_page_export(key, export_key, current_user, params)
     except PageError as exc:
@@ -264,22 +293,83 @@ def export(key, export_key):
     writer = csv.writer(output)
     columns = spec.get('columns')
     if columns:
-        writer.writerow([column.get('label', column['key']) if isinstance(column, dict)
-                         else column for column in columns])
+        headers = [column.get('label', column['key']) if isinstance(column, dict)
+                   else column for column in columns]
         keys = [column['key'] if isinstance(column, dict) else column
                 for column in columns]
     else:
         keys = list(rows[0].keys()) if rows else []
-        writer.writerow(keys)
-    for row in rows:
-        values = []
-        for key_name in keys:
-            value = row.get(key_name, '') if isinstance(row, dict) else ''
-            if isinstance(value, (dict, list)):
-                value = json.dumps(value)
-            values.append(value)
-        writer.writerow(values)
+        headers = keys
     filename = spec.get('filename') or f'{export_key}.csv'
+    # adjust extension for format
+    base = filename.rsplit('.', 1)[0]
+    filename = f'{base}.{fmt}' if fmt in ('xlsx', 'pdf', 'print') else filename
+    if fmt == 'csv':
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(headers)
+        for row in rows:
+            values = []
+            for key_name in keys:
+                value = row.get(key_name, '') if isinstance(row, dict) else ''
+                if isinstance(value, (dict, list)):
+                    value = json.dumps(value)
+                values.append(value)
+            writer.writerow(values)
+        return Response(output.getvalue(), mimetype='text/csv',
+                        headers={'Content-Disposition': f'attachment; filename={filename}'})
+    if fmt == 'xlsx':
+        try:
+            from openpyxl import Workbook
+        except Exception:
+            return Response('openpyxl not installed', status=500)
+        wb = Workbook()
+        ws = wb.active
+        ws.append(headers)
+        for row in rows:
+            ws.append([row.get(k, '') if isinstance(row, dict) else '' for k in keys])
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        return Response(buf.getvalue(),
+                        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        headers={'Content-Disposition': f'attachment; filename={filename}'})
+    if fmt == 'pdf':
+        try:
+            from reportlab.lib.pagesizes import letter
+            from reportlab.pdfgen import canvas
+        except Exception:
+            return Response('reportlab not installed', status=500)
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf, pagesize=letter)
+        y = 750
+        c.drawString(40, y, ', '.join(str(h) for h in headers))
+        y -= 20
+        for row in rows[:2000]:
+            c.drawString(40, y, ', '.join(str(row.get(k, '')) if isinstance(row, dict) else '' for k in keys)[:150])
+            y -= 14
+            if y < 40:
+                c.showPage()
+                y = 750
+        c.save()
+        buf.seek(0)
+        return Response(buf.getvalue(), mimetype='application/pdf',
+                        headers={'Content-Disposition': f'attachment; filename={filename}'})
+    if fmt == 'print':
+        html = ['<html><body><table><tr>']
+        html.append(''.join(f'<th>{h}</th>' for h in headers))
+        html.append('</tr>')
+        for row in rows:
+            html.append('<tr>' + ''.join(f'<td>{row.get(k, "") if isinstance(row, dict) else ""}</td>' for k in keys) + '</tr>')
+        html.append('</table></body></html>')
+        return Response(''.join(html), mimetype='text/html',
+                        headers={'Content-Disposition': f'inline; filename={filename}'})
+    # fallback csv
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    for row in rows:
+        writer.writerow([row.get(k, '') if isinstance(row, dict) else '' for k in keys])
     return Response(output.getvalue(), mimetype='text/csv',
                     headers={'Content-Disposition': f'attachment; filename={filename}'})
 

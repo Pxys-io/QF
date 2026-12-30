@@ -130,6 +130,9 @@ If a migration needs a new QF primitive:
 | Dictionary seeders | Delivered | `ensure: medications | service_catalog` runs `ensure_medications()` / `ensure_service_catalog()` before a native list query |
 | Page widgets | Delivered | Top-level `widgets:` map + shared `_*.yaml` widgets; view `widgets:`/`widget:` refs, overrides and inline defs; 6 render types (`metric`, `list`, `chart`, `detail`, `quick_actions`, `custom`); permission filtering, param binding, query-error degradation, sandboxed custom iframe, validation; Page Studio Widgets editor and view widget wiring |
 | Page header widgets | Delivered | `page.header_widgets` / `page.header_widget` resolves page/shared widgets and renders the widget grid above the tab bar on every tab; validated and editable in Page Studio → Tabs & header |
+| Global search index | Delivered | `search_indexes:` in YAML declares searchable models (`model`, `fields`, `title`, `subtitle`, `page`, `params`, `permission`, `tenant_scope`); engine builds SQLite FTS5 index, syncs on QF command create/update/delete, rebuilds via CLI |
+| Global search query | Delivered | `global_search: true|suggest|status` in a query spec returns permission-filtered grouped results with snippets/deep links; exposed via generic `/api/query/<name>` |
+| Faceted list queries | Delivered | `facets: [{field, label, catalog}]` on a list query returns facet counts alongside rows; list view renders facet links; filter params apply normally |
 
 ## 6. Primitive requests
 
@@ -196,6 +199,15 @@ If a migration needs a new QF primitive:
 | 2026-12-01 | lead | Dynamic MetaTable queries (`core.records`, `core.record`, `core.list_columns`, `core.form_fields`) | (this batch) | tests/qf_language.py, tests/post_flows.py, tests/post_flows_extended.py |
 | 2026-12-02 | qf-q1 | QF service bridge (query + command), `PYTHON_QUERIES`/`PYTHON_COMMANDS` snapshots, connector-aware purity report | 6d193c9 | tests/qf_language.py, tests/qf_global_queries.py, scripts/qf_purity_report.py |
 | 2026-12-02 | qf-q1 | 46 global query specs: 14 declarative, 32 service-wrapped; `clinical.lab_types`, `clinical.medications`, `financial.services`, `financial.patient_bills`, `financial.bill_context`, `rcm.claim_context`, `core.relationships`, `patient.medications_summary`, `system.quick_actions_api`, `system.tables_api`, `workflow.definitions/instances/start_fields/widget_form` | (this batch) | tests/qf_global_queries.py, tests/qf_language.py, tests/permission_coverage.py |
+
+## 9. Localization / i18n / RTL (issue #8)
+
+Delivered primitives: locale negotiation (`negotiate_locale`), translation catalogs
+(`qf/locales/<locale>.yaml`), `t`/`translate`, pluralization, fallback chain,
+locale-aware `format_date`/`format_number`/`format_money`, `is_rtl`, export/import
+catalogs, missing-key report. Expression helpers `t`, `translate`, `format_date`,
+`format_number`, `format_money`, `is_rtl` are available in safe expressions.
+RTL locales set `dir=rtl` (see templates/base.html).
 
 ## 8. Agent start log
 
