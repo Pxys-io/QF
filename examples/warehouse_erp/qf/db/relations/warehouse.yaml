@@ -45,3 +45,134 @@ relations:
     from: shipments
     to: sales_orders
     foreign_key: sales_order_id
+
+  item_uom_item:
+    type: belongs_to
+    from: item_uoms
+    to: items
+    foreign_key: item_id
+  batch_item:
+    type: belongs_to
+    from: stock_batches
+    to: items
+    foreign_key: item_id
+  batch_location:
+    type: belongs_to
+    from: stock_batches
+    to: locations
+    foreign_key: location_id
+  serial_item:
+    type: belongs_to
+    from: stock_serials
+    to: items
+    foreign_key: item_id
+  serial_batch:
+    type: belongs_to
+    from: stock_serials
+    to: stock_batches
+    foreign_key: batch_id
+  transfer_item:
+    type: belongs_to
+    from: stock_transfers
+    to: items
+    foreign_key: item_id
+  transfer_batch:
+    type: belongs_to
+    from: stock_transfers
+    to: stock_batches
+    foreign_key: batch_id
+  transfer_from:
+    type: belongs_to
+    from: stock_transfers
+    to: locations
+    foreign_key: from_location_id
+  transfer_to:
+    type: belongs_to
+    from: stock_transfers
+    to: locations
+    foreign_key: to_location_id
+  reservation_item:
+    type: belongs_to
+    from: stock_reservations
+    to: items
+    foreign_key: item_id
+  reservation_location:
+    type: belongs_to
+    from: stock_reservations
+    to: locations
+    foreign_key: location_id
+  reservation_batch:
+    type: belongs_to
+    from: stock_reservations
+    to: stock_batches
+    foreign_key: batch_id
+  stocktake_warehouse:
+    type: belongs_to
+    from: stocktakes
+    to: warehouses
+    foreign_key: warehouse_id
+  stocktake_line_stocktake:
+    type: belongs_to
+    from: stocktake_lines
+    to: stocktakes
+    foreign_key: stocktake_id
+  stocktake_line_item:
+    type: belongs_to
+    from: stocktake_lines
+    to: items
+    foreign_key: item_id
+  stocktake_line_location:
+    type: belongs_to
+    from: stocktake_lines
+    to: locations
+    foreign_key: location_id
+  return_customer:
+    type: belongs_to
+    from: stock_returns
+    to: customers
+    foreign_key: customer_id
+  return_supplier:
+    type: belongs_to
+    from: stock_returns
+    to: suppliers
+    foreign_key: supplier_id
+  return_location:
+    type: belongs_to
+    from: stock_returns
+    to: locations
+    foreign_key: location_id
+  return_item:
+    type: belongs_to
+    from: stock_returns
+    to: items
+    foreign_key: item_id
+  return_batch:
+    type: belongs_to
+    from: stock_returns
+    to: stock_batches
+    foreign_key: batch_id
+  valuation_item:
+    type: belongs_to
+    from: valuation_layers
+    to: items
+    foreign_key: item_id
+  valuation_location:
+    type: belongs_to
+    from: valuation_layers
+    to: locations
+    foreign_key: location_id
+  valuation_batch:
+    type: belongs_to
+    from: valuation_layers
+    to: stock_batches
+    foreign_key: batch_id
+  reorder_item:
+    type: belongs_to
+    from: reorder_suggestions
+    to: items
+    foreign_key: item_id
+  reorder_location:
+    type: belongs_to
+    from: reorder_suggestions
+    to: locations
+    foreign_key: location_id

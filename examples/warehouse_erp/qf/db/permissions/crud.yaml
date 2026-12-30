@@ -368,4 +368,104 @@ tables:
     - User
     update:
     - Admin
+  item_uoms:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_batches:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_serials:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_transfers:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_reservations:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stocktakes:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stocktake_lines:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  stock_returns:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  valuation_layers:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
+  reorder_suggestions:
+    create:
+    - Admin
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    update:
+    - Admin
 version: 1
