@@ -1,0 +1,145 @@
+# Enterprise auth tables: providers, identities, tokens, service accounts, 2FA.
+version: 1
+
+description: "Enterprise authentication, machine identity and 2FA"
+
+tables:
+
+  auth_providers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      key: {type: "string(80)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      provider_type: {type: "string(30)", nullable: false}
+      enabled: {type: "boolean", default: true}
+      is_default: {type: "boolean", default: false}
+      config: {type: "json"}
+      secret_config: {type: "json"}
+      match_policy: {type: "string(30)", default: "deny"}
+      provision_role_id: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+      updated_by: {type: "integer"}
+    indexes:
+      - {name: "ix_auth_providers_key", columns: ["key"], unique: true}
+      - {name: "ix_auth_providers_type", columns: ["provider_type"]}
+      - {name: "ix_auth_providers_enabled", columns: ["enabled"]}
+    foreign_keys:
+      - {columns: ["provision_role_id"], target: "roles.id"}
+      - {columns: ["updated_by"], target: "users.id"}
+
+  auth_identities:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      provider_id: {type: "integer"}
+      provider_key: {type: "string(80)", nullable: false}
+      subject: {type: "string(255)", nullable: false}
+      email: {type: "string(200)"}
+      email_verified: {type: "boolean", default: false}
+      profile: {type: "json"}
+      last_login_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_auth_identities_user_id", columns: ["user_id"]}
+      - {name: "ix_auth_identities_provider", columns: ["provider_key"]}
+      - {name: "ix_auth_identities_subject", columns: ["provider_key", "subject"], unique: true}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["provider_id"], target: "auth_providers.id"}
+
+  service_accounts:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      description: {type: "string(500)"}
+      role_id: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_service_accounts_name", columns: ["name"], unique: true}
+      - {name: "ix_service_accounts_active", columns: ["is_active"]}
+    foreign_keys:
+      - {columns: ["role_id"], target: "roles.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  personal_access_tokens:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      token_prefix: {type: "string(24)", nullable: false}
+      token_hash: {type: "string(128)", nullable: false}
+      user_id: {type: "integer"}
+      service_account_id: {type: "integer"}
+      scopes: {type: "json"}
+      expires_at: {type: "timestamp"}
+      last_used_at: {type: "timestamp"}
+      revoked_at: {type: "timestamp"}
+      revoked_by: {type: "integer"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_pat_token_hash", columns: ["token_hash"], unique: true}
+      - {name: "ix_pat_user_id", columns: ["user_id"]}
+      - {name: "ix_pat_service_account_id", columns: ["service_account_id"]}
+      - {name: "ix_pat_revoked_at", columns: ["revoked_at"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["service_account_id"], target: "service_accounts.id"}
+      - {columns: ["revoked_by"], target: "users.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  user_two_factor:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      method: {type: "string(20)", nullable: false, default: "totp"}
+      secret_encrypted: {type: "text"}
+      enabled: {type: "boolean", default: false}
+      confirmed_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_user_two_factor_user_id", columns: ["user_id"]}
+      - {name: "ix_user_two_factor_method", columns: ["method"]}
+    unique_constraints:
+      - {name: "uq_user_two_factor_user_method", columns: ["user_id", "method"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+
+  user_recovery_codes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      two_factor_id: {type: "integer"}
+      code_hash: {type: "string(128)", nullable: false}
+      used_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_user_recovery_codes_user_id", columns: ["user_id"]}
+      - {name: "ix_user_recovery_codes_hash", columns: ["code_hash"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["two_factor_id"], target: "user_two_factor.id"}
+
+  auth_policies:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_key: {type: "string(80)", nullable: false, default: "default"}
+      role_id: {type: "integer"}
+      require_2fa: {type: "boolean", default: false}
+      allowed_methods: {type: "json"}
+      session_idle_minutes: {type: "integer", default: 30}
+      session_absolute_hours: {type: "integer", default: 12}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+      updated_by: {type: "integer"}
+    indexes:
+      - {name: "ix_auth_policies_tenant", columns: ["tenant_key"]}
+      - {name: "ix_auth_policies_role", columns: ["role_id"]}
+    unique_constraints:
+      - {name: "uq_auth_policies_tenant_role", columns: ["tenant_key", "role_id"]}
+    foreign_keys:
+      - {columns: ["role_id"], target: "roles.id"}
+      - {columns: ["updated_by"], target: "users.id"}

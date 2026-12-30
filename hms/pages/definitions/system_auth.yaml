@@ -1,0 +1,450 @@
+key: system.auth
+version: 1
+status: published
+name: Enterprise auth
+description: Authentication providers, 2FA policy, service accounts and API tokens.
+page:
+  title: Enterprise auth
+  subtitle: Configure providers, 2FA, service accounts and scoped API tokens.
+  actions:
+    - {type: link, label: New provider, icon: 'fas fa-plus', page: system.auth, tab: provider-form, variant: primary, permission: manage_system}
+    - {type: link, label: New service account, icon: 'fas fa-robot', page: system.auth, tab: service-account-form, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: New API token, icon: 'fas fa-key', page: system.auth, tab: token-form, variant: outline-secondary, permission: manage_users}
+  tabs:
+    - key: providers
+      label: Providers
+      icon: fas fa-id-card
+      view: auth.providers
+      permission: manage_system
+      default: true
+    - key: provider-form
+      label: Provider
+      icon: fas fa-pen
+      view: auth.provider_form
+      permission: manage_system
+      hidden: true
+    - key: service-accounts
+      label: Service accounts
+      icon: fas fa-robot
+      view: auth.service_accounts
+      permission: manage_system
+    - key: service-account-form
+      label: Service account
+      icon: fas fa-pen
+      view: auth.service_account_form
+      permission: manage_system
+      hidden: true
+    - key: tokens
+      label: API tokens
+      icon: fas fa-key
+      view: auth.tokens
+      permission: manage_users
+    - key: token-form
+      label: New API token
+      icon: fas fa-key
+      view: auth.token_form
+      permission: manage_users
+      hidden: true
+    - key: token-created
+      label: Token created
+      icon: fas fa-check
+      view: auth.token_created
+      permission: manage_users
+      hidden: true
+    - key: policies
+      label: 2FA policies
+      icon: fas fa-shield-halved
+      view: auth.policies
+      permission: manage_system
+    - key: policy-form
+      label: 2FA policy
+      icon: fas fa-pen
+      view: auth.policy_form
+      permission: manage_system
+      hidden: true
+    - key: my-2fa
+      label: My 2FA
+      icon: fas fa-mobile-screen
+      view: auth.my_2fa
+      permission: view_dashboard
+    - key: provider-test
+      label: Test provider
+      icon: fas fa-vial
+      view: auth.provider_test
+      permission: manage_system
+      hidden: true
+    - key: audit
+      label: Auth audit
+      icon: fas fa-clipboard-list
+      view: auth.audit
+      permission: manage_system
+
+views:
+  auth.providers:
+    type: list
+    query: auth.providers
+    search:
+      param: q
+      placeholder: Filter providers by name, key or type
+    columns:
+      - {key: name, label: Name}
+      - {key: key, label: Key}
+      - {key: provider_type, label: Type}
+      - {key: enabled_label, label: Enabled, type: badge}
+      - {key: match_policy, label: Unmatched user policy}
+      - {key: updated_at, label: Updated}
+    row_page: system.auth
+    row_tab: provider-form
+    row_param: provider_id
+    row_label: Edit
+    empty: No auth providers configured. Local password login remains active by default.
+
+  auth.provider_form:
+    type: form
+    query: auth.provider_form
+    action: auth.provider.save
+    submit: Save provider
+    cancel_page: system.auth
+    description: Configure a provider. Secrets are stored server-side and never shown back or logged. Use "Test provider" after saving.
+    fields:
+      - {key: provider_id, type: hidden}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Provider}
+      - {key: key, label: Key, type: text, required: true, col: 3, section: Provider, help: 'Stable identifier, e.g. google-oidc'}
+      - {key: provider_type, label: Type, type: select, required: true, col: 3, section: Provider, options: [{value: local, label: Local password}, {value: oidc, label: OIDC / OAuth2}, {value: saml, label: SAML}, {value: ldap, label: LDAP / Active Directory}]}
+      - {key: enabled, label: Enabled, type: checkbox, col: 2, section: Provider}
+      - {key: match_policy, label: Unmatched user policy, type: select, col: 4, section: Login policy, options: [{value: deny, label: Deny (no automatic access)}, {value: provision, label: Provision new user (explicit)}], help: 'Applies when no verified subject link exists.'}
+      - {key: provision_role_id, label: Provision role id, type: number, col: 3, section: Login policy, help: 'Role for provisioned users (optional).'}
+      - {key: issuer_url, label: Issuer / metadata URL, type: text, col: 6, section: Configuration}
+      - {key: client_id, label: Client ID / LDAP bind DN, type: text, col: 3, section: Configuration}
+      - {key: client_secret, label: Client secret / bind password, type: password, col: 3, section: Secrets, help: 'Leave blank to keep existing secret.'}
+      - {key: redirect_uri, label: Redirect / callback URL, type: text, col: 6, section: Configuration}
+      - {key: scopes, label: Scopes (space/comma separated), type: text, col: 3, section: Configuration, value: 'openid email profile'}
+      - {key: authorization_endpoint, label: Authorization endpoint, type: text, col: 4, section: Advanced endpoints}
+      - {key: token_endpoint, label: Token endpoint, type: text, col: 4, section: Advanced endpoints}
+      - {key: userinfo_endpoint, label: Userinfo endpoint, type: text, col: 4, section: Advanced endpoints}
+      - {key: ldap_url, label: LDAP URL, type: text, col: 4, section: LDAP}
+      - {key: ldap_base_dn, label: LDAP base DN, type: text, col: 4, section: LDAP}
+      - {key: ldap_user_filter, label: LDAP user filter, type: text, col: 4, section: LDAP, help: 'Use {username} placeholder.'}
+
+  auth.service_accounts:
+    type: list
+    query: auth.service_accounts
+    search:
+      param: q
+      placeholder: Filter service accounts
+    columns:
+      - {key: name, label: Name}
+      - {key: description, label: Description}
+      - {key: role_name, label: Role}
+      - {key: active_label, label: Active, type: badge}
+      - {key: created_at, label: Created}
+    row_page: system.auth
+    row_tab: service-account-form
+    row_param: service_account_id
+    row_label: Edit
+    empty: No service accounts yet.
+
+  auth.service_account_form:
+    type: form
+    query: auth.service_account_form
+    action: auth.service_account.save
+    submit: Save service account
+    cancel_page: system.auth
+    fields:
+      - {key: service_account_id, type: hidden}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Service account}
+      - {key: role_id, label: Role id, type: number, required: true, col: 3, section: Service account, help: 'Role/permission binding for this machine identity.'}
+      - {key: is_active, label: Active, type: checkbox, col: 2, section: Service account}
+      - {key: description, label: Description, type: textarea, rows: 2, col: 8, section: Service account}
+
+  auth.tokens:
+    type: list
+    query: auth.tokens
+    search:
+      param: q
+      placeholder: Filter tokens by name or owner
+    columns:
+      - {key: name, label: Name}
+      - {key: token_prefix, label: Prefix}
+      - {key: owner_label, label: Owner}
+      - {key: scopes_label, label: Scopes}
+      - {key: expires_at, label: Expires}
+      - {key: last_used_at, label: Last used}
+      - {key: status_label, label: Status, type: badge}
+    row_page: system.auth
+    row_tab: token-form
+    row_param: token_id
+    row_label: View / revoke
+    empty: No API tokens yet.
+
+  auth.token_form:
+    type: form
+    query: auth.token_form
+    action: auth.token.create
+    submit: Create API token
+    cancel_page: system.auth
+    description: Tokens are shown once after creation. Scopes must name permitted Qrokflow queries/commands (e.g. query:my.query, command:my.command, entity:patients:read). Omitted scopes deny access.
+    fields:
+      - {key: name, label: Token name, type: text, required: true, col: 4, section: Token}
+      - {key: service_account_id, label: Service account id (optional), type: number, col: 3, section: Token, help: 'Admin only. Leave blank for a personal token.'}
+      - {key: expires_at, label: Expires at (ISO, optional), type: text, col: 3, section: Token}
+      - {key: scopes, label: Scopes, type: textarea, rows: 3, col: 10, section: Token, help: 'Comma/newline separated. Examples: query:admin.metering.summary_rows, command:auth.token.revoke, entity:patients:read. Use * only for explicit full-access admin tokens.'}
+      - {key: revoke_token_id, label: Revoke token id, type: number, col: 3, section: Revoke existing token}
+      - {key: revoke_reason, label: Revoke reason, type: text, col: 5, section: Revoke existing token}
+
+  auth.token_created:
+    type: detail
+    query: auth.token_created
+    title: API token created
+    description: Copy this token now. It will not be shown again.
+    fields:
+      - {key: name, label: Name}
+      - {key: token_prefix, label: Prefix}
+      - {key: scopes_label, label: Scopes}
+      - {key: expires_at, label: Expires}
+      - {key: token_plain, label: Token (shown once)}
+
+  auth.policies:
+    type: list
+    query: auth.policies
+    search:
+      param: q
+      placeholder: Filter policies
+    columns:
+      - {key: tenant_key, label: Tenant}
+      - {key: role_name, label: Role}
+      - {key: require_2fa_label, label: Require 2FA, type: badge}
+      - {key: session_idle_minutes, label: Idle timeout (min)}
+      - {key: session_absolute_hours, label: Absolute timeout (h)}
+      - {key: updated_at, label: Updated}
+    row_page: system.auth
+    row_tab: policy-form
+    row_param: policy_id
+    row_label: Edit
+    empty: No 2FA/session policies yet. Defaults apply.
+
+  auth.policy_form:
+    type: form
+    query: auth.policy_form
+    action: auth.policy.save
+    submit: Save policy
+    cancel_page: system.auth
+    fields:
+      - {key: policy_id, type: hidden}
+      - {key: tenant_key, label: Tenant key, type: text, required: true, col: 3, section: Policy, value: default}
+      - {key: role_id, label: Role id (blank = tenant default), type: number, col: 3, section: Policy}
+      - {key: require_2fa, label: Require 2FA, type: checkbox, col: 2, section: Policy}
+      - {key: session_idle_minutes, label: Idle timeout minutes, type: number, col: 2, section: Session, value: '30'}
+      - {key: session_absolute_hours, label: Absolute timeout hours, type: number, col: 2, section: Session, value: '12'}
+
+  auth.my_2fa:
+    type: form
+    query: auth.my_2fa
+    action: auth.2fa.manage
+    submit: Update my 2FA
+    cancel_page: system.auth
+    description: Enroll or confirm TOTP 2FA. Recovery codes are shown once when generated. Admins can disable/reset for other users by setting target_user_id.
+    fields:
+      - {key: target_user_id, label: Target user id (admin only), type: number, col: 3, section: Target}
+      - {key: operation, label: Action, type: select, required: true, col: 4, section: Action, options: [{value: enroll, label: Enroll / rotate TOTP secret}, {value: confirm, label: Confirm TOTP code}, {value: disable, label: Disable 2FA (admin for others)}, {value: regenerate_recovery, label: Regenerate recovery codes}]}
+      - {key: otp_code, label: TOTP / recovery code, type: text, col: 4, section: Verification}
+      - {key: two_factor_status, label: Current status, type: text, readonly: true, col: 4, section: Status}
+      - {key: setup_secret, label: Setup secret (shown on enroll), type: text, readonly: true, col: 6, section: Status}
+      - {key: otpauth_uri, label: OTPAuth URI, type: text, readonly: true, col: 10, section: Status}
+      - {key: recovery_codes, label: Recovery codes (shown once), type: textarea, rows: 4, readonly: true, col: 10, section: Status}
+
+  auth.provider_test:
+    type: form
+    action: auth.provider.test
+    submit: Test provider
+    cancel_page: system.auth
+    description: Run a provider configuration test. No secrets are displayed or logged.
+    fields:
+      - {key: provider_id, label: Provider id, type: number, required: true, col: 3, section: Test}
+  auth.audit:
+    type: list
+    query: auth.audit
+    search:
+      param: q
+      placeholder: Filter audit events
+    columns:
+      - {key: timestamp, label: When}
+      - {key: table_name, label: Area}
+      - {key: action, label: Action}
+      - {key: record_id, label: Record}
+      - {key: user_id, label: User}
+      - {key: summary, label: Summary}
+    empty: No auth audit events yet.
+
+queries:
+  auth.providers:
+    permission: manage_system
+    model: AuthProviders
+    rows:
+      id: id
+      provider_id: id
+      name: name
+      key: key
+      provider_type: provider_type
+      enabled: enabled
+      match_policy: {field: match_policy, default: deny}
+      updated_at: updated_at
+    computed:
+      enabled_label:
+        expr: "'Enabled' if row.get('enabled') else 'Disabled'"
+    search: [name, key, provider_type]
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  auth.provider_form:
+    permission: manage_system
+    service: domain.system
+    service_name: auth.provider.form
+
+  auth.service_accounts:
+    permission: manage_system
+    service: domain.system
+    service_name: auth.service_accounts
+
+  auth.service_account_form:
+    permission: manage_system
+    single:
+      model: ServiceAccounts
+      lookup: {param: service_account_id, field: id}
+      defaults: {service_account_id: '', name: '', role_id: '', is_active: true, description: ''}
+    rows:
+      service_account_id: id
+      name: name
+      role_id: role_id
+      is_active: is_active
+      description: {field: description, default: ''}
+
+  auth.tokens:
+    permission: manage_users
+    service: domain.system
+    service_name: auth.tokens
+
+  auth.token_form:
+    permission: manage_users
+    constant:
+      value:
+        name: ''
+        service_account_id: ''
+        expires_at: ''
+        scopes: ''
+        revoke_token_id: ''
+        revoke_reason: ''
+
+  auth.token_created:
+    permission: manage_users
+    service: domain.system
+    service_name: auth.token_created
+
+  auth.policies:
+    permission: manage_system
+    service: domain.system
+    service_name: auth.policies
+
+  auth.policy_form:
+    permission: manage_system
+    single:
+      model: AuthPolicies
+      lookup: {param: policy_id, field: id}
+      defaults: {policy_id: '', tenant_key: default, role_id: '', require_2fa: false, session_idle_minutes: 30, session_absolute_hours: 12}
+    rows:
+      policy_id: id
+      tenant_key: tenant_key
+      role_id: role_id
+      require_2fa: require_2fa
+      session_idle_minutes: session_idle_minutes
+      session_absolute_hours: session_absolute_hours
+
+  auth.my_2fa:
+    permission: view_dashboard
+    service: domain.system
+    service_name: auth.my_2fa
+
+  auth.audit:
+    permission: manage_system
+    model: AuditLogs
+    rows:
+      id: id
+      timestamp: timestamp
+      table_name: table_name
+      action: action
+      record_id: record_id
+      user_id: user_id
+      summary:
+        expr: "str((row.get('new_values') or {}).get('summary') or (row.get('new_values') or {}).get('username') or (row.get('new_values') or {}).get('provider') or '')"
+    filters:
+      - {param: table_name, field: table_name, op: eq, default: all, skip: [all]}
+    search: [table_name, action]
+    order: [{field: timestamp, dir: desc}]
+    limit: 200
+    paginate: false
+
+commands:
+  auth.provider.save:
+    permission: manage_system
+    service: domain.system
+    service_name: auth.provider.save
+
+  auth.service_account.save:
+    permission: manage_system
+    service: domain.system
+    service_name: auth.service_account.save
+
+  auth.token.create:
+    permission: manage_users
+    service: domain.system
+    service_name: auth.token.create
+
+  auth.token.revoke:
+    permission: manage_users
+    service: domain.system
+    service_name: auth.token.revoke
+
+  auth.policy.save:
+    permission: manage_system
+    service: domain.system
+    service_name: auth.policy.save
+
+  auth.2fa.manage:
+    permission: view_dashboard
+    service: domain.system
+    service_name: auth.2fa.manage
+
+  auth.provider.test:
+    permission: manage_system
+    service: domain.system
+    service_name: auth.provider.test
+
+actions:
+  auth.provider.save:
+    command: auth.provider.save
+    permission: manage_system
+    redirect: {page: system.auth, tab: providers}
+  auth.provider.test:
+    command: auth.provider.test
+    permission: manage_system
+    redirect: {page: system.auth, tab: providers}
+  auth.service_account.save:
+    command: auth.service_account.save
+    permission: manage_system
+    redirect: {page: system.auth, tab: service-accounts}
+  auth.token.create:
+    command: auth.token.create
+    permission: manage_users
+    redirect: {page: system.auth, tab: token-created}
+  auth.token.revoke:
+    command: auth.token.revoke
+    permission: manage_users
+    redirect: {page: system.auth, tab: tokens}
+  auth.policy.save:
+    command: auth.policy.save
+    permission: manage_system
+    redirect: {page: system.auth, tab: policies}
+  auth.2fa.manage:
+    command: auth.2fa.manage
+    permission: view_dashboard
+    redirect: {page: system.auth, tab: my-2fa}
