@@ -1,0 +1,87 @@
+{% extends "builder/base.html" %}
+{% block bcontent %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div><span class="h5">Module packs</span><div class="small text-muted">Install, upgrade, disable and export versioned QF packs. Lockfile: <code>qf/packs.lock.yaml</code></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="card shadow-sm"><div class="card-body">
+      <h6>Install / upgrade from source</h6>
+      <form method="post" action="{{ url_for('builder.pack_install', slug=project.slug) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label small">Source (local path, HTTPS URL, or registry name)</label>
+        <input class="form-control form-control-sm mb-2" name="source" placeholder="/path/to/pack or https://.../pack.zip" required>
+        <label class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="force" value="1"> Force replace existing version</label>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-primary" type="submit">Install</button>
+          <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{{ url_for('builder.pack_upgrade', slug=project.slug) }}">Upgrade</button>
+          <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{{ url_for('builder.pack_validate', slug=project.slug) }}">Validate</button>
+        </div>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card shadow-sm"><div class="card-body">
+      <h6>Import archive</h6>
+      <form method="post" action="{{ url_for('builder.pack_import', slug=project.slug) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label small">Pack archive (.zip/.tar.gz)</label>
+        <input class="form-control form-control-sm mb-2" type="file" name="archive" accept=".zip,.tar,.tar.gz,.tgz">
+        <label class="form-label small">Or source path/URL</label>
+        <input class="form-control form-control-sm mb-2" name="source" placeholder="Optional source path/URL">
+        <label class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="force" value="1"> Force replace existing version</label>
+        <button class="btn btn-sm btn-primary" type="submit">Import</button>
+      </form>
+    </div></div>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <h6 class="mb-3">Installed packs</h6>
+    {% if packs %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Name</th><th>Version</th><th>QF</th><th>Status</th><th>Dependencies</th><th>Files</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for p in packs %}
+          <tr>
+            <td><code>{{ p.name }}</code></td>
+            <td>{{ p.version }}</td>
+            <td><code>{{ p.qf }}</code></td>
+            <td>{% if p.enabled %}<span class="badge text-bg-success">enabled</span>{% else %}<span class="badge text-bg-secondary">disabled</span>{% endif %}</td>
+            <td class="small">{{ p.dependencies or {} }}</td>
+            <td class="small">{{ p.files_count }}</td>
+            <td>
+              <div class="d-flex flex-wrap gap-1">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.pack_export', slug=project.slug, name=p.name) }}">Export</a>
+                {% if p.enabled %}
+                <form method="post" action="{{ url_for('builder.pack_disable', slug=project.slug, name=p.name) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-warning" type="submit">Disable</button>
+                </form>
+                {% else %}
+                <form method="post" action="{{ url_for('builder.pack_enable', slug=project.slug, name=p.name) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-success" type="submit">Enable</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('builder.pack_uninstall', slug=project.slug, name=p.name) }}" onsubmit="return confirm('Remove pack {{ p.name }}? This will refuse if dependents/data still reference it.');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="keep_data" value="1">
+                  <button class="btn btn-sm btn-outline-danger" type="submit">Uninstall</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="text-muted">No module packs installed in this project. Installed connector packs under <code>packs/</code> can be recorded with <code>python manage.py pack-lock</code>.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

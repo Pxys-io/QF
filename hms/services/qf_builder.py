@@ -1945,4 +1945,14 @@ def import_project(data: bytes, name: str | None = None) -> dict:
         if target.exists():
             raise QFBuilderError(f'project {slug!r} already exists')
         shutil.copytree(tmp, target, ignore=shutil.ignore_patterns('project.zip'))
+    # Defense in depth: imported lockfiles are untrusted input.
+    lockfile = target / 'qf' / 'packs.lock.yaml'
+    if lockfile.exists():
+        try:
+            from hms.services.qf_packs import read_lockfile, write_lockfile
+            normalized = read_lockfile(target)
+            write_lockfile(target, normalized)
+        except Exception as exc:
+            shutil.rmtree(target, ignore_errors=True)
+            raise QFBuilderError(f'Imported project has invalid qf/packs.lock.yaml: {exc}')
     return project_summary(slug)

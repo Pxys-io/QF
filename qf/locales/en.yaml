@@ -1,0 +1,31 @@
+locale: en
+name: English
+dir: ltr
+rtl: false
+translations:
+  app.name: HealthOS
+  app.tagline: Hospital information system
+  nav.dashboard: Dashboard
+  nav.patients: Patients
+  nav.clinical: Clinical
+  nav.billing: Billing
+  page.home.dashboard.title: Dashboard
+  page.home.dashboard.subtitle: Hospital overview
+  common.save: Save
+  common.cancel: Cancel
+  common.delete: Delete
+  common.edit: Edit
+  common.search: Search
+  common.loading: Loading
+  common.empty: No records found
+  validation.required: This field is required.
+  validation.invalid: Invalid value.
+  validation.email: Please enter a valid email address.
+  messages.saved: Saved successfully.
+  messages.deleted: Deleted successfully.
+  messages.error: Something went wrong.
+  messages.not_found: Not found.
+  email.welcome.subject: Welcome to {app}
+  email.welcome.body: Hello {name}, your account is ready.
+  plural.items.one: "{count} item"
+  plural.items.other: "{count} items"
