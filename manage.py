@@ -360,6 +360,7 @@ def init_db(reset=False):
         result = ensure_schema(db.engine)
         print(f"QF schema: {len(result['tables_created'])} table(s) created, "
               f"{len(result['indexes_created'])} index(es) created")
+        db.create_all()
 
         print("Seeding baseline data...")
         seed_all()

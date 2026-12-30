@@ -10,7 +10,7 @@ except ImportError:  # optional in minimal deployments
     pass
 
 from flask import (Flask, jsonify, redirect, render_template, request,
-                   send_from_directory)
+                   send_from_directory, session)
 from flask_login import current_user
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -52,6 +52,36 @@ def create_app(config_name=None, auto_migrate=True):
     _register_blueprints(app)
     _register_system_routes(app)
 
+    from hms.services.enterprise_auth import load_token_from_request, session_expired, session_touch
+
+    @login_manager.request_loader
+    def _load_user_from_token(req):
+        return load_token_from_request()
+
+    @app.before_request
+    def _enterprise_auth_guard():
+        from flask import g
+        from flask_login import current_user
+        # Session hardening for cookie sessions.
+        if current_user.is_authenticated and not getattr(current_user, 'token', None):
+            if session_expired():
+                from flask_login import logout_user
+                logout_user()
+                session.clear()
+                if request.path.startswith(('/q/api/', '/api/')):
+                    return {'error': 'Session expired'}, 401
+                from flask import redirect, url_for
+                return redirect(url_for('auth.login'))
+            session_touch()
+        # Bearer token scope enforcement.
+        token = getattr(g, 'auth_token', None)
+        if token is not None:
+            from hms.services.enterprise_auth import scope_allowed
+            if not scope_allowed(token, request):
+                if request.path.startswith(('/q/api/', '/api/')):
+                    return {'error': 'Insufficient scope'}, 403
+                from flask import abort
+                abort(403)
     # i18n / localization context
     @app.before_request
     def _qf_set_locale():
@@ -113,6 +143,11 @@ def create_app(config_name=None, auto_migrate=True):
         # idempotent and create-only: it never drops application data.
         if auto_migrate:
             _auto_migrate(app)
+        with app.app_context():
+            try:
+                db.create_all()
+            except Exception:
+                pass
         # Qrokflow 1.1: make YAML-native queries/commands available even on a
         # fresh database that has not been seeded yet.
         register_page_runtime()
@@ -315,6 +350,14 @@ def ensure_upload_directories(app):
                      'presentation', 'archive', 'audio', 'other', 'temp'):
         os.makedirs(os.path.join(root, category), exist_ok=True)
 
+
+@login_manager.unauthorized_handler
+def _unauthorized():
+    from flask import jsonify, request
+    if request.headers.get('Authorization') or request.path.startswith(('/auth/', '/q/api/', '/api/')):
+        return jsonify(error='Unauthorized'), 401
+    from flask import redirect, url_for
+    return redirect(url_for('auth.login'))
 
 @login_manager.user_loader
 def load_user(user_id):

@@ -506,6 +506,90 @@ tables:
       - {columns: ["completed_by"], target: "users.id"}
       - {columns: ["instance_id"], target: "workflow_instances.id"}
 
+  auth_providers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(100)", nullable: false}
+      provider_type: {type: "string(30)", nullable: false}
+      enabled: {type: "boolean", default: true}
+      tenant: {type: "string(100)"}
+      app_key: {type: "string(100)"}
+      config: {type: "json"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "uq_auth_providers_name", columns: ["name"], unique: true}
+
+  service_accounts:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(100)", nullable: false}
+      role_id: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      description: {type: "text"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "uq_service_accounts_name", columns: ["name"], unique: true}
+    foreign_keys:
+      - {columns: ["role_id"], target: "roles.id"}
+
+  api_tokens:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(100)", nullable: false}
+      token_hash: {type: "string(128)", nullable: false}
+      token_prefix: {type: "string(16)"}
+      user_id: {type: "integer"}
+      service_account_id: {type: "integer"}
+      scopes: {type: "json"}
+      expires_at: {type: "timestamp"}
+      revoked: {type: "boolean", default: false}
+      last_used_at: {type: "timestamp"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "uq_api_tokens_token_hash", columns: ["token_hash"], unique: true}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["service_account_id"], target: "service_accounts.id"}
+
+  two_factor_secrets:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      secret: {type: "string(64)", nullable: false}
+      enabled: {type: "boolean", default: false}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      enabled_at: {type: "timestamp"}
+    indexes:
+      - {name: "uq_two_factor_secrets_user_id", columns: ["user_id"], unique: true}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+
+  recovery_codes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      code_hash: {type: "string(128)", nullable: false}
+      used: {type: "boolean", default: false}
+      used_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+
+  login_audits:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer"}
+      username: {type: "string(100)"}
+      event: {type: "string(40)", nullable: false}
+      success: {type: "boolean", default: false}
+      ip_address: {type: "string(64)"}
+      user_agent: {type: "string(256)"}
+      details: {type: "json"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
   report_cache:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}

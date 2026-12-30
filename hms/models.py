@@ -85,4 +85,93 @@ def __getattr__(name):
         raise AttributeError(name)
     return model
 
+
+class AuthProvider(db.Model):
+    __tablename__ = 'auth_providers'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(100), unique=True, nullable=False)
+    provider_type = Column(String(30), nullable=False)  # local, oidc, saml, ldap
+    enabled = Column(Boolean, default=True)
+    tenant = Column(String(100))
+    app_key = Column(String(100))
+    config = Column(JSON)  # non-secret + secret metadata (stored in DB only)
+    created_by = Column(Integer)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
+
+
+class ServiceAccount(db.Model):
+    __tablename__ = 'service_accounts'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(100), unique=True, nullable=False)
+    role_id = Column(Integer, db.ForeignKey('roles.id'))
+    is_active = Column(Boolean, default=True)
+    description = Column(Text)
+    created_by = Column(Integer)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    role = db.relationship('Role')
+
+
+class ApiToken(db.Model):
+    __tablename__ = 'api_tokens'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(100), nullable=False)
+    token_hash = Column(String(128), unique=True, nullable=False)
+    token_prefix = Column(String(16))
+    user_id = Column(Integer, db.ForeignKey('users.id'))
+    service_account_id = Column(Integer, db.ForeignKey('service_accounts.id'))
+    scopes = Column(JSON)
+    expires_at = Column(TIMESTAMP)
+    revoked = Column(Boolean, default=False)
+    last_used_at = Column(TIMESTAMP)
+    created_by = Column(Integer)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    user = db.relationship('User')
+    service_account = db.relationship('ServiceAccount')
+
+
+class TwoFactorSecret(db.Model):
+    __tablename__ = 'two_factor_secrets'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, db.ForeignKey('users.id'), unique=True, nullable=False)
+    secret = Column(String(64), nullable=False)
+    enabled = Column(Boolean, default=False)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+    enabled_at = Column(TIMESTAMP)
+
+    user = db.relationship('User')
+
+
+class RecoveryCode(db.Model):
+    __tablename__ = 'recovery_codes'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, db.ForeignKey('users.id'), nullable=False)
+    code_hash = Column(String(128), nullable=False)
+    used = Column(Boolean, default=False)
+    used_at = Column(TIMESTAMP)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    user = db.relationship('User')
+
+
+class LoginAudit(db.Model):
+    __tablename__ = 'login_audits'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer)
+    username = Column(String(100))
+    event = Column(String(40), nullable=False)
+    success = Column(Boolean, default=False)
+    ip_address = Column(String(64))
+    user_agent = Column(String(256))
+    details = Column(JSON)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
 _MODELS_READY = True
