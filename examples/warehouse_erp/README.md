@@ -74,6 +74,20 @@ OK warehouse commands are pure QF (no Python connector)
 WAREHOUSE ERP TESTS PASSED
 ```
 
+## Declarative tests (QF testing SDK)
+
+The example also includes a runnable declarative spec:
+
+```bash
+python manage.py qf-test examples/warehouse_erp/tests/qf_smoke.yaml
+# or
+python -m qf_testing examples/warehouse_erp/tests/qf_smoke.yaml
+```
+
+The spec covers success, validation error, permission denial and DB side
+effects against an isolated temp SQLite DB. See
+[`docs/qf-testing-sdk.md`](../../docs/qf-testing-sdk.md).
+
 - 37 tables created (26 core + 11 warehouse); no `clinics` table is created,
   because the healthcare pack is not loaded.
 - ORM models are generated from `qf/db/tables/warehouse.yaml`.

@@ -468,10 +468,12 @@ def main():
         'schema-migrate', 'schema-migration-status',
         'search-reindex', 'search-status',
         'create-admin', 'shell',
+        'qf-test',
         'pack-validate', 'pack-install', 'pack-upgrade', 'pack-uninstall',
         'pack-disable', 'pack-enable', 'pack-list', 'pack-lock',
         'pack-export', 'pack-plan',
     ])
+    parser.add_argument('paths', nargs='*', help='For qf-test: spec files or directories')
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
@@ -484,6 +486,10 @@ def main():
     parser.add_argument('--keep-data', action='store_true', help='Keep owned data/tables on uninstall/disable')
     parser.add_argument('--drop-data', action='store_true', help='Drop owned tables on uninstall when safe')
     parser.add_argument('--refresh', action='store_true', help='Rebuild lockfile from disk')
+    parser.add_argument('--update-golden', action='store_true',
+                        help='qf-test: approve/update golden snapshots')
+    parser.add_argument('-v', '--verbose', action='store_true',
+                        help='qf-test: verbose output')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -537,6 +543,14 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command == 'qf-test':
+        from qf_testing.runner import main as qf_test_main
+        argv = list(args.paths or [])
+        if args.update_golden:
+            argv.append('--update-golden')
+        if args.verbose:
+            argv.append('--verbose')
+        return qf_test_main(argv)
     elif args.command.startswith('pack-'):
         from pathlib import Path
         from hms.services import qf_packs
