@@ -1,0 +1,286 @@
+key: admin.metering
+version: 1
+status: published
+name: Tenant metering
+description: Usage metering, quotas and billing hooks per tenant (P1.26).
+page:
+  title: Tenant metering
+  actions:
+    - {type: link, label: Export usage CSV, icon: 'fas fa-file-csv', endpoint: pages.export,
+       params: {key: '=admin.metering', export_key: '=usage'}, variant: outline-secondary,
+       permission: manage_system}
+    - {type: link, label: New plan assignment, icon: 'fas fa-plus', page: admin.metering,
+       tab: plan-form, variant: primary, permission: manage_system}
+    - {type: link, label: Generate billing record, icon: 'fas fa-file-invoice', page: admin.metering,
+       tab: billing-form, variant: outline-secondary, permission: manage_system}
+  tabs:
+    - key: overview
+      label: Usage vs limits
+      icon: fas fa-gauge-high
+      view: metering.overview
+      permission: manage_system
+      default: true
+    - key: counters
+      label: Counters
+      icon: fas fa-list-check
+      view: metering.counters
+      permission: manage_system
+    - key: events
+      label: Events
+      icon: fas fa-bolt
+      view: metering.events
+      permission: manage_system
+    - key: plans
+      label: Plan assignments
+      icon: fas fa-layer-group
+      view: metering.plans
+      permission: manage_system
+    - key: plan-form
+      label: Plan assignment
+      icon: fas fa-pen
+      view: metering.plan_form
+      permission: manage_system
+      hidden: true
+    - key: billing
+      label: Billing records
+      icon: fas fa-file-invoice
+      view: metering.billing
+      permission: manage_system
+    - key: billing-form
+      label: Generate billing record
+      icon: fas fa-file-invoice-dollar
+      view: metering.billing_form
+      permission: manage_system
+      hidden: true
+views:
+  metering.overview:
+    type: list
+    query: metering.summary_rows
+    search:
+      param: q
+      placeholder: Filter metrics by name
+    filters:
+      - {label: Tenant, param: tenant_key, type: text, col: 3}
+    columns:
+      - {key: label, label: Metric}
+      - {key: day, label: Today, format: number}
+      - {key: month, label: This month, format: number}
+      - {key: soft, label: Soft limit, format: number}
+      - {key: hard, label: Hard limit, format: number}
+      - {key: period, label: Limit period}
+      - {key: state_label, label: Status, type: badge}
+    empty: No usage recorded yet for this tenant.
+  metering.counters:
+    type: list
+    query: metering.counters
+    search:
+      param: q
+      placeholder: Filter counters by metric or tenant
+    columns:
+      - {key: tenant_key, label: Tenant}
+      - {key: metric, label: Metric}
+      - {key: period, label: Period}
+      - {key: bucket_start, label: Bucket from}
+      - {key: quantity, label: Usage, format: number}
+    empty: No counters yet.
+  metering.events:
+    type: list
+    query: metering.events
+    search:
+      param: q
+      placeholder: Filter events by metric, source or tenant
+    columns:
+      - {key: tenant_key, label: Tenant}
+      - {key: metric, label: Metric}
+      - {key: quantity, label: Quantity, format: number}
+      - {key: status, label: Status, type: badge}
+      - {key: source, label: Source}
+      - {key: occurred_at, label: When}
+    empty: No usage events recorded yet.
+  metering.plans:
+    type: list
+    query: metering.assignments
+    search:
+      param: q
+      placeholder: Filter assignments by tenant or plan
+    columns:
+      - {key: tenant_key, label: Tenant}
+      - {key: plan_key, label: Plan}
+      - {key: status, label: Status, type: badge}
+      - {key: notes, label: Notes}
+    row_page: admin.metering
+    row_tab: plan-form
+    row_param: assignment_id
+    row_label: Edit
+    empty: No plan assignments yet; tenants use the default plan.
+  metering.plan_form:
+    type: form
+    query: metering.plan_form
+    action: metering.plan.save
+    submit: Save assignment
+    cancel_page: admin.metering
+    fields:
+      - {key: assignment_id, type: hidden}
+      - {key: tenant_key, label: Tenant key, type: text, required: true, col: 4, section: Assignment, icon: 'fas fa-building'}
+      - {key: plan_key, label: Plan, type: select, required: true, col: 3, section: Assignment, options: [{value: default, label: Default}, {value: free, label: Free}, {value: pro, label: Pro}]}
+      - {key: status, label: Status, type: select, col: 3, section: Assignment, options: [{value: active, label: Active}, {value: inactive, label: Inactive}]}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 8, section: Assignment}
+  metering.billing:
+    type: list
+    query: metering.billing_rows
+    search:
+      param: q
+      placeholder: Filter billing records by tenant or plan
+    columns:
+      - {key: tenant_key, label: Tenant}
+      - {key: plan_key, label: Plan}
+      - {key: period_month, label: Period}
+      - {key: adapter, label: Adapter}
+      - {key: status, label: Status, type: badge}
+      - {key: amount, label: Amount, format: money}
+      - {key: currency, label: Currency}
+      - {key: external_ref, label: Reference}
+    empty: No billing records generated yet.
+  metering.billing_form:
+    type: form
+    action: metering.billing.generate
+    submit: Generate billing record
+    cancel_page: admin.metering
+    description: Prices this month's usage from the tenant plan rates and invokes the chosen billing adapter. The manual adapter works fully offline.
+    fields:
+      - {key: tenant_key, label: Tenant key, type: text, required: true, col: 4, section: Billing, icon: 'fas fa-building', value: default}
+      - {key: period_month, label: Period (YYYY-MM), type: text, col: 3, section: Billing, help: 'Leave blank for the current month.'}
+      - {key: adapter, label: Billing adapter, type: select, col: 3, section: Billing, options: [{value: manual, label: Manual invoice (offline)}, {value: webhook, label: HTTP webhook}]}
+actions:
+  metering.plan.save:
+    command: metering.plan.save
+    permission: manage_system
+    required: [tenant_key, plan_key]
+    message: Plan assignment saved.
+    redirect: {page: admin.metering, tab: plans}
+  metering.billing.generate:
+    command: metering.billing.generate
+    permission: manage_system
+    required: [tenant_key]
+    redirect: {page: admin.metering, tab: billing}
+exports:
+  usage:
+    query: metering.export_rows
+    permission: manage_system
+    filename: tenant_usage.csv
+    columns:
+      - {key: label, label: Metric}
+      - {key: day, label: Today}
+      - {key: month, label: This month}
+      - {key: soft, label: Soft limit}
+      - {key: hard, label: Hard limit}
+      - {key: period, label: Limit period}
+      - {key: state_label, label: Status}
+queries:
+  metering.summary_rows:
+    permission: manage_system
+    service: domain.system
+    service_name: metering.summary_rows
+  metering.export_rows:
+    permission: manage_system
+    service: domain.system
+    service_name: metering.export_rows
+  metering.counters:
+    permission: manage_system
+    model: UsageCounters
+    rows:
+      id: id
+      tenant_key: tenant_key
+      metric: metric
+      period: period
+      bucket_start: bucket_start
+      quantity: quantity
+    filters:
+      - {param: tenant_key, field: tenant_key, op: eq, default: all, skip: [all]}
+    search: [metric, tenant_key]
+    order: [{field: bucket_start, dir: desc}, {field: metric, dir: asc}]
+    paginate: false
+  metering.events:
+    permission: manage_system
+    model: UsageEvents
+    rows:
+      id: id
+      tenant_key: tenant_key
+      metric: metric
+      quantity: quantity
+      status: status
+      source: {field: source, default: ''}
+      occurred_at: occurred_at
+    filters:
+      - {param: tenant_key, field: tenant_key, op: eq, default: all, skip: [all]}
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [metric, source, tenant_key]
+    order: [{field: occurred_at, dir: desc}]
+    paginate: false
+  metering.assignments:
+    permission: manage_system
+    model: UsagePlanAssignments
+    rows:
+      id: id
+      assignment_id: id
+      tenant_key: tenant_key
+      plan_key: plan_key
+      status: status
+      notes: {field: notes, default: ''}
+    search: [tenant_key, plan_key, status]
+    order: [{field: tenant_key, dir: asc}]
+    paginate: false
+  metering.plan_form:
+    permission: manage_system
+    single:
+      model: UsagePlanAssignments
+      lookup: {param: assignment_id, field: id}
+      defaults: {assignment_id: '', tenant_key: '', plan_key: default, status: active, notes: ''}
+    rows:
+      assignment_id: id
+      tenant_key: tenant_key
+      plan_key: plan_key
+      status: status
+      notes: {field: notes, default: ''}
+  metering.billing_rows:
+    permission: manage_system
+    model: BillingRecords
+    rows:
+      id: id
+      tenant_key: tenant_key
+      plan_key: {field: plan_key, default: ''}
+      period_month: {field: period_month, default: ''}
+      adapter: adapter
+      status: status
+      amount: amount
+      currency: currency
+      external_ref: {field: external_ref, default: ''}
+    filters:
+      - {param: tenant_key, field: tenant_key, op: eq, default: all, skip: [all]}
+    search: [tenant_key, plan_key, status, adapter]
+    order: [{field: id, dir: desc}]
+    paginate: false
+commands:
+  metering.plan.save:
+    permission: manage_system
+    model: UsagePlanAssignments
+    operation: create
+    upsert: true
+    lookup: {param: assignment_id, field: id}
+    defaults: {status: active}
+    fields:
+      tenant_key: {field: tenant_key, transform: strip}
+      plan_key: {field: plan_key, transform: strip}
+      status: {field: status, transform: strip}
+      notes: {field: notes, transform: strip}
+    required: [tenant_key, plan_key]
+    unique: {tenant_key: {field: tenant_key}}
+    unique_error: This tenant already has a plan assignment. Edit it instead.
+    audit: {table: usage_plan_assignments, fields: [tenant_key, plan_key, status]}
+    result: {assignment_id: id}
+  metering.billing.generate:
+    permission: manage_system
+    service: domain.system
+    service_name: metering.billing.generate
+    defaults: {tenant_key: default, adapter: manual}
+    required: [tenant_key]

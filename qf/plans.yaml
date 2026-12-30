@@ -1,0 +1,58 @@
+# Declarative tenant plans and metering limits (P1.26, issue #62).
+# Local-first: no external billing/SaaS dependency. A tenant with no
+# UsagePlanAssignment row uses metering.default_plan. Limits are soft/hard
+# per metric per period; overage "deny" raises a 402/429-style envelope,
+# "warn"/"allow" only records a warning. Amounts are priced locally via
+# billing.rates when a billing record is generated.
+version: 1
+
+metering:
+  enabled: true
+  default_plan: default
+
+plans:
+  default:
+    label: Default
+    description: Generous single-tenant defaults; effectively unlimited locally.
+    overage_policy: warn
+    limits:
+      api_requests: {soft: 900000, period: month, overage: warn}
+      query_calls: {soft: 450000, period: month, overage: warn}
+      action_calls: {soft: 200000, period: month, overage: warn}
+      rows_created: {soft: 500000, period: month, overage: warn}
+      upload_bytes: {soft: 107374182400, period: month, overage: warn}
+      reports: {soft: 10000, period: month, overage: warn}
+      emails: {soft: 50000, period: month, overage: warn}
+      jobs: {soft: 100000, period: month, overage: warn}
+    billing:
+      adapter: manual
+      currency: USD
+      rates: {}
+
+  free:
+    label: Free
+    description: Small local plan with hard monthly caps (example).
+    overage_policy: deny
+    limits:
+      api_requests: {hard: 10000, soft: 8000, period: month, overage: deny, code: 429}
+      action_calls: {hard: 2000, soft: 1600, period: month, overage: deny, code: 429}
+      upload_bytes: {hard: 104857600, soft: 83886080, period: month, overage: deny, code: 402}
+      reports: {hard: 100, period: month, overage: deny, code: 402}
+    billing:
+      adapter: manual
+      currency: USD
+      rates: {api_requests: 0.001, action_calls: 0.01, upload_bytes: 0.0000001}
+
+  pro:
+    label: Pro
+    description: Larger plan; overage is billed, not denied.
+    overage_policy: allow
+    limits:
+      api_requests: {hard: 1000000, soft: 800000, period: month, overage: allow}
+      action_calls: {hard: 100000, soft: 80000, period: month, overage: allow}
+      upload_bytes: {hard: 10737418240, soft: 8589934592, period: month, overage: allow}
+      reports: {hard: 5000, period: month, overage: allow}
+    billing:
+      adapter: manual
+      currency: USD
+      rates: {api_requests: 0.0005, action_calls: 0.005, upload_bytes: 0.00000005}

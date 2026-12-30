@@ -20,6 +20,7 @@ from hms.services.qf_language import (
 from hms.services.qf_permissions import (
     enforce_payload, filter_view, item_permitted,
 )
+from hms.services import qf_metering  # noqa: F401  (registers domain handlers)
 from hms.extensions import db
 from hms.utils import has_permission
 
@@ -1539,11 +1540,23 @@ def run_page_action(key: str, action_key: str, actor, data: dict) -> tuple[dict,
             raise WorkflowError(
                 'Missing required fields: ' + ', '.join(missing) + '.')
     from flask import request
+    from hms.services import qf_metering
     context = {'actor': actor, 'files': request.files if has_request_context() else {}}
+    if has_request_context():
+        context['session'] = dict(session)
+    # Metering/quota funnel: exactly one action_calls check per page action,
+    # before dispatch. A hard denial raises QuotaExceededError (a
+    # WorkflowError) so the view rolls back and re-renders with the reason.
+    qf_metering.enforce_quota('action_calls', 1, context=context,
+                              source='page_action')
     if action.get('command_spec'):
         result = run_command_spec(action['command_spec'], context, data)
     else:
         result = run_command(command_name, context, data)
+    qf_metering.record('action_calls', 1, context=context,
+                       source='page_action', ref_type='command',
+                       ref_key=command_name,
+                       metadata={'page': key, 'action': action_key})
     return action, result
 
 
@@ -1557,6 +1570,9 @@ def run_page_export(key: str, export_key: str, actor, params: dict):
         raise PageError(f'Qrokflow page {key!r} has no export {export_key!r}.')
     if not _permitted(export, actor):
         raise PageError('You do not have permission to export this data.')
+    from hms.services import qf_metering
+    qf_metering.enforce_quota('reports', 1, context={'actor': actor,
+                              'session': dict(session)}, source='export')
     try:
         data = run_query(export['query'],
                          {'actor': actor, 'session': session}, params)
@@ -1567,6 +1583,13 @@ def run_page_export(key: str, export_key: str, actor, params: dict):
         rows = data.get(export.get('rows_key', 'rows'), [])
     if not isinstance(rows, list):
         rows = []
+    qf_metering.record('reports', 1, context={'actor': actor,
+                       'session': dict(session)}, source='export',
+                       ref_type='export', ref_key=export_key,
+                       metadata={'page': key, 'rows': len(rows)})
+    qf_metering.record('api_requests', 1, context={'actor': actor,
+                       'session': dict(session)}, source='export',
+                       ref_type='export', ref_key=export_key)
     return export, rows
 
 
