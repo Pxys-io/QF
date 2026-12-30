@@ -1,0 +1,64 @@
+<div class="qf-widget qf-widget-search">
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <i class="{{ widget.icon or 'fas fa-search' }} text-muted"></i>
+    <strong>{{ widget.title or 'Search' }}</strong>
+  </div>
+  {% if widget.description %}<div class="text-muted small mb-2">{{ widget.description }}</div>{% endif %}
+  <div class="qf-global-search" data-query="{{ widget.query_name or 'qf.search' }}" data-limit="{{ widget.limit or 8 }}">
+    <input type="search" class="form-control" placeholder="{{ widget.placeholder or 'Search records...' }}"
+           aria-label="Global search" autocomplete="off">
+    <div class="qf-search-results list-group mt-2" style="display:none"></div>
+    <div class="qf-search-status small text-muted mt-2" style="display:none"></div>
+  </div>
+</div>
+<script>
+(function(){
+  const root = document.currentScript && document.currentScript.previousElementSibling;
+  if(!root || !root.classList.contains('qf-global-search')) return;
+  const input = root.querySelector('input');
+  const results = root.querySelector('.qf-search-results');
+  const status = root.querySelector('.qf-search-status');
+  const queryName = root.dataset.query || 'qf.search';
+  const limit = root.dataset.limit || '8';
+  let timer = null;
+  function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+  function render(data){
+    const items = (data && data.results) || [];
+    if(!items.length){
+      results.style.display='none';
+      status.style.display='block';
+      status.textContent = input.value.trim() ? 'No matching records.' : '';
+      return;
+    }
+    status.style.display='none';
+    results.style.display='block';
+    results.innerHTML = items.map(item => {
+      const title = item.title_snippet || item.title || '(untitled)';
+      const subtitle = item.subtitle ? `<div class="small text-muted">${esc(item.subtitle)}</div>` : '';
+      const snippet = item.snippet ? `<div class="small text-muted">${item.snippet}</div>` : '';
+      const type = item.entity_type ? `<span class="badge text-bg-light border ms-2">${esc(item.entity_type)}</span>` : '';
+      const href = item.url || '#';
+      return `<a class="list-group-item list-group-item-action" href="${esc(href)}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div><div class="fw-semibold">${title}${type}</div>${subtitle}${snippet}</div>
+        </div>
+      </a>`;
+    }).join('');
+  }
+  async function run(){
+    const q = input.value.trim();
+    if(!q){ results.style.display='none'; status.style.display='none'; results.innerHTML=''; return; }
+    status.style.display='block'; status.textContent='Searching...';
+    try {
+      const resp = await fetch(`/q/api/query/${encodeURIComponent(queryName)}?q=${encodeURIComponent(q)}&limit=${encodeURIComponent(limit)}`, {headers:{'Accept':'application/json'}});
+      const data = await resp.json();
+      render(data);
+    } catch(e) {
+      status.style.display='block'; status.textContent='Search unavailable.';
+      results.style.display='none';
+    }
+  }
+  input.addEventListener('input', function(){ clearTimeout(timer); timer = setTimeout(run, 220); });
+  input.addEventListener('keydown', function(e){ if(e.key==='Escape'){ input.value=''; results.style.display='none'; status.style.display='none'; } });
+})();
+</script>
