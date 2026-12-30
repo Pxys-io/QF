@@ -1,4 +1,24 @@
 tables:
+  ap_bill_lines:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
+  ap_bills:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
+  ar_invoice_lines:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
+  ar_invoices:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
   audit_logs:
     create:
     - Admin
@@ -28,6 +48,16 @@ tables:
     - User
     update:
     - Admin
+  cost_centers:
+    create: [Admin]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin]
+  currencies:
+    create: [Admin]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin]
   customers:
     create:
     - Admin
@@ -48,6 +78,11 @@ tables:
     - User
     update:
     - Admin
+  exchange_rates:
+    create: [Admin]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin]
   file_uploads:
     create:
     - Admin
@@ -58,6 +93,11 @@ tables:
     - User
     update:
     - Admin
+  fiscal_periods:
+    create: [Admin]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin]
   form_field_values:
     create:
     - Admin
@@ -108,6 +148,26 @@ tables:
     - User
     update:
     - Admin
+  gl_accounts:
+    create: [Admin]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin]
+  gl_allocations:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
+  gl_credit_notes:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
+  gl_payments:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
   item_categories:
     create:
     - Admin
@@ -128,6 +188,16 @@ tables:
     - User
     update:
     - Admin
+  journal_entries:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
+  journal_lines:
+    create: [Admin, User]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin, User]
   locations:
     create:
     - Admin
@@ -188,6 +258,11 @@ tables:
     - User
     update:
     - Admin
+  posting_rules:
+    create: [Admin]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin]
   purchase_orders:
     create:
     - Admin
@@ -298,6 +373,11 @@ tables:
     - User
     update:
     - Admin
+  tax_codes:
+    create: [Admin]
+    delete: [Admin]
+    read: [Admin, User]
+    update: [Admin]
   users:
     create:
     - Admin

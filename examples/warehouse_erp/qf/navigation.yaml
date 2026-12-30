@@ -18,3 +18,7 @@ navigation:
         - {label: Purchase orders, icon: 'fas fa-file-invoice', page: warehouse.purchase_orders, permission: view_dashboard}
         - {label: Sales orders, icon: 'fas fa-file-export', page: warehouse.sales_orders, permission: view_dashboard}
         - {label: Shipments, icon: 'fas fa-shipping-fast', page: warehouse.shipments, permission: view_dashboard}
+    - label: Finance
+      icon: fas fa-calculator
+      items:
+        - {label: Accounting, icon: 'fas fa-calculator', page: warehouse.accounting, permission: view_dashboard}

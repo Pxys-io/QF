@@ -25,3 +25,9 @@ register_permission_group('Workflows', [
 register_role('Admin', set(), 'System Administrator with full access')
 register_role('User', {'view_dashboard', 'submit_forms'},
               'Standard user with read-only access')
+
+# Accounting core capabilities (shared by any vertical that loads the pack).
+register_permission_group('Financial', [
+    'view_billing', 'create_bill', 'edit_bill', 'process_payment',
+    'manage_deposits', 'view_financial_reports',
+])

@@ -8,9 +8,13 @@ qf/db/
   tables/                  table + column definitions
     core.yaml              generic/admin tables
     healthcare.yaml        healthcare vertical tables
+    accounting.yaml        generic accounting kernel tables
+    ...                    one table file per manifest pack
   relations/               named relations (belongs-to / has-many / many-to-many)
     core.yaml
     healthcare.yaml
+    accounting.yaml
+    ...
   migrations/              declarative migration specs + applied history
   permissions/
     crud.yaml              table -> role -> read/create/update/delete
@@ -67,7 +71,7 @@ bypass a rule, and a coarse deny here is final.
 
 Every table declares all four operations, even when a list is empty. An empty
 list is an explicit deny (for example a log with no user write path). Tables
-are sorted alphabetically and cover all 67 registry tables.
+are sorted alphabetically and cover all 99 registry tables.
 
 Roles: `Admin`, `Doctor`, `Nurse`, `Receptionist`, `Lab Technician`,
 `Blood Bank Doctor`, `Pharmacist`, `User`.

@@ -33,6 +33,7 @@ navigation:
       items:
         - {label: Billing, icon: 'fas fa-file-invoice-dollar', page: financial.billing, permission: view_billing}
         - {label: Revenue cycle, icon: 'fas fa-arrows-rotate', page: rcm.overview, permission: view_billing}
+        - {label: Accounting, icon: 'fas fa-calculator', page: accounting.core, permission: view_billing}
     - label: Emergency
       icon: fas fa-truck-medical
       items:

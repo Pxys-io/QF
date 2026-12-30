@@ -57,7 +57,11 @@ PAGES = [
     '/', '/q/warehouse.items', '/q/warehouse.warehouses',
     '/q/warehouse.stock', '/q/warehouse.partners',
     '/q/warehouse.purchase_orders', '/q/warehouse.sales_orders',
-    '/q/warehouse.shipments',
+    '/q/warehouse.shipments', '/q/warehouse.accounting',
+    '/q/warehouse.accounting/trial_balance',
+    '/q/warehouse.accounting/pnl',
+    '/q/warehouse.accounting/balance_sheet',
+    '/q/warehouse.accounting/accounts',
 ]
 for path in PAGES:
     response = client.get(path)
@@ -142,6 +146,7 @@ PurchaseOrders = get_model('PurchaseOrders')
 with app.app_context():
     po = PurchaseOrders.query.filter_by(po_number='PO-1').one()
     assert po.total_amount == 100
+    po_id = po.id
 print('OK native purchase_order.create')
 
 post('/q/warehouse.sales_orders/action/warehouse.sales_order.create', {
@@ -168,14 +173,144 @@ with app.app_context():
         text("select name from sqlite_master where type='table'"))]
     assert 'clinics' not in tables, 'healthcare pack must not be loaded'
     assert 'warehouses' in tables and 'items' in tables
-    assert len(tables) == 47, tables
+    assert len(tables) == 63, tables
 print('OK native shipment.create')
+
+# Sales and purchase orders post to the generic accounting GL via QF actions.
+so_page = client.get('/q/warehouse.sales_orders').get_data(as_text=True)
+po_page = client.get('/q/warehouse.purchase_orders').get_data(as_text=True)
+assert 'Post to GL' in so_page, 'sales-order row action to GL must be visible'
+assert 'Post to GL' in po_page, 'purchase-order row action to GL must be visible'
+assert f'name="source_id" value="{so_id}"' in so_page, 'row action must carry source_id'
+assert f'name="source_id" value="{po_id}"' in po_page, 'row action must carry source_id'
+assert 'name="amount" value="60' in so_page and 'name="amount" value="100' in po_page
+assert 'name="entry_date" value="2026-12-02"' in so_page
+assert 'name="document_type" value="sales_order"' in so_page
+assert 'name="document_type" value="purchase_order"' in po_page
+assert 'return confirm(' in so_page and 'return confirm(' in po_page
+post('/q/warehouse.sales_orders/action/warehouse.sales_order.post_gl', {
+    'source_id': str(so_id), 'amount': '60', 'entry_date': '2026-12-02',
+    'memo': 'SO-1', 'document_type': 'sales_order',
+})
+post('/q/warehouse.purchase_orders/action/warehouse.purchase_order.post_gl', {
+    'source_id': str(po_id), 'amount': '100', 'entry_date': '2026-12-02',
+    'memo': 'PO-1', 'document_type': 'purchase_order',
+})
+JournalEntries = get_model('JournalEntries')
+JournalLines = get_model('JournalLines')
+GlAccounts = get_model('GlAccounts')
+with app.app_context():
+    journals = JournalEntries.query.order_by(JournalEntries.id.asc()).all()
+    assert len(journals) == 2, journals
+    assert {j.source_type for j in journals} == {'sales_order', 'purchase_order'}
+    for entry in journals:
+        assert entry.status == 'posted'
+        assert float(entry.total_debit) == float(entry.total_credit)
+        assert entry.memo in ('SO-1', 'PO-1')
+        assert str(entry.entry_date) == '2026-12-02'
+    sale = next(j for j in journals if j.source_type == 'sales_order')
+    purchase = next(j for j in journals if j.source_type == 'purchase_order')
+    assert sale.source_id == so_id and purchase.source_id == po_id
+    assert float(sale.total_debit) == 60.0 and float(purchase.total_debit) == 100.0
+    codes = {a.code: a for a in GlAccounts.query.all()}
+    revenue = codes['4000']
+    expense = codes['5000']
+    receivable = codes['1100']
+    payable = codes['2100']
+    sale_lines = {l.account_id: (float(l.debit), float(l.credit))
+                  for l in JournalLines.query.filter_by(entry_id=sale.id).all()}
+    purchase_lines = {l.account_id: (float(l.debit), float(l.credit))
+                      for l in JournalLines.query.filter_by(entry_id=purchase.id).all()}
+    assert sale_lines[receivable.id] == (60.0, 0.0), sale_lines
+    assert sale_lines[revenue.id] == (0.0, 60.0), sale_lines
+    assert purchase_lines[expense.id] == (100.0, 0.0), purchase_lines
+    assert purchase_lines[payable.id] == (0.0, 100.0), purchase_lines
+    # Posting the same source document twice is refused (idempotency guard).
+    from hms.services.qf_domain import call as domain_call
+    try:
+        domain_call('domain.finance', 'command', 'accounting.document.post',
+                    {'actor': None, 'session': {}}, {
+            'source_id': so_id, 'amount': '60', 'entry_date': '2026-12-02',
+            'memo': 'SO-1', 'document_type': 'sales_order'})
+        db.session.commit()
+        raise AssertionError('duplicate GL posting accepted')
+    except Exception as exc:
+        db.session.rollback()
+        assert 'already posted' in str(exc).lower(), exc
+    assert JournalEntries.query.count() == 2
+# The aliased Post-to-GL action obeys the Bend command-law gate too.
+bad_post = client.post(
+    '/q/warehouse.sales_orders/action/warehouse.sales_order.post_gl',
+    data={'source_id': str(so_id), 'amount': '0', 'entry_date': '2026-12-02',
+          'memo': 'BAD', 'document_type': 'sales_order'},
+    follow_redirects=True)
+assert bad_post.status_code == 200
+bad_html = bad_post.get_data(as_text=True)
+assert 'Traceback' not in bad_html
+assert 'refused' in bad_html.lower() or 'positive' in bad_html.lower()
+with app.app_context():
+    assert JournalEntries.query.count() == 2
+accounting_html = client.get('/q/warehouse.accounting/journals').get_data(as_text=True)
+assert 'SO-1' in accounting_html and 'PO-1' in accounting_html
+tb_html = client.get('/q/warehouse.accounting/trial_balance').get_data(as_text=True)
+assert 'Revenue' in tb_html and 'Expense' in tb_html
+assert 'Balanced' in tb_html
+from hms.services.qf_domain import call as domain_call_query
+with app.app_context():
+    ctx = {'actor': None, 'session': {}}
+    tb = domain_call_query('domain.finance', 'query', 'accounting.trial_balance', ctx, {})
+    assert tb['balanced'] is True
+    assert {r['code']: r['balance'] for r in tb['rows']} == {
+        '1100': '60.00', '2100': '-100.00', '4000': '-60.00', '5000': '100.00'}
+    pnl = domain_call_query('domain.finance', 'query', 'accounting.pnl', ctx, {})
+    assert pnl['total_income'] == '60.00' and pnl['total_expense'] == '100.00'
+    assert pnl['net_income'] == '-40.00'
+    bs = domain_call_query('domain.finance', 'query', 'accounting.balance_sheet', ctx, {})
+    assert bs['balanced'] is True and bs['total_assets'] == '60.00'
+    assert bs['total_liabilities'] == '100.00' and bs['total_equity'] == '-40.00'
+print('OK warehouse sale/purchase post to the generic accounting GL')
+
+# Restricted warehouse user cannot post to GL.
+from werkzeug.security import generate_password_hash  # noqa: E402
+from hms.models import User  # noqa: E402
+from hms.models import Role  # noqa: E402
+with app.app_context():
+    user_role = Role.query.filter_by(name='User').one()
+    restricted = User.query.filter_by(username='warehouse_restricted').first()
+    if restricted is None:
+        restricted = User(username='warehouse_restricted',
+                          email='warehouse_restricted@example.test',
+                          first_name='Warehouse', last_name='Viewer',
+                          password_hash=generate_password_hash('viewer123'),
+                          role_id=user_role.id, active=True)
+        db.session.add(restricted)
+        db.session.commit()
+viewer = app.test_client()
+assert viewer.post('/auth/login',
+                   data={'username': 'warehouse_restricted',
+                         'password': 'viewer123'},
+                   follow_redirects=False).status_code == 302
+viewer_sales = viewer.get('/q/warehouse.sales_orders')
+assert viewer_sales.status_code == 200
+assert 'Post to GL' not in viewer_sales.get_data(as_text=True)
+viewer.post('/q/warehouse.sales_orders/action/warehouse.sales_order.post_gl',
+            data={'source_id': str(so_id), 'amount': '60',
+                  'entry_date': '2026-12-02', 'memo': 'SO-1',
+                  'document_type': 'sales_order'}, follow_redirects=True)
+with app.app_context():
+    assert JournalEntries.query.count() == 2
+print('OK restricted warehouse user cannot post to GL')
+
+# The example's declared accounting services validate cleanly.
+from hms.services import qf_services  # noqa: E402
+assert qf_services.validate(PROJECT / 'qf' / 'services') == []
 
 # No warehouse Python connector was needed.
 from hms.services.qf_domain import resolve  # noqa: E402
 assert resolve('domain.clinical', 'command', 'warehouse.item.create') is None
 assert resolve('domain.finance', 'command', 'warehouse.stock.adjust') is None
-print('OK warehouse commands are pure QF (no Python connector)')
+assert resolve('domain.finance', 'command', 'accounting.document.post') is not None
+print('OK warehouse commands are pure QF (generic accounting capability reused)')
 
 # E2 inventory depth smoke: receive, transfer, reserve, issue, return, stocktake, reorder.
 post('/q/warehouse.stock/action/warehouse.stock.receive', {
@@ -226,4 +361,5 @@ post('/q/warehouse.stock/action/warehouse.reorder.suggest', {
     'item_id': str(item_id), 'location_id': str(location_id), 'suggested_quantity': '7', 'reason': 'low',
 })
 print('OK E2 inventory depth flows')
+
 print('WAREHOUSE ERP TESTS PASSED')

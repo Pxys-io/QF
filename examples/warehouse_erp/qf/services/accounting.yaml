@@ -1,0 +1,70 @@
+# Generic accounting services reused by the warehouse ERP demo.
+version: 1
+services:
+  accounting.document.post:
+    kind: command
+    provider: qf
+    permission: manage_data
+    db_guard: false
+    description: Post a sale or purchase document through the accounting rules.
+    spec:
+      service: domain.finance
+      service_name: accounting.document.post
+      required: [document_type, amount]
+  accounting.trial_balance:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Trial balance from the general ledger.
+    spec:
+      service: domain.finance
+      service_name: accounting.trial_balance
+  accounting.pnl:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Profit and loss from the general ledger.
+    spec:
+      service: domain.finance
+      service_name: accounting.pnl
+  accounting.balance_sheet:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Balance sheet from the general ledger.
+    spec:
+      service: domain.finance
+      service_name: accounting.balance_sheet
+
+  accounting.trial_balance_summary:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Trial balance totals and balanced status.
+    spec:
+      service: domain.finance
+      service_name: accounting.trial_balance_summary
+
+  accounting.pnl_summary:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: P&L totals and net income.
+    spec:
+      service: domain.finance
+      service_name: accounting.pnl_summary
+
+  accounting.balance_sheet_summary:
+    kind: query
+    provider: qf
+    permission: view_dashboard
+    db_guard: false
+    description: Balance sheet totals and balanced status.
+    spec:
+      service: domain.finance
+      service_name: accounting.balance_sheet_summary

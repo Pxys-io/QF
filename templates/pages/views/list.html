@@ -210,8 +210,9 @@
             {% set key = column.key %}
             {% set is_money = key in ('amount', 'total', 'paid', 'outstanding', 'balance',
                                       'deposit_balance', 'unit_price', 'total_amount',
-                                      'paid_amount') or 'amount' in key or 'total' in key
-                               or 'balance' in key %}
+                                      'paid_amount', 'debit', 'credit', 'credited',
+                                      'subtotal', 'tax_amount') or 'amount' in key
+                               or 'total' in key or 'balance' in key %}
             {% if column.get('type') == 'badge' %}
               <span class="badge text-bg-{{ column.get('variant', 'secondary') }}">{{ value|summarize if value not in (none, '') else '—' }}</span>
             {% elif column.get('type') == 'link' %}
@@ -238,7 +239,7 @@
             <a class="btn btn-sm btn-{{ link.variant }}" href="{{ link.url }}{{ '&' if '?' in link.url else '?' }}next={{ request.full_path|urlencode }}">{{ link.label }}</a>
             {% endfor %}
             {% for action in row.get('_actions', []) %}
-            <form method="post" action="{{ url_for('pages.action', key=page.key, action_key=action.action) }}" class="d-inline">
+            <form method="post" action="{{ url_for('pages.action', key=page.key, action_key=action.action) }}" class="d-inline"{% if action.get('confirm') %} onsubmit="return confirm('{{ action.get('confirm')|e }}')"{% endif %}>
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               {% for name, value in action.get('params', {}).items() %}
               <input type="hidden" name="{{ name }}" value="{{ value if value is not none else '' }}">

@@ -31,6 +31,8 @@ views:
       - {key: total_amount, label: Total}
       - {key: status, label: Status, type: badge}
       - {key: order_date, label: Ordered}
+    row_actions:
+      - {label: Post to GL, action: warehouse.sales_order.post_gl, params: {source_id: id, amount: total_amount, entry_date: order_date, memo: so_number, document_type: '=sales_order'}, variant: outline-primary, permission: manage_data, confirm: 'Post this order to the general ledger?'}
     empty: No sales orders yet.
   so.new:
     type: form
@@ -51,3 +53,9 @@ actions:
     command: warehouse.sales_order.create
     permission: manage_data
     redirect: {page: warehouse.sales_orders}
+  warehouse.sales_order.post_gl:
+    command: warehouse.sales_order.post_gl
+    permission: manage_data
+    required: [source_id, amount, document_type]
+    message: Sales order posted to the general ledger.
+    redirect: {page: warehouse.accounting, tab: journals}
