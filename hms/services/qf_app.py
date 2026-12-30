@@ -36,7 +36,14 @@ def qf_dir() -> Path:
         return Path(os.environ['QF_APP_DIR']).resolve()
     if os.environ.get('QF_DB_DIR'):
         return Path(os.environ['QF_DB_DIR']).resolve().parent
-    return ROOT / 'qf'
+    candidate = ROOT / 'qf'
+    if candidate.is_dir():
+        return candidate
+    # installed wheel layout: <prefix>/share/qf/qf
+    share = Path(sys.prefix) / 'share' / 'qf' / 'qf'
+    if share.is_dir():
+        return share
+    return candidate
 
 
 def _read(path: Path) -> dict:

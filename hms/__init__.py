@@ -18,8 +18,28 @@ from hms.config import DevelopmentConfig, ProductionConfig, TestingConfig, confi
 from hms.extensions import csrf, db, login_manager, migrate
 
 
+def _resolve_resource_dir(name: str) -> str:
+    """Resolve a resource directory for both dev and installed layouts."""
+    # Dev / editable: <repo>/<name> next to the hms package
+    pkg_root = os.path.dirname(os.path.dirname(__file__))
+    candidate = os.path.join(pkg_root, name)
+    if os.path.isdir(candidate):
+        return candidate
+    # Installed wheel: data files under sys.prefix/share/qf/<name>
+    candidate = os.path.join(sys.prefix, 'share', 'qf', name)
+    if os.path.isdir(candidate):
+        return candidate
+    # Also check inside the package (some layouts)
+    candidate = os.path.join(os.path.dirname(__file__), name)
+    if os.path.isdir(candidate):
+        return candidate
+    return os.path.join(pkg_root, name)
+
+
 def create_app(config_name=None, auto_migrate=True):
-    app = Flask(__name__, template_folder='../templates', static_folder='../static')
+    app = Flask(__name__,
+                template_folder=_resolve_resource_dir('templates'),
+                static_folder=_resolve_resource_dir('static'))
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
     config_name = config_name or os.environ.get('FLASK_ENV', 'development')
