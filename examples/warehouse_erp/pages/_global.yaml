@@ -259,6 +259,14 @@ commands:
       unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
       sale_price: {expr: "float(data.get('sale_price') or 0)"}
       reorder_level: {expr: "float(data.get('reorder_level') or 0)"}
+      costing_method: {field: costing_method}
+      track_batch: {field: track_batch, transform: bool}
+      track_serial: {field: track_serial, transform: bool}
+      track_expiry: {field: track_expiry, transform: bool}
+      reorder_policy: {field: reorder_policy}
+      reorder_quantity: {expr: "float(data.get('reorder_quantity') or 0)"}
+      safety_stock: {expr: "float(data.get('safety_stock') or 0)"}
+      lead_time_days: {field: lead_time_days, transform: int_or_none}
       is_active: {field: is_active, transform: bool}
     result: {item_id: row.id}
 
@@ -284,6 +292,14 @@ commands:
       unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
       sale_price: {expr: "float(data.get('sale_price') or 0)"}
       reorder_level: {expr: "float(data.get('reorder_level') or 0)"}
+      costing_method: {field: costing_method}
+      track_batch: {field: track_batch, transform: bool}
+      track_serial: {field: track_serial, transform: bool}
+      track_expiry: {field: track_expiry, transform: bool}
+      reorder_policy: {field: reorder_policy}
+      reorder_quantity: {expr: "float(data.get('reorder_quantity') or 0)"}
+      safety_stock: {expr: "float(data.get('safety_stock') or 0)"}
+      lead_time_days: {field: lead_time_days, transform: int_or_none}
       is_active: {field: is_active, transform: bool}
 
   warehouse.create:
@@ -478,10 +494,20 @@ commands:
 
   warehouse.stock.receive:
     permission: manage_data
+    required: [item_id, location_id, quantity]
+    law: warehouse_stock_ok
+    law_args:
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+      - {type: u32, value: {expr: "0"}}
+    law_message: A receipt needs a positive quantity.
     steps:
       - with_lock:
           key: {expr: "'stock:' + str(data.get('item_id') or '') + ':' + str(data.get('location_id') or '')"}
           steps:
+            - find:
+                model: Items
+                where: [{field: id, value: {param: item_id}}]
+                as: item
             - create:
                 model: StockBatches
                 fields:
@@ -489,11 +515,34 @@ commands:
                   location_id: {expr: "int(data.get('location_id') or 0)"}
                   batch_number: {expr: "str(data.get('batch_number') or '').strip()"}
                   lot_number: {expr: "data.get('lot_number')"}
+                  expiry_date: {expr: "date(data.get('expiry_date'))"}
+                  manufacture_date: {expr: "date(data.get('manufacture_date'))"}
                   quantity_received: {expr: "float(data.get('quantity') or 0)"}
                   quantity_remaining: {expr: "float(data.get('quantity') or 0)"}
                   unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
                   status: {value: available}
                 as: batch
+            - primitive:
+                name: bend_law
+                law: inventory_tracking_ok
+                args:
+                  - {type: u32, value: {expr: "len(str(data.get('batch_number') or '').strip())"}}
+                  - {type: u32, value: {expr: "len(str(data.get('lot_number') or '').strip())"}}
+                  - {type: u32, value: {expr: "date(data.get('expiry_date')).year if data.get('expiry_date') else (0 if bool(steps.item.track_expiry) else 2026)"}}
+                  - {type: u32, value: {expr: "2026"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_batch) else 0"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_serial) else 0"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_expiry) else 0"}}
+                message: "Bend refused the receipt; tracked item is missing batch/serial/expiry metadata."
+            - primitive:
+                name: bend_law
+                law: inventory_valuation_ok
+                args:
+                  - {type: u32, value: {expr: "int(float(data.get('quantity') or 0))"}}
+                  - {type: u32, value: {expr: "int(round(float(data.get('unit_cost') or 0) * 100))"}}
+                  - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * float(data.get('unit_cost') or 0) * 100))"}}
+                message: "Bend refused the receipt; valuation mismatch."
+
             - find:
                 model: StockLevels
                 where:
@@ -545,25 +594,89 @@ commands:
 
   warehouse.transfer.create:
     permission: manage_data
-    fields: {}
+    required: [transfer_number, item_id, from_location_id, to_location_id, quantity]
+    law: warehouse_transfer_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('from_location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('to_location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+    law_message: A transfer needs distinct from/to locations and a positive quantity.
     steps:
-      - create:
-          model: StockTransfers
-          fields:
-            transfer_number: {expr: "str(data.get('transfer_number') or '').strip()"}
-            item_id: {expr: "int(data.get('item_id') or 0)"}
-            batch_id: {expr: "int(data.get('batch_id') or 0) if data.get('batch_id') not in (None, '') else None"}
-            from_location_id: {expr: "int(data.get('from_location_id') or 0)"}
-            to_location_id: {expr: "int(data.get('to_location_id') or 0)"}
-            quantity: {expr: "float(data.get('quantity') or 0)"}
-            status: {value: requested}
-            notes: {expr: "data.get('notes')"}
-          as: transfer
-      - return:
-          transfer_id: "@transfer.id"
+      - with_lock:
+          key: {expr: "'inventory:ledger'"}
+          steps:
+            - find:
+                model: Items
+                where: [{field: id, value: {param: item_id}}]
+                as: item
+            - assert:
+                expr: "steps.item is not None"
+                message: "Item not found."
+            - find:
+                model: StockBatches
+                where:
+                  - {field: item_id, value: {param: item_id}}
+                  - {field: location_id, value: {param: from_location_id}}
+                  - {field: status, value: {value: available}}
+                as: source_batch
+            - if:
+                expr: "data.get('batch_id') not in (None, '')"
+                then:
+                  - find:
+                      model: StockBatches
+                      where:
+                        - {field: id, value: {param: batch_id}}
+                        - {field: item_id, value: {param: item_id}}
+                        - {field: location_id, value: {param: from_location_id}}
+                        - {field: status, value: {value: available}}
+                      as: selected_batch
+                  - assert:
+                      expr: "steps.selected_batch is not None"
+                      message: "Source batch not found for transfer."
+            - set:
+                source_batch: {expr: "steps.selected_batch if (data.get('batch_id') not in (None, '')) and (steps.selected_batch is not None) else steps.source_batch"}
+            - if:
+                expr: "bool(steps.item.track_batch or steps.item.track_serial or steps.item.track_expiry) and vars.source_batch is None"
+                then:
+                  - assert:
+                      expr: "False"
+                      message: "Tracked item transfer requires a source batch."
+            - if:
+                expr: "vars.source_batch is not None"
+                then:
+                  - assert:
+                      expr: "float(vars.source_batch.quantity_remaining or 0) >= float(data.get('quantity') or 0)"
+                      message: "Insufficient batch quantity to transfer."
+            - create:
+                model: StockTransfers
+                fields:
+                  transfer_number: {expr: "str(data.get('transfer_number') or '').strip()"}
+                  item_id: {expr: "int(data.get('item_id') or 0)"}
+                  batch_id: {expr: "int(data.get('batch_id') or 0) if data.get('batch_id') not in (None, '') else (vars.source_batch.id if vars.source_batch is not None else None)"}
+                  from_location_id: {expr: "int(data.get('from_location_id') or 0)"}
+                  to_location_id: {expr: "int(data.get('to_location_id') or 0)"}
+                  quantity: {expr: "float(data.get('quantity') or 0)"}
+                  status: {value: requested}
+                  notes: {expr: "data.get('notes')"}
+                as: transfer
+            - primitive:
+                name: bend_law
+                law: inventory_tracking_ok
+                args:
+                  - {type: u32, value: {expr: "len(str((vars.source_batch.batch_number if vars.source_batch is not None else (data.get('batch_number') or '')).strip()))"}}
+                  - {type: u32, value: {expr: "len(str((vars.source_batch.lot_number if vars.source_batch is not None else (data.get('lot_number') or '')) or '').strip())"}}
+                  - {type: u32, value: {expr: "vars.source_batch.expiry_date.year if vars.source_batch is not None and vars.source_batch.expiry_date else (date(data.get('expiry_date')).year if data.get('expiry_date') else (0 if bool(steps.item.track_expiry) else 2026))"}}
+                  - {type: u32, value: {expr: "2026"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_batch) else 0"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_serial) else 0"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_expiry) else 0"}}
+                message: "Bend refused the transfer; tracked item is missing batch/serial/expiry metadata."
+            - return:
+                transfer_id: "@transfer.id"
 
   warehouse.transfer.ship:
     permission: manage_data
+    required: [transfer_id]
     steps:
       - with_lock:
           key: {expr: "'transfer-ship:' + str(data.get('transfer_id') or '')"}
@@ -579,6 +692,13 @@ commands:
                 expr: "str(steps.transfer.status or '') == 'requested'"
                 message: "Transfer is not in requested state."
             - find:
+                model: Items
+                where: [{field: id, value: {step: transfer, field: item_id}}]
+                as: item
+            - assert:
+                expr: "steps.item is not None"
+                message: "Item not found."
+            - find:
                 model: StockLevels
                 where:
                   - {field: item_id, value: {step: transfer, field: item_id}}
@@ -587,17 +707,43 @@ commands:
             - assert:
                 expr: "steps.from_level is not None and float(steps.from_level.quantity or 0) >= float(steps.transfer.quantity or 0)"
                 message: "Insufficient stock to ship transfer."
+            - find:
+                model: StockBatches
+                where:
+                  - {field: id, value: {step: transfer, field: batch_id}}
+                as: source_batch
+            - if:
+                expr: "bool(steps.item.track_batch or steps.item.track_serial or steps.item.track_expiry) and steps.source_batch is None"
+                then:
+                  - assert:
+                      expr: "False"
+                      message: "Tracked transfer ship requires source batch."
+            - if:
+                expr: "steps.source_batch is not None"
+                then:
+                  - assert:
+                      expr: "float(steps.source_batch.quantity_remaining or 0) >= float(steps.transfer.quantity or 0)"
+                      message: "Insufficient source batch quantity to ship."
             - update:
                 model: StockLevels
                 lookup: {id: {step: from_level, field: id}}
                 fields:
                   quantity: {expr: "float(steps.from_level.quantity or 0) - float(steps.transfer.quantity or 0)"}
+            - if:
+                expr: "steps.source_batch is not None"
+                then:
+                  - update:
+                      model: StockBatches
+                      lookup: {id: {step: source_batch, field: id}}
+                      fields:
+                        quantity_remaining: {expr: "max(float(steps.source_batch.quantity_remaining or 0) - float(steps.transfer.quantity or 0), 0.0)"}
             - update:
                 model: StockTransfers
                 lookup: {id: {step: transfer, field: id}}
                 fields:
                   status: {value: shipped}
                   shipped_at: {now: true}
+                  batch_id: {expr: "steps.source_batch.id if steps.source_batch is not None else steps.transfer.batch_id"}
             - create:
                 model: StockMovements
                 fields:
@@ -605,6 +751,7 @@ commands:
                   location_id: {step: transfer, field: from_location_id}
                   movement_type: {value: transfer_out}
                   quantity: {step: transfer, field: quantity}
+                  batch_id: {expr: "steps.source_batch.id if steps.source_batch is not None else None"}
                   reference: {expr: "'TRF-' + str(data.get('transfer_id'))"}
                   notes: {expr: "data.get('notes')"}
             - return:
@@ -613,6 +760,7 @@ commands:
 
   warehouse.transfer.receive:
     permission: manage_data
+    required: [transfer_id]
     steps:
       - with_lock:
           key: {expr: "'transfer-recv:' + str(data.get('transfer_id') or '')"}
@@ -627,6 +775,43 @@ commands:
             - assert:
                 expr: "str(steps.transfer.status or '') == 'shipped'"
                 message: "Transfer is not in shipped state."
+            - find:
+                model: Items
+                where: [{field: id, value: {step: transfer, field: item_id}}]
+                as: item
+            - find:
+                model: StockBatches
+                where: [{field: id, value: {step: transfer, field: batch_id}}]
+                as: source_batch
+            - if:
+                expr: "bool(steps.item.track_batch or steps.item.track_serial or steps.item.track_expiry) and steps.source_batch is None"
+                then:
+                  - assert:
+                      expr: "False"
+                      message: "Tracked transfer receive requires source batch metadata."
+            - primitive:
+                name: bend_law
+                law: inventory_tracking_ok
+                args:
+                  - {type: u32, value: {expr: "len(str((steps.source_batch.batch_number if steps.source_batch is not None else '')))"}}
+                  - {type: u32, value: {expr: "len(str((steps.source_batch.lot_number if steps.source_batch is not None else '') or ''))"}}
+                  - {type: u32, value: {expr: "steps.source_batch.expiry_date.year if steps.source_batch is not None and steps.source_batch.expiry_date else (0 if bool(steps.item.track_expiry) else 2026)"}}
+                  - {type: u32, value: {expr: "2026"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_batch) else 0"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_serial) else 0"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_expiry) else 0"}}
+                message: "Bend refused the transfer receive; tracked metadata incomplete."
+            - if:
+                expr: "steps.source_batch is not None"
+                then:
+                  - primitive:
+                      name: bend_law
+                      law: inventory_valuation_ok
+                      args:
+                        - {type: u32, value: {expr: "int(float(steps.transfer.quantity or 0))"}}
+                        - {type: u32, value: {expr: "int(round(float((steps.source_batch.unit_cost if steps.source_batch is not None else 0) or 0) * 100))"}}
+                        - {type: u32, value: {expr: "int(round(float(steps.transfer.quantity or 0) * float((steps.source_batch.unit_cost if steps.source_batch is not None else 0) or 0) * 100))"}}
+                      message: "Bend refused the transfer receive; valuation mismatch."
             - find:
                 model: StockLevels
                 where:
@@ -651,6 +836,33 @@ commands:
                       fields:
                         quantity: {expr: "float(steps.to_level.quantity or 0) + float(steps.transfer.quantity or 0)"}
                       as: to_level
+
+            - if:
+                expr: "steps.source_batch is not None"
+                then:
+                  - create:
+                      model: StockBatches
+                      fields:
+                        item_id: {step: transfer, field: item_id}
+                        location_id: {step: transfer, field: to_location_id}
+                        batch_number: {step: source_batch, field: batch_number}
+                        lot_number: {step: source_batch, field: lot_number}
+                        expiry_date: {step: source_batch, field: expiry_date}
+                        manufacture_date: {step: source_batch, field: manufacture_date}
+                        quantity_received: {step: transfer, field: quantity}
+                        quantity_remaining: {step: transfer, field: quantity}
+                        unit_cost: {step: source_batch, field: unit_cost}
+                        status: {value: available}
+                      as: dest_batch
+                  - create:
+                      model: ValuationLayers
+                      fields:
+                        item_id: {step: transfer, field: item_id}
+                        location_id: {step: transfer, field: to_location_id}
+                        batch_id: {step: dest_batch, field: id}
+                        quantity: {step: transfer, field: quantity}
+                        unit_cost: {step: source_batch, field: unit_cost}
+                        remaining_quantity: {step: transfer, field: quantity}
             - update:
                 model: StockTransfers
                 lookup: {id: {step: transfer, field: id}}
@@ -664,6 +876,7 @@ commands:
                   location_id: {step: transfer, field: to_location_id}
                   movement_type: {value: transfer_in}
                   quantity: {step: transfer, field: quantity}
+                  batch_id: {expr: "steps.dest_batch.id if 'dest_batch' in steps else None"}
                   reference: {expr: "'TRF-' + str(data.get('transfer_id'))"}
             - return:
                 transfer_id: "@transfer.id"
@@ -671,6 +884,13 @@ commands:
 
   warehouse.stock.reserve:
     permission: manage_data
+    required: [item_id, location_id, quantity]
+    law: warehouse_reservation_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+    law_message: A reservation needs a real item/location and positive quantity.
     steps:
       - with_lock:
           key: {expr: "'reserve:' + str(data.get('item_id') or '') + ':' + str(data.get('location_id') or '')"}
@@ -704,6 +924,7 @@ commands:
 
   warehouse.stock.release:
     permission: manage_data
+    required: [reservation_id]
     steps:
       - find:
           model: StockReservations
@@ -740,6 +961,7 @@ commands:
 
   warehouse.stock.issue:
     permission: manage_data
+    required: [item_id, location_id, quantity]
     steps:
       - with_lock:
           key: {expr: "'stock:' + str(data.get('item_id') or '') + ':' + str(data.get('location_id') or '')"}
@@ -773,6 +995,13 @@ commands:
 
   warehouse.return.create:
     permission: manage_data
+    required: [rma_number, location_id, item_id, quantity]
+    law: warehouse_return_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('quantity') or 0) * 100))"}}
+    law_message: A return needs a real location/item and positive quantity.
     steps:
       - create:
           model: StockReturns
@@ -791,6 +1020,17 @@ commands:
       - with_lock:
           key: {expr: "'stock:' + str(data.get('item_id') or '') + ':' + str(data.get('location_id') or '')"}
           steps:
+            - find:
+                model: Items
+                where: [{field: id, value: {param: item_id}}]
+                as: item
+            - if:
+                expr: "data.get('batch_id') not in (None, '')"
+                then:
+                  - find:
+                      model: StockBatches
+                      where: [{field: id, value: {param: batch_id}}]
+                      as: source_batch
             - find:
                 model: StockLevels
                 where:
@@ -814,6 +1054,18 @@ commands:
                       lookup: {id: {step: level, field: id}}
                       fields:
                         quantity: {expr: "float(steps.level.quantity or 0) + float(data.get('quantity') or 0)"}
+            - primitive:
+                name: bend_law
+                law: inventory_tracking_ok
+                args:
+                  - {type: u32, value: {expr: "len(str((steps.source_batch.batch_number if steps.source_batch is not None else (data.get('batch_number') or '')).strip())"}}
+                  - {type: u32, value: {expr: "len(str((steps.source_batch.lot_number if steps.source_batch is not None else (data.get('lot_number') or '')) or '').strip())"}}
+                  - {type: u32, value: {expr: "steps.source_batch.expiry_date.year if steps.source_batch is not None and steps.source_batch.expiry_date else (date(data.get('expiry_date')).year if data.get('expiry_date') else (0 if bool(steps.item.track_expiry) else 2026))"}}
+                  - {type: u32, value: {expr: "2026"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_batch) else 0"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_serial) else 0"}}
+                  - {type: u32, value: {expr: "1 if bool(steps.item.track_expiry) else 0"}}
+                message: "Bend refused the return; tracked item is missing batch metadata."
             - create:
                 model: StockMovements
                 fields:
@@ -829,6 +1081,12 @@ commands:
 
   warehouse.stocktake.create:
     permission: manage_data
+    required: [stocktake_number, warehouse_id]
+    law: warehouse_stocktake_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('warehouse_id') or 0)"}}
+      - {type: u32, value: {expr: "len(str(data.get('stocktake_number') or '').strip())"}}
+    law_message: A stocktake needs a warehouse and a number.
     steps:
       - create:
           model: Stocktakes
@@ -843,6 +1101,7 @@ commands:
 
   warehouse.stocktake.count:
     permission: manage_data
+    required: [stocktake_id, item_id, location_id, counted_quantity]
     steps:
       - find:
           model: StockLevels
@@ -869,53 +1128,69 @@ commands:
   warehouse.stocktake.approve:
     permission: manage_data
     steps:
-      - find:
-          model: Stocktakes
-          where: [{field: id, value: {param: stocktake_id}}]
-          as: stocktake
-      - assert:
-          expr: "steps.stocktake is not None"
-          message: "Stocktake not found."
-      - find:
-          model: StocktakeLines
-          where: [{field: stocktake_id, value: {param: stocktake_id}}]
-          first: false
-          as: lines
-      - foreach:
-          items: {step: lines}
-          as: line
+      - with_lock:
+          key: {expr: "'inventory:ledger'"}
           steps:
             - find:
-                model: StockLevels
-                where:
-                  - {field: item_id, value: {expr: "line.item_id"}}
-                  - {field: location_id, value: {expr: "line.location_id"}}
-                as: level
-            - if:
-                expr: "steps.level is not None"
-                then:
-                  - update:
-                      model: StockLevels
-                      lookup: {id: {step: level, field: id}}
-                      fields:
-                        quantity: {expr: "line.counted_quantity"}
-            - update:
+                model: Stocktakes
+                where: [{field: id, value: {param: stocktake_id}}]
+                as: stocktake
+            - assert:
+                expr: "steps.stocktake is not None"
+                message: "Stocktake not found."
+            - assert:
+                expr: "str(steps.stocktake.status or '') == 'open'"
+                message: "Stocktake is not open."
+            - find:
                 model: StocktakeLines
-                lookup: {id: {expr: "line.id"}}
+                where: [{field: stocktake_id, value: {param: stocktake_id}}]
+                first: false
+                as: lines
+            - foreach:
+                items: {step: lines}
+                as: line
+                steps:
+                  - find:
+                      model: StockLevels
+                      where:
+                        - {field: item_id, value: {expr: "line.item_id"}}
+                        - {field: location_id, value: {expr: "line.location_id"}}
+                      as: level
+                  - if:
+                      expr: "steps.level is not None"
+                      then:
+                        - assert:
+                            expr: "float(line.counted_quantity or 0) >= float(steps.level.reserved_quantity or 0) + float(steps.level.quarantined_quantity or 0)"
+                            message: "Stocktake count is below reserved/quarantined stock."
+                        - update:
+                            model: StockLevels
+                            lookup: {id: {step: level, field: id}}
+                            fields:
+                              quantity: {expr: "line.counted_quantity"}
+                  - update:
+                      model: StocktakeLines
+                      lookup: {id: {expr: "line.id"}}
+                      fields:
+                        status: {value: approved}
+            - update:
+                model: Stocktakes
+                lookup: {id: {param: stocktake_id}}
                 fields:
                   status: {value: approved}
-      - update:
-          model: Stocktakes
-          lookup: {id: {param: stocktake_id}}
-          fields:
-            status: {value: approved}
-            approved_at: {now: true}
-      - return:
-          stocktake_id: "@stocktake.id"
-          status: approved
+                  approved_at: {now: true}
+            - return:
+                stocktake_id: "@stocktake.id"
+                status: approved
 
   warehouse.reorder.suggest:
     permission: manage_data
+    required: [item_id, location_id, suggested_quantity]
+    law: warehouse_reorder_ok
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('item_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('location_id') or 0)"}}
+      - {type: u32, value: {expr: "int(round(float(data.get('suggested_quantity') or 0) * 100))"}}
+    law_message: A reorder suggestion needs a real item/location and positive quantity.
     steps:
       - create:
           model: ReorderSuggestions
