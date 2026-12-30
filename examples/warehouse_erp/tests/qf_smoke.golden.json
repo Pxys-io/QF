@@ -1,0 +1,7 @@
+{
+  "warehouse.dashboard.markers": {
+    "Items": true,
+    "Warehouse": true,
+    "dashboard": true
+  }
+}

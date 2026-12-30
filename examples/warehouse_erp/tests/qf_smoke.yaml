@@ -1,0 +1,123 @@
+name: Warehouse ERP declarative smoke
+project: examples/warehouse_erp
+config:
+  packs: core_platform
+  seed_profile: warehouse
+  reset_db: true
+
+actors:
+  admin:
+    username: admin
+    password: admin123
+  viewer:
+    username: viewer
+    password: viewer123
+    role: Viewer
+    permissions: [view_dashboard]
+  noaccess:
+    username: noaccess
+    password: noaccess123
+    role: NoAccess
+    permissions: []
+
+cases:
+  - name: item list page renders (success)
+    actor: admin
+    request:
+      method: GET
+      page: warehouse.items
+    expect:
+      status: 200
+      contains:
+        - Items
+        - New item
+      not_contains:
+        - Traceback
+
+  - name: create item succeeds and persists DB side effect
+    actor: admin
+    request:
+      method: POST
+      page: warehouse.items
+      action: warehouse.item.create
+      data:
+        sku: SKU-YAML-1
+        name: YAML Widget
+        uom: unit
+        unit_cost: "10"
+        sale_price: "15"
+        reorder_level: "5"
+        is_active: "1"
+    expect:
+      status: 302
+      redirect:
+        contains: /q/warehouse.items
+      db:
+        Items:
+          where: {sku: SKU-YAML-1}
+          count: 1
+          contains:
+            - name: YAML Widget
+              uom: unit
+
+  - name: create item validation error (missing required name)
+    actor: admin
+    request:
+      method: POST
+      page: warehouse.items
+      action: warehouse.item.create
+      data:
+        sku: SKU-BAD
+        name: ""
+    expect:
+      status: 200
+      contains:
+        - required
+      db:
+        Items:
+          where: {sku: SKU-BAD}
+          count: 0
+
+  - name: permission denial redirects anonymous user to login
+    actor: anonymous
+    request:
+      method: GET
+      page: warehouse.items
+      follow_redirects: false
+    expect:
+      status: 302
+      redirect:
+        contains: /auth/login
+
+  - name: anonymous action does not create record
+    actor: anonymous
+    request:
+      method: POST
+      page: warehouse.items
+      action: warehouse.item.create
+      data:
+        sku: SKU-NOPE
+        name: Should Not Exist
+      follow_redirects: false
+    expect:
+      db:
+        Items:
+          where: {sku: SKU-NOPE}
+          count: 0
+
+  - name: dashboard renders golden page markers
+    actor: admin
+    request:
+      method: GET
+      page: home.dashboard
+    expect:
+      status: 200
+      contains:
+        - Warehouse
+      golden:
+        - name: warehouse.dashboard.markers
+          kind: body_contains
+          markers:
+            - Warehouse
+            - Items
+            - dashboard
