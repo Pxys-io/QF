@@ -1,0 +1,16 @@
+name: warehouse_erp
+version: 1.0.0
+qf: ">=1.0,<2.0"
+description: Warehouse ERP starter pack (items, warehouses, partners, purchase/sales orders, stock).
+dependencies: {}
+pages:
+  - pages/_global.yaml
+  - pages/_shared.yaml
+  - pages/home_dashboard.yaml
+  - pages/items.yaml
+  - pages/warehouses.yaml
+  - pages/partners.yaml
+  - pages/purchase_orders.yaml
+  - pages/sales_orders.yaml
+  - pages/stock.yaml
+  - pages/shipments.yaml

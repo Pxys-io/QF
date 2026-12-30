@@ -57,9 +57,16 @@ class PageError(Exception):
 
 
 def _register_document_runtime(data: dict) -> None:
-    """Register QF-native queries and commands declared by a page."""
+    """Register QF-native queries/commands and search indexes declared by a page."""
+    try:
+        from hms.services.qf_search import register_search_indexes
+        register_search_indexes(data)
+    except Exception:
+        pass
     for name, spec in (data.get('queries') or {}).items():
-        def _query(context, params, _spec=spec):
+        def _query(context, params, _spec=spec, _name=name):
+            if isinstance(_spec, dict) and 'key' not in _spec:
+                _spec = {**_spec, 'key': _name}
             return run_query_spec(_spec, context, params)
         QUERIES[name] = _query
     for name, spec in (data.get('commands') or {}).items():
@@ -115,7 +122,7 @@ def register_page_runtime() -> list[dict]:
     for path in global_runtime_files():
         with open(path, encoding='utf-8') as handle:
             shared = yaml.load(handle, Loader=_YAML_LOADER) or {}
-        if shared.get('queries') or shared.get('commands'):
+        if shared.get('queries') or shared.get('commands') or shared.get('search_indexes'):
             _register_document_runtime(shared)
     documents = []
     for path in page_files():
@@ -257,6 +264,13 @@ def _validate_widget_mapping(label: str, widget, known_queries) -> None:
             raise PageError(f'{label} of type {widget_type!r} needs a key.')
         if not isinstance(key, str):
             raise PageError(f'{label} key must be a string.')
+    elif widget_type == 'search':
+        if not query_name:
+            raise PageError(f'{label} of type {widget_type!r} needs a query.')
+        limit = widget.get('limit')
+        if limit is not None:
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+                raise PageError(f'{label} has invalid limit {limit!r}; expected a positive integer.')
 
 
 def _validate_widget_ref(ref, label: str, definitions: dict,
@@ -807,6 +821,12 @@ def resolve_widgets(page_def: dict, widget_refs, actor, context: dict,
             elif widget_type == 'detail':
                 _build_detail_widget(widget, definition, query_context,
                                      query_result)
+            elif widget_type == 'search':
+                widget['data'] = query_result if isinstance(query_result, dict) else {'results': [], 'groups': []}
+                widget.setdefault('placeholder', definition.get('placeholder', 'Search records...'))
+                widget.setdefault('search_param', definition.get('search_param', 'q'))
+                widget.setdefault('limit', definition.get('limit', 8))
+                widget.setdefault('query_name', definition.get('query', 'qf.search'))
         except (QueryError, QFLanguageError, WorkflowError) as exc:
             widget['error'] = str(exc) or 'Unable to load widget data.'
         resolved.append(widget)
