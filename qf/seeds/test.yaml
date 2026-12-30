@@ -1,0 +1,5 @@
+name: test
+description: Test seed profile (deterministic fixtures).
+seed: 7
+extends: [base]
+records: []

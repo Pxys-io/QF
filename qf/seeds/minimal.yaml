@@ -1,0 +1,4 @@
+name: minimal
+description: Minimal seed profile with no demo data.
+seed: 1
+records: []
