@@ -37,7 +37,7 @@ DEFAULT_MANIFEST = Path(os.environ.get(
     Path(__file__).resolve().parents[2] / 'qf' / 'db' / 'manifest.yaml'))
 
 RELATION_TYPES = frozenset({'belongs_to', 'has_many', 'many_to_many'})
-NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_.]*$')
 
 
 # ---------------------------------------------------------------------------

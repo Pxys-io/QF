@@ -418,3 +418,10 @@ Remaining work is concentrated in patient audit, KPI/patient-activity reports,
 `core.foreign_options`, forms render/field builders, workflow widgets, and genuine
 domain commands (billing, RCM, pharmacy stock, appointments, encounters, staff
 credentials).
+
+## Storage abstraction (P1.30, issue #66)
+
+- Adapters: `hms/services/storage_adapters/` (interface, local, memory, s3, manager, migration, quota).
+- Media: `hms/services/media.py` (thumbnails, sniffing, hashing, safe filenames).
+- Schema: `file_uploads` extended columns; new tables `file_versions`, `storage_quotas`.
+- Migration: `qf/db/migrations/0008-storage.yaml`.

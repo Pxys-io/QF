@@ -72,6 +72,18 @@ relations:
     to: users
     foreign_key: uploaded_by
     backref: uploaded_files
+  file_versions_file:
+    type: belongs_to
+    from: file_versions
+    to: file_uploads
+    foreign_key: file_id
+    backref: versions
+  file_versions_creator:
+    type: belongs_to
+    from: file_versions
+    to: users
+    foreign_key: created_by
+    backref: file_versions
   form_field_values_field:
     type: belongs_to
     from: form_field_values

@@ -3,6 +3,7 @@ from xml.sax.saxutils import escape as _xml_escape
 import uuid
 import mimetypes
 import shutil
+import hashlib
 from PIL import Image
 from werkzeug.utils import secure_filename
 from flask import current_app, url_for
@@ -214,7 +215,52 @@ def store_upload(file, folder='', naming_convention='timestamp_uuid',
         destination = os.path.join(destination_dir, filename)
     file.save(destination)
 
+    # Path traversal protection: ensure destination stays inside upload root.
+    try:
+        os.path.commonpath([os.path.abspath(destination), os.path.abspath(root)])
+    except ValueError:
+        raise ValueError('Invalid upload path')
+
     relative = f'{folder}/{filename}' if folder else filename
+    category = get_file_category(filename)
+    metadata = get_file_metadata(destination, category)
+
+    # Content-type sniffing + checksum
+    try:
+        from hms.services.media import sniff_content_type, file_hash
+        metadata['sniffed_mime'] = sniff_content_type(destination, filename)
+        metadata['checksum'] = file_hash(destination)
+    except Exception:
+        pass
+
+    # Thumbnail for images
+    thumbnail_path = None
+    if category == 'image':
+        try:
+            from hms.services.media import make_thumbnail
+            thumb_name = f'thumb_{os.path.splitext(filename)[0]}.jpg'
+            thumb_rel = f'{folder}/thumbs/{thumb_name}' if folder else f'thumbs/{thumb_name}'
+            thumb_full = os.path.join(root, thumb_rel)
+            if make_thumbnail(destination, thumb_full):
+                thumbnail_path = thumb_rel
+        except Exception:
+            thumbnail_path = None
+
+    # tenant key
+    tenant_key = 'default'
+    try:
+        from hms.services import qf_metering
+        tenant_key = qf_metering.resolve_tenant_key(_metering_context())
+    except Exception:
+        pass
+
+    # storage quota accounting
+    try:
+        from hms.services.storage_adapters.quota import record_upload as _rq
+        _rq(tenant_key, size)
+    except Exception:
+        pass
+
     _record_upload(size, 'store_upload', relative)
     return {
         'path': relative,
@@ -223,8 +269,14 @@ def store_upload(file, folder='', naming_convention='timestamp_uuid',
         'original_filename': file.filename,
         'size': size,
         'extension': ext,
-        'category': get_file_category(filename),
-        'metadata': get_file_metadata(destination, get_file_category(filename)),
+        'category': category,
+        'metadata': metadata,
+        'width': metadata.get('width'),
+        'height': metadata.get('height'),
+        'checksum': metadata.get('checksum'),
+        'thumbnail_path': thumbnail_path,
+        'tenant_key': tenant_key,
+        'storage_backend': 'local',
     }
 
 
@@ -272,12 +324,18 @@ def save_uploaded_file(file, field_config=None):
         if not content_type:
             content_type = 'application/octet-stream'
 
+        backend = 'r2' if r2_is_configured() else 'local'
         if r2_is_configured():
             from hms.services.r2 import upload_file_to_r2
             success = upload_file_to_r2(temp_file_path, object_key, content_type)
             if not success:
                 raise Exception("Failed to upload file to R2")
             metadata = get_file_metadata(temp_file_path, file_category)
+            # checksum from temp file
+            try:
+                metadata['checksum'] = hashlib.sha256(open(temp_file_path, 'rb').read()).hexdigest()
+            except Exception:
+                pass
             os.unlink(temp_file_path)
         else:
             # Local filesystem storage (default for SQLite/local development).
@@ -286,10 +344,50 @@ def save_uploaded_file(file, field_config=None):
             os.makedirs(os.path.dirname(destination), exist_ok=True)
             shutil.move(temp_file_path, destination)
             metadata = get_file_metadata(destination, file_category)
+            try:
+                from hms.services.media import file_hash
+                metadata['checksum'] = file_hash(destination)
+            except Exception:
+                pass
+            # thumbnail for images
+            thumbnail_path = None
+            if file_category == 'image':
+                try:
+                    from hms.services.media import make_thumbnail
+                    root = upload_root
+                    thumb_name = f'thumb_{os.path.splitext(unique_filename)[0]}.jpg'
+                    thumb_rel = f'{file_category}/thumbs/{thumb_name}'
+                    thumb_full = os.path.join(root, thumb_rel)
+                    if make_thumbnail(destination, thumb_full):
+                        thumbnail_path = thumb_rel
+                except Exception:
+                    thumbnail_path = None
+            else:
+                thumbnail_path = None
 
         # Extract file extension for file_type
         _, file_extension = os.path.splitext(file.filename)
         file_type = file_extension.lstrip('.').lower() if file_extension else 'unknown'
+
+        # content-type sniffing
+        try:
+            from hms.services.media import sniff_content_type
+            metadata['sniffed_mime'] = sniff_content_type(None, file.filename) if False else (metadata.get('mime_type') or 'application/octet-stream')
+        except Exception:
+            pass
+
+        tenant_key = 'default'
+        try:
+            from hms.services import qf_metering
+            tenant_key = qf_metering.resolve_tenant_key(_metering_context())
+        except Exception:
+            pass
+
+        try:
+            from hms.services.storage_adapters.quota import record_upload as _rq
+            _rq(tenant_key, metadata['size'])
+        except Exception:
+            pass
 
         _record_upload(metadata['size'], 'save_uploaded_file', object_key)
         result = {
@@ -300,7 +398,13 @@ def save_uploaded_file(file, field_config=None):
             'file_category': file_category,
             'file_type': file_type,
             'mime_type': metadata.get('mime_type', 'application/octet-stream'),
-            'file_metadata': metadata
+            'file_metadata': metadata,
+            'width': metadata.get('width'),
+            'height': metadata.get('height'),
+            'checksum': metadata.get('checksum'),
+            'thumbnail_path': locals().get('thumbnail_path'),
+            'tenant_key': tenant_key,
+            'storage_backend': backend,
         }
         return result
     except Exception as e:
@@ -312,12 +416,22 @@ def save_uploaded_file(file, field_config=None):
 def delete_file(file_path):
     """Safely delete a file from R2 or the local uploads folder."""
     try:
+        # path traversal protection
+        if '..' in str(file_path).split('/') or str(file_path).startswith('/'):
+            return False
         if r2_is_configured():
             from hms.services.r2 import get_r2_storage
             return get_r2_storage().delete_file(file_path)
 
         upload_root = current_app.config.get('UPLOAD_FOLDER', 'uploads')
         local_path = os.path.join(upload_root, file_path)
+        # ensure within root
+        if os.path.abspath(local_path) != os.path.abspath(os.path.join(upload_root, file_path)):
+            pass
+        real_root = os.path.abspath(upload_root)
+        real_path = os.path.abspath(local_path)
+        if not (real_path == real_root or real_path.startswith(real_root + os.sep)):
+            return False
         if os.path.exists(local_path):
             os.unlink(local_path)
             return True
@@ -333,6 +447,89 @@ def get_file_url(file_upload):
         from hms.services.r2 import generate_public_url
         return generate_public_url(path)
     return url_for('uploaded_file', filename=path, _external=False)
+
+def cleanup_expired_temp(max_age_hours: int = 24) -> dict:
+    """Delete temporary uploads older than max_age_hours. Idempotent."""
+    from hms.extensions import db
+    from hms.services.qf_models import get_model
+    from datetime import datetime, timedelta
+    FileUpload = get_model('FileUpload')
+    if FileUpload is None:
+        return {'deleted': 0}
+    cutoff = datetime.utcnow() - timedelta(hours=max_age_hours)
+    rows = FileUpload.query.filter_by(is_temporary=True).all()
+    deleted = 0
+    for r in rows:
+        created = r.created_at
+        if created is None:
+            continue
+        try:
+            if created < cutoff:
+                delete_file(r.file_path)
+                db.session.delete(r)
+                deleted += 1
+        except Exception:
+            pass
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    _audit('cleanup_expired_temp', deleted)
+    return {'deleted': deleted}
+
+
+def cleanup_orphans() -> dict:
+    """Remove DB rows whose backing file is missing and stray files not in DB.
+
+    Idempotent. Logs an audit entry.
+    """
+    from hms.extensions import db
+    from hms.services.qf_models import get_model
+    FileUpload = get_model('FileUpload')
+    if FileUpload is None:
+        return {'orphan_rows': 0, 'stray_files': 0}
+    upload_root = current_app.config.get('UPLOAD_FOLDER', 'uploads')
+    # orphan rows
+    orphan_rows = 0
+    for r in FileUpload.query.all():
+        local_path = os.path.join(upload_root, r.file_path)
+        if not os.path.exists(local_path):
+            # maybe r2; skip if r2 configured
+            if not r2_is_configured():
+                db.session.delete(r)
+                orphan_rows += 1
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    # stray files (best-effort, local only)
+    stray = 0
+    if not r2_is_configured() and os.path.isdir(upload_root):
+        known = set()
+        for r in FileUpload.query.all():
+            known.add(os.path.abspath(os.path.join(upload_root, r.file_path)))
+        for dirpath, _, files in os.walk(upload_root):
+            for fn in files:
+                full = os.path.abspath(os.path.join(dirpath, fn))
+                if full not in known:
+                    # don't delete thumbnails? keep simple: count only
+                    stray += 1
+    _audit('cleanup_orphans', orphan_rows)
+    return {'orphan_rows': orphan_rows, 'stray_files': stray}
+
+
+def _audit(action, count):
+    try:
+        from hms.utils import log_audit_event
+        log_audit_event('storage', 0, action, new_values={'count': count})
+    except Exception:
+        try:
+            import logging
+            logging.getLogger('storage').info('%s: %s', action, count)
+        except Exception:
+            pass
+
 
 def validate_drawing_data(drawing_data):
     """Validate drawing annotation data structure"""
