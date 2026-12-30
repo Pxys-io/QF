@@ -54,6 +54,7 @@ navigation:
       icon: fas fa-sliders
       items:
         - {label: Clinical catalogs, icon: 'fas fa-book-medical', page: settings.catalogs, permission: manage_system}
+        - {label: Data quality, icon: 'fas fa-shield-halved', page: admin.data_quality, permission: manage_data}
         - {label: Operations settings, icon: 'fas fa-sliders', page: settings.operations, permission: manage_system}
         - {label: Organisation settings, icon: 'fas fa-building', page: settings.organisation, permission: manage_system}
         - {label: Table builder, icon: 'fas fa-table-columns', page: core.tables, permission: manage_data}

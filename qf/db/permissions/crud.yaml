@@ -63,6 +63,12 @@ tables:
     update: [Admin, Receptionist]
     delete: []
 
+  billing_records:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
   blood_crossmatches:
     read:
       - Admin
@@ -261,6 +267,12 @@ tables:
     update: [Admin]
     delete: [Admin]
 
+  data_quality_rules:
+    read: [Admin, Doctor, Nurse, Receptionist, Lab Technician, Blood Bank Doctor, Pharmacist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   dialysis_machines:
     read: [Admin, Doctor, Nurse]
     create: [Admin, Doctor, Nurse]
@@ -296,6 +308,18 @@ tables:
       - Blood Bank Doctor
       - Pharmacist
       - User
+    update: [Admin]
+    delete: [Admin]
+
+  duplicate_candidates:
+    read: [Admin, Doctor, Nurse, Receptionist, Lab Technician, Blood Bank Doctor, Pharmacist, User]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  duplicate_scans:
+    read: [Admin, Doctor, Nurse, Receptionist, Lab Technician, Blood Bank Doctor, Pharmacist, User]
+    create: [Admin]
     update: [Admin]
     delete: [Admin]
 
@@ -525,6 +549,12 @@ tables:
       - Blood Bank Doctor
       - Pharmacist
       - User
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  merge_audits:
+    read: [Admin, Doctor, Nurse, Receptionist, Lab Technician, Blood Bank Doctor, Pharmacist, User]
     create: [Admin]
     update: [Admin]
     delete: [Admin]
@@ -977,12 +1007,6 @@ tables:
     create: [Admin]
     update: [Admin]
     delete: [Admin]
-
-  billing_records:
-    read: [Admin]
-    create: [Admin]
-    update: [Admin]
-    delete: []
 
   usage_counters:
     read: [Admin]
