@@ -1,4 +1,5 @@
 import os
+from xml.sax.saxutils import escape as _xml_escape
 import uuid
 import mimetypes
 import shutil
@@ -330,7 +331,7 @@ def convert_drawing_to_svg(drawing_data, base_image_url=None):
     
     # Add base image if provided
     if base_image_url:
-        svg_parts.append(f'<image href="{base_image_url}" width="{canvas_width}" height="{canvas_height}"/>')
+        svg_parts.append(f'<image href="{_xml_escape(str(base_image_url))}" width="{canvas_width}" height="{canvas_height}"/>')
     
     # Add drawing paths
     for path in drawing_data.get('paths', []):
@@ -344,7 +345,7 @@ def convert_drawing_to_svg(drawing_data, base_image_url=None):
         elif path_type == 'text':
             x = path.get('x', 0)
             y = path.get('y', 0)
-            text = path.get('text', '')
+            text = _xml_escape(str(path.get('text', '')))
             font_size = path.get('fontSize', 16)
             svg_parts.append(f'<text x="{x}" y="{y}" font-size="{font_size}" fill="{stroke_color}">{text}</text>')
         elif path_type == 'circle':

@@ -91,6 +91,18 @@ can be `provider: qf` (executed entirely by the QF language) or
 declarative services, 2 external connectors and **0 internal services running
 Python**.
 
+## Localization / i18n
+
+QF apps are localizable via metadata and runtime locale negotiation. Catalogs live
+under `qf/locales/<locale>.yaml`; `qf/app.yaml` declares `default_locale`,
+`enabled_locales` and `rtl_locales`. Locale is negotiated from URL (`?lang=`),
+session, user preference and `Accept-Language`, with a fallback chain. Templates
+receive `locale`, `dir`, `t`/`translate` and locale-aware formatters; RTL locales
+render `dir="rtl"` and load the Bootstrap RTL stylesheet. Expression helpers
+`t`, `translate`, `format_date`, `format_number`, `format_money`, `is_rtl` are
+available in QF safe expressions. Catalogs can be exported/imported and missing
+keys reported via `hms.services.qf_i18n`.
+
 ## Architecture
 
 ```

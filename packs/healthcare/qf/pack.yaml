@@ -1,0 +1,27 @@
+name: healthcare
+version: 1.0.0
+qf: ">=1.0,<2.0"
+description: Healthcare vertical connectors (clinical, patient, pharmacy, billing, etc.).
+dependencies:
+  core_platform: ">=1.0.0"
+connectors:
+  - packs/healthcare/connectors/billing.py
+  - packs/healthcare/connectors/chat.py
+  - packs/healthcare/connectors/clinical.py
+  - packs/healthcare/connectors/core.py
+  - packs/healthcare/connectors/emergency.py
+  - packs/healthcare/connectors/encounter.py
+  - packs/healthcare/connectors/features.py
+  - packs/healthcare/connectors/financial.py
+  - packs/healthcare/connectors/forms.py
+  - packs/healthcare/connectors/__init__.py
+  - packs/healthcare/connectors/locations.py
+  - packs/healthcare/connectors/nursing.py
+  - packs/healthcare/connectors/operations.py
+  - packs/healthcare/connectors/patient.py
+  - packs/healthcare/connectors/pharmacy.py
+  - packs/healthcare/connectors/profile.py
+  - packs/healthcare/connectors/queries.py
+  - packs/healthcare/connectors/rcm.py
+  - packs/healthcare/connectors/staff.py
+  - packs/healthcare/connectors/system.py
