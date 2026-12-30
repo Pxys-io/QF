@@ -140,6 +140,23 @@ python manage.py reset-db
 python app.py                 # http://127.0.0.1:5000
 ```
 
+## QF CLI (standalone package)
+
+```bash
+pip install -e .
+qf --help
+qf new demo
+cd demo
+qf doctor
+qf validate
+qf db reset
+qf test
+```
+
+The CLI scaffolds a starter QF project (widget dashboard + CRUD list/form), validates YAML/DSL refs, runs project tests against isolated temp SQLite, and provides DB/dev/build/pack/deploy helpers. See [`docs/cli.md`](docs/cli.md).
+
+Package versioning follows semver (`qf --version`, current `1.1.0`).
+
 Default login: `admin` / `admin123`.
 
 ## Database
