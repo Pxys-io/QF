@@ -1,0 +1,20 @@
+name: core_platform
+version: 1.0.0
+qf: ">=1.0,<2.0"
+description: Core QF platform connectors (catalogs, dynamic tables, operations, workflow).
+dependencies: {}
+connectors:
+  - packs/core_platform/connectors/__init__.py
+  - packs/core_platform/models.py
+  - packs/core_platform/permissions.py
+  - packs/core_platform/services/catalogs.py
+  - packs/core_platform/services/dynamic.py
+  - packs/core_platform/services/__init__.py
+  - packs/core_platform/services/operations.py
+  - packs/core_platform/services/workflow.py
+  - packs/core_platform/widgets/__init__.py
+services:
+  - packs/core_platform/services/catalogs.py
+  - packs/core_platform/services/dynamic.py
+  - packs/core_platform/services/operations.py
+  - packs/core_platform/services/workflow.py

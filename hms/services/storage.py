@@ -9,6 +9,7 @@ behaviour.
 from __future__ import annotations
 
 import os
+from xml.sax.saxutils import escape as _xml_escape
 import io
 import re
 import uuid
@@ -1518,3 +1519,48 @@ StorageInterface = StorageAdapter
 BaseStorageAdapter = StorageAdapter
 AbstractStorageAdapter = StorageAdapter
 StorageAdapterBase = StorageAdapter
+
+
+def convert_drawing_to_svg(drawing_data, base_image_url=None):
+    """Convert drawing data to SVG format"""
+    canvas_width = drawing_data.get('canvas_width', 800)
+    canvas_height = drawing_data.get('canvas_height', 600)
+
+    svg_parts = [
+        f'<svg width="{canvas_width}" height="{canvas_height}" xmlns="http://www.w3.org/2000/svg">'
+    ]
+
+    # Add base image if provided
+    if base_image_url:
+        svg_parts.append(f'<image href="{_xml_escape(str(base_image_url))}" width="{canvas_width}" height="{canvas_height}"/>')
+
+    # Add drawing paths
+    for path in drawing_data.get('paths', []):
+        path_type = path.get('type', 'path')
+        path_data = path.get('data', '')
+        stroke_color = path.get('color', '#000000')
+        stroke_width = path.get('width', 2)
+
+        if path_type == 'path':
+            svg_parts.append(f'<path d="{path_data}" stroke="{stroke_color}" stroke-width="{stroke_width}" fill="none"/>')
+        elif path_type == 'text':
+            x = path.get('x', 0)
+            y = path.get('y', 0)
+            text = _xml_escape(str(path.get('text', '')))
+            font_size = path.get('fontSize', 16)
+            svg_parts.append(f'<text x="{x}" y="{y}" font-size="{font_size}" fill="{stroke_color}">{text}</text>')
+        elif path_type == 'circle':
+            cx = path.get('cx', 0)
+            cy = path.get('cy', 0)
+            r = path.get('r', 5)
+            svg_parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" stroke="{stroke_color}" stroke-width="{stroke_width}" fill="none"/>')
+        elif path_type == 'rect':
+            x = path.get('x', 0)
+            y = path.get('y', 0)
+            width = path.get('width', 10)
+            height = path.get('height', 10)
+            svg_parts.append(f'<rect x="{x}" y="{y}" width="{width}" height="{height}" stroke="{stroke_color}" stroke-width="{stroke_width}" fill="none"/>')
+
+    svg_parts.append('</svg>')
+
+    return '\n'.join(svg_parts)
