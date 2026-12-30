@@ -21,6 +21,7 @@ from hms.services.qf_permissions import (
     enforce_payload, filter_view, item_permitted,
 )
 from hms.services import qf_metering  # noqa: F401  (registers domain handlers)
+from hms.services import qf_data_quality  # noqa: F401  (registers domain handlers)
 from hms.extensions import db
 from hms.utils import has_permission
 

@@ -14,7 +14,7 @@ packs:
     tables: [core.yaml]
     relations: [core.yaml]
   platform:
-    tables: [platform.yaml]
+    tables: [platform.yaml, data_quality.yaml]
     relations: [platform.yaml]
   healthcare:
     tables: [healthcare.yaml, surgery.yaml, dialysis.yaml, equipment.yaml, housekeeping.yaml, care.yaml, lab.yaml, radiology_reports.yaml, blood.yaml]

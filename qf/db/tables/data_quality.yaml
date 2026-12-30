@@ -1,0 +1,94 @@
+# Generic data quality, duplicate detection and merge audit (P1.23, issue #59).
+version: 1
+
+description: "Data-quality rules, duplicate candidates and merge audit snapshots"
+
+tables:
+
+  data_quality_rules:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      table_name: {type: "string(120)", nullable: false}
+      rule_type: {type: "string(40)", nullable: false, default: "fuzzy"}
+      field_name: {type: "string(120)"}
+      config: {type: "json"}
+      severity: {type: "string(20)", nullable: false, default: "warn"}
+      action: {type: "string(30)", nullable: false, default: "merge_candidate"}
+      dedupe_policy: {type: "string(30)", nullable: false, default: "warn"}
+      is_active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_dq_rules_table_name", columns: ["table_name"]}
+      - {name: "ix_dq_rules_type", columns: ["rule_type"]}
+      - {name: "ix_dq_rules_active", columns: ["is_active"]}
+    unique_constraints:
+      - {name: "uq_dq_rule_name_table", columns: ["name", "table_name"]}
+    foreign_keys:
+      - {columns: ["created_by"], target: "users.id"}
+
+  duplicate_scans:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      table_name: {type: "string(120)", nullable: false}
+      status: {type: "string(30)", nullable: false, default: "queued"}
+      rule_names: {type: "json"}
+      params: {type: "json"}
+      summary: {type: "json"}
+      error: {type: "text"}
+      requested_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      started_at: {type: "timestamp"}
+      finished_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_dup_scans_table_name", columns: ["table_name"]}
+      - {name: "ix_dup_scans_status", columns: ["status"]}
+    foreign_keys:
+      - {columns: ["requested_by"], target: "users.id"}
+
+  duplicate_candidates:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      scan_id: {type: "integer"}
+      table_name: {type: "string(120)", nullable: false}
+      left_id: {type: "integer", nullable: false}
+      right_id: {type: "integer", nullable: false}
+      score: {type: "float", default: 0}
+      reasons: {type: "json"}
+      status: {type: "string(30)", nullable: false, default: "open"}
+      rule_name: {type: "string(120)"}
+      resolved_at: {type: "timestamp"}
+      resolved_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_dup_candidates_scan_id", columns: ["scan_id"]}
+      - {name: "ix_dup_candidates_table_name", columns: ["table_name"]}
+      - {name: "ix_dup_candidates_status", columns: ["status"]}
+      - {name: "ix_dup_candidates_pair", columns: ["table_name", "left_id", "right_id"]}
+    foreign_keys:
+      - {columns: ["scan_id"], target: "duplicate_scans.id"}
+      - {columns: ["resolved_by"], target: "users.id"}
+
+  merge_audits:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      table_name: {type: "string(120)", nullable: false}
+      survivor_id: {type: "integer", nullable: false}
+      merged_ids: {type: "json"}
+      snapshot: {type: "json"}
+      moved: {type: "json"}
+      status: {type: "string(30)", nullable: false, default: "merged"}
+      reason: {type: "string(500)"}
+      actor_id: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      unmerged_at: {type: "timestamp"}
+      unmerged_by: {type: "integer"}
+    indexes:
+      - {name: "ix_merge_audits_table_name", columns: ["table_name"]}
+      - {name: "ix_merge_audits_survivor_id", columns: ["survivor_id"]}
+      - {name: "ix_merge_audits_status", columns: ["status"]}
+    foreign_keys:
+      - {columns: ["actor_id"], target: "users.id"}
+      - {columns: ["unmerged_by"], target: "users.id"}

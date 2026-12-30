@@ -1,0 +1,249 @@
+key: admin.data_quality
+version: 1
+status: published
+name: Data quality
+description: Generic duplicate detection, merge/unmerge and data-quality rules.
+page:
+  title: Data quality
+  tabs:
+    - key: rules
+      label: Rules
+      icon: fas fa-shield-halved
+      view: dq.rules
+      permission: manage_data
+      default: true
+    - key: rule_new
+      label: New rule
+      icon: fas fa-plus
+      view: dq.rule_new
+      permission: manage_data
+      hidden: true
+    - key: candidates
+      label: Duplicate candidates
+      icon: fas fa-code-compare
+      view: dq.candidates
+      permission: manage_data
+    - key: scan
+      label: Run scan
+      icon: fas fa-magnifying-glass
+      view: dq.scan
+      permission: manage_data
+      hidden: true
+    - key: merges
+      label: Merges
+      icon: fas fa-code-merge
+      view: dq.merges
+      permission: manage_data
+    - key: preview
+      label: Merge preview
+      icon: fas fa-eye
+      view: dq.preview
+      permission: manage_data
+      hidden: true
+    - key: merge
+      label: Merge records
+      icon: fas fa-object-group
+      view: dq.merge
+      permission: manage_data
+      hidden: true
+    - key: unmerge
+      label: Unmerge
+      icon: fas fa-rotate-left
+      view: dq.unmerge
+      permission: manage_data
+      hidden: true
+views:
+  dq.rules:
+    type: list
+    query: dq.rules
+    title: Data-quality rules
+    empty: No data-quality rules configured.
+    columns:
+      - {key: name, label: Rule}
+      - {key: table_name, label: Table}
+      - {key: rule_type, label: Type}
+      - {key: field_name, label: Field}
+      - {key: severity, label: Severity}
+      - {key: action, label: Action}
+      - {key: dedupe_policy, label: Dedupe policy}
+      - {key: is_active, label: Active, format: bool}
+    actions:
+      - {type: link, label: New rule, icon: 'fas fa-plus', page: admin.data_quality, tab: rule_new, variant: primary, permission: manage_data}
+      - {type: link, label: Run scan, icon: 'fas fa-magnifying-glass', page: admin.data_quality, tab: scan, variant: secondary, permission: manage_data}
+
+  dq.rule_new:
+    type: form
+    action: dq.rule.save
+    title: Data-quality rule
+    submit: Save rule
+    cancel_page: admin.data_quality
+    cancel_tab: rules
+    fields:
+      - {key: name, label: Rule name, type: text, required: true, col: 4, section: Rule}
+      - {key: table_name, label: Table/model, type: text, required: true, col: 4, section: Rule, help: "Model or table name, e.g. Patient or patients."}
+      - {key: rule_type, label: Rule type, type: select, required: true, col: 4, section: Rule, options: [{value: fuzzy, label: Fuzzy / duplicate match}, {value: unique, label: Uniqueness / normalized unique}, {value: format, label: Format / regex}, {value: range, label: Range}, {value: presence, label: Presence / required}, {value: cross_field, label: Cross-field consistency}, {value: cross_record, label: Cross-record consistency}]}
+      - {key: field_name, label: Field, type: text, col: 4, section: Rule}
+      - {key: severity, label: Severity, type: select, col: 4, section: Rule, options: [{value: warn, label: Warn}, {value: block, label: Block}, {value: info, label: Info}]}
+      - {key: action, label: Action, type: select, col: 4, section: Rule, options: [{value: merge_candidate, label: Merge candidate}, {value: block, label: Block}, {value: warn, label: Warn only}, {value: none, label: None}]}
+      - {key: dedupe_policy, label: Import/command dedupe policy, type: select, col: 4, section: Rule, options: [{value: warn, label: Warn}, {value: block, label: Block}, {value: ignore, label: Ignore}, {value: merge, label: Merge candidate}]}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 2, section: Rule}
+      - {key: config, label: Config (JSON), type: textarea, col: 12, section: Rule, help: 'Examples: {"normalization":"email"} or {"fields":[{"field":"first_name","algorithm":"ratio","weight":1},{"field":"phone","algorithm":"phone","weight":1}],"threshold":0.8}'}
+
+  dq.candidates:
+    type: list
+    query: dq.candidates
+    title: Duplicate candidates
+    empty: No duplicate candidates. Run a scan to detect potential duplicates.
+    columns:
+      - {key: id, label: ID}
+      - {key: table_name, label: Table}
+      - {key: left_id, label: Left record}
+      - {key: right_id, label: Right record}
+      - {key: score, label: Score}
+      - {key: rule_name, label: Rule}
+      - {key: status, label: Status}
+      - {key: created_at, label: Detected}
+    details:
+      summary:
+        - {label: Table, field: table_name}
+        - {label: Left record, field: left_id}
+        - {label: Right record, field: right_id}
+        - {label: Score, field: score}
+        - {label: Rule, field: rule_name}
+        - {label: Status, field: status}
+      text:
+        - {label: Reasons, field: reasons}
+    actions:
+      - {type: link, label: Run scan, icon: 'fas fa-magnifying-glass', page: admin.data_quality, tab: scan, variant: primary, permission: manage_data}
+      - {type: link, label: Preview merge, icon: 'fas fa-eye', page: admin.data_quality, tab: preview, variant: secondary, permission: manage_data}
+      - {type: link, label: Merge records, icon: 'fas fa-code-merge', page: admin.data_quality, tab: merge, variant: danger, permission: manage_data}
+
+  dq.scan:
+    type: form
+    action: dq.scan
+    title: Run duplicate scan
+    submit: Run scan
+    cancel_page: admin.data_quality
+    cancel_tab: candidates
+    fields:
+      - {key: table_name, label: Table/model, type: text, required: true, col: 6, section: Scan}
+      - {key: rule_names, label: Rule names (comma-separated, optional), type: text, col: 6, section: Scan}
+      - {key: mode, label: Mode, type: select, col: 4, section: Scan, options: [{value: job, label: Background job}, {value: sync, label: Run now (sync)}]}
+
+  dq.merges:
+    type: list
+    query: dq.merges
+    title: Merge audit history
+    empty: No merges performed yet.
+    columns:
+      - {key: id, label: Audit ID}
+      - {key: table_name, label: Table}
+      - {key: survivor_id, label: Survivor}
+      - {key: merged_ids, label: Merged IDs}
+      - {key: status, label: Status}
+      - {key: created_at, label: Merged at}
+      - {key: unmerged_at, label: Unmerged at}
+    actions:
+      - {type: link, label: Merge records, icon: 'fas fa-code-merge', page: admin.data_quality, tab: merge, variant: primary, permission: manage_data}
+      - {type: link, label: Unmerge, icon: 'fas fa-rotate-left', page: admin.data_quality, tab: unmerge, variant: secondary, permission: manage_data}
+
+  dq.preview:
+    type: form
+    action: dq.preview
+    title: Preview merge (no changes)
+    submit: Preview merge
+    cancel_page: admin.data_quality
+    cancel_tab: candidates
+    fields:
+      - {key: table_name, label: Table/model, type: text, required: true, col: 4, section: Preview}
+      - {key: survivor_id, label: Survivor record ID, type: number, required: true, col: 4, section: Preview}
+      - {key: duplicate_id, label: Duplicate record ID, type: number, required: true, col: 4, section: Preview}
+
+  dq.merge:
+    type: form
+    action: dq.merge
+    title: Merge duplicate records
+    submit: Merge (fails closed on conflicts)
+    cancel_page: admin.data_quality
+    cancel_tab: candidates
+    fields:
+      - {key: table_name, label: Table/model, type: text, required: true, col: 4, section: Merge}
+      - {key: survivor_id, label: Survivor record ID, type: number, required: true, col: 4, section: Merge}
+      - {key: duplicate_id, label: Duplicate record ID, type: number, required: true, col: 4, section: Merge}
+      - {key: reason, label: Reason, type: text, col: 8, section: Merge}
+      - {key: confirm, label: Confirm merge, type: select, required: true, col: 4, section: Merge, options: [{value: '', label: Select confirmation}, {value: merge, label: merge (I understand this remaps FKs)}]}
+
+  dq.unmerge:
+    type: form
+    action: dq.unmerge
+    title: Unmerge (restore from audit snapshot)
+    submit: Unmerge
+    cancel_page: admin.data_quality
+    cancel_tab: merges
+    fields:
+      - {key: merge_audit_id, label: Merge audit ID, type: number, required: true, col: 4, section: Unmerge}
+
+queries:
+  dq.rules:
+    service: domain.system
+    service_name: data_quality.rules
+  dq.candidates:
+    service: domain.system
+    service_name: data_quality.candidates
+  dq.merges:
+    service: domain.system
+    service_name: data_quality.merges
+
+actions:
+  dq.rule.save:
+    command: dq.rule.save
+    permission: manage_data
+    required: [name, table_name]
+    message: Rule saved.
+    redirect: {page: admin.data_quality, tab: rules}
+  dq.scan:
+    command: dq.scan
+    permission: manage_data
+    required: [table_name]
+    message: Duplicate scan started.
+    redirect: {page: admin.data_quality, tab: candidates}
+  dq.preview:
+    command: dq.preview
+    permission: manage_data
+    required: [table_name, survivor_id, duplicate_id]
+    message: Merge preview calculated.
+    redirect: {page: admin.data_quality, tab: merge}
+  dq.merge:
+    command: dq.merge
+    permission: manage_data
+    required: [table_name, survivor_id, duplicate_id, confirm]
+    message: Records merged.
+    redirect: {page: admin.data_quality, tab: merges}
+  dq.unmerge:
+    command: dq.unmerge
+    permission: manage_data
+    required: [merge_audit_id]
+    message: Merge un-done from audit snapshot.
+    redirect: {page: admin.data_quality, tab: merges}
+
+commands:
+  dq.rule.save:
+    service: domain.system
+    service_name: data_quality.rule.save
+    required: [name, table_name]
+  dq.scan:
+    service: domain.system
+    service_name: data_quality.scan
+    required: [table_name]
+  dq.preview:
+    service: domain.system
+    service_name: data_quality.preview
+    required: [table_name, survivor_id, duplicate_id]
+  dq.merge:
+    service: domain.system
+    service_name: data_quality.merge
+    required: [table_name, survivor_id, duplicate_id, confirm]
+  dq.unmerge:
+    service: domain.system
+    service_name: data_quality.unmerge
+    required: [merge_audit_id]

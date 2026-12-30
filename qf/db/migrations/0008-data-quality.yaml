@@ -1,0 +1,8 @@
+# Generic data quality, duplicate detection and merge audit (P1.23, issue #59).
+id: 0008-data-quality
+description: Data-quality rules, duplicate scan candidates and merge audit snapshots
+operations:
+  - {type: create_table, table: data_quality_rules}
+  - {type: create_table, table: duplicate_scans}
+  - {type: create_table, table: duplicate_candidates}
+  - {type: create_table, table: merge_audits}

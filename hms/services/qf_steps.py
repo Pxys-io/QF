@@ -808,6 +808,75 @@ def _primitive(name, args, scope):
         db.session.flush()
         return {'moved': moved, 'duplicate': duplicate.id, 'target': target.id}
 
+
+    if name == 'data_quality.evaluate':
+        from hms.services.qf_data_quality import evaluate_record
+        table = resolve(args.get('table') or args.get('model'), scope)
+        record_id = resolve(args.get('record_id'), scope)
+        data = resolve(args.get('data'), scope) or {}
+        if not isinstance(data, dict):
+            data = {}
+        ctx = resolve(args.get('context'), scope) or 'save'
+        result = evaluate_record(str(table), data, record_id=record_id, actor=actor, context=str(ctx))
+        if args.get('fail_closed') and not result.get('ok'):
+            messages = [i.get('message') or 'Blocked by data quality rule' for i in result.get('blocking', [])]
+            raise StepError('; '.join(messages[:5]) or 'Blocked by data quality rule')
+        return result
+
+    if name == 'data_quality.scan':
+        from hms.services.qf_data_quality import create_scan, run_scan
+        table = resolve(args.get('table') or args.get('model'), scope)
+        mode = resolve(args.get('mode'), scope) or 'sync'
+        rule_names = resolve(args.get('rule_names'), scope)
+        if isinstance(rule_names, str):
+            rule_names = [x.strip() for x in rule_names.split(',') if x.strip()]
+        scan = create_scan(str(table), rule_names=rule_names, actor=actor)
+        if mode == 'sync':
+            return run_scan(scan['id'])
+        # async: schedule background
+        from hms.services.qf_data_quality import enqueue_scan
+        # enqueue_scan creates another scan; but we already created one. Just run in thread.
+        try:
+            from flask import current_app
+            app = current_app._get_current_object()
+        except Exception:
+            app = None
+        scan_id = scan['id']
+        def _run():
+            if app is None:
+                return
+            with app.app_context():
+                try:
+                    run_scan(scan_id)
+                except Exception:
+                    pass
+        import threading
+        threading.Thread(target=_run, daemon=True).start()
+        return {'id': scan_id, 'status': 'queued', 'table_name': str(table)}
+
+    if name == 'data_quality.merge_preview':
+        from hms.services.qf_data_quality import merge_preview as dq_merge_preview
+        table = resolve(args.get('table') or args.get('model'), scope)
+        survivor = resolve(args.get('survivor_id') or args.get('target'), scope)
+        duplicate = resolve(args.get('duplicate_id') or args.get('duplicate'), scope)
+        return dq_merge_preview(str(table), int(survivor), int(duplicate), actor=actor)
+
+    if name == 'data_quality.merge':
+        from hms.services.qf_data_quality import merge_records
+        table = resolve(args.get('table') or args.get('model'), scope)
+        survivor = resolve(args.get('survivor_id') or args.get('target'), scope)
+        duplicate = resolve(args.get('duplicate_id') or args.get('duplicate'), scope)
+        reason = resolve(args.get('reason'), scope)
+        confirm = str(resolve(args.get('confirm'), scope) or '').lower()
+        if confirm not in ('merge', 'yes', '1', 'true'):
+            raise StepError('Confirmation required: set confirm to "merge".')
+        return merge_records(str(table), int(survivor), [int(duplicate)], actor=actor,
+                             reason=(str(reason) if reason else None))
+
+    if name == 'data_quality.unmerge':
+        from hms.services.qf_data_quality import unmerge_record
+        merge_audit_id = resolve(args.get('merge_audit_id') or args.get('id'), scope)
+        return unmerge_record(int(merge_audit_id), actor=actor)
     if name == 'number':
         kind = resolve(args.get('kind'), scope)
         from hms.utils import (generate_invoice_number,

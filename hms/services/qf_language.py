@@ -2667,6 +2667,19 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         for rule in spec.get('validate') or []:
             if not safe_eval(rule.get('expr'), validate_scope):
                 raise QFLanguageError(rule.get('message', 'Validation failed.'))
+        quality = spec.get('quality') or spec.get('data_quality')
+        if quality and isinstance(quality, dict):
+            from hms.services.qf_data_quality import evaluate_record
+            q_table = quality.get('table') or quality.get('model') or spec.get('model')
+            q_ctx = quality.get('context') or 'save'
+            q_data = dict(data)
+            q_result = evaluate_record(str(q_table), q_data, record_id=data.get(quality.get('record_id_param','id')), actor=context.get('actor'), context=str(q_ctx))
+            q_policy = quality.get('on_block') or quality.get('policy') or 'block'
+            if not q_result.get('ok') and q_policy == 'block':
+                messages = [i.get('message') or 'Blocked by data quality rule' for i in q_result.get('blocking', [])]
+                raise QFLanguageError('; '.join(messages[:5]) or 'Blocked by data quality rule.')
+            # attach warnings for caller
+            context.setdefault('quality_warnings', []).extend(q_result.get('warnings', []))
         from hms.services.qf_domain import is_domain, resolve as resolve_domain
         if is_domain(service):
             name = spec.get('service_name') or spec.get('name') or ''
@@ -2782,6 +2795,31 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     for rule in spec.get('validate') or []:
         if not safe_eval(rule.get('expr'), validate_scope):
             raise QFLanguageError(rule.get('message', 'Validation failed.'))
+    quality = spec.get('quality') or spec.get('data_quality')
+    if quality and isinstance(quality, dict):
+        from hms.services.qf_data_quality import evaluate_record
+        q_table = quality.get('table') or quality.get('model') or spec.get('model')
+        q_ctx = quality.get('context') or 'save'
+        # build record data for evaluation
+        q_data = dict(data)
+        if 'record' in locals() and record is not None:
+            base = {}
+            try:
+                for c in record.__table__.columns:
+                    base[c.name] = getattr(record, c.name, None)
+            except Exception:
+                base = {}
+            base.update(q_data)
+            q_data = base
+        q_record_id = None
+        if 'record' in locals() and record is not None:
+            q_record_id = getattr(record, 'id', None)
+        q_result = evaluate_record(str(q_table), q_data, record_id=q_record_id, actor=context.get('actor'), context=str(q_ctx))
+        q_policy = quality.get('on_block') or quality.get('policy') or 'block'
+        if not q_result.get('ok') and q_policy == 'block':
+            messages = [i.get('message') or 'Blocked by data quality rule' for i in q_result.get('blocking', [])]
+            raise QFLanguageError('; '.join(messages[:5]) or 'Blocked by data quality rule.')
+        context.setdefault('quality_warnings', []).extend(q_result.get('warnings', []))
 
     if operation in ('delete', 'soft_delete'):
         if record is None:

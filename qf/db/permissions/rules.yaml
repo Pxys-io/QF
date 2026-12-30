@@ -61,6 +61,11 @@ rules:
     create: "actor.has('manage_roles')"
     update: "actor.has('manage_roles')"
     delete: "actor.has('manage_roles')"
+  merge_audits:
+    read: "actor.has('manage_data') or actor.has('manage_system')"
+    create: "actor.has('manage_data') or actor.has('manage_system')"
+    update: "actor.has('manage_data') or actor.has('manage_system')"
+    delete: "actor.has('manage_data') or actor.has('manage_system')"
   meta_tables:
     read: "actor.has('manage_data') or actor.has('manage_system')"
     create: "actor.has('manage_data') and actor.has('manage_system')"
@@ -275,6 +280,21 @@ rules:
     create: "actor.has('create_medical_record') or actor.has('admit_emergency')"
     update: "actor.has('edit_medical_record') or actor.has('triage_emergency') or actor.has('manage_emergency_zone') or actor.has('discharge_emergency')"
     delete: "actor.role == 'Admin'"
+  data_quality_rules:
+    read: "actor.has('manage_data') or actor.has('manage_system')"
+    create: "actor.has('manage_data') or actor.has('manage_system')"
+    update: "actor.has('manage_data') or actor.has('manage_system')"
+    delete: "actor.has('manage_data') or actor.has('manage_system')"
+  duplicate_candidates:
+    read: "actor.has('manage_data') or actor.has('manage_system')"
+    create: "actor.has('manage_data') or actor.has('manage_system')"
+    update: "actor.has('manage_data') or actor.has('manage_system')"
+    delete: "actor.has('manage_data') or actor.has('manage_system')"
+  duplicate_scans:
+    read: "actor.has('manage_data') or actor.has('manage_system')"
+    create: "actor.has('manage_data') or actor.has('manage_system')"
+    update: "actor.has('manage_data') or actor.has('manage_system')"
+    delete: "actor.has('manage_data') or actor.has('manage_system')"
   encounter_events:
     read: "actor.has('view_medical_records') or actor.has('view_emergency')"
     create: "actor.has('edit_medical_record') or actor.has('triage_emergency') or actor.has('admit_emergency') or actor.has('discharge_emergency')"
