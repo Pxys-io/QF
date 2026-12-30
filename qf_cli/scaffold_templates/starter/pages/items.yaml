@@ -1,0 +1,94 @@
+key: starter.items
+version: 1
+status: published
+name: Items
+description: Manage items.
+page:
+  title: Items
+  actions:
+    - {type: link, label: New item, icon: 'fas fa-plus',
+       page: starter.items, tab: new, variant: primary,
+       permission: manage_data}
+  tabs:
+    - key: list
+      label: Items
+      view: items.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New item
+      view: items.new
+      permission: manage_data
+      hidden: true
+    - key: edit
+      label: Edit item
+      view: items.edit
+      permission: manage_data
+      hidden: true
+views:
+  items.list:
+    type: list
+    query: starter.items
+    columns:
+      - {key: sku, label: SKU}
+      - {key: name, label: Name}
+      - {key: category, label: Category}
+      - {key: quantity, label: Qty}
+      - {key: unit_price, label: Price}
+    row_page: starter.items
+    row_tab: edit
+    row_param: item_id
+    row_label: Edit
+    empty: No items yet.
+  items.new:
+    type: form
+    action: starter.item.create
+    submit: Create item
+    cancel_page: starter.items
+    fields:
+      - {key: sku, label: SKU, type: text, required: true, col: 4, section: Item}
+      - {key: name, label: Name, type: text, required: true, col: 8, section: Item}
+      - {key: category, label: Category, type: text, col: 4}
+      - {key: quantity, label: Quantity, type: number, value: '0', col: 4}
+      - {key: unit_price, label: Unit price, type: number, value: '0', col: 4}
+      - {key: is_active, label: Active, type: checkbox, value: '1', col: 4}
+      - {key: notes, label: Notes, type: textarea, col: 12}
+  items.edit:
+    type: form
+    action: starter.item.update
+    query: starter.item
+    submit: Save item
+    cancel_page: starter.items
+    fields:
+      - {key: sku, label: SKU, type: text, required: true, col: 4, section: Item}
+      - {key: name, label: Name, type: text, required: true, col: 8, section: Item}
+      - {key: category, label: Category, type: text, col: 4}
+      - {key: quantity, label: Quantity, type: number, col: 4}
+      - {key: unit_price, label: Unit price, type: number, col: 4}
+      - {key: is_active, label: Active, type: checkbox, col: 4}
+      - {key: notes, label: Notes, type: textarea, col: 12}
+queries:
+  starter.item:
+    model: Items
+    single:
+      lookup: {param: item_id, field: id}
+      fields:
+        id: id
+        sku: sku
+        name: name
+        category: category
+        quantity: quantity
+        unit_price: unit_price
+        is_active: is_active
+        notes: notes
+actions:
+  starter.item.create:
+    command: starter.item.create
+    permission: manage_data
+    redirect: {page: starter.items}
+    message: Item created.
+  starter.item.update:
+    command: starter.item.update
+    permission: manage_data
+    redirect: {page: starter.items}
+    message: Item saved.

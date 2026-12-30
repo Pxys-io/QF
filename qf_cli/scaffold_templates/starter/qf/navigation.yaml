@@ -1,0 +1,13 @@
+navigation:
+  groups:
+    - label: Workspace
+      icon: fas fa-home
+      items:
+        - label: Dashboard
+          page: home.dashboard
+          icon: fas fa-chart-line
+          permission: view_dashboard
+        - label: Items
+          page: starter.items
+          icon: fas fa-box
+          permission: view_dashboard

@@ -1,0 +1,15 @@
+version: 1
+name: starter-db
+description: Starter QF project schema
+paths:
+  tables: tables
+  relations: relations
+  migrations: migrations
+  permissions: permissions
+packs:
+  core:
+    tables: [core.yaml]
+    relations: []
+  starter:
+    tables: [starter.yaml]
+    relations: [starter.yaml]

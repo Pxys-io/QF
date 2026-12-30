@@ -1,0 +1,32 @@
+widgets:
+  items_count:
+    type: metric
+    title: Total items
+    icon: fas fa-box
+    col: 3
+    variant: primary
+    permission: view_dashboard
+    query: starter.dashboard
+    value: item_count
+    format: number
+    link: starter.items
+  active_items:
+    type: metric
+    title: Active items
+    icon: fas fa-check-circle
+    col: 3
+    variant: success
+    permission: view_dashboard
+    query: starter.dashboard
+    value: active_count
+    format: number
+    link: starter.items
+  quick_actions:
+    type: quick_actions
+    title: Quick actions
+    col: 6
+    actions:
+      - {label: New item, icon: 'fas fa-plus', page: starter.items,
+         tab: new, variant: primary, permission: manage_data}
+      - {label: View items, icon: 'fas fa-list', page: starter.items,
+         variant: secondary, permission: view_dashboard}
