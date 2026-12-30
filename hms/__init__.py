@@ -42,6 +42,8 @@ def create_app(config_name=None, auto_migrate=True):
     migrate.init_app(app, db)
     login_manager.init_app(app)
     csrf.init_app(app)
+    from hms.views.api import api_bp as _api_bp_csrf
+    csrf.exempt(_api_bp_csrf)
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Please log in to access this page.'
     login_manager.login_message_category = 'info'
@@ -67,6 +69,8 @@ def create_app(config_name=None, auto_migrate=True):
         # Qrokflow 1.1: make YAML-native queries/commands available even on a
         # fresh database that has not been seeded yet.
         register_page_runtime()
+        from hms.services.qf_api import register_api_runtime
+        register_api_runtime()
 
     return app
 
@@ -148,6 +152,10 @@ def _register_blueprints(app):
 
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(pages_bp, url_prefix='/q')
+    from hms.views.api import api_bp
+    app.register_blueprint(api_bp, url_prefix='/api')
+    app.register_blueprint(api_bp, url_prefix='/q/api', name='q_api')
+    app.register_blueprint(api_bp, url_prefix='/api/v1', name='api_v1')
 
 
 def _register_system_routes(app):
