@@ -1,0 +1,22 @@
+name: plugin_example
+version: 1.0.0
+qf: ">=1.0,<2.0"
+description: Example connector/capability plugin for QF plugin SDK
+dependencies: {}
+permissions:
+  - view_patients
+config_schema:
+  type: object
+  properties:
+    greeting:
+      type: string
+      default: "hello"
+  additionalProperties: false
+config:
+  greeting: "hello from plugin"
+entrypoint: plugin:register
+queries:
+  - plugin_example.echo
+commands:
+  - plugin_example.touch
+timeout: 10
