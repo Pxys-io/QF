@@ -6,7 +6,7 @@
 # columns here. The QF schema engine (`hms/services/qf_schema.py`) creates the
 # tables, indexes and foreign keys.
 id: 0001-baseline
-description: Initial 67-table schema
+description: Initial 72-table schema
 operations:
   # core
   - {type: create_table, table: audit_logs}
@@ -88,3 +88,8 @@ operations:
   - {type: create_table, table: workflow_events}
   - {type: create_table, table: workflow_instances}
   - {type: create_table, table: workflow_tasks}
+  - {type: create_table, table: report_cache}
+  - {type: create_table, table: report_deliveries}
+  - {type: create_table, table: report_jobs}
+  - {type: create_table, table: report_runs}
+  - {type: create_table, table: report_schedules}

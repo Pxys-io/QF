@@ -47,3 +47,52 @@ actions:
     command: warehouse.stock.adjust
     permission: manage_data
     redirect: {page: warehouse.stock}
+  warehouse.stock.receive:
+    command: warehouse.stock.receive
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+
+  warehouse.transfer.create:
+    command: warehouse.transfer.create
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.transfer.ship:
+    command: warehouse.transfer.ship
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.transfer.receive:
+    command: warehouse.transfer.receive
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.reserve:
+    command: warehouse.stock.reserve
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.release:
+    command: warehouse.stock.release
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stock.issue:
+    command: warehouse.stock.issue
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.return.create:
+    command: warehouse.return.create
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stocktake.create:
+    command: warehouse.stocktake.create
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stocktake.count:
+    command: warehouse.stocktake.count
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.stocktake.approve:
+    command: warehouse.stocktake.approve
+    permission: manage_data
+    redirect: {page: warehouse.stock}
+  warehouse.reorder.suggest:
+    command: warehouse.reorder.suggest
+    permission: manage_data
+    redirect: {page: warehouse.stock}

@@ -398,3 +398,29 @@ relations:
     to: workflow_instances
     foreign_key: instance_id
     backref: tasks
+
+  report_deliveries_run:
+    type: belongs_to
+    from: report_deliveries
+    to: report_runs
+    foreign_key: run_id
+    backref: deliveries
+
+  report_jobs_requester:
+    type: belongs_to
+    from: report_jobs
+    to: users
+    foreign_key: requested_by
+
+  report_runs_schedule:
+    type: belongs_to
+    from: report_runs
+    to: report_schedules
+    foreign_key: schedule_id
+    backref: runs
+
+  report_schedules_creator:
+    type: belongs_to
+    from: report_schedules
+    to: users
+    foreign_key: created_by

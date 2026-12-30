@@ -4,6 +4,7 @@ navigation:
       icon: fas fa-house
       items:
         - {label: Dashboard, icon: 'fas fa-gauge-high', page: home.dashboard, permission: view_dashboard}
+        - {label: Search, icon: 'fas fa-magnifying-glass', page: system.search, permission: view_dashboard}
         - {label: Worklists, icon: 'fas fa-list-check', page: care.worklists, permission: view_patients}
         - {label: Chat, icon: 'fas fa-comments', page: care.chat, permission: view_patients}
         - {label: Patients, icon: 'fas fa-users', page: patient.list, permission: view_patients}
