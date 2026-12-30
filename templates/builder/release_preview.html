@@ -1,0 +1,64 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h5 class="mb-0">Publish preview</h5>
+    <div class="text-muted small">Draft workspace vs active snapshot for environment {{ env }}{% if tenant %} (tenant {{ tenant }}){% endif %}.</div>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.releases', slug=project.slug, env=env) }}">Back to releases</a>
+</div>
+
+<div class="card mb-3 {{ 'border-success' if validation.ok else 'border-danger' }}">
+  <div class="card-header fw-semibold">Validation gate</div>
+  <div class="card-body">
+    {% if validation.ok %}
+      <div class="text-success fw-semibold">Ready to publish.</div>
+    {% else %}
+      <div class="text-danger fw-semibold">Publish blocked.</div>
+      <ul class="small mb-0 mt-2">{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if validation.warnings %}
+      <div class="mt-2 small text-warning">Warnings:<ul class="mb-0">{% for w in validation.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Impact / diff summary</div>
+  <div class="card-body small">
+    {% set s = diff.diff.summary %}
+    <div class="mb-2">Added {{ s.added }}, modified {{ s.modified }}, removed {{ s.removed }}, unchanged {{ s.unchanged }}.</div>
+    <div><strong>Pages:</strong> {% for p in diff.diff.impact.pages %}<code>{{ p.page }}</code> ({{ p.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <div><strong>Tables:</strong> {% for t in diff.diff.impact.tables %}<code>{{ t.path }}</code> ({{ t.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <div><strong>Permissions:</strong> {% for p in diff.diff.impact.permissions %}<code>{{ p.path }}</code> ({{ p.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <div><strong>Services:</strong> {% for p in diff.diff.impact.services %}<code>{{ p.path }}</code> ({{ p.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <div><strong>Navigation:</strong> {{ 'changed' if diff.diff.impact.navigation else 'none' }}</div>
+    <div><strong>Migrations:</strong> {% for p in diff.diff.impact.migrations %}<code>{{ p.path }}</code> ({{ p.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <a class="btn btn-sm btn-outline-secondary mt-2" href="{{ url_for('builder.releases_diff', slug=project.slug, env=env) }}">Full diff</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header fw-semibold">Publish</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.releases_publish', slug=project.slug) }}" class="row g-2 align-items-end">
+      <input type="hidden" name="environment" value="{{ env }}">
+      <div class="col-md-3">
+        <label class="form-label small">Tenant (optional)</label>
+        <input class="form-control form-control-sm" name="tenant" value="{{ tenant or '' }}" placeholder="all tenants">
+      </div>
+      <div class="col-md-5">
+        <label class="form-label small">Release notes</label>
+        <input class="form-control form-control-sm" name="release_notes" placeholder="What changed">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small d-block">Migrations</label>
+        <label class="small"><input type="checkbox" name="approve_migrations" value="1"> Approve pending</label>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-primary w-100" type="submit" {% if not validation.ok %}disabled{% endif %}>Publish</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

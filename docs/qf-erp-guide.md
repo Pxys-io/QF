@@ -340,6 +340,18 @@ as an admin, and create or import a project. Then:
 Unknown YAML keys are preserved when editing through structured forms or
 full-YAML mode, so newer language features round-trip safely.
 
+
+### Environment promotion / releases
+
+Builder **Releases** manages draft→published promotion for a project. Draft edits
+stay in the project workspace; publishing creates an immutable snapshot under
+`.qf-releases/` and atomically moves an environment pointer (`dev`/`staging`/`prod`,
+optional per-tenant pointer). Runtimes resolve metadata through the active pointer
+when `QF_ENV` (and optional `QF_TENANT`) is set, so draft edits do not affect a
+published environment until publish. Publish blocks on validation/migration errors
+(pending migrations require explicit approval). Rollback repoints to a prior snapshot
+with audit history. CLI: `manage.py release-status|release-publish|release-rollback|release-diff|release-history`.
+
 ## 8. Run the warehouse ERP example
 
 ```bash

@@ -40,12 +40,33 @@ class QFServiceError(Exception):
 def services_dir() -> Path:
     value = os.environ.get('QF_SERVICES_DIR')
     if value:
-        return Path(value).resolve()
-    if os.environ.get('QF_APP_DIR'):
-        return Path(os.environ['QF_APP_DIR']).resolve() / 'qf' / 'services'
-    if os.environ.get('QF_DB_DIR'):
-        return Path(os.environ['QF_DB_DIR']).resolve().parent / 'services'
-    return ROOT / 'qf' / 'services'
+        base = Path(value).resolve()
+    elif os.environ.get('QF_APP_DIR'):
+        base = Path(os.environ['QF_APP_DIR']).resolve() / 'qf' / 'services'
+    elif os.environ.get('QF_DB_DIR'):
+        base = Path(os.environ['QF_DB_DIR']).resolve().parent / 'services'
+    else:
+        base = ROOT / 'qf' / 'services'
+    env = (os.environ.get('QF_ENV') or '').strip()
+    if not env:
+        return base
+    try:
+        from hms.services.qf_releases import active_snapshot_dir
+        tenant = os.environ.get('QF_TENANT') or None
+        for candidate_root in (base.parent.parent, base.parent):
+            snap = active_snapshot_dir(candidate_root, env, tenant)
+            if snap is None:
+                continue
+            try:
+                rel = base.relative_to(candidate_root)
+            except ValueError:
+                continue
+            resolved = snap / rel
+            if resolved.is_dir():
+                return resolved
+    except Exception:
+        pass
+    return base
 
 
 def _signature(folder: Path) -> tuple:

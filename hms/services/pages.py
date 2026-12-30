@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from urllib.parse import urlencode
 
 import yaml
@@ -29,17 +30,48 @@ _DEFAULT_PAGE_DIR = os.path.join(
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
+
+
+def _configured_page_dirs() -> list[str]:
+    return [
+        part for part in os.environ.get('QF_PAGES_DIR', '').replace(
+            os.pathsep, ',').split(',') if part.strip()
+    ] or [_DEFAULT_PAGE_DIR]
+
+
+def _effective_page_dirs() -> list[str]:
+    dirs = _configured_page_dirs()
+    env = (os.environ.get('QF_ENV') or '').strip()
+    if not env:
+        return dirs
+    tenant = os.environ.get('QF_TENANT') or None
+    try:
+        from hms.services.qf_releases import active_snapshot_dir
+    except Exception:
+        return dirs
+    resolved = []
+    for directory in dirs:
+        path = Path(directory).resolve()
+        # project pages dir: <root>/pages -> snapshot <root>/.../files/pages
+        root = path.parent
+        snap = active_snapshot_dir(root, env, tenant)
+        if snap is not None:
+            candidate = snap / 'pages'
+            resolved.append(str(candidate if candidate.is_dir() else path))
+            continue
+        # qf app dir style: <root>/hms/pages/definitions - no release root
+        resolved.append(str(path))
+    return resolved
+
+
+PAGE_DIRS = _configured_page_dirs()
 PAGE_DIR = PAGE_DIRS[0]
 
 
 def _merged_library() -> LibraryDefinitions:
     definitions = {}
     widgets = {}
-    for directory in PAGE_DIRS:
+    for directory in _effective_page_dirs():
         library = load_library_definitions(directory)
         definitions.update(library)
         widgets.update(getattr(library, 'widgets', None) or {})
@@ -87,7 +119,7 @@ def load_page_file(path: str) -> dict:
 
 def page_files() -> list[str]:
     files = []
-    for directory in PAGE_DIRS:
+    for directory in _effective_page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)
@@ -100,7 +132,7 @@ def page_files() -> list[str]:
 def global_runtime_files() -> list[str]:
     """Shared ``_*.yaml`` files that may declare global queries/commands."""
     files = []
-    for directory in PAGE_DIRS:
+    for directory in _effective_page_dirs():
         if not os.path.isdir(directory):
             continue
         files.extend(os.path.join(directory, name)

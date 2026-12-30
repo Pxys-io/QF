@@ -280,11 +280,23 @@ def _run_script(seed_profile: str = 'warehouse',
 set -euo pipefail
 ROOT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")/../.." && pwd)"
 PROJECT="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
-export QF_APP_DIR="$PROJECT"
-export QF_DB_DIR="$PROJECT/qf/db"
+ACTIVE_ROOT="$PROJECT"
+if [[ -n "${{QF_ENV:-}}" ]]; then
+  RESOLVED="$(cd "$ROOT" && QF_RELEASE_ROOT="$PROJECT" QF_ENV="${{QF_ENV}}" QF_TENANT="${{QF_TENANT:-}}" .venv/bin/python - <<'PYRES'
+import os
+from hms.services.qf_releases import resolve_root
+print(resolve_root(os.environ['QF_RELEASE_ROOT'], os.environ.get('QF_ENV'), os.environ.get('QF_TENANT') or None))
+PYRES
+)"
+  if [[ -n "$RESOLVED" ]]; then
+    ACTIVE_ROOT="$RESOLVED"
+  fi
+fi
+export QF_APP_DIR="$ACTIVE_ROOT"
+export QF_DB_DIR="$ACTIVE_ROOT/qf/db"
 export QF_DB_MANIFEST="$QF_DB_DIR/manifest.yaml"
-export QF_PAGES_DIR="$PROJECT/pages"
-export QF_SERVICES_DIR="$PROJECT/qf/services"
+export QF_PAGES_DIR="$ACTIVE_ROOT/pages"
+export QF_SERVICES_DIR="$ACTIVE_ROOT/qf/services"
 export QF_PACKS="${{QF_PACKS:-{packs}}}"
 export QF_SEED_PROFILE="${{QF_SEED_PROFILE:-{seed_profile}}}"
 export DATABASE_URL="${{DATABASE_URL:-sqlite:///$PROJECT/app.db}}"

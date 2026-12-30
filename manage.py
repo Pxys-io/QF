@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 from hms import create_app
 from hms.extensions import db
@@ -26,6 +27,8 @@ from hms.extensions import db
 DEFAULT_ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', 'admin')
 DEFAULT_ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin123')
 DEFAULT_ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'admin@healthos.local')
+ROOT = Path(__file__).resolve().parent
+
 
 
 DEFAULT_MODULES = [
@@ -471,6 +474,8 @@ def main():
         'pack-validate', 'pack-install', 'pack-upgrade', 'pack-uninstall',
         'pack-disable', 'pack-enable', 'pack-list', 'pack-lock',
         'pack-export', 'pack-plan',
+        'release-status', 'release-publish', 'release-rollback',
+        'release-diff', 'release-history',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
@@ -484,6 +489,13 @@ def main():
     parser.add_argument('--keep-data', action='store_true', help='Keep owned data/tables on uninstall/disable')
     parser.add_argument('--drop-data', action='store_true', help='Drop owned tables on uninstall when safe')
     parser.add_argument('--refresh', action='store_true', help='Rebuild lockfile from disk')
+    parser.add_argument('--env', default='dev', help='Release environment (dev/staging/prod or named)')
+    parser.add_argument('--tenant', default=None, help='Tenant id for per-tenant publish/rollback')
+    parser.add_argument('--snapshot', default=None, help='Snapshot id for release-rollback/release-diff')
+    parser.add_argument('--against', default=None, help='Snapshot id to diff against')
+    parser.add_argument('--notes', default='', help='Release notes / changelog')
+    parser.add_argument('--approve-migrations', action='store_true', help='Approve pending migrations during publish')
+    parser.add_argument('--project', default=None, help='Builder project slug (release commands)')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -518,6 +530,56 @@ def main():
             st = search_status()
             print(f"  indexes: {len(st.get('indexes') or [])}, documents: {st.get('documents', 0)}")
         return 0
+    elif args.command in ('release-status', 'release-publish', 'release-rollback', 'release-diff', 'release-history'):
+        from hms.services import qf_releases
+        root = None
+        if args.project:
+            from hms.services import qf_builder
+            root = qf_builder._project_path(args.project)
+        elif args.root:
+            root = Path(args.root)
+        else:
+            root = Path(os.environ.get('QF_APP_DIR') or (ROOT / 'qf'))
+        if args.command == 'release-status':
+            envs = []
+            for env in qf_releases.list_environments(root):
+                active = qf_releases.active_snapshot(root, env['name'], args.tenant)
+                envs.append({**env, 'active': active})
+            print(json.dumps({'root': str(root), 'environments': envs}, indent=2, default=str))
+            return 0
+        if args.command == 'release-history':
+            print(json.dumps({'history': qf_releases.list_history(root, args.env, limit=100)}, indent=2, default=str))
+            return 0
+        if args.command == 'release-diff':
+            if args.snapshot:
+                result = qf_releases.snapshot_diff(root, environment=args.env, snapshot_id=args.snapshot, against=args.against)
+            else:
+                result = qf_releases.draft_diff(root, environment=args.env, tenant=args.tenant)
+            # keep output compact
+            diff = result.get('diff') or {}
+            print(json.dumps({'summary': diff.get('summary'), 'impact': diff.get('impact'), 'has_changes': diff.get('has_changes')}, indent=2, default=str))
+            return 0
+        if args.command == 'release-publish':
+            db_path = (root / 'app.db') if (root / 'app.db').exists() else None
+            result = qf_releases.publish(root, environment=args.env, tenant=args.tenant,
+                                         actor=os.environ.get('USER') or 'cli',
+                                         release_notes=args.notes,
+                                         project_slug=args.project,
+                                         db_path=db_path,
+                                         approve_migrations=args.approve_migrations)
+            snap = result['snapshot']
+            print(json.dumps({'published': snap['id'], 'environment': snap['environment'], 'tenant': snap.get('tenant'),
+                              'content_hash': snap['content_hash'], 'diff_summary': snap.get('diff_summary')}, indent=2, default=str))
+            return 0
+        if args.command == 'release-rollback':
+            if not args.snapshot:
+                print('release-rollback requires --snapshot <id>')
+                return 2
+            result = qf_releases.rollback(root, environment=args.env, snapshot_id=args.snapshot,
+                                          tenant=args.tenant, actor=os.environ.get('USER') or 'cli',
+                                          release_notes=args.notes)
+            print(json.dumps({'rolled_back_to': result['snapshot']['id'], 'environment': args.env, 'tenant': args.tenant}, indent=2, default=str))
+            return 0
     elif args.command == 'search-status':
         with create_app(auto_migrate=False).app_context():
             from hms.services.pages import register_page_runtime

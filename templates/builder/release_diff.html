@@ -1,0 +1,48 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h5 class="mb-0">{{ title }}</h5>
+    <div class="text-muted small">Environment {{ env }}{% if active_snapshot %} · active {{ active_snapshot.id }}{% endif %}</div>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.releases', slug=project.slug, env=env) }}">Back to releases</a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Added</div><div class="h4 mb-0">{{ diff.summary.added }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Modified</div><div class="h4 mb-0">{{ diff.summary.modified }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Removed</div><div class="h4 mb-0">{{ diff.summary.removed }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted small">Unchanged</div><div class="h4 mb-0">{{ diff.summary.unchanged }}</div></div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Impact analysis</div>
+  <div class="card-body small">
+    <div><strong>Pages:</strong> {% for p in diff.impact.pages %}<code>{{ p.page }}</code> ({{ p.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <div><strong>Tables:</strong> {% for t in diff.impact.tables %}<code>{{ t.path }}</code> ({{ t.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <div><strong>Permissions:</strong> {% for p in diff.impact.permissions %}<code>{{ p.path }}</code> ({{ p.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <div><strong>Services:</strong> {% for p in diff.impact.services %}<code>{{ p.path }}</code> ({{ p.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+    <div><strong>Navigation:</strong> {{ 'changed' if diff.impact.navigation else 'none' }}</div>
+    <div><strong>App:</strong> {{ 'changed' if diff.impact.app else 'none' }}</div>
+    <div><strong>Migrations:</strong> {% for p in diff.impact.migrations %}<code>{{ p.path }}</code> ({{ p.status }}) {% else %}<span class="text-muted">none</span>{% endfor %}</div>
+  </div>
+</div>
+
+{% for c in diff.changes %}
+<div class="card mb-3">
+  <div class="card-header small"><span class="badge text-bg-secondary">{{ c.status }}</span> <span class="badge text-bg-light text-dark">{{ c.kind }}</span> <code>{{ c.path }}</code></div>
+  <div class="card-body">
+    {% if c.semantic %}
+      <div class="small text-muted mb-2">
+        {% if c.semantic.added %}added: {{ c.semantic.added|join(', ') }}. {% endif %}
+        {% if c.semantic.removed %}removed: {{ c.semantic.removed|join(', ') }}. {% endif %}
+        {% if c.semantic.changed %}changed: {{ c.semantic.changed|join(', ') }}.{% endif %}
+      </div>
+    {% endif %}
+    <pre class="small mb-0" style="white-space:pre-wrap">{{ c.diff or '(no text diff)' }}</pre>
+  </div>
+</div>
+{% else %}
+<div class="alert alert-success">No changes.</div>
+{% endfor %}
+{% endblock %}
