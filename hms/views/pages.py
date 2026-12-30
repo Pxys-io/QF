@@ -52,8 +52,37 @@ def _tab_for_action(key: str, action_key: str):
     return None, None
 
 
+def _metering_context() -> dict:
+    return {'actor': current_user, 'session': dict(session)}
+
+
+def _quota_denied_response(exc):
+    """Persist a quota denial after rollback and return its envelope."""
+    from hms.services import qf_metering
+    db.session.rollback()
+    error = (exc.envelope or {}).get('error') or {}
+    quantity = 1
+    try:
+        usage = error.get('usage') or {}
+        current = usage.get(error.get('period') or 'month')
+        if error.get('projected') is not None and current is not None:
+            quantity = float(error['projected']) - float(current)
+    except (TypeError, ValueError):
+        pass
+    qf_metering.record_and_commit(
+        error.get('metric') or 'api_requests', quantity,
+        context=_metering_context(),
+        source='quota_denied', status='denied',
+        metadata={'decision': error})
+    return jsonify(exc.envelope or {'error': {'message': str(exc)}}), \
+        int(getattr(exc, 'status_code', 429) or 429)
+
+
 def render_page(key: str, tab_key: str | None = None,
                 subtab_key: str | None = None):
+    from hms.services import qf_metering
+    qf_metering.record_and_commit('api_requests', 1,
+                                  context=_metering_context(), source='page')
     params = request.args.to_dict()
     try:
         context = build_page_context(key, current_user, tab_key, subtab_key,
@@ -98,11 +127,26 @@ def subtab(key, tab_key, subtab_key):
 @login_required
 def query_api(name):
     """Generic read-only query endpoint used by Qrokflow dynamic fields."""
+    from hms.services import qf_metering
     params = request.args.to_dict()
+    try:
+        qf_metering.enforce_quota('query_calls', 1, context=_metering_context(),
+                                  source='query_api')
+    except qf_metering.QuotaExceededError as exc:
+        return _quota_denied_response(exc)
     try:
         data = run_query(name, {'actor': current_user}, params)
     except (QueryError, QFLanguageError) as exc:
+        db.session.rollback()
         return jsonify({'error': str(exc)}), 404
+    qf_metering.record('query_calls', 1, context=_metering_context(),
+                       source='query_api', ref_type='query', ref_key=name)
+    qf_metering.record('api_requests', 1, context=_metering_context(),
+                       source='query_api', ref_type='query', ref_key=name)
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
     return jsonify(data)
 
 
@@ -134,8 +178,12 @@ def theme():
 def upload():
     """Generic Qrokflow upload used by widgets and dynamic form fields."""
     from hms.services.storage import save_uploaded_file
+    from hms.services import qf_metering
     upload_file = request.files.get('file')
-    info = save_uploaded_file(upload_file)
+    try:
+        info = save_uploaded_file(upload_file)
+    except qf_metering.QuotaExceededError as exc:
+        return _quota_denied_response(exc)
     if not info:
         return jsonify({'error': 'No file supplied.'}), 400
     from hms.services.qf_models import get_model
@@ -193,11 +241,23 @@ def workflow_start(key):
         flash('Workflow key is missing.', 'error')
         return redirect(request.referrer or url_for('pages.page', key=key))
     try:
+        from hms.services import qf_metering
+        qf_metering.enforce_quota('jobs', 1, context=_metering_context(),
+                                  source='workflow.start')
         result = run_command('workflow.start', {'actor': current_user},
                              {'key': wf_key, 'patient_id': patient_id})
+        qf_metering.record('jobs', 1, context=_metering_context(),
+                           source='workflow.start', ref_type='workflow',
+                           ref_key=wf_key)
         db.session.commit()
     except WorkflowError as exc:
         db.session.rollback()
+        if isinstance(exc, qf_metering.QuotaExceededError):
+            error = (exc.envelope or {}).get('error') or {}
+            qf_metering.record_and_commit(
+                error.get('metric') or 'jobs', 1,
+                context=_metering_context(), source='quota_denied',
+                status='denied', metadata={'decision': error})
         flash(str(exc), 'error')
         return redirect(request.referrer or url_for('pages.page', key=key))
     flash(result.get('message', 'Workflow started.'), 'success')
@@ -257,6 +317,7 @@ def job_download(job_id):
 @login_required
 def export(key, export_key):
     params = request.args.to_dict()
+    from hms.services import qf_metering
     fmt = (params.get('format') or params.get('export_format') or 'csv').lower()
     async_mode = str(params.get('async') or params.get('background') or params.get('job') or '').lower() in ('1', 'true', 'yes')
     if async_mode:
@@ -265,6 +326,8 @@ def export(key, export_key):
         return jsonify(job)
     try:
         spec, rows = run_page_export(key, export_key, current_user, params)
+    except qf_metering.QuotaExceededError as exc:
+        return _quota_denied_response(exc)
     except PageError as exc:
         flash(str(exc), 'error')
         return redirect(url_for('pages.page', key='home.dashboard'))
@@ -278,6 +341,10 @@ def export(key, export_key):
         keys = list(rows[0].keys()) if rows else []
         headers = keys
     filename = spec.get('filename') or f'{export_key}.csv'
+    try:
+        db.session.commit()  # persist metering recorded by run_page_export
+    except Exception:
+        db.session.rollback()
     # adjust extension for format
     base = filename.rsplit('.', 1)[0]
     filename = f'{base}.{fmt}' if fmt in ('xlsx', 'pdf', 'print') else filename
@@ -359,6 +426,13 @@ def action(key, action_key):
         definition, result = run_page_action(key, action_key, current_user, data)
     except WorkflowError as exc:
         db.session.rollback()
+        from hms.services import qf_metering
+        if isinstance(exc, qf_metering.QuotaExceededError):
+            error = (exc.envelope or {}).get('error') or {}
+            qf_metering.record_and_commit(
+                error.get('metric') or 'action_calls', 1,
+                context=_metering_context(), source='quota_denied',
+                status='denied', metadata={'decision': error})
         flash(str(exc), 'error')
         tab_key, subtab_key = _tab_for_action(key, action_key)
         if tab_key:

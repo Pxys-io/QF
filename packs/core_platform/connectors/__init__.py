@@ -22,6 +22,7 @@ def register() -> None:
     from packs.core_platform.services import dynamic as _dynamic
     from packs.core_platform.services import operations as _operations
     from packs.core_platform.services import workflow as _workflow
+    from packs.core_platform.connectors import metering as _metering  # noqa: F401
     register_catalogs(_catalogs)
     register_dynamic(_dynamic)
     register_workflow(_workflow)

@@ -2883,6 +2883,16 @@ def run_command_spec(spec: dict, context: dict, data: dict,
     if created:
         db.session.add(record)
     db.session.flush()
+    if created:
+        # Usage metering (best-effort, never raises): one rows_created event
+        # per declarative-command record creation, inside the caller txn.
+        try:
+            from hms.services import qf_metering
+            qf_metering.record('rows_created', 1, context=context,
+                               source='qf_command', ref_type=spec.get('model'),
+                               ref_key=getattr(record, 'id', None))
+        except Exception:
+            pass
     for child in spec.get('children') or []:
         child_scope = expression_scope(data=data, params=params,
                                        context=context)

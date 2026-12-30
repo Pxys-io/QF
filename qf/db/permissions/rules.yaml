@@ -492,6 +492,26 @@ rules:
     create: "actor.id == data.get('delegator_id') or actor.has('manage_system') or actor.has('manage_roles')"
     update: "actor.id == resource.delegator_id or actor.has('manage_system') or actor.has('manage_roles')"
     delete: "actor.has('manage_system') or actor.has('manage_roles')"
+  usage_events:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "False"
+    delete: "False"
+  usage_counters:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "False"
+  usage_plan_assignments:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "False"
+  billing_records:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "False"
 
 fields:
   # Identity and patient safety

@@ -10,6 +10,37 @@ from datetime import datetime
 import tempfile
 
 
+def _metering_context():
+    """Best-effort metering context from the active request, if any."""
+    context = {}
+    try:
+        from flask import has_request_context, session
+        if has_request_context():
+            context['session'] = dict(session)
+    except Exception:
+        pass
+    try:
+        from flask_login import current_user
+        if getattr(current_user, 'is_authenticated', False):
+            context['actor'] = current_user
+    except Exception:
+        pass
+    return context
+
+
+def _enforce_upload_quota(size):
+    from hms.services import qf_metering
+    qf_metering.enforce_quota('upload_bytes', int(size or 0),
+                              context=_metering_context(), source='upload')
+
+
+def _record_upload(size, source, ref_key=None):
+    from hms.services import qf_metering
+    qf_metering.record('upload_bytes', int(size or 0),
+                       context=_metering_context(), source=source,
+                       ref_type='upload', ref_key=ref_key)
+
+
 def r2_is_configured():
     """Return True when Cloudflare R2 credentials are present."""
     return all(os.getenv(name) for name in (
@@ -158,6 +189,7 @@ def store_upload(file, folder='', naming_convention='timestamp_uuid',
     file.seek(0)
     if size > max_bytes:
         raise ValueError(f'File exceeds the {max_size_mb}MB limit')
+    _enforce_upload_quota(size)
 
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
     stem = os.path.splitext(original)[0][:60] or 'file'
@@ -183,6 +215,7 @@ def store_upload(file, folder='', naming_convention='timestamp_uuid',
     file.save(destination)
 
     relative = f'{folder}/{filename}' if folder else filename
+    _record_upload(size, 'store_upload', relative)
     return {
         'path': relative,
         'url': url_for('uploaded_file', filename=relative),
@@ -220,6 +253,11 @@ def save_uploaded_file(file, field_config=None):
         if file_size > max_size:
             raise ValueError(f"File size exceeds maximum allowed size of {field_config['max_file_size']}MB")
 
+    file.seek(0, 2)
+    upload_size = file.tell()
+    file.seek(0)
+    _enforce_upload_quota(upload_size)
+
     # Generate unique filename
     unique_filename = generate_unique_filename(file.filename)
 
@@ -253,6 +291,7 @@ def save_uploaded_file(file, field_config=None):
         _, file_extension = os.path.splitext(file.filename)
         file_type = file_extension.lstrip('.').lower() if file_extension else 'unknown'
 
+        _record_upload(metadata['size'], 'save_uploaded_file', object_key)
         result = {
             'original_filename': file.filename,
             'stored_filename': unique_filename,
