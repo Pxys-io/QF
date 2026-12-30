@@ -7,8 +7,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 import yaml
 
@@ -1760,3 +1764,170 @@ def api_validate(slug):
 @builder_bp.route('/api/<slug>/diff')
 def api_diff(slug):
     return jsonify(safe_diff(slug))
+
+
+# ---------------------------------------------------------------------------
+# Pack management (installable module packs)
+# ---------------------------------------------------------------------------
+
+def _pack_signing_key():
+    return os.environ.get('QF_PACK_SIGNING_KEY')
+
+
+@builder_bp.route('/<slug>/packs')
+def packs(slug):
+    from hms.services import qf_packs
+    root = qf_builder.project_dir(slug)
+    try:
+        rows = qf_packs.list_installed_packs(root)
+        lock = qf_packs.read_lockfile(root)
+    except Exception as exc:
+        rows = []
+        lock = {'packs': {}, 'error': str(exc)}
+    return render_template('builder/packs.html', project=_project(slug),
+                           packs=rows, lock=lock)
+
+
+@builder_bp.route('/<slug>/packs/validate', methods=['POST'])
+def pack_validate(slug):
+    from hms.services import qf_packs
+    source = (request.form.get('source') or '').strip()
+    if not source:
+        flash('Pack source is required.', 'error')
+        return redirect(url_for('builder.packs', slug=slug))
+    try:
+        result = qf_packs.validate_pack(source, signing_key=_pack_signing_key())
+        if result.get('ok'):
+            flash(f"Pack {result.get('name')} {result.get('version')} is valid.", 'success')
+        else:
+            flash('Pack validation failed: ' + '; '.join(result.get('errors') or ['unknown error']), 'error')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/install', methods=['POST'])
+def pack_install(slug):
+    from hms.services import qf_packs
+    source = (request.form.get('source') or '').strip()
+    force = bool(request.form.get('force'))
+    if not source:
+        flash('Pack source is required.', 'error')
+        return redirect(url_for('builder.packs', slug=slug))
+    try:
+        result = qf_packs.install_pack(
+            source, root=qf_builder.project_dir(slug),
+            signing_key=_pack_signing_key(), force=force)
+        flash(f"Installed {result.get('name')} {result.get('version')}.", 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/upgrade', methods=['POST'])
+def pack_upgrade(slug):
+    from hms.services import qf_packs
+    source = (request.form.get('source') or '').strip()
+    if not source:
+        flash('Pack source is required.', 'error')
+        return redirect(url_for('builder.packs', slug=slug))
+    try:
+        result = qf_packs.upgrade_pack(
+            source, root=qf_builder.project_dir(slug),
+            signing_key=_pack_signing_key())
+        flash(f"Upgraded {result.get('name')} to {result.get('version')}.", 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/import', methods=['POST'])
+def pack_import(slug):
+    from hms.services import qf_packs
+    upload = request.files.get('archive')
+    source = (request.form.get('source') or '').strip()
+    if upload and upload.filename:
+        filename = os.path.basename(upload.filename)
+        if not re.fullmatch(r'[A-Za-z0-9._-]+', filename):
+            flash('Invalid archive filename.', 'error')
+            return redirect(url_for('builder.packs', slug=slug))
+        tmp = Path(tempfile.mkdtemp(prefix='qf-pack-import-'))
+        archive_path = tmp / filename
+        upload.save(archive_path)
+        try:
+            result = qf_packs.install_pack(
+                archive_path, root=qf_builder.project_dir(slug),
+                signing_key=_pack_signing_key(), force=bool(request.form.get('force')))
+            flash(f"Imported {result.get('name')} {result.get('version')}.", 'success')
+        except Exception as exc:
+            flash(str(exc), 'error')
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return redirect(url_for('builder.packs', slug=slug))
+    if source:
+        try:
+            result = qf_packs.install_pack(
+                source, root=qf_builder.project_dir(slug),
+                signing_key=_pack_signing_key(), force=bool(request.form.get('force')))
+            flash(f"Imported {result.get('name')} {result.get('version')}.", 'success')
+        except Exception as exc:
+            flash(str(exc), 'error')
+        return redirect(url_for('builder.packs', slug=slug))
+    flash('Upload an archive or provide a source.', 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/uninstall', methods=['POST'])
+def pack_uninstall(slug, name):
+    from hms.services import qf_packs
+    keep_data = bool(request.form.get('keep_data'))
+    drop_data = bool(request.form.get('drop_data'))
+    try:
+        qf_packs.uninstall_pack(qf_builder.project_dir(slug), name,
+                                keep_data=keep_data, drop_data=drop_data)
+        flash(f'Pack {name} removed.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/disable', methods=['POST'])
+def pack_disable(slug, name):
+    from hms.services import qf_packs
+    keep_data = not bool(request.form.get('drop_data'))
+    try:
+        qf_packs.disable_pack(qf_builder.project_dir(slug), name, keep_data=keep_data)
+        flash(f'Pack {name} disabled.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/enable', methods=['POST'])
+def pack_enable(slug, name):
+    from hms.services import qf_packs
+    try:
+        qf_packs.enable_pack(qf_builder.project_dir(slug), name, signing_key=_pack_signing_key())
+        flash(f'Pack {name} enabled.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/packs/<name>/export')
+def pack_export(slug, name):
+    from hms.services import qf_packs
+    root = qf_builder.project_dir(slug)
+    pack_dir = root / 'packs' / name
+    if not pack_dir.exists():
+        flash(f'Pack {name} not found.', 'error')
+        return redirect(url_for('builder.packs', slug=slug))
+    tmp = Path(tempfile.mkdtemp(prefix='qf-pack-export-'))
+    archive = tmp / f'{name}.zip'
+    try:
+        qf_packs.export_pack(pack_dir, out=archive, fmt='zip', signing_key=_pack_signing_key())
+        return send_file(archive, as_attachment=True, download_name=archive.name)
+    except Exception as exc:
+        shutil.rmtree(tmp, ignore_errors=True)
+        flash(str(exc), 'error')
+        return redirect(url_for('builder.packs', slug=slug))

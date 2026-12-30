@@ -25,6 +25,7 @@
     <li class="nav-item"><a class="nav-link {{ 'active' if tab in ['builder.fragments','builder.fragment_edit'] }}" href="{{ url_for('builder.fragments', slug=project.slug) }}">Fragments</a></li>
     <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.migrations' }}" href="{{ url_for('builder.migrations', slug=project.slug) }}">Migrations</a></li>
     <li class="nav-item"><a class="nav-link {{ 'active' if tab in ['builder.releases','builder.releases_publish','builder.releases_rollback'] }}" href="{{ url_for('builder.releases', slug=project.slug) }}">Releases</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.packs' }}" href="{{ url_for('builder.packs', slug=project.slug) }}">Packs</a></li>
     <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.data_table' }}" href="{{ url_for('builder.schema', slug=project.slug) }}">Data</a></li>
     <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'builder.validate' }}" href="{{ url_for('builder.validate', slug=project.slug) }}">Validate</a></li>
     <li class="nav-item ms-auto"><a class="nav-link {{ 'active' if tab == 'builder.language' }}" href="{{ url_for('builder.language') }}"><i class="fas fa-book-open me-1"></i>QF language</a></li>

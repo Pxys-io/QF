@@ -71,6 +71,8 @@ ALLOWED_CORE = {
     'hms/services/dynamic.py': ('engine', 'MetaTable dynamic-model engine'),
     'hms/services/workflow.py': ('engine', 'workflow state machine'),
     'hms/widgets/__init__.py': ('engine', 'generic widget renderer'),
+    'hms/services/qf_jobs.py': ('engine', 'report job queue and status'),
+    'hms/services/qf_reporting.py': ('engine', 'reporting platform primitives'),
 }
 
 

@@ -385,3 +385,11 @@ python manage.py release-publish --project <slug> --env staging --tenant _defaul
 python manage.py release-rollback --project <slug> --env staging --snapshot <id>
 python manage.py release-history --project <slug> --env staging
 ```
+
+## Search, indexing and facets
+
+Declare searchable models in YAML (`search_indexes:`). The engine indexes
+configured fields into SQLite FTS5 and keeps it in sync on QF command
+create/update/delete. Rebuild/inspect: `python manage.py search-reindex`,
+`python manage.py search-status`. Global search is a QF query (`qf.search`) via
+`/api/query/<name>`. Use the `search` widget type and `facets:` on list queries.
