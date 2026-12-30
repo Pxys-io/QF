@@ -59,4 +59,5 @@ navigation:
         - {label: Table builder, icon: 'fas fa-table-columns', page: core.tables, permission: manage_data}
         - {label: QF pages, icon: 'fas fa-table-list', page: admin.qf_pages, permission: manage_system}
         - {label: Tenant metering, icon: 'fas fa-gauge-high', page: admin.metering, permission: manage_system}
+        - {label: Enterprise auth, icon: 'fas fa-shield-halved', page: system.auth, permission: manage_system}
         - {label: QF Builder, icon: 'fas fa-wand-magic-sparkles', url: /builder, permission: manage_system}

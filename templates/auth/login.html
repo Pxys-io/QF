@@ -38,6 +38,27 @@
                         <form method="POST">
                             {{ form.hidden_tag() }}
                             
+                            {% if two_factor_required %}
+                            <div class="alert alert-info">
+                                <i class="fas fa-shield-halved me-2"></i>
+                                Two-factor authentication is required. Enter your TOTP code or a recovery code.
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label" for="otp_code">Authentication code</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">
+                                        <i class="fas fa-key"></i>
+                                    </span>
+                                    <input class="form-control" id="otp_code" name="otp_code" autocomplete="one-time-code" inputmode="numeric" required>
+                                </div>
+                            </div>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-shield-halved me-2"></i>
+                                    Verify code
+                                </button>
+                            </div>
+                            {% else %}
                             <div class="mb-3">
                                 {{ form.username.label(class="form-label") }}
                                 <div class="input-group">
@@ -78,6 +99,7 @@
                                     Sign In
                                 </button>
                             </div>
+                            {% endif %}
                         </form>
                         
                         {% if app_config.show_default_credentials %}

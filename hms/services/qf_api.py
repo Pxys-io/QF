@@ -178,6 +178,11 @@ def issue_token(user) -> str:
     return _serializer().dumps({'uid': user.id})
 
 
+class AuthTokenError(PermissionError):
+    # Bearer token was presented but is invalid/revoked/expired.
+    pass
+
+
 def resolve_actor():
     try:
         from flask_login import current_user
@@ -193,6 +198,20 @@ def resolve_actor():
     if token is None:
         token = request.headers.get('X-API-Key')
     if token:
+        # DB-backed personal access / service-account token (P0.2)
+        try:
+            from hms.services.qf_auth import resolve_bearer_token
+            actor, token_row = resolve_bearer_token(token)
+            if token_row is not None:
+                # valid DB token: attach scopes for enforcement
+                setattr(actor, '_qf_token_scopes', token_row.scopes or [])
+                setattr(actor, '_qf_token_id', token_row.id)
+                return actor
+        except ValueError as exc:
+            # token matched DB hash but is revoked/expired/inactive principal
+            raise AuthTokenError(str(exc))
+        except Exception:
+            pass
         try:
             data = _serializer().loads(token, max_age=60 * 60 * 24 * 30)
             uid = data.get('uid')
@@ -400,6 +419,8 @@ def list_records(entity, params, actor):
     meta = API_ENTITIES[entity]
     if 'list' not in meta['methods']:
         raise PermissionError('Method not allowed')
+    from hms.services.qf_auth import enforce_api_scope
+    enforce_api_scope(actor, kind='entity', entity=entity, method='list')
     model = _model_for_entity(entity)
     if model is None:
         raise LookupError('Unknown entity')
@@ -464,6 +485,8 @@ def get_record(entity, record_id, actor):
     meta = API_ENTITIES[entity]
     if 'get' not in meta['methods']:
         raise PermissionError('Method not allowed')
+    from hms.services.qf_auth import enforce_api_scope
+    enforce_api_scope(actor, kind='entity', entity=entity, method='get')
     model = _model_for_entity(entity)
     if model is None:
         raise LookupError('Unknown entity')
@@ -489,6 +512,8 @@ def create_record(entity, payload, actor):
     meta = API_ENTITIES[entity]
     if 'create' not in meta['methods']:
         raise PermissionError('Method not allowed')
+    from hms.services.qf_auth import enforce_api_scope
+    enforce_api_scope(actor, kind='entity', entity=entity, method='create')
     model = _model_for_entity(entity)
     if model is None:
         raise LookupError('Unknown entity')
@@ -528,6 +553,8 @@ def update_record(entity, record_id, payload, actor):
     meta = API_ENTITIES[entity]
     if 'update' not in meta['methods'] and 'patch' not in meta['methods']:
         raise PermissionError('Method not allowed')
+    from hms.services.qf_auth import enforce_api_scope
+    enforce_api_scope(actor, kind='entity', entity=entity, method='update')
     model = _model_for_entity(entity)
     if model is None:
         raise LookupError('Unknown entity')
@@ -569,6 +596,8 @@ def delete_record(entity, record_id, actor):
     meta = API_ENTITIES[entity]
     if 'delete' not in meta['methods']:
         raise PermissionError('Method not allowed')
+    from hms.services.qf_auth import enforce_api_scope
+    enforce_api_scope(actor, kind='entity', entity=entity, method='delete')
     model = _model_for_entity(entity)
     if model is None:
         raise LookupError('Unknown entity')
@@ -606,6 +635,9 @@ def run_named_query(name, params, actor):
     meta = API_QUERIES[name]
     if 'execute' not in meta['methods']:
         raise PermissionError('Method not allowed')
+    # token scope enforcement (P0.2)
+    from hms.services.qf_auth import enforce_api_scope
+    enforce_api_scope(actor, kind='query', name=name)
     from hms.services.qf_queries import QUERIES, run_query
     if name in QUERIES:
         return run_query(name, {'actor': actor}, params or {})
@@ -618,6 +650,9 @@ def run_named_command(name, data, actor):
     if name not in API_COMMANDS:
         raise PermissionError('Command not exposed')
     meta = API_COMMANDS[name]
+    # token scope enforcement (P0.2)
+    from hms.services.qf_auth import enforce_api_scope
+    enforce_api_scope(actor, kind='command', name=name)
     from hms.capabilities.registry import COMMANDS, run_command
     from hms.services.qf_language import run_command_spec
     if name in COMMANDS:

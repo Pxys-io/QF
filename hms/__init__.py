@@ -61,6 +61,50 @@ def create_app(config_name=None, auto_migrate=True):
         except Exception:
             pass
 
+    @app.before_request
+    def _qf_session_hardening():
+        # Generic session idle/absolute timeout enforcement (P0.2).
+        try:
+            from flask_login import current_user, logout_user
+            from flask import session, request, redirect, url_for, flash
+            if not getattr(current_user, 'is_authenticated', False):
+                return None
+            # Don't interfere with static uploads.
+            if request.endpoint in ('static', 'pages.uploaded_file'):
+                return None
+            now = __import__('datetime').datetime.utcnow()
+            login_at = session.get('auth_login_at')
+            last_seen = session.get('auth_last_seen')
+            idle_minutes = int(app.config.get('SESSION_IDLE_MINUTES', 30) or 30)
+            absolute_hours = int(app.config.get('SESSION_ABSOLUTE_HOURS', 12) or 12)
+            def _parse(v):
+                if not v:
+                    return None
+                try:
+                    return __import__('datetime').datetime.fromisoformat(v)
+                except Exception:
+                    return None
+            login_dt = _parse(login_at)
+            seen_dt = _parse(last_seen)
+            expired = False
+            if login_dt and (now - login_dt).total_seconds() > absolute_hours * 3600:
+                expired = True
+            if seen_dt and (now - seen_dt).total_seconds() > idle_minutes * 60:
+                expired = True
+            if expired:
+                try:
+                    from hms.utils import log_audit_event
+                    log_audit_event('users', current_user.id, 'SESSION_EXPIRED', user_id=current_user.id)
+                except Exception:
+                    pass
+                logout_user()
+                session.clear()
+                flash('Your session expired. Please sign in again.', 'warning')
+                return redirect(url_for('auth.login', next=request.path))
+            session['auth_last_seen'] = now.isoformat()
+        except Exception:
+            return None
+
     @app.context_processor
     def inject_locale():
         try:

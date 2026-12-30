@@ -36,7 +36,12 @@ def _after(resp):
 
 
 def _actor_or_401():
-    actor = resolve_actor()
+    try:
+        actor = resolve_actor()
+    except Exception as exc:
+        # revoked/expired/invalid presented token -> 401
+        return None, (jsonify(error='Unauthorized', message='Authentication required.',
+                              request_id=_rid()), 401)
     if actor is None:
         return None, (jsonify(error='Unauthorized', message='Authentication required.',
                               request_id=_rid()), 401)
