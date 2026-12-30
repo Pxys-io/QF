@@ -1,0 +1,39 @@
+key: home.dashboard
+version: 1
+status: published
+name: Dashboard
+description: Starter dashboard with widgets.
+page:
+  title: Dashboard
+  tabs:
+    - key: overview
+      label: Overview
+      view: home.overview
+      permission: view_dashboard
+      default: true
+views:
+  home.overview:
+    type: dashboard
+    widgets:
+      - items_count
+      - active_items
+      - quick_actions
+      - recent_items
+widgets:
+  recent_items:
+    type: list
+    title: Recent items
+    col: 12
+    query: starter.items
+    columns:
+      - {key: sku, label: SKU}
+      - {key: name, label: Name}
+      - {key: category, label: Category}
+      - {key: quantity, label: Qty}
+      - {key: unit_price, label: Price}
+    limit: 5
+    row_page: starter.items
+    row_tab: edit
+    row_param: item_id
+    row_key: id
+    empty: No items yet. Create your first item.

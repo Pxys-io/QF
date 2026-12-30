@@ -1,0 +1,10 @@
+app:
+  name: __QF_TITLE__
+  short_name: __QF_TITLE__
+  tagline: A Qrokflow starter app
+  icon: fas fa-cubes
+  login_title: __QF_TITLE__
+  login_subtitle: Sign in to continue
+  show_patient_context: false
+  show_default_credentials: true
+  theme: dark

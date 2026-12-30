@@ -1,0 +1,9 @@
+recursive-include hms *.py *.yaml *.yml *.html *.css *.js *.json *.md *.txt
+recursive-include packs *.py *.yaml *.yml *.json *.md
+recursive-include qf_cli *.py *.yaml *.yml *.md *.txt
+recursive-include qf_builder_app *.py *.html *.css *.js *.json *.md
+recursive-include templates *.html *.txt *.jinja *.j2
+recursive-include static *.css *.js *.map *.png *.jpg *.jpeg *.gif *.svg *.ico *.woff *.woff2 *.ttf *.eot *.json *.txt
+recursive-include qf *.yaml *.yml *.json *.md
+recursive-include migrations *.py *.ini *.mako *.txt
+include README.md requirements.txt app.py app_builder.py config.py manage.py gunicorn.conf.py
