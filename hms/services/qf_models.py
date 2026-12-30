@@ -132,10 +132,12 @@ def _apply_generated_relations() -> None:
                 column = getattr(source, foreign_key, None)
                 if column is None:
                     continue
-                prop = relationship(
-                    target, foreign_keys=[column],
-                    primaryjoin=lambda t=target, c=column: t.id == c,
-                    backref=spec.get('backref'))
+                kwargs = dict(foreign_keys=[column],
+                              primaryjoin=lambda t=target, c=column: t.id == c,
+                              backref=spec.get('backref'))
+                if source is target:
+                    kwargs['remote_side'] = [target.id if hasattr(target, 'id') else None]
+                prop = relationship(target, **kwargs)
             elif kind == 'has_many':
                 column = getattr(target, foreign_key, None)
                 if column is None:

@@ -5,7 +5,7 @@ here as an external pack so the template core contains only auth, I/O, the QF
 engine and the API surface.
 """
 from hms.extensions import db
-from sqlalchemy import Column, Integer, String, Boolean, Text, Date, JSON, Numeric
+from sqlalchemy import Column, Integer, String, Boolean, Text, Date, JSON, Numeric, Index
 from sqlalchemy.sql import func
 from sqlalchemy import TIMESTAMP
 
@@ -314,12 +314,60 @@ class FileUpload(db.Model):
     form_field_id = Column(Integer, db.ForeignKey('form_fields.id'))
     is_temporary = Column(Boolean, default=False)  # For temporary uploads before form submission
     file_metadata = Column(JSON)  # Additional file metadata (dimensions, duration, etc.)
+    width = Column(Integer)
+    height = Column(Integer)
+    checksum = Column(String(128))
+    checksum_algorithm = Column(String(20), default='sha256')
+    thumbnail_path = Column(String(500))
+    tenant_key = Column(String(120), default='default')
+    entity_type = Column(String(80))
+    entity_id = Column(Integer)
+    storage_backend = Column(String(80), default='local')
+    version = Column(Integer, default=1)
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
     created_at = Column(TIMESTAMP, default=func.current_timestamp())
     
     # Relationships
     uploader = db.relationship('User', foreign_keys=[uploaded_by], backref='uploaded_files')
     submission = db.relationship('FormSubmission', foreign_keys=[form_submission_id], backref='uploaded_files')
     field = db.relationship('FormField', foreign_keys=[form_field_id], backref='uploaded_files')
+    versions = db.relationship('FileVersion', backref='file_upload', cascade='all, delete-orphan')
+
+class FileVersion(db.Model):
+    __tablename__ = 'file_versions'
+
+    id = Column(Integer, primary_key=True)
+    file_id = Column(Integer, db.ForeignKey('file_uploads.id', ondelete='CASCADE'), nullable=False)
+    version_number = Column(Integer, nullable=False, default=1)
+    file_path = Column(String(500), nullable=False)
+    file_size = Column(Integer, default=0)
+    checksum = Column(String(128))
+    checksum_algorithm = Column(String(20), default='sha256')
+    mime_type = Column(String(100))
+    storage_backend = Column(String(80), default='local')
+    created_by = Column(Integer, db.ForeignKey('users.id'))
+    notes = Column(Text)
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    creator = db.relationship('User', foreign_keys=[created_by], backref='file_versions')
+
+
+class StorageQuota(db.Model):
+    __tablename__ = 'storage_quotas'
+
+    id = Column(Integer, primary_key=True)
+    tenant_key = Column(String(120), nullable=False, default='default')
+    quota_bytes = Column(Integer, default=0)
+    used_bytes = Column(Integer, default=0)
+    file_count = Column(Integer, default=0)
+    updated_at = Column(TIMESTAMP, default=func.current_timestamp(), onupdate=func.current_timestamp())
+    created_at = Column(TIMESTAMP, default=func.current_timestamp())
+
+    __table_args__ = (
+        db.UniqueConstraint('tenant_key', name='uq_storage_quota_tenant'),
+        Index('ix_storage_quotas_tenant', 'tenant_key'),
+    )
+
 
 class DrawingAnnotation(db.Model):
     __tablename__ = 'drawing_annotations'

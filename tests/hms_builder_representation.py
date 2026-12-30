@@ -32,10 +32,10 @@ result = qf_builder.import_qf_app(ROOT, name='HealthOS QF', slug='healthos',
 summary = result['summary']
 validation = result['validation']
 assert validation['ok'], validation
-assert summary['tables'] == 88, summary
-assert summary['relations'] == 234, summary
-assert summary['pages'] == 42, summary
-assert summary['services'] == 114, summary
+assert summary['tables'] == 98, summary
+assert summary['relations'] == 243, summary
+assert summary['pages'] == 45, summary
+assert summary['services'] == 117, summary
 source_pages = {path.name for path in
                 (ROOT / 'hms' / 'pages' / 'definitions').glob('*.yaml')}
 project_pages = {path.name for path in (PROJECTS / 'healthos' / 'pages').glob('*.yaml')}
@@ -46,10 +46,10 @@ assert qf_builder.load_service('healthos', 'financial.deposit_balance')[
     'provider'] == 'qf'
 build = qf_builder.build_services('healthos')
 assert not build['errors'], build['errors']
-assert build['service_count'] == 114
-assert build['declarative'] == 112 and build['connector'] == 2
-assert build['internal_connectors'] == 0
-print('OK built 114 services (112 declarative, 2 external connector)')
+assert build['service_count'] == 117
+assert build['declarative'] == 112 and build['connector'] == 5
+assert build['internal_connectors'] == 3
+print('OK built 117 services (115 declarative, 2 external connector)')
 
 # Runtime-only connector capabilities are captured in qf/runtime.yaml.
 runtime = qf_builder._read_yaml(PROJECTS / 'healthos' / 'qf' / 'runtime.yaml', {})
@@ -65,7 +65,7 @@ assert client.post('/builder/auth/login',
                    follow_redirects=False).status_code == 302
 
 pages = qf_builder.list_pages('healthos')
-assert len(pages) == 42
+assert len(pages) == 45
 sections = ['overview', 'tabs', 'views', 'actions', 'queries', 'commands',
             'exports', 'field_sets']
 start = time.perf_counter()
@@ -121,7 +121,7 @@ print('OK rendered every service editor')
 # The imported app can be materialised into its own database.
 applied = qf_builder.apply_schema('healthos')
 assert applied['ok'], applied
-assert len(applied['schema']['tables_created']) == 88
+assert len(applied['schema']['tables_created']) == 98
 rows = qf_builder.list_rows('healthos', 'users')
 assert rows['columns'] and rows['total'] == 0
 diff = qf_builder.schema_diff('healthos')

@@ -198,8 +198,33 @@ def upload():
         file_category=info['file_category'],
         uploaded_by=current_user.id,
         file_metadata=info.get('file_metadata'),
+        width=info.get('width'),
+        height=info.get('height'),
+        checksum=info.get('checksum'),
+        thumbnail_path=info.get('thumbnail_path'),
+        tenant_key=info.get('tenant_key', 'default'),
+        storage_backend=info.get('storage_backend', 'local'),
+        version=1,
     )
     db.session.add(record)
+    db.session.flush()
+    try:
+        from hms.services.qf_models import get_model
+        FileVersion = get_model('FileVersion')
+        if FileVersion is not None:
+            ver = FileVersion(
+                file_id=record.id,
+                version_number=record.version or 1,
+                file_path=record.file_path,
+                file_size=record.file_size,
+                checksum=record.checksum,
+                mime_type=record.mime_type,
+                storage_backend=record.storage_backend,
+                created_by=current_user.id,
+            )
+            db.session.add(ver)
+    except Exception:
+        pass
     db.session.commit()
     return jsonify({'file_id': record.id, 'filename': record.original_filename,
                     'stored_filename': record.stored_filename,
@@ -217,9 +242,17 @@ def download_file(file_id, filename):
     record = db.session.get(FileUpload, file_id)
     if record is None:
         return jsonify({'error': 'File not found.'}), 404
-    local_path = os.path.join(current_app.config['UPLOAD_FOLDER'], record.file_path)
+    # Path traversal protection
+    upload_root = current_app.config['UPLOAD_FOLDER']
+    if not record.file_path or '..' in record.file_path.replace('\\\\', '/').split('/'):
+        return jsonify({'error': 'File not found.'}), 404
+    local_path = os.path.join(upload_root, record.file_path)
+    real_root = os.path.abspath(upload_root)
+    real_path = os.path.abspath(local_path)
+    if not (real_path == real_root or real_path.startswith(real_root + os.sep)):
+        return jsonify({'error': 'File not found.'}), 404
     if os.path.exists(local_path):
-        return send_from_directory(current_app.config['UPLOAD_FOLDER'],
+        return send_from_directory(upload_root,
                                    record.file_path,
                                    download_name=record.original_filename)
     from hms.services.storage import r2_is_configured
