@@ -171,6 +171,105 @@ rules:
     create: "actor.has('manage_workflows')"
     update: "actor.has('manage_workflows')"
     delete: "actor.has('manage_workflows')"
+  # -------------------------------------------------------------------------
+  # Accounting
+  # -------------------------------------------------------------------------
+
+  ap_bill_lines:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('create_bill') or actor.has('manage_system')"
+    update: "actor.has('create_bill') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  ap_bills:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('create_bill') or actor.has('manage_system')"
+    update: "actor.has('create_bill') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  ar_invoice_lines:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('create_bill') or actor.has('manage_system')"
+    update: "actor.has('create_bill') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  ar_invoices:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('create_bill') or actor.has('manage_system')"
+    update: "actor.has('create_bill') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  cost_centers:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  currencies:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  exchange_rates:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  fiscal_periods:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  gl_accounts:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  gl_allocations:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('process_payment') or actor.has('manage_deposits') or actor.has('manage_system')"
+    update: "actor.has('process_payment') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  gl_credit_notes:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('create_bill') or actor.has('manage_system')"
+    update: "actor.has('create_bill') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  gl_payments:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('process_payment') or actor.has('manage_deposits') or actor.has('manage_system')"
+    update: "actor.has('process_payment') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  journal_entries:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('create_bill') or actor.has('manage_system')"
+    update: "actor.has('create_bill') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  journal_lines:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('create_bill') or actor.has('manage_system')"
+    update: "actor.has('create_bill') or actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  posting_rules:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  tax_codes:
+    read: "actor.has('view_billing') or actor.has('view_financial_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
 
   # -------------------------------------------------------------------------
   # Healthcare / clinical

@@ -139,6 +139,8 @@ def query_api(name):
     except (QueryError, QFLanguageError) as exc:
         db.session.rollback()
         return jsonify({'error': str(exc)}), 404
+    except WorkflowError as exc:
+        return jsonify({'error': str(exc)}), 400
     qf_metering.record('query_calls', 1, context=_metering_context(),
                        source='query_api', ref_type='query', ref_key=name)
     qf_metering.record('api_requests', 1, context=_metering_context(),

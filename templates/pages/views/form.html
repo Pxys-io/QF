@@ -282,6 +282,7 @@
             <input class="form-control" type="{{ field.get('type', 'text') }}" id="field-{{ field.key }}"
                    name="{{ field.key }}" value="{{ value or '' }}"
                    placeholder="{{ field.get('placeholder', '') }}"
+                   {% if field.get('type') == 'number' %}step="{{ field.get('step', 'any') }}"{% endif %}
                    {{ 'required' if field.get('required') else '' }}
                    {{ 'readonly' if field.get('readonly') else '' }}>
             {% endif %}

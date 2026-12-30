@@ -20,7 +20,7 @@
         {% for action in page_actions %}
           {% if action.type == 'command' %}
           <li>
-            <form method="post" action="{{ url_for('pages.action', key=page.key, action_key=action.action_key) }}">
+            <form method="post" action="{{ url_for('pages.action', key=page.key, action_key=action.action_key) }}"{% if action.get('confirm') %} onsubmit="return confirm('{{ action.get('confirm')|e }}')"{% endif %}>
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               {% for name, value in action.get('_params', {}).items() %}
               <input type="hidden" name="{{ name }}" value="{{ value }}">

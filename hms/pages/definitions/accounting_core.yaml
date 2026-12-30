@@ -1,0 +1,1570 @@
+key: accounting.core
+version: 1
+status: published
+name: Accounting
+description: Double-entry general ledger, AR/AP, tax, currency and period close.
+page:
+  title: Accounting
+  context_params: [payment_id, entry_id, invoice_id, bill_id, credit_note_id, account_id]
+  context_query: accounting.context
+  actions:
+    - {type: link, label: Post journal, icon: 'fas fa-book', page: accounting.core, tab: post, variant: primary, permission: create_bill}
+    - {type: link, label: New account, icon: 'fas fa-sitemap', page: accounting.core, tab: account_new, variant: outline-primary, permission: manage_system}
+    - {type: link, label: New AR invoice, icon: 'fas fa-file-invoice-dollar', page: accounting.core, tab: ar_new, variant: outline-primary, permission: create_bill}
+    - {type: link, label: New AP bill, icon: 'fas fa-file-invoice', page: accounting.core, tab: ap_new, variant: outline-primary, permission: create_bill}
+    - {type: link, label: Record payment, icon: 'fas fa-money-check-dollar', page: accounting.core, tab: payment_new, variant: outline-success, permission: process_payment}
+    - {type: link, label: New credit note, icon: 'fas fa-file-circle-minus', page: accounting.core, tab: credit_new, variant: outline-secondary, permission: create_bill}
+    - {type: link, label: New period, icon: 'fas fa-calendar', page: accounting.core, tab: period_new, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: New currency, icon: 'fas fa-coins', page: accounting.core, tab: currency_new, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: New exchange rate, icon: 'fas fa-right-left', page: accounting.core, tab: exchange_rate_new, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: New tax code, icon: 'fas fa-percent', page: accounting.core, tab: tax_new, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: New cost center, icon: 'fas fa-building', page: accounting.core, tab: cost_center_new, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: New posting rule, icon: 'fas fa-diagram-project', page: accounting.core, tab: posting_rule_new, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: Run FX revaluation, icon: 'fas fa-arrows-rotate', page: accounting.core, tab: revaluation_new, variant: outline-secondary, permission: create_bill}
+  tabs:
+    - {key: overview, label: Overview, icon: 'fas fa-gauge-high', view: accounting.overview, permission: view_billing, default: true}
+    - {key: accounts, label: Chart of accounts, icon: 'fas fa-sitemap', view: accounting.accounts, permission: view_billing}
+    - {key: account_new, label: New account, icon: 'fas fa-plus', view: accounting.account_new, permission: manage_system, hidden: true}
+    - {key: account_edit, label: Edit account, icon: 'fas fa-pen', view: accounting.account_edit, permission: manage_system, hidden: true, context_params: [account_id]}
+    - {key: journals, label: Journals, icon: 'fas fa-book', view: accounting.journals, permission: view_billing}
+    - {key: post, label: Post journal, icon: 'fas fa-plus', view: accounting.journal_post, permission: create_bill, hidden: true}
+    - {key: journal, label: Journal detail, icon: 'fas fa-file-lines', view: accounting.journal_detail, permission: view_billing, hidden: true, context_params: [entry_id]}
+    - {key: ar, label: AR invoices, icon: 'fas fa-file-invoice-dollar', view: accounting.ar_invoices, permission: view_billing}
+    - {key: ar_new, label: New AR invoice, icon: 'fas fa-plus', view: accounting.ar_new, permission: create_bill, hidden: true}
+    - {key: ap, label: AP bills, icon: 'fas fa-file-invoice', view: accounting.ap_bills, permission: view_billing}
+    - {key: ap_new, label: New AP bill, icon: 'fas fa-plus', view: accounting.ap_new, permission: create_bill, hidden: true}
+    - {key: payments, label: Payments, icon: 'fas fa-money-check-dollar', view: accounting.payments, permission: view_billing}
+    - {key: payment_new, label: Record payment, icon: 'fas fa-plus', view: accounting.payment_new, permission: process_payment, hidden: true}
+    - {key: allocate, label: Allocate payment, icon: 'fas fa-code-branch', view: accounting.allocate, permission: process_payment, hidden: true, context_params: [payment_id]}
+    - {key: credit_notes, label: Credit notes, icon: 'fas fa-file-circle-minus', view: accounting.credit_notes, permission: view_billing}
+    - {key: credit_new, label: New credit note, icon: 'fas fa-plus', view: accounting.credit_new, permission: create_bill, hidden: true}
+    - {key: credit_apply, label: Apply credit note, icon: 'fas fa-code-branch', view: accounting.credit_apply, permission: create_bill, hidden: true, context_params: [credit_note_id]}
+    - {key: deposits, label: Deposits, icon: 'fas fa-piggy-bank', view: accounting.deposits, permission: view_billing}
+    - {key: reports, label: Trial balance, icon: 'fas fa-scale-balanced', view: accounting.reports, permission: view_financial_reports}
+    - {key: pnl, label: P&L, icon: 'fas fa-chart-line', view: accounting.report_pnl, permission: view_financial_reports}
+    - {key: balance_sheet, label: Balance sheet, icon: 'fas fa-building-columns', view: accounting.report_bs, permission: view_financial_reports}
+    - {key: ar_aging, label: AR aging, icon: 'fas fa-hourglass-half', view: accounting.report_ar_aging, permission: view_financial_reports}
+    - {key: ap_aging, label: AP aging, icon: 'fas fa-hourglass', view: accounting.report_ap_aging, permission: view_financial_reports}
+    - {key: statements, label: Statements, icon: 'fas fa-file-lines', view: accounting.statements, permission: view_financial_reports}
+    - {key: statement, label: Statement detail, icon: 'fas fa-file-invoice', view: accounting.statement_detail, permission: view_financial_reports}
+    - {key: settings, label: Periods, icon: 'fas fa-calendar-days', view: accounting.periods, permission: manage_system}
+    - {key: period_new, label: New period, icon: 'fas fa-calendar-plus', view: accounting.period_new, permission: manage_system, hidden: true}
+    - {key: currencies, label: Currencies, icon: 'fas fa-coins', view: accounting.currencies, permission: manage_system}
+    - {key: currency_new, label: New currency, icon: 'fas fa-coins', view: accounting.currency_new, permission: manage_system, hidden: true}
+    - {key: exchange_rates, label: Exchange rates, icon: 'fas fa-right-left', view: accounting.exchange_rates, permission: manage_system}
+    - {key: exchange_rate_new, label: New exchange rate, icon: 'fas fa-right-left', view: accounting.exchange_rate_new, permission: manage_system, hidden: true}
+    - {key: taxes, label: Tax codes, icon: 'fas fa-percent', view: accounting.tax_codes, permission: manage_system}
+    - {key: tax_new, label: New tax code, icon: 'fas fa-percent', view: accounting.tax_new, permission: manage_system, hidden: true}
+    - {key: cost_centers, label: Cost centers, icon: 'fas fa-building', view: accounting.cost_centers, permission: manage_system}
+    - {key: cost_center_new, label: New cost center, icon: 'fas fa-building', view: accounting.cost_center_new, permission: manage_system, hidden: true}
+    - {key: posting_rules, label: Posting rules, icon: 'fas fa-diagram-project', view: accounting.posting_rules, permission: manage_system}
+    - {key: posting_rule_new, label: New posting rule, icon: 'fas fa-diagram-project', view: accounting.posting_rule_new, permission: manage_system, hidden: true}
+    - {key: revaluation_new, label: FX revaluation, icon: 'fas fa-arrows-rotate', view: accounting.revaluation_new, permission: create_bill, hidden: true}
+
+widgets:
+  kpi_accounts:
+    type: metric
+    title: Accounts
+    subtitle: Chart of accounts
+    icon: fas fa-sitemap
+    col: 3
+    variant: primary
+    permission: view_billing
+    query: accounting.dashboard
+    value: accounts
+    format: number
+    empty: No accounts yet
+    link: accounting.core
+  kpi_journals:
+    type: metric
+    title: Posted journals
+    subtitle: Balanced general-ledger entries
+    icon: fas fa-book
+    col: 3
+    variant: success
+    permission: view_billing
+    query: accounting.dashboard
+    value: posted_journals
+    format: number
+    empty: No journals posted
+  kpi_ar:
+    type: metric
+    title: AR outstanding
+    subtitle: Unpaid customer invoices
+    icon: fas fa-file-invoice-dollar
+    col: 3
+    variant: warning
+    permission: view_billing
+    query: accounting.dashboard
+    value: ar_outstanding
+    format: money
+    empty: Nothing outstanding
+  kpi_ap:
+    type: metric
+    title: AP outstanding
+    subtitle: Unpaid supplier bills
+    icon: fas fa-file-invoice
+    col: 3
+    variant: info
+    permission: view_billing
+    query: accounting.dashboard
+    value: ap_outstanding
+    format: money
+    empty: Nothing outstanding
+  quick_actions:
+    type: quick_actions
+    title: Quick actions
+    subtitle: Common accounting workflows
+    icon: fas fa-bolt
+    col: 12
+    permission: view_billing
+    actions:
+      - {label: Post journal, icon: 'fas fa-book', page: accounting.core, tab: post, variant: primary, permission: create_bill}
+      - {label: New invoice, icon: 'fas fa-file-invoice-dollar', page: accounting.core, tab: ar_new, variant: outline-primary, permission: create_bill}
+      - {label: New bill, icon: 'fas fa-file-invoice', page: accounting.core, tab: ap_new, variant: outline-primary, permission: create_bill}
+      - {label: Record payment, icon: 'fas fa-money-check-dollar', page: accounting.core, tab: payment_new, variant: outline-success, permission: process_payment}
+      - {label: Trial balance, icon: 'fas fa-scale-balanced', page: accounting.core, tab: reports, variant: outline-secondary, permission: view_financial_reports}
+  recent_journals:
+    type: list
+    title: Recent journals
+    subtitle: Latest posted entries
+    icon: fas fa-book
+    col: 12
+    permission: view_billing
+    query: accounting.journals
+    columns:
+      - {key: entry_no, label: Entry}
+      - {key: entry_date, label: Date}
+      - {key: memo, label: Memo}
+      - {key: debit, label: Debit}
+      - {key: credit, label: Credit}
+      - {key: status, label: Status}
+    limit: 5
+    row_page: accounting.core
+    row_tab: journal
+    row_param: entry_id
+    row_key: id
+    empty: No journal entries yet.
+
+views:
+  accounting.overview:
+    type: dashboard
+    query: accounting.dashboard
+    widgets: [kpi_accounts, kpi_journals, kpi_ar, kpi_ap, quick_actions, recent_journals]
+
+  accounting.accounts:
+    type: list
+    query: accounting.coa_tree
+    columns:
+      - {key: label, label: Account}
+      - {key: account_type, label: Type}
+      - {key: parent, label: Parent}
+      - {key: active, label: Active, type: badge}
+    row_page: accounting.core
+    row_tab: account_edit
+    row_param: account_id
+    row_key: id
+    row_permission: manage_system
+    row_label: Edit
+    expandable: false
+    search:
+      param: q
+      placeholder: Filter accounts
+    empty: No accounts configured.
+  accounting.account_new:
+    type: form
+    action: accounting.account.create
+    submit: Create account
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Account}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Account}
+      - {key: account_type, label: Type, type: select, required: true, col: 4, section: Account, options: [{value: asset, label: Asset}, {value: liability, label: Liability}, {value: equity, label: Equity}, {value: income, label: Income}, {value: expense, label: Expense}]}
+      - {key: parent_id, label: Parent account, type: select, col: 4, section: Account, options_query: accounting.account_options, options_value: id, options_label: label, placeholder: No parent}
+      - {key: currency_id, label: Currency, type: select, col: 4, section: Account, options_query: accounting.currency_options, options_value: id, options_label: label, placeholder: Base currency}
+      - {key: description, label: Description, type: textarea, col: 12, rows: 2, section: Account}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Status}
+  accounting.account_edit:
+    type: form
+    query: accounting.account_form
+    action: accounting.account.update
+    submit: Save account
+    cancel_page: accounting.core
+    hidden: {account_id: account_id}
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Account}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Account}
+      - {key: account_type, label: Type, type: select, required: true, col: 4, section: Account, options: [{value: asset, label: Asset}, {value: liability, label: Liability}, {value: equity, label: Equity}, {value: income, label: Income}, {value: expense, label: Expense}]}
+      - {key: parent_id, label: Parent account, type: select, col: 4, section: Account, options_query: accounting.account_options, options_value: id, options_label: label, placeholder: No parent}
+      - {key: currency_id, label: Currency, type: select, col: 4, section: Account, options_query: accounting.currency_options, options_value: id, options_label: label, placeholder: Base currency}
+      - {key: description, label: Description, type: textarea, col: 12, rows: 2, section: Account}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Status}
+
+  accounting.journals:
+    type: list
+    query: accounting.journals
+    columns:
+      - {key: entry_no, label: Entry}
+      - {key: entry_date, label: Date}
+      - {key: period, label: Period}
+      - {key: memo, label: Memo}
+      - {key: debit, label: Debit}
+      - {key: credit, label: Credit}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Entry, field: entry_no}
+        - {label: Date, field: entry_date}
+        - {label: Period, field: period}
+        - {label: Memo, field: memo}
+        - {label: Debit, field: debit}
+        - {label: Credit, field: credit}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Lines
+          query: accounting.journal_lines
+          params: {entry_id: id}
+          columns:
+            - {key: account, label: Account}
+            - {key: description, label: Description}
+            - {key: debit, label: Debit}
+            - {key: credit, label: Credit}
+            - {key: cost_center, label: Cost center}
+    row_page: accounting.core
+    row_tab: journal
+    row_param: entry_id
+    row_label: View
+    row_actions:
+      - {label: Reverse, action: accounting.journal.reverse, params: {entry_id: id}, variant: outline-danger, permission: create_bill, confirm: 'Reverse this journal entry and post a swapped entry?'}
+    empty: No journal entries.
+  accounting.journal_post:
+    type: form
+    action: accounting.journal.post
+    submit: Post journal
+    cancel_page: accounting.core
+    fields:
+      - {key: entry_date, label: Date, type: date, required: true, col: 3, section: Journal}
+      - {key: period_id, label: Period, type: select, col: 3, section: Journal, options_query: accounting.period_options, options_value: id, options_label: label, placeholder: Auto-detect open period}
+      - {key: memo, label: Memo, type: text, required: true, col: 6, section: Journal}
+      - {key: currency_id, label: Currency, type: select, col: 3, section: Journal, options_query: accounting.currency_options, options_value: id, options_label: label, placeholder: Base}
+      - {key: exchange_rate, label: Exchange rate, type: number, col: 3, value: '1', section: Journal}
+      - {key: cost_center_id, label: Cost center, type: select, col: 3, section: Journal, options_query: accounting.cost_center_options, options_value: id, options_label: label, placeholder: None}
+      - {key: debit_account_id, label: Debit account, type: select, required: true, col: 4, section: Lines, options_query: accounting.account_options, options_value: id, options_label: label}
+      - {key: credit_account_id, label: Credit account, type: select, required: true, col: 4, section: Lines, options_query: accounting.account_options, options_value: id, options_label: label}
+      - {key: amount, label: Amount, type: number, required: true, col: 4, section: Lines}
+  accounting.journal_detail:
+    type: list
+    query: accounting.journal_lines
+    columns:
+      - {key: account, label: Account}
+      - {key: description, label: Description}
+      - {key: debit, label: Debit}
+      - {key: credit, label: Credit}
+      - {key: cost_center, label: Cost center}
+      - {key: partner, label: Partner}
+    expandable: false
+    empty: No posted journal lines.
+
+  accounting.ar_invoices:
+    type: list
+    query: accounting.ar_invoices
+    columns:
+      - {key: invoice_no, label: Invoice}
+      - {key: customer_name, label: Customer}
+      - {key: invoice_date, label: Date}
+      - {key: due_date, label: Due}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Customer, field: customer_name}
+        - {label: Invoice date, field: invoice_date, format: date}
+        - {label: Due date, field: due_date, format: date}
+        - {label: Subtotal, field: subtotal, format: money}
+        - {label: Tax, field: tax_amount, format: money}
+        - {label: Total, field: total_amount, format: money}
+        - {label: Paid, field: paid_amount, format: money}
+        - {label: Credited, field: credited_amount, format: money}
+        - {label: Outstanding, field: outstanding, format: money}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Invoice lines
+          query: accounting.ar_invoice_lines
+          params: {invoice_id: id}
+          columns:
+            - {key: description, label: Description}
+            - {key: quantity, label: Qty}
+            - {key: unit_price, label: Unit price}
+            - {key: tax_amount, label: Tax}
+            - {key: line_total, label: Total}
+        - title: Payments and credits
+          query: accounting.ar_invoice_payments
+          params: {invoice_id: id}
+          columns:
+            - {key: reference, label: Payment}
+            - {key: amount, label: Amount}
+            - {key: date, label: Date}
+    row_actions:
+      - {label: Post to GL, action: accounting.ar.post, params: {invoice_id: id}, variant: outline-primary, permission: create_bill, confirm: 'Post this invoice to the general ledger?'}
+    empty: No AR invoices.
+  accounting.ar_new:
+    type: form
+    action: accounting.ar.create
+    submit: Create AR invoice
+    cancel_page: accounting.core
+    fields:
+      - {key: invoice_no, label: Invoice number, type: text, required: true, col: 3, section: Invoice}
+      - {key: customer_name, label: Customer, type: text, required: true, col: 5, section: Invoice}
+      - {key: invoice_date, label: Invoice date, type: date, required: true, col: 2, section: Invoice}
+      - {key: due_date, label: Due date, type: date, col: 2, section: Invoice}
+      - {key: currency_id, label: Currency, type: select, col: 3, section: Invoice, options_query: accounting.currency_options, options_value: id, options_label: label, placeholder: Base}
+      - {key: exchange_rate, label: Exchange rate, type: number, col: 2, section: Invoice}
+      - {key: subtotal, label: Subtotal / net amount, type: number, required: true, col: 2, section: Amounts}
+      - {key: tax_code_id, label: Tax code, type: select, col: 3, section: Amounts, options_query: accounting.tax_options, options_value: id, options_label: label, placeholder: No tax}
+      - {key: tax_amount, label: Tax amount, type: number, col: 2, section: Amounts}
+      - {key: total_amount, label: Total amount, type: number, col: 2, section: Amounts}
+      - {key: notes, label: Notes, type: textarea, col: 12, rows: 2, section: Notes}
+
+  accounting.ap_bills:
+    type: list
+    query: accounting.ap_bills
+    columns:
+      - {key: bill_no, label: Bill}
+      - {key: supplier_name, label: Supplier}
+      - {key: bill_date, label: Date}
+      - {key: due_date, label: Due}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Supplier, field: supplier_name}
+        - {label: Bill date, field: bill_date, format: date}
+        - {label: Due date, field: due_date, format: date}
+        - {label: Subtotal, field: subtotal, format: money}
+        - {label: Tax, field: tax_amount, format: money}
+        - {label: Total, field: total_amount, format: money}
+        - {label: Paid, field: paid_amount, format: money}
+        - {label: Credited, field: credited_amount, format: money}
+        - {label: Outstanding, field: outstanding, format: money}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Bill lines
+          query: accounting.ap_bill_lines
+          params: {bill_id: id}
+          columns:
+            - {key: description, label: Description}
+            - {key: quantity, label: Qty}
+            - {key: unit_price, label: Unit price}
+            - {key: tax_amount, label: Tax}
+            - {key: line_total, label: Total}
+        - title: Payments and credits
+          query: accounting.ap_bill_payments
+          params: {bill_id: id}
+          columns:
+            - {key: reference, label: Payment}
+            - {key: amount, label: Amount}
+            - {key: date, label: Date}
+    row_actions:
+      - {label: Post to GL, action: accounting.ap.post, params: {bill_id: id}, variant: outline-primary, permission: create_bill, confirm: 'Post this bill to the general ledger?'}
+    empty: No AP bills.
+  accounting.ap_new:
+    type: form
+    action: accounting.ap.create
+    submit: Create AP bill
+    cancel_page: accounting.core
+    fields:
+      - {key: bill_no, label: Bill number, type: text, required: true, col: 3, section: Bill}
+      - {key: supplier_name, label: Supplier, type: text, required: true, col: 5, section: Bill}
+      - {key: bill_date, label: Bill date, type: date, required: true, col: 2, section: Bill}
+      - {key: due_date, label: Due date, type: date, col: 2, section: Bill}
+      - {key: currency_id, label: Currency, type: select, col: 3, section: Bill, options_query: accounting.currency_options, options_value: id, options_label: label, placeholder: Base}
+      - {key: exchange_rate, label: Exchange rate, type: number, col: 2, section: Bill}
+      - {key: subtotal, label: Subtotal / net amount, type: number, required: true, col: 2, section: Amounts}
+      - {key: tax_code_id, label: Tax code, type: select, col: 3, section: Amounts, options_query: accounting.tax_options, options_value: id, options_label: label, placeholder: No tax}
+      - {key: tax_amount, label: Tax amount, type: number, col: 2, section: Amounts}
+      - {key: total_amount, label: Total amount, type: number, col: 2, section: Amounts}
+      - {key: notes, label: Notes, type: textarea, col: 12, rows: 2, section: Notes}
+
+  accounting.payments:
+    type: list
+    query: accounting.payments
+    columns:
+      - {key: payment_no, label: Payment}
+      - {key: kind, label: Kind}
+      - {key: partner_name, label: Partner}
+      - {key: payment_date, label: Date}
+      - {key: amount, label: Amount}
+      - {key: method, label: Method}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Payment, field: payment_no}
+        - {label: Kind, field: kind}
+        - {label: Partner, field: partner_name}
+        - {label: Date, field: payment_date, format: date}
+        - {label: Amount, field: amount, format: money}
+        - {label: Method, field: method}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Allocations
+          query: accounting.payment_allocations
+          params: {payment_id: id}
+          columns:
+            - {key: target, label: Document}
+            - {key: amount, label: Amount}
+            - {key: kind, label: Kind}
+    row_page: accounting.core
+    row_tab: allocate
+    row_param: payment_id
+    row_permission: process_payment
+    row_label: Allocate
+    empty: No payments.
+  accounting.payment_new:
+    type: form
+    action: accounting.payment.create
+    submit: Record payment
+    cancel_page: accounting.core
+    fields:
+      - {key: payment_no, label: Payment number, type: text, required: true, col: 3, section: Payment}
+      - {key: kind, label: Kind, type: select, required: true, col: 2, section: Payment, options: [{value: ar, label: AR receipt}, {value: ap, label: AP payment}]}
+      - {key: partner_name, label: Partner, type: text, required: true, col: 3, section: Payment}
+      - {key: payment_date, label: Date, type: date, required: true, col: 2, section: Payment}
+      - {key: amount, label: Amount, type: number, required: true, col: 2, section: Payment}
+      - {key: method, label: Method, type: select, col: 2, section: Payment, options: [{value: cash, label: Cash}, {value: bank, label: Bank}, {value: transfer, label: Transfer}]}
+      - {key: account_id, label: Cash / bank account, type: select, col: 3, section: Payment, options_query: accounting.account_options, options_value: id, options_label: label, placeholder: Default cash account}
+      - {key: reference, label: Reference, type: text, col: 3, section: Payment}
+      - {key: currency_id, label: Currency, type: select, col: 3, section: Payment, options_query: accounting.currency_options, options_value: id, options_label: label, placeholder: Base}
+      - {key: exchange_rate, label: Exchange rate, type: number, col: 2, section: Payment}
+  accounting.allocate:
+    type: form
+    action: accounting.payment.allocate
+    submit: Allocate
+    cancel_page: accounting.core
+    hidden: {payment_id: payment_id}
+    fields:
+      - {key: kind, label: Kind, type: select, required: true, col: 2, section: Allocation, options: [{value: ar, label: AR invoice}, {value: ap, label: AP bill}]}
+      - {key: invoice_id, label: AR invoice, type: select, col: 4, section: Allocation, options_query: accounting.ar_invoice_options, options_value: id, options_label: label, placeholder: Select invoice}
+      - {key: bill_id, label: AP bill, type: select, col: 4, section: Allocation, options_query: accounting.ap_bill_options, options_value: id, options_label: label, placeholder: Select bill}
+      - {key: amount, label: Amount, type: number, required: true, col: 3, section: Allocation}
+
+  accounting.credit_notes:
+    type: list
+    query: accounting.credit_notes
+    columns:
+      - {key: credit_no, label: Credit note}
+      - {key: kind, label: Kind}
+      - {key: partner_name, label: Partner}
+      - {key: credit_date, label: Date}
+      - {key: total_amount, label: Total}
+      - {key: applied_amount, label: Applied}
+      - {key: status, label: Status, type: badge}
+    details:
+      summary:
+        - {label: Credit note, field: credit_no}
+        - {label: Kind, field: kind}
+        - {label: Partner, field: partner_name}
+        - {label: Date, field: credit_date}
+        - {label: Subtotal, field: subtotal_amount}
+        - {label: Tax, field: tax_amount}
+        - {label: Total, field: total_amount}
+        - {label: Applied, field: applied_amount}
+        - {label: Remaining, field: remaining_amount}
+        - {label: Status, field: status, format: title}
+      tables:
+        - title: Applications
+          query: accounting.credit_note_allocations
+          params: {credit_note_id: id}
+          columns:
+            - {key: target, label: Document}
+            - {key: amount, label: Amount}
+    row_page: accounting.core
+    row_tab: credit_apply
+    row_param: credit_note_id
+    row_permission: create_bill
+    row_label: Apply
+    empty: No credit notes.
+  accounting.credit_new:
+    type: form
+    action: accounting.credit_note.create
+    submit: Create credit note
+    cancel_page: accounting.core
+    fields:
+      - {key: credit_no, label: Credit note number, type: text, col: 3, section: Credit note}
+      - {key: kind, label: Kind, type: select, required: true, col: 2, section: Credit note, options: [{value: ar, label: AR customer credit}, {value: ap, label: AP supplier credit}]}
+      - {key: partner_name, label: Partner, type: text, required: true, col: 4, section: Credit note}
+      - {key: credit_date, label: Date, type: date, required: true, col: 3, section: Credit note}
+      - {key: amount, label: Net amount, type: number, required: true, col: 3, section: Amounts}
+      - {key: tax_code_id, label: Tax code, type: select, col: 4, section: Amounts, options_query: accounting.tax_options, options_value: id, options_label: label, placeholder: No tax}
+      - {key: tax_amount, label: Tax amount, type: number, col: 2, section: Amounts}
+      - {key: notes, label: Notes, type: textarea, col: 12, rows: 2, section: Notes}
+  accounting.credit_apply:
+    type: form
+    action: accounting.credit_note.apply
+    submit: Apply credit note
+    cancel_page: accounting.core
+    hidden: {credit_note_id: credit_note_id}
+    fields:
+      - {key: kind, label: Kind, type: select, required: true, col: 2, section: Allocation, options: [{value: ar, label: AR invoice}, {value: ap, label: AP bill}]}
+      - {key: invoice_id, label: AR invoice, type: select, col: 4, section: Allocation, options_query: accounting.ar_invoice_options, options_value: id, options_label: label, placeholder: Select invoice}
+      - {key: bill_id, label: AP bill, type: select, col: 4, section: Allocation, options_query: accounting.ap_bill_options, options_value: id, options_label: label, placeholder: Select bill}
+      - {key: amount, label: Amount, type: number, col: 3, section: Allocation}
+
+  accounting.deposits:
+    type: list
+    query: accounting.deposits
+    columns:
+      - {key: payment_no, label: Payment}
+      - {key: partner_name, label: Partner}
+      - {key: payment_date, label: Date}
+      - {key: amount, label: Amount}
+      - {key: allocated, label: Allocated}
+      - {key: unallocated, label: Unallocated}
+      - {key: method, label: Method}
+    expandable: false
+    empty: No unallocated deposits or prepayments.
+
+  accounting.reports:
+    type: list
+    query: accounting.trial_balance
+    summary_query: accounting.trial_balance_summary
+    filters:
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: account_type, label: Type}
+      - {key: debit, label: Debit}
+      - {key: credit, label: Credit}
+      - {key: balance, label: Balance}
+    expandable: false
+    empty: No posted balances.
+  accounting.report_pnl:
+    type: list
+    query: accounting.pnl
+    summary_query: accounting.pnl_summary
+    filters:
+      - {label: From, param: start_date, type: date, col: 2}
+      - {label: To, param: end_date, type: date, col: 2}
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: account_type, label: Type}
+      - {key: amount, label: Amount}
+    expandable: false
+    empty: No P&L data.
+  accounting.report_bs:
+    type: list
+    query: accounting.balance_sheet
+    summary_query: accounting.balance_sheet_summary
+    filters:
+      - {label: As of, param: end_date, type: date, col: 2}
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: account_type, label: Type}
+      - {key: amount, label: Amount}
+    expandable: false
+    empty: No balance sheet data.
+  accounting.report_ar_aging:
+    type: list
+    query: accounting.ar_aging
+    summary_query: accounting.ar_aging_summary
+    columns:
+      - {key: number, label: Invoice}
+      - {key: partner, label: Customer}
+      - {key: due_date, label: Due}
+      - {key: total, label: Total}
+      - {key: paid, label: Paid}
+      - {key: credited, label: Credited}
+      - {key: outstanding, label: Outstanding}
+      - {key: days_overdue, label: Days overdue}
+      - {key: bucket_label, label: Bucket}
+    expandable: false
+    empty: No outstanding AR.
+  accounting.report_ap_aging:
+    type: list
+    query: accounting.ap_aging
+    summary_query: accounting.ap_aging_summary
+    columns:
+      - {key: number, label: Bill}
+      - {key: partner, label: Supplier}
+      - {key: due_date, label: Due}
+      - {key: total, label: Total}
+      - {key: paid, label: Paid}
+      - {key: credited, label: Credited}
+      - {key: outstanding, label: Outstanding}
+      - {key: days_overdue, label: Days overdue}
+      - {key: bucket_label, label: Bucket}
+    expandable: false
+    empty: No outstanding AP.
+  accounting.statements:
+    type: list
+    query: accounting.partner_balances
+    columns:
+      - {key: partner, label: Partner}
+      - {key: receivable, label: Receivable}
+      - {key: payable, label: Payable}
+    expandable: false
+    empty: No outstanding partner balances.
+  accounting.statement_detail:
+    type: list
+    query: accounting.statement
+    filters:
+      - {label: Ledger, param: kind, type: select, col: 2, default: ar, options: [{value: ar, label: Customer AR}, {value: ap, label: Supplier AP}]}
+      - {label: Partner, param: partner_name, type: text, col: 3, placeholder: Filter by partner}
+    columns:
+      - {key: date, label: Date}
+      - {key: type, label: Type}
+      - {key: number, label: Document}
+      - {key: partner, label: Partner}
+      - {key: debit, label: Debit}
+      - {key: credit, label: Credit}
+      - {key: balance, label: Balance}
+    expandable: false
+    empty: No statement lines for this partner.
+
+  accounting.periods:
+    type: list
+    query: accounting.periods
+    columns:
+      - {key: name, label: Period}
+      - {key: year_name, label: Year}
+      - {key: start_date, label: Start}
+      - {key: end_date, label: End}
+      - {key: status, label: Status, type: badge}
+    row_actions:
+      - {label: Close, action: accounting.period.close, params: {period_id: id}, variant: outline-danger, permission: manage_system, confirm: 'Close this fiscal period? Backdated postings will be blocked.'}
+      - {label: Reopen, action: accounting.period.reopen, params: {period_id: id}, variant: outline-secondary, permission: manage_system, confirm: 'Reopen this fiscal period for posting?'}
+    expandable: false
+    empty: No fiscal periods.
+  accounting.period_new:
+    type: form
+    action: accounting.period.create
+    submit: Create period
+    cancel_page: accounting.core
+    fields:
+      - {key: name, label: Period name, type: text, required: true, col: 3, section: Period}
+      - {key: year_name, label: Fiscal year, type: text, required: true, col: 3, section: Period}
+      - {key: start_date, label: Start date, type: date, required: true, col: 3, section: Period}
+      - {key: end_date, label: End date, type: date, required: true, col: 3, section: Period}
+  accounting.currencies:
+    type: list
+    query: accounting.currencies
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Name}
+      - {key: symbol, label: Symbol}
+      - {key: base, label: Base}
+      - {key: active, label: Active}
+    expandable: false
+    empty: No currencies.
+  accounting.currency_new:
+    type: form
+    action: accounting.currency.create
+    submit: Create currency
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 2, section: Currency}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Currency}
+      - {key: symbol, label: Symbol, type: text, col: 2, section: Currency}
+      - {key: decimal_places, label: Decimals, type: number, col: 2, value: '2', section: Currency}
+      - {key: is_base, label: Base currency, type: checkbox, value: '1', section: Currency}
+  accounting.exchange_rates:
+    type: list
+    query: accounting.exchange_rates
+    columns:
+      - {key: pair, label: Pair}
+      - {key: rate, label: Rate}
+      - {key: effective_date, label: Effective from}
+    expandable: false
+    empty: No exchange rates.
+  accounting.exchange_rate_new:
+    type: form
+    action: accounting.exchange_rate.create
+    submit: Create exchange rate
+    cancel_page: accounting.core
+    fields:
+      - {key: from_currency_id, label: From currency, type: select, required: true, col: 3, section: Exchange rate, options_query: accounting.currency_options, options_value: id, options_label: label}
+      - {key: to_currency_id, label: To currency, type: select, required: true, col: 3, section: Exchange rate, options_query: accounting.currency_options, options_value: id, options_label: label}
+      - {key: rate, label: Rate, type: number, required: true, col: 3, section: Exchange rate}
+      - {key: effective_date, label: Effective date, type: date, required: true, col: 3, section: Exchange rate}
+  accounting.tax_codes:
+    type: list
+    query: accounting.tax_codes
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Name}
+      - {key: rate, label: Rate (%)}
+      - {key: tax_type, label: Type}
+      - {key: rounding_mode, label: Rounding}
+      - {key: account, label: Tax account}
+      - {key: active, label: Active}
+    expandable: false
+    empty: No tax codes.
+  accounting.tax_new:
+    type: form
+    action: accounting.tax.create
+    submit: Create tax code
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 2, section: Tax}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Tax}
+      - {key: rate, label: Rate (%), type: number, required: true, col: 2, section: Tax}
+      - {key: tax_type, label: Type, type: select, col: 2, section: Tax, options: [{value: exclusive, label: Exclusive}, {value: inclusive, label: Inclusive}]}
+      - {key: rounding_mode, label: Rounding, type: select, col: 2, section: Tax, options: [{value: half_up, label: Half up}, {value: half_even, label: Half even}, {value: up, label: Round up}, {value: down, label: Round down}]}
+      - {key: account_id, label: Tax account, type: select, col: 2, section: Tax, options_query: accounting.account_options, options_value: id, options_label: label, placeholder: None}
+  accounting.cost_centers:
+    type: list
+    query: accounting.cost_centers
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Name}
+      - {key: active, label: Active}
+    expandable: false
+    empty: No cost centers.
+  accounting.cost_center_new:
+    type: form
+    action: accounting.cost_center.create
+    submit: Create cost center
+    cancel_page: accounting.core
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Cost center}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Cost center}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Status}
+  accounting.posting_rules:
+    type: list
+    query: accounting.posting_rules
+    columns:
+      - {key: document_type, label: Document type}
+      - {key: event, label: Event}
+      - {key: name, label: Rule}
+      - {key: debit_account, label: Debit}
+      - {key: credit_account, label: Credit}
+      - {key: tax_account, label: Tax account}
+    expandable: false
+    empty: No posting rules configured.
+  accounting.posting_rule_new:
+    type: form
+    action: accounting.posting_rule.create
+    submit: Create posting rule
+    cancel_page: accounting.core
+    fields:
+      - {key: document_type, label: Document type, type: text, required: true, col: 3, section: Rule}
+      - {key: event, label: Event, type: text, col: 2, value: post, section: Rule}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Rule}
+      - {key: debit_account_id, label: Debit account, type: select, required: true, col: 3, section: Accounts, options_query: accounting.account_options, options_value: id, options_label: label}
+      - {key: credit_account_id, label: Credit account, type: select, required: true, col: 3, section: Accounts, options_query: accounting.account_options, options_value: id, options_label: label}
+      - {key: tax_account_id, label: Tax account, type: select, col: 3, section: Accounts, options_query: accounting.account_options, options_value: id, options_label: label, placeholder: None}
+      - {key: description, label: Description, type: textarea, col: 12, rows: 2, section: Rule}
+  accounting.revaluation_new:
+    type: form
+    action: accounting.revaluation.run
+    submit: Run revaluation
+    cancel_page: accounting.core
+    fields:
+      - {key: account_id, label: Account to revalue, type: select, required: true, col: 4, section: Revaluation, options_query: accounting.account_options, options_value: id, options_label: label}
+      - {key: gain_loss_account_id, label: Gain/loss account, type: select, required: true, col: 4, section: Revaluation, options_query: accounting.account_options, options_value: id, options_label: label}
+      - {key: new_rate, label: New exchange rate, type: number, required: true, col: 2, section: Revaluation}
+      - {key: entry_date, label: Date, type: date, required: true, col: 2, section: Revaluation}
+
+actions:
+  accounting.account.create:
+    command: accounting.account.create
+    permission: manage_system
+    required: [code, name, account_type]
+    message: Account created.
+    redirect: {page: accounting.core, tab: accounts}
+  accounting.account.update:
+    command: accounting.account.update
+    permission: manage_system
+    required: [account_id, code, name, account_type]
+    message: Account updated.
+    redirect: {page: accounting.core, tab: accounts}
+  accounting.journal.post:
+    command: accounting.journal.post
+    permission: create_bill
+    required: [entry_date, memo]
+    message: Journal posted.
+    redirect: {page: accounting.core, tab: journals}
+  accounting.journal.reverse:
+    command: accounting.journal.reverse
+    permission: create_bill
+    required: [entry_id]
+    message: Journal reversed.
+    redirect: {page: accounting.core, tab: journals}
+  accounting.ar.create:
+    command: accounting.ar.create
+    permission: create_bill
+    required: [invoice_no, customer_name, invoice_date]
+    message: AR invoice created.
+    redirect: {page: accounting.core, tab: ar}
+  accounting.ar.post:
+    command: accounting.ar.post
+    permission: create_bill
+    required: [invoice_id]
+    message: AR invoice posted to GL.
+    redirect: {page: accounting.core, tab: ar}
+  accounting.ap.create:
+    command: accounting.ap.create
+    permission: create_bill
+    required: [bill_no, supplier_name, bill_date]
+    message: AP bill created.
+    redirect: {page: accounting.core, tab: ap}
+  accounting.ap.post:
+    command: accounting.ap.post
+    permission: create_bill
+    required: [bill_id]
+    message: AP bill posted to GL.
+    redirect: {page: accounting.core, tab: ap}
+  accounting.payment.create:
+    command: accounting.payment.create
+    permission: process_payment
+    required: [payment_no, kind, partner_name, payment_date, amount]
+    message: Payment recorded.
+    redirect: {page: accounting.core, tab: payments}
+  accounting.payment.allocate:
+    command: accounting.payment.allocate
+    permission: process_payment
+    required: [payment_id, kind, amount]
+    message: Payment allocated.
+    redirect: {page: accounting.core, tab: payments}
+  accounting.credit_note.create:
+    command: accounting.credit_note.create
+    permission: create_bill
+    required: [kind, partner_name, credit_date, amount]
+    message: Credit note created.
+    redirect: {page: accounting.core, tab: credit_notes}
+  accounting.credit_note.apply:
+    command: accounting.credit_note.apply
+    permission: create_bill
+    required: [credit_note_id, kind]
+    message: Credit note applied.
+    redirect: {page: accounting.core, tab: credit_notes}
+  accounting.period.create:
+    command: accounting.period.create
+    permission: manage_system
+    required: [name, year_name, start_date, end_date]
+    message: Fiscal period created.
+    redirect: {page: accounting.core, tab: settings}
+  accounting.period.close:
+    command: accounting.period.close
+    permission: manage_system
+    required: [period_id]
+    message: Fiscal period closed.
+    redirect: {page: accounting.core, tab: settings}
+  accounting.period.reopen:
+    command: accounting.period.reopen
+    permission: manage_system
+    required: [period_id]
+    message: Fiscal period reopened.
+    redirect: {page: accounting.core, tab: settings}
+  accounting.currency.create:
+    command: accounting.currency.create
+    permission: manage_system
+    required: [code, name]
+    message: Currency created.
+    redirect: {page: accounting.core, tab: currencies}
+  accounting.exchange_rate.create:
+    command: accounting.exchange_rate.create
+    permission: manage_system
+    required: [from_currency_id, to_currency_id, rate, effective_date]
+    message: Exchange rate created.
+    redirect: {page: accounting.core, tab: exchange_rates}
+  accounting.tax.create:
+    command: accounting.tax.create
+    permission: manage_system
+    required: [code, name, rate]
+    message: Tax code created.
+    redirect: {page: accounting.core, tab: taxes}
+  accounting.cost_center.create:
+    command: accounting.cost_center.create
+    permission: manage_system
+    required: [code, name]
+    message: Cost center created.
+    redirect: {page: accounting.core, tab: cost_centers}
+  accounting.posting_rule.create:
+    command: accounting.posting_rule.create
+    permission: manage_system
+    required: [document_type, name, debit_account_id, credit_account_id]
+    message: Posting rule created.
+    redirect: {page: accounting.core, tab: posting_rules}
+  accounting.revaluation.run:
+    command: accounting.revaluation.run
+    permission: create_bill
+    required: [account_id, gain_loss_account_id, new_rate, entry_date]
+    message: Revaluation posted.
+    redirect: {page: accounting.core, tab: journals}
+
+queries:
+  accounting.dashboard:
+    permission: view_billing
+    service: domain.finance
+    service_name: accounting.dashboard
+
+  accounting.coa_tree:
+    permission: view_billing
+    service: domain.finance
+    service_name: accounting.coa_tree
+
+  accounting.context:
+    permission: view_billing
+    service: domain.finance
+    service_name: accounting.context
+
+  accounting.account_form:
+    permission: manage_system
+    single:
+      model: GlAccounts
+      lookup: {param: account_id, field: id}
+      defaults: {account_id: '', code: '', name: '', account_type: 'asset', parent_id: '', currency_id: '', description: '', is_active: '1'}
+    rows:
+      account_id: id
+      code: code
+      name: name
+      account_type: account_type
+      parent_id: {expr: "str(record.parent_id) if record.parent_id else ''"}
+      currency_id: {expr: "str(record.currency_id) if record.currency_id else ''"}
+      description: description
+      is_active: {expr: "'1' if record.is_active else ''"}
+
+  accounting.account_options:
+    permission: view_billing
+    model: GlAccounts
+    rows:
+      id: id
+      label: {expr: "record.code + ' - ' + record.name"}
+      code: code
+      name: name
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [code, name]
+    order: [{field: code, dir: asc}]
+    paginate: false
+
+  accounting.currency_options:
+    permission: view_billing
+    model: Currencies
+    rows:
+      id: id
+      label: {expr: "record.code + ' - ' + record.name"}
+      code: code
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [code, name]
+    order: [{field: code, dir: asc}]
+    paginate: false
+
+  accounting.period_options:
+    permission: view_billing
+    model: FiscalPeriods
+    rows:
+      id: id
+      label: {expr: "record.year_name + ' / ' + record.name + ' (' + record.status + ')'"}
+      status: status
+    order: [{field: start_date, dir: desc}]
+    paginate: false
+
+  accounting.tax_options:
+    permission: view_billing
+    model: TaxCodes
+    rows:
+      id: id
+      label: {expr: "record.code + ' - ' + record.name"}
+      rate: rate
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [code, name]
+    order: [{field: code, dir: asc}]
+    paginate: false
+
+  accounting.cost_center_options:
+    permission: view_billing
+    model: CostCenters
+    rows:
+      id: id
+      label: {expr: "record.code + ' - ' + record.name"}
+    filters:
+      - {field: is_active, op: eq, value: true}
+    search: [code, name]
+    order: [{field: code, dir: asc}]
+    paginate: false
+
+  accounting.journals:
+    permission: view_billing
+    model: JournalEntries
+    rows:
+      id: id
+      entry_no: entry_no
+      entry_date: {field: entry_date, format: date}
+      period: {expr: "record.period.name if record.period else ''"}
+      memo: memo
+      debit: {field: total_debit, format: money}
+      credit: {field: total_credit, format: money}
+      status: status
+    order: [{field: entry_date, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+    limit: 200
+
+  accounting.journal_lines:
+    permission: view_billing
+    model: JournalLines
+    rows:
+      id: id
+      account: {expr: "record.account.code + ' - ' + record.account.name if record.account else ''"}
+      description: description
+      debit: {field: debit, format: money}
+      credit: {field: credit, format: money}
+      cost_center: {expr: "record.cost_center.name if record.cost_center else ''"}
+      partner: {expr: "title(record.partner_type) if record.partner_type else ''"}
+    filters:
+      - {param: entry_id, field: entry_id, op: eq, default: 0}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  accounting.ar_invoices:
+    permission: view_billing
+    model: ArInvoices
+    rows:
+      id: id
+      invoice_no: invoice_no
+      customer_name: customer_name
+      invoice_date: {field: invoice_date, format: date}
+      due_date: {field: due_date, format: date}
+      subtotal: {field: subtotal, format: money}
+      tax_amount: {field: tax_amount, format: money}
+      total_amount: {field: total_amount, format: money}
+      paid_amount: {field: paid_amount, format: money}
+      credited_amount: {field: credited_amount, format: money}
+      outstanding: {expr: "money((record.total_amount or 0) - (record.paid_amount or 0) - (record.credited_amount or 0))"}
+      status: status
+    order: [{field: invoice_date, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+
+  accounting.ar_invoice_lines:
+    permission: view_billing
+    model: ArInvoiceLines
+    rows:
+      description: description
+      quantity: quantity
+      unit_price: {field: unit_price, format: money}
+      tax_amount: {field: tax_amount, format: money}
+      line_total: {field: line_total, format: money}
+    filters:
+      - {param: invoice_id, field: invoice_id, op: eq}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  accounting.ar_invoice_payments:
+    permission: view_billing
+    model: GlAllocations
+    rows:
+      id: id
+      reference: {expr: "record.payment.payment_no + ' · ' + record.payment.method if record.payment else (('Credit note ' + record.credit_note.credit_no) if record.credit_note else 'Credit note')"}
+      amount: {field: amount, format: money}
+      date: {expr: "str(record.payment.payment_date) if record.payment else (str(record.credit_note.credit_date) if record.credit_note else '')"}
+    filters:
+      - {param: invoice_id, field: invoice_id, op: eq}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  accounting.ar_invoice_options:
+    permission: view_billing
+    model: ArInvoices
+    rows:
+      id: id
+      label: {expr: "record.invoice_no + ' · ' + record.customer_name + ' · ' + str(money((record.total_amount or 0) - (record.paid_amount or 0) - (record.credited_amount or 0)))"}
+    filters:
+      - {field: status, op: in, value: [posted, partially_paid]}
+    search: [invoice_no, customer_name]
+    order: [{field: invoice_date, dir: desc}]
+    paginate: false
+
+  accounting.ap_bills:
+    permission: view_billing
+    model: ApBills
+    rows:
+      id: id
+      bill_no: bill_no
+      supplier_name: supplier_name
+      bill_date: {field: bill_date, format: date}
+      due_date: {field: due_date, format: date}
+      subtotal: {field: subtotal, format: money}
+      tax_amount: {field: tax_amount, format: money}
+      total_amount: {field: total_amount, format: money}
+      paid_amount: {field: paid_amount, format: money}
+      credited_amount: {field: credited_amount, format: money}
+      outstanding: {expr: "money((record.total_amount or 0) - (record.paid_amount or 0) - (record.credited_amount or 0))"}
+      status: status
+    order: [{field: bill_date, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+
+  accounting.ap_bill_lines:
+    permission: view_billing
+    model: ApBillLines
+    rows:
+      description: description
+      quantity: quantity
+      unit_price: {field: unit_price, format: money}
+      tax_amount: {field: tax_amount, format: money}
+      line_total: {field: line_total, format: money}
+    filters:
+      - {param: bill_id, field: bill_id, op: eq}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  accounting.ap_bill_payments:
+    permission: view_billing
+    model: GlAllocations
+    rows:
+      id: id
+      reference: {expr: "record.payment.payment_no + ' · ' + record.payment.method if record.payment else (('Credit note ' + record.credit_note.credit_no) if record.credit_note else 'Credit note')"}
+      amount: {field: amount, format: money}
+      date: {expr: "str(record.payment.payment_date) if record.payment else (str(record.credit_note.credit_date) if record.credit_note else '')"}
+    filters:
+      - {param: bill_id, field: bill_id, op: eq}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  accounting.ap_bill_options:
+    permission: view_billing
+    model: ApBills
+    rows:
+      id: id
+      label: {expr: "record.bill_no + ' · ' + record.supplier_name + ' · ' + str(money((record.total_amount or 0) - (record.paid_amount or 0) - (record.credited_amount or 0)))"}
+    filters:
+      - {field: status, op: in, value: [posted, partially_paid]}
+    search: [bill_no, supplier_name]
+    order: [{field: bill_date, dir: desc}]
+    paginate: false
+
+  accounting.payments:
+    permission: view_billing
+    model: GlPayments
+    rows:
+      id: id
+      payment_no: payment_no
+      kind: {expr: "'AR receipt' if record.kind == 'ar' else 'AP payment'"}
+      partner_name: partner_name
+      payment_date: {field: payment_date, format: date}
+      amount: {field: amount, format: money}
+      method: method
+      status: status
+    order: [{field: payment_date, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+
+  accounting.payment_allocations:
+    permission: view_billing
+    model: GlAllocations
+    rows:
+      id: id
+      target: {expr: "record.invoice.invoice_no if record.invoice else (record.bill.bill_no if record.bill else (('Credit note ' + record.credit_note.credit_no) if record.credit_note else ''))"}
+      amount: {field: amount, format: money}
+      kind: {expr: "'AR receipt' if record.kind == 'ar' else 'AP payment'"}
+    filters:
+      - {param: payment_id, field: payment_id, op: eq}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  accounting.credit_notes:
+    permission: view_billing
+    model: GlCreditNotes
+    rows:
+      id: id
+      credit_no: credit_no
+      kind: {expr: "'AR credit' if record.kind == 'ar' else 'AP credit'"}
+      partner_name: partner_name
+      credit_date: {field: credit_date, format: date}
+      subtotal_amount: {field: subtotal, format: money}
+      tax_amount: {field: tax_amount, format: money}
+      total_amount: {field: total_amount, format: money}
+      applied_amount: {field: applied_amount, format: money}
+      remaining_amount: {expr: "money((record.total_amount or 0) - (record.applied_amount or 0))"}
+      status: status
+    order: [{field: credit_date, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+
+  accounting.credit_note_allocations:
+    permission: view_billing
+    model: GlAllocations
+    rows:
+      id: id
+      target: {expr: "record.invoice.invoice_no if record.invoice else (record.bill.bill_no if record.bill else '')"}
+      amount: {field: amount, format: money}
+    filters:
+      - {param: credit_note_id, field: credit_note_id, op: eq}
+    order: [{field: id, dir: asc}]
+    paginate: false
+
+  accounting.periods:
+    permission: manage_system
+    model: FiscalPeriods
+    rows:
+      id: id
+      name: name
+      year_name: year_name
+      start_date: {field: start_date, format: date}
+      end_date: {field: end_date, format: date}
+      status: status
+    order: [{field: start_date, dir: desc}]
+    paginate: false
+
+  accounting.currencies:
+    permission: manage_system
+    model: Currencies
+    rows:
+      id: id
+      code: code
+      name: name
+      symbol: symbol
+      base: {expr: "'Yes' if record.is_base else 'No'"}
+      active: {expr: "'Yes' if record.is_active else 'No'"}
+    order: [{field: code, dir: asc}]
+    paginate: false
+
+  accounting.exchange_rates:
+    permission: manage_system
+    model: ExchangeRates
+    rows:
+      id: id
+      pair: {expr: "(record.from_currency.code if record.from_currency else '') + ' → ' + (record.to_currency.code if record.to_currency else '')"}
+      rate: rate
+      effective_date: {field: effective_date, format: date}
+    order: [{field: effective_date, dir: desc}]
+    paginate: false
+
+  accounting.tax_codes:
+    permission: manage_system
+    model: TaxCodes
+    rows:
+      id: id
+      code: code
+      name: name
+      rate: rate
+      tax_type: tax_type
+      rounding_mode: rounding_mode
+      account: {expr: "record.account.code + ' - ' + record.account.name if record.account else ''"}
+      active: {expr: "'Yes' if record.is_active else 'No'"}
+    order: [{field: code, dir: asc}]
+    paginate: false
+
+  accounting.cost_centers:
+    permission: manage_system
+    model: CostCenters
+    rows:
+      id: id
+      code: code
+      name: name
+      active: {expr: "'Yes' if record.is_active else 'No'"}
+    order: [{field: code, dir: asc}]
+    paginate: false
+
+  accounting.posting_rules:
+    permission: manage_system
+    model: PostingRules
+    rows:
+      id: id
+      document_type: document_type
+      event: event
+      name: name
+      debit_account: {expr: "record.debit_account.code + ' - ' + record.debit_account.name if record.debit_account else ''"}
+      credit_account: {expr: "record.credit_account.code + ' - ' + record.credit_account.name if record.credit_account else ''"}
+      tax_account: {expr: "record.tax_account.code + ' - ' + record.tax_account.name if record.tax_account else ''"}
+    order: [{field: document_type, dir: asc}, {field: event, dir: asc}]
+    paginate: false
+
+  accounting.trial_balance:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.trial_balance
+
+  accounting.pnl:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.pnl
+
+  accounting.balance_sheet:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.balance_sheet
+
+  accounting.ar_aging:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.ar_aging
+
+  accounting.ap_aging:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.ap_aging
+
+  accounting.partner_balances:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.partner_balances
+
+  accounting.statement:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.statement
+
+  accounting.deposits:
+    permission: view_billing
+    service: domain.finance
+    service_name: accounting.deposits
+
+  accounting.tax.calculate:
+    permission: view_billing
+    service: domain.finance
+    service_name: accounting.tax.calculate
+
+  accounting.fx.convert:
+    permission: view_billing
+    service: domain.finance
+    service_name: accounting.fx.convert
+
+  accounting.trial_balance_summary:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.trial_balance_summary
+
+  accounting.pnl_summary:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.pnl_summary
+
+  accounting.balance_sheet_summary:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.balance_sheet_summary
+
+  accounting.ar_aging_summary:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.ar_aging_summary
+
+  accounting.ap_aging_summary:
+    permission: view_financial_reports
+    service: domain.finance
+    service_name: accounting.ap_aging_summary
+
+
+commands:
+  accounting.account.create:
+    service: domain.finance
+    service_name: accounting.account.create
+    permission: manage_system
+    required: [code, name, account_type]
+
+  accounting.account.update:
+    service: domain.finance
+    service_name: accounting.account.update
+    permission: manage_system
+    required: [account_id, code, name, account_type]
+
+  accounting.journal.post:
+    service: domain.finance
+    service_name: accounting.journal.post
+    permission: create_bill
+    required: [entry_date, memo]
+
+  accounting.journal.reverse:
+    service: domain.finance
+    service_name: accounting.journal.reverse
+    permission: create_bill
+    required: [entry_id]
+
+  accounting.ar.create:
+    service: domain.finance
+    service_name: accounting.ar.create
+    permission: create_bill
+    required: [invoice_no, customer_name, invoice_date]
+
+  accounting.ar.post:
+    service: domain.finance
+    service_name: accounting.ar.post
+    permission: create_bill
+    required: [invoice_id]
+
+  accounting.ap.create:
+    service: domain.finance
+    service_name: accounting.ap.create
+    permission: create_bill
+    required: [bill_no, supplier_name, bill_date]
+
+  accounting.ap.post:
+    service: domain.finance
+    service_name: accounting.ap.post
+    permission: create_bill
+    required: [bill_id]
+
+  accounting.payment.create:
+    service: domain.finance
+    service_name: accounting.payment.create
+    permission: process_payment
+    required: [payment_no, kind, partner_name, payment_date, amount]
+
+  accounting.payment.allocate:
+    service: domain.finance
+    service_name: accounting.payment.allocate
+    permission: process_payment
+    required: [payment_id, kind, amount]
+
+  accounting.credit_note.create:
+    service: domain.finance
+    service_name: accounting.credit_note.create
+    permission: create_bill
+    required: [kind, partner_name, credit_date, amount]
+
+  accounting.credit_note.apply:
+    service: domain.finance
+    service_name: accounting.credit_note.apply
+    permission: create_bill
+    required: [credit_note_id, kind]
+
+  accounting.period.create:
+    service: domain.finance
+    service_name: accounting.period.create
+    permission: manage_system
+    required: [name, year_name, start_date, end_date]
+
+  accounting.period.close:
+    service: domain.finance
+    service_name: accounting.period.close
+    permission: manage_system
+    required: [period_id]
+
+  accounting.period.reopen:
+    service: domain.finance
+    service_name: accounting.period.reopen
+    permission: manage_system
+    required: [period_id]
+
+  accounting.currency.create:
+    model: Currencies
+    operation: create
+    permission: manage_system
+    required: [code, name]
+    unique: {code: {field: code, transform: upper}}
+    validate:
+      - {expr: "0 <= int(data.get('decimal_places') or 2) <= 4", message: Currency decimal places must be between 0 and 4.}
+    audit: {table: currencies, fields: [code, name, is_active]}
+    fields:
+      code: {field: code, transform: upper}
+      name: {field: name, transform: strip}
+      symbol: {field: symbol, transform: strip}
+      decimal_places: {expr: "int(data.get('decimal_places') or 2)"}
+      is_base: {expr: "True if str(data.get('is_base') or '') in ('1','true','True','y','yes','on') else False"}
+      is_active: {value: true}
+    result: {currency_id: id}
+
+  accounting.exchange_rate.create:
+    model: ExchangeRates
+    operation: create
+    permission: manage_system
+    required: [from_currency_id, to_currency_id, rate, effective_date]
+    related:
+      from_currency: {model: Currencies, param: from_currency_id}
+      to_currency: {model: Currencies, param: to_currency_id}
+    validate:
+      - {expr: "bool(from_currency) and bool(to_currency)", message: Select two existing currencies.}
+      - {expr: "decimal(data.get('rate') or 0, 'Rate') > 0", message: Exchange rate must be positive.}
+      - {expr: "str(data.get('from_currency_id') or '') != str(data.get('to_currency_id') or '')", message: From and to currencies must differ.}
+      - {expr: "bool(date(data.get('effective_date')))", message: Effective date must be a valid date.}
+    law: positive
+    law_args:
+      - {type: u32, value: {expr: "int(decimal(data.get('rate') or 0, 'Rate') * 10000)"}}
+    law_message: Exchange rate must be positive.
+    audit: {table: exchange_rates, fields: [from_currency_id, to_currency_id, rate, effective_date]}
+    fields:
+      from_currency_id: {expr: "int(data.get('from_currency_id') or 0)"}
+      to_currency_id: {expr: "int(data.get('to_currency_id') or 0)"}
+      rate: {expr: "decimal(data.get('rate') or '0', 'Rate')"}
+      effective_date: {field: effective_date, transform: date}
+      is_active: {value: true}
+    result: {rate_id: id}
+
+  accounting.tax.create:
+    model: TaxCodes
+    operation: create
+    permission: manage_system
+    required: [code, name, rate]
+    unique: {code: {field: code, transform: upper}}
+    related:
+      account: {model: GlAccounts, param: account_id}
+    validate:
+      - {expr: "0 <= decimal(data.get('rate') or 0, 'Rate') <= 100", message: Tax rate must be between 0 and 100.}
+      - {expr: "str(data.get('tax_type') or 'exclusive') in ('exclusive', 'inclusive')", message: Tax type must be exclusive or inclusive.}
+      - {expr: "str(data.get('rounding_mode') or 'half_up') in ('half_up', 'half_even', 'up', 'down')", message: Rounding mode is not valid.}
+      - {expr: "not data.get('account_id') or bool(account)", message: Tax account not found.}
+    law: tax_bounds_ok
+    law_args:
+      - {type: u32, value: 10000}
+      - {type: u32, value: {expr: "int(decimal(data.get('rate') or 0, 'Rate') * 100)"}}
+    law_message: Tax rate must be between 0 and 100.
+    audit: {table: tax_codes, fields: [code, name, rate, tax_type, rounding_mode]}
+    fields:
+      code: {field: code, transform: upper}
+      name: {field: name, transform: strip}
+      rate: {expr: "decimal(data.get('rate') or '0', 'Rate')"}
+      tax_type: {expr: "str(data.get('tax_type') or 'exclusive').lower()"}
+      rounding_mode: {expr: "str(data.get('rounding_mode') or 'half_up').lower()"}
+      account_id: {expr: "int(data.get('account_id')) if data.get('account_id') else None"}
+      is_active: {value: true}
+    result: {tax_id: id}
+
+  accounting.cost_center.create:
+    model: CostCenters
+    operation: create
+    permission: manage_system
+    required: [code, name]
+    unique: {code: {field: code, transform: upper}}
+    audit: {table: cost_centers, fields: [code, name, is_active]}
+    fields:
+      code: {field: code, transform: upper}
+      name: {field: name, transform: strip}
+      is_active: {expr: "True if str(data.get('is_active') or '') in ('1','true','True','y','yes','on') else False"}
+    result: {cost_center_id: id}
+
+  accounting.posting_rule.create:
+    model: PostingRules
+    operation: create
+    permission: manage_system
+    required: [document_type, name, debit_account_id, credit_account_id]
+    unique:
+      document_type: {field: document_type, transform: lower}
+      event: {expr: "str(data.get('event') or 'post').strip().lower()"}
+    related:
+      debit_account: {model: GlAccounts, param: debit_account_id}
+      credit_account: {model: GlAccounts, param: credit_account_id}
+      tax_account: {model: GlAccounts, param: tax_account_id}
+    validate:
+      - {expr: "bool(debit_account) and bool(credit_account)", message: Select existing debit and credit accounts.}
+      - {expr: "str(data.get('debit_account_id')) != str(data.get('credit_account_id'))", message: Debit and credit accounts must differ.}
+      - {expr: "not data.get('tax_account_id') or bool(tax_account)", message: Tax account not found.}
+    law: pair_distinct
+    law_args:
+      - {type: u32, value: {expr: "int(data.get('debit_account_id') or 0)"}}
+      - {type: u32, value: {expr: "int(data.get('credit_account_id') or 0)"}}
+    law_message: Debit and credit accounts must differ.
+    audit: {table: posting_rules, fields: [document_type, event, name, debit_account_id, credit_account_id]}
+    fields:
+      document_type: {field: document_type, transform: lower}
+      event: {expr: "str(data.get('event') or 'post').strip().lower()"}
+      name: {field: name, transform: strip}
+      debit_account_id: {expr: "int(data.get('debit_account_id') or 0)"}
+      credit_account_id: {expr: "int(data.get('credit_account_id') or 0)"}
+      tax_account_id: {expr: "int(data.get('tax_account_id')) if data.get('tax_account_id') else None"}
+      description: {field: description}
+      is_active: {value: true}
+    result: {rule_id: id}
+
+  accounting.revaluation.run:
+    service: domain.finance
+    service_name: accounting.revaluation.run
+    permission: create_bill
+    required: [account_id, gain_loss_account_id, new_rate, entry_date]

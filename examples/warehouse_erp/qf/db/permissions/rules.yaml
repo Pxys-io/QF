@@ -195,4 +195,99 @@ rules:
     delete: actor.has('manage_data')
     read: actor.has('view_dashboard')
     update: actor.has('manage_data')
+  ap_bill_lines:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  ap_bills:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  ar_invoice_lines:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  ar_invoices:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  cost_centers:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  currencies:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  exchange_rates:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  fiscal_periods:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  gl_accounts:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  gl_allocations:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  gl_credit_notes:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  gl_payments:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  journal_entries:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  journal_lines:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  posting_rules:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
+
+  tax_codes:
+    create: actor.has('manage_data')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data')
 version: 1

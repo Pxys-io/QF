@@ -66,6 +66,8 @@ def main() -> int:
     # --- Registry coverage --------------------------------------------------
     check(f'expected 92 registry tables, found {len(registry)}',
           len(registry) == 92)
+    check(f'expected 112 registry tables, found {len(registry)}',
+          len(registry) == 112)
     check('rule tables must match the registry',
           set(table_rules) == set(registry))
     for table in sorted(registry):
@@ -205,6 +207,31 @@ def main() -> int:
           field_allowed('users', 'password_hash', 'write', admin) is True)
     check('non-admin cannot rewrite the role permission matrix',
           field_allowed('roles', 'permissions', 'write', doctor) is False)
+
+    # Accounting core: master data is admin-only, operations follow billing
+    # permissions, and reports are read-only for clinicians.
+    check('receptionist may create an AR invoice',
+          allowed('ar_invoices', 'create', reception) is True)
+    check('receptionist may post a journal',
+          allowed('journal_entries', 'create', reception) is True)
+    check('receptionist may create a payment',
+          allowed('gl_payments', 'create', reception) is True)
+    check('receptionist cannot create a GL account',
+          allowed('gl_accounts', 'create', reception) is False)
+    check('receptionist cannot create a fiscal period',
+          allowed('fiscal_periods', 'create', reception) is False)
+    check('receptionist cannot create a tax code',
+          allowed('tax_codes', 'create', reception) is False)
+    check('doctor may read the chart of accounts',
+          allowed('gl_accounts', 'read', doctor) is True)
+    check('doctor cannot create a journal',
+          allowed('journal_entries', 'create', doctor) is False)
+    check('doctor cannot create a payment',
+          allowed('gl_payments', 'create', doctor) is False)
+    check('standard user cannot read the chart of accounts',
+          allowed('gl_accounts', 'read', actor('User', 17)) is False)
+    check('admin may create a chart of accounts entry',
+          allowed('gl_accounts', 'create', admin) is True)
 
     # Triage / emergency fields.
     check('nurse may triage',

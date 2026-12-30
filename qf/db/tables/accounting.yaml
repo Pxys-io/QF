@@ -1,0 +1,351 @@
+# Generic accounting kernel (QF pack). Double-entry GL, AR/AP, tax, multi-currency.
+version: 1
+description: "Accounting core: chart of accounts, journals, AR/AP, tax, currency, periods"
+
+tables:
+
+  currencies:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(10)", nullable: false}
+      name: {type: "string(100)", nullable: false}
+      symbol: {type: "string(10)"}
+      decimal_places: {type: "integer", default: 2}
+      is_base: {type: "boolean", default: false}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_currencies_code", columns: ["code"]}
+
+  exchange_rates:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      from_currency_id: {type: "integer", nullable: false}
+      to_currency_id: {type: "integer", nullable: false}
+      rate: {type: "numeric(18,8)", nullable: false}
+      effective_date: {type: "date", nullable: false}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_exchange_rates_from", columns: ["from_currency_id"]}
+      - {name: "ix_exchange_rates_to", columns: ["to_currency_id"]}
+      - {name: "ix_exchange_rates_date", columns: ["effective_date"]}
+    foreign_keys:
+      - {columns: ["from_currency_id"], target: "currencies.id"}
+      - {columns: ["to_currency_id"], target: "currencies.id"}
+
+  fiscal_periods:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(60)", nullable: false}
+      year_name: {type: "string(20)", nullable: false}
+      start_date: {type: "date", nullable: false}
+      end_date: {type: "date", nullable: false}
+      status: {type: "string(20)", default: "open"}
+      closed_at: {type: "timestamp"}
+      closed_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_fiscal_periods_status", columns: ["status"]}
+      - {name: "ix_fiscal_periods_dates", columns: ["start_date", "end_date"]}
+    unique_constraints:
+      - {name: "uq_fiscal_periods_name_year", columns: ["name", "year_name"]}
+    foreign_keys:
+      - {columns: ["closed_by"], target: "users.id"}
+
+  gl_accounts:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      account_type: {type: "string(20)", nullable: false}
+      parent_id: {type: "integer"}
+      currency_id: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      is_system: {type: "boolean", default: false}
+      description: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_gl_accounts_type", columns: ["account_type"]}
+      - {name: "ix_gl_accounts_parent", columns: ["parent_id"]}
+    unique_constraints:
+      - {name: "uq_gl_accounts_code", columns: ["code"]}
+    foreign_keys:
+      - {columns: ["parent_id"], target: "gl_accounts.id"}
+      - {columns: ["currency_id"], target: "currencies.id"}
+
+  cost_centers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_cost_centers_code", columns: ["code"]}
+
+  tax_codes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      rate: {type: "numeric(10,4)", nullable: false}
+      tax_type: {type: "string(20)", default: "exclusive"}
+      rounding_mode: {type: "string(20)", default: "half_up"}
+      account_id: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_tax_codes_code", columns: ["code"]}
+    foreign_keys:
+      - {columns: ["account_id"], target: "gl_accounts.id"}
+
+  posting_rules:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      document_type: {type: "string(40)", nullable: false}
+      event: {type: "string(40)", nullable: false, default: "post"}
+      name: {type: "string(160)", nullable: false}
+      debit_account_id: {type: "integer", nullable: false}
+      credit_account_id: {type: "integer", nullable: false}
+      tax_account_id: {type: "integer"}
+      is_active: {type: "boolean", default: true}
+      description: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_posting_rules_type_event", columns: ["document_type", "event"]}
+    foreign_keys:
+      - {columns: ["debit_account_id"], target: "gl_accounts.id"}
+      - {columns: ["credit_account_id"], target: "gl_accounts.id"}
+      - {columns: ["tax_account_id"], target: "gl_accounts.id"}
+
+  journal_entries:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      entry_no: {type: "string(60)", nullable: false}
+      entry_date: {type: "date", nullable: false}
+      period_id: {type: "integer"}
+      memo: {type: "text"}
+      source_type: {type: "string(60)"}
+      source_id: {type: "integer"}
+      status: {type: "string(20)", default: "posted"}
+      currency_id: {type: "integer"}
+      exchange_rate: {type: "numeric(18,8)", default: 1}
+      total_debit: {type: "numeric(14,2)", default: 0}
+      total_credit: {type: "numeric(14,2)", default: 0}
+      posted_at: {type: "timestamp"}
+      posted_by: {type: "integer"}
+      reversal_of_id: {type: "integer"}
+      void_reason: {type: "text"}
+      approval_status: {type: "string(20)", default: "approved"}
+      approved_by: {type: "integer"}
+      approved_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_journal_entries_date", columns: ["entry_date"]}
+      - {name: "ix_journal_entries_period", columns: ["period_id"]}
+      - {name: "ix_journal_entries_status", columns: ["status"]}
+      - {name: "ix_journal_entries_source", columns: ["source_type", "source_id"]}
+    unique_constraints:
+      - {name: "uq_journal_entries_no", columns: ["entry_no"]}
+    foreign_keys:
+      - {columns: ["period_id"], target: "fiscal_periods.id"}
+      - {columns: ["currency_id"], target: "currencies.id"}
+      - {columns: ["posted_by"], target: "users.id"}
+      - {columns: ["reversal_of_id"], target: "journal_entries.id"}
+      - {columns: ["approved_by"], target: "users.id"}
+
+  journal_lines:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      entry_id: {type: "integer", nullable: false}
+      account_id: {type: "integer", nullable: false}
+      cost_center_id: {type: "integer"}
+      description: {type: "string(300)"}
+      debit: {type: "numeric(14,2)", default: 0}
+      credit: {type: "numeric(14,2)", default: 0}
+      amount_currency: {type: "numeric(14,2)", default: 0}
+      tax_code_id: {type: "integer"}
+      partner_type: {type: "string(30)"}
+      partner_id: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_journal_lines_entry", columns: ["entry_id"]}
+      - {name: "ix_journal_lines_account", columns: ["account_id"]}
+    foreign_keys:
+      - {columns: ["entry_id"], target: "journal_entries.id", ondelete: "CASCADE"}
+      - {columns: ["account_id"], target: "gl_accounts.id"}
+      - {columns: ["cost_center_id"], target: "cost_centers.id"}
+      - {columns: ["tax_code_id"], target: "tax_codes.id"}
+
+  ar_invoices:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      invoice_no: {type: "string(60)", nullable: false}
+      customer_name: {type: "string(200)", nullable: false}
+      customer_ref: {type: "string(120)"}
+      invoice_date: {type: "date", nullable: false}
+      due_date: {type: "date"}
+      currency_id: {type: "integer"}
+      exchange_rate: {type: "numeric(18,8)", default: 1}
+      subtotal: {type: "numeric(14,2)", default: 0}
+      tax_amount: {type: "numeric(14,2)", default: 0}
+      total_amount: {type: "numeric(14,2)", default: 0}
+      paid_amount: {type: "numeric(14,2)", default: 0}
+      credited_amount: {type: "numeric(14,2)", default: 0}
+      tax_code_id: {type: "integer"}
+      status: {type: "string(20)", default: "draft"}
+      source_type: {type: "string(60)"}
+      source_id: {type: "integer"}
+      journal_entry_id: {type: "integer"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_ar_invoices_date", columns: ["invoice_date"]}
+      - {name: "ix_ar_invoices_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_ar_invoices_no", columns: ["invoice_no"]}
+    foreign_keys:
+      - {columns: ["currency_id"], target: "currencies.id"}
+      - {columns: ["journal_entry_id"], target: "journal_entries.id"}
+      - {columns: ["tax_code_id"], target: "tax_codes.id"}
+
+  ar_invoice_lines:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      invoice_id: {type: "integer", nullable: false}
+      description: {type: "string(300)", nullable: false}
+      quantity: {type: "numeric(14,4)", default: 1}
+      unit_price: {type: "numeric(14,2)", default: 0}
+      tax_code_id: {type: "integer"}
+      tax_amount: {type: "numeric(14,2)", default: 0}
+      line_total: {type: "numeric(14,2)", default: 0}
+      account_id: {type: "integer"}
+    indexes:
+      - {name: "ix_ar_invoice_lines_invoice", columns: ["invoice_id"]}
+    foreign_keys:
+      - {columns: ["invoice_id"], target: "ar_invoices.id", ondelete: "CASCADE"}
+      - {columns: ["tax_code_id"], target: "tax_codes.id"}
+      - {columns: ["account_id"], target: "gl_accounts.id"}
+
+  ap_bills:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      bill_no: {type: "string(60)", nullable: false}
+      supplier_name: {type: "string(200)", nullable: false}
+      supplier_ref: {type: "string(120)"}
+      bill_date: {type: "date", nullable: false}
+      due_date: {type: "date"}
+      currency_id: {type: "integer"}
+      exchange_rate: {type: "numeric(18,8)", default: 1}
+      subtotal: {type: "numeric(14,2)", default: 0}
+      tax_amount: {type: "numeric(14,2)", default: 0}
+      total_amount: {type: "numeric(14,2)", default: 0}
+      paid_amount: {type: "numeric(14,2)", default: 0}
+      credited_amount: {type: "numeric(14,2)", default: 0}
+      tax_code_id: {type: "integer"}
+      status: {type: "string(20)", default: "draft"}
+      source_type: {type: "string(60)"}
+      source_id: {type: "integer"}
+      journal_entry_id: {type: "integer"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_ap_bills_date", columns: ["bill_date"]}
+      - {name: "ix_ap_bills_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_ap_bills_no", columns: ["bill_no"]}
+    foreign_keys:
+      - {columns: ["currency_id"], target: "currencies.id"}
+      - {columns: ["journal_entry_id"], target: "journal_entries.id"}
+      - {columns: ["tax_code_id"], target: "tax_codes.id"}
+
+  ap_bill_lines:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      bill_id: {type: "integer", nullable: false}
+      description: {type: "string(300)", nullable: false}
+      quantity: {type: "numeric(14,4)", default: 1}
+      unit_price: {type: "numeric(14,2)", default: 0}
+      tax_code_id: {type: "integer"}
+      tax_amount: {type: "numeric(14,2)", default: 0}
+      line_total: {type: "numeric(14,2)", default: 0}
+      account_id: {type: "integer"}
+    indexes:
+      - {name: "ix_ap_bill_lines_bill", columns: ["bill_id"]}
+    foreign_keys:
+      - {columns: ["bill_id"], target: "ap_bills.id", ondelete: "CASCADE"}
+      - {columns: ["tax_code_id"], target: "tax_codes.id"}
+      - {columns: ["account_id"], target: "gl_accounts.id"}
+
+  gl_payments:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      payment_no: {type: "string(60)", nullable: false}
+      kind: {type: "string(10)", nullable: false}
+      partner_name: {type: "string(200)", nullable: false}
+      payment_date: {type: "date", nullable: false}
+      amount: {type: "numeric(14,2)", nullable: false}
+      currency_id: {type: "integer"}
+      exchange_rate: {type: "numeric(18,8)", default: 1}
+      method: {type: "string(40)", default: "cash"}
+      reference: {type: "string(120)"}
+      status: {type: "string(20)", default: "posted"}
+      account_id: {type: "integer"}
+      journal_entry_id: {type: "integer"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_gl_payments_kind", columns: ["kind"]}
+      - {name: "ix_gl_payments_date", columns: ["payment_date"]}
+    unique_constraints:
+      - {name: "uq_gl_payments_no", columns: ["payment_no"]}
+    foreign_keys:
+      - {columns: ["currency_id"], target: "currencies.id"}
+      - {columns: ["account_id"], target: "gl_accounts.id"}
+      - {columns: ["journal_entry_id"], target: "journal_entries.id"}
+
+  gl_credit_notes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      credit_no: {type: "string(60)", nullable: false}
+      kind: {type: "string(10)", nullable: false}
+      partner_name: {type: "string(200)", nullable: false}
+      credit_date: {type: "date", nullable: false}
+      currency_id: {type: "integer"}
+      exchange_rate: {type: "numeric(18,8)", default: 1}
+      subtotal: {type: "numeric(14,2)", default: 0}
+      tax_amount: {type: "numeric(14,2)", default: 0}
+      total_amount: {type: "numeric(14,2)", nullable: false}
+      applied_amount: {type: "numeric(14,2)", default: 0}
+      status: {type: "string(20)", default: "posted"}
+      journal_entry_id: {type: "integer"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_gl_credit_notes_kind", columns: ["kind"]}
+      - {name: "ix_gl_credit_notes_date", columns: ["credit_date"]}
+    unique_constraints:
+      - {name: "uq_gl_credit_notes_no", columns: ["credit_no"]}
+    foreign_keys:
+      - {columns: ["currency_id"], target: "currencies.id"}
+      - {columns: ["journal_entry_id"], target: "journal_entries.id"}
+
+  gl_allocations:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      payment_id: {type: "integer"}
+      kind: {type: "string(10)", nullable: false}
+      invoice_id: {type: "integer"}
+      bill_id: {type: "integer"}
+      credit_note_id: {type: "integer"}
+      amount: {type: "numeric(14,2)", nullable: false}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_gl_allocations_payment", columns: ["payment_id"]}
+      - {name: "ix_gl_allocations_credit_note", columns: ["credit_note_id"]}
+    foreign_keys:
+      - {columns: ["payment_id"], target: "gl_payments.id", ondelete: "CASCADE"}
+      - {columns: ["invoice_id"], target: "ar_invoices.id"}
+      - {columns: ["bill_id"], target: "ap_bills.id"}
+      - {columns: ["credit_note_id"], target: "gl_credit_notes.id"}

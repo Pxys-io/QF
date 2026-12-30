@@ -44,8 +44,11 @@ Rules:
 | `rebuild_table` | `table`, `reason` | `spec` / `columns` | Marks a table for a SQLite create-copy-swap rebuild (type/nullability change). **Destructive**: only applied with `allow_destructive=True`. |
 
 Table specs for `create_table` are resolved from `qf/db/tables/**` and fall back
-to `hms/schema/definitions/**`. The baseline `0001-baseline.yaml` references all
-67 tables by name and never duplicates column definitions.
+to `hms/schema/definitions/**`. The baseline `0001-baseline.yaml` references the
+original 67 tables by name; `0002`–`0006` add the clinical wave modules and
+`0007-accounting-core` adds the 16 accounting tables (99 registry tables total).
+Migratory specs reference tables by name and never duplicate column
+definitions.
 
 ## Execution contract
 

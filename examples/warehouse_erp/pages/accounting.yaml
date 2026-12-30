@@ -1,0 +1,142 @@
+key: warehouse.accounting
+version: 1
+status: published
+name: Accounting
+description: General ledger journals, trial balance, P&L, balance sheet and accounts.
+page:
+  title: Accounting
+  tabs:
+    - key: journals
+      label: Journals
+      icon: fas fa-book
+      view: warehouse.accounting.journals
+      permission: view_dashboard
+      default: true
+    - key: trial_balance
+      label: Trial balance
+      icon: fas fa-scale-balanced
+      view: warehouse.accounting.trial_balance
+      permission: view_dashboard
+    - key: pnl
+      label: P&L
+      icon: fas fa-chart-line
+      view: warehouse.accounting.pnl
+      permission: view_dashboard
+    - key: balance_sheet
+      label: Balance sheet
+      icon: fas fa-building-columns
+      view: warehouse.accounting.balance_sheet
+      permission: view_dashboard
+    - key: accounts
+      label: Chart of accounts
+      icon: fas fa-sitemap
+      view: warehouse.accounting.accounts
+      permission: view_dashboard
+views:
+  warehouse.accounting.journals:
+    type: list
+    query: warehouse.accounting.journals
+    columns:
+      - {key: entry_no, label: Entry}
+      - {key: entry_date, label: Date}
+      - {key: memo, label: Memo}
+      - {key: debit, label: Debit}
+      - {key: credit, label: Credit}
+      - {key: status, label: Status, type: badge}
+    expandable: false
+    empty: No journal entries posted yet.
+  warehouse.accounting.trial_balance:
+    type: list
+    query: warehouse.accounting.trial_balance
+    summary_query: warehouse.accounting.trial_balance_summary
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: account_type, label: Type}
+      - {key: debit, label: Debit}
+      - {key: credit, label: Credit}
+      - {key: balance, label: Balance}
+    expandable: false
+    empty: No posted balances.
+  warehouse.accounting.pnl:
+    type: list
+    query: warehouse.accounting.pnl
+    summary_query: warehouse.accounting.pnl_summary
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: account_type, label: Type}
+      - {key: amount, label: Amount}
+    expandable: false
+    empty: No P&L data.
+  warehouse.accounting.balance_sheet:
+    type: list
+    query: warehouse.accounting.balance_sheet
+    summary_query: warehouse.accounting.balance_sheet_summary
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Account}
+      - {key: account_type, label: Type}
+      - {key: amount, label: Amount}
+    expandable: false
+    empty: No balance sheet data.
+  warehouse.accounting.accounts:
+    type: list
+    query: warehouse.accounting.accounts
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Name}
+      - {key: account_type, label: Type}
+      - {key: active, label: Active}
+    expandable: false
+    empty: No accounts configured.
+queries:
+  warehouse.accounting.journals:
+    permission: view_dashboard
+    model: JournalEntries
+    rows:
+      id: id
+      entry_no: entry_no
+      entry_date: {field: entry_date, format: date}
+      memo: memo
+      debit: {field: total_debit, format: money}
+      credit: {field: total_credit, format: money}
+      status: status
+    order: [{field: entry_date, dir: desc}, {field: id, dir: desc}]
+    paginate: false
+  warehouse.accounting.accounts:
+    permission: view_dashboard
+    model: GlAccounts
+    rows:
+      id: id
+      code: code
+      name: name
+      account_type: {field: account_type, format: title}
+      active: {expr: "'Yes' if record.is_active else 'No'"}
+    order: [{field: code, dir: asc}]
+    paginate: false
+  warehouse.accounting.trial_balance:
+    permission: view_dashboard
+    service: domain.finance
+    service_name: accounting.trial_balance
+  warehouse.accounting.pnl:
+    permission: view_dashboard
+    service: domain.finance
+    service_name: accounting.pnl
+  warehouse.accounting.balance_sheet:
+    permission: view_dashboard
+    service: domain.finance
+    service_name: accounting.balance_sheet
+
+  warehouse.accounting.trial_balance_summary:
+    permission: view_dashboard
+    service: domain.finance
+    service_name: accounting.trial_balance_summary
+  warehouse.accounting.pnl_summary:
+    permission: view_dashboard
+    service: domain.finance
+    service_name: accounting.pnl_summary
+  warehouse.accounting.balance_sheet_summary:
+    permission: view_dashboard
+    service: domain.finance
+    service_name: accounting.balance_sheet_summary

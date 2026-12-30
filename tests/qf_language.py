@@ -898,3 +898,12 @@ with app.app_context():
 print('OK QF service bridge enforces its own contract before the connector')
 
 print('QF LANGUAGE TESTS PASSED')
+
+# Self-referential generated relations (accounting chart-of-accounts tree).
+from hms.services.qf_models import get_model  # noqa: E402
+with app.app_context():
+    GlAccounts = get_model('GlAccounts')
+    assert GlAccounts is not None
+    assert GlAccounts.parent.property.mapper.class_ is GlAccounts
+    assert GlAccounts.children.property.mapper.class_ is GlAccounts
+print('OK self-referential generated relation (GlAccounts parent/children)')

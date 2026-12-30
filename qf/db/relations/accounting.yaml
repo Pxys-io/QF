@@ -1,0 +1,298 @@
+# Accounting relations. ``name`` is the forward attribute exposed on the
+# generated model; ``backref`` is the reverse attribute added on the target.
+version: 1
+
+relations:
+  exchange_rates_from_currency:
+    type: belongs_to
+    from: exchange_rates
+    to: currencies
+    foreign_key: from_currency_id
+    name: from_currency
+    backref: exchange_rates_from
+  exchange_rates_to_currency:
+    type: belongs_to
+    from: exchange_rates
+    to: currencies
+    foreign_key: to_currency_id
+    name: to_currency
+    backref: exchange_rates_to
+  fiscal_periods_closed_by_user:
+    type: belongs_to
+    from: fiscal_periods
+    to: users
+    foreign_key: closed_by
+    name: closed_by_user
+    backref: closed_periods
+  gl_accounts_parent:
+    type: belongs_to
+    from: gl_accounts
+    to: gl_accounts
+    foreign_key: parent_id
+    name: parent
+    backref: children
+  gl_accounts_currency:
+    type: belongs_to
+    from: gl_accounts
+    to: currencies
+    foreign_key: currency_id
+    name: currency
+    backref: gl_accounts
+  tax_codes_account:
+    type: belongs_to
+    from: tax_codes
+    to: gl_accounts
+    foreign_key: account_id
+    name: account
+    backref: tax_codes
+  posting_rules_debit_account:
+    type: belongs_to
+    from: posting_rules
+    to: gl_accounts
+    foreign_key: debit_account_id
+    name: debit_account
+    backref: posting_rules_debit
+  posting_rules_credit_account:
+    type: belongs_to
+    from: posting_rules
+    to: gl_accounts
+    foreign_key: credit_account_id
+    name: credit_account
+    backref: posting_rules_credit
+  posting_rules_tax_account:
+    type: belongs_to
+    from: posting_rules
+    to: gl_accounts
+    foreign_key: tax_account_id
+    name: tax_account
+    backref: posting_rules_tax
+  journal_entries_period:
+    type: belongs_to
+    from: journal_entries
+    to: fiscal_periods
+    foreign_key: period_id
+    name: period
+    backref: journal_entries
+  journal_entries_currency:
+    type: belongs_to
+    from: journal_entries
+    to: currencies
+    foreign_key: currency_id
+    name: currency
+    backref: journal_entries
+  journal_entries_posted_by_user:
+    type: belongs_to
+    from: journal_entries
+    to: users
+    foreign_key: posted_by
+    name: posted_by_user
+    backref: posted_journal_entries
+  journal_entries_approved_by_user:
+    type: belongs_to
+    from: journal_entries
+    to: users
+    foreign_key: approved_by
+    name: approved_by_user
+    backref: approved_journal_entries
+  journal_entries_reversal_of:
+    type: belongs_to
+    from: journal_entries
+    to: journal_entries
+    foreign_key: reversal_of_id
+    name: reversal_of
+    backref: reversals
+  journal_entries_lines:
+    type: has_many
+    from: journal_entries
+    to: journal_lines
+    foreign_key: entry_id
+    name: lines
+    backref: entry
+  journal_lines_entry:
+    type: belongs_to
+    from: journal_lines
+    to: journal_entries
+    foreign_key: entry_id
+  journal_lines_account:
+    type: belongs_to
+    from: journal_lines
+    to: gl_accounts
+    foreign_key: account_id
+    name: account
+    backref: journal_lines
+  journal_lines_cost_center:
+    type: belongs_to
+    from: journal_lines
+    to: cost_centers
+    foreign_key: cost_center_id
+    name: cost_center
+    backref: journal_lines
+  journal_lines_tax_code:
+    type: belongs_to
+    from: journal_lines
+    to: tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: journal_lines
+  ar_invoices_currency:
+    type: belongs_to
+    from: ar_invoices
+    to: currencies
+    foreign_key: currency_id
+    name: currency
+    backref: ar_invoices
+  ar_invoices_tax_code:
+    type: belongs_to
+    from: ar_invoices
+    to: tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: ar_invoices
+  ar_invoices_journal_entry:
+    type: belongs_to
+    from: ar_invoices
+    to: journal_entries
+    foreign_key: journal_entry_id
+    name: journal_entry
+    backref: ar_invoices
+  ar_invoices_lines:
+    type: has_many
+    from: ar_invoices
+    to: ar_invoice_lines
+    foreign_key: invoice_id
+    name: lines
+    backref: invoice
+  ar_invoice_lines_invoice:
+    type: belongs_to
+    from: ar_invoice_lines
+    to: ar_invoices
+    foreign_key: invoice_id
+  ar_invoice_lines_tax_code:
+    type: belongs_to
+    from: ar_invoice_lines
+    to: tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: ar_invoice_lines
+  ar_invoice_lines_account:
+    type: belongs_to
+    from: ar_invoice_lines
+    to: gl_accounts
+    foreign_key: account_id
+    name: account
+    backref: ar_invoice_lines
+  ap_bills_currency:
+    type: belongs_to
+    from: ap_bills
+    to: currencies
+    foreign_key: currency_id
+    name: currency
+    backref: ap_bills
+  ap_bills_tax_code:
+    type: belongs_to
+    from: ap_bills
+    to: tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: ap_bills
+  ap_bills_journal_entry:
+    type: belongs_to
+    from: ap_bills
+    to: journal_entries
+    foreign_key: journal_entry_id
+    name: journal_entry
+    backref: ap_bills
+  ap_bills_lines:
+    type: has_many
+    from: ap_bills
+    to: ap_bill_lines
+    foreign_key: bill_id
+    name: lines
+    backref: bill
+  ap_bill_lines_bill:
+    type: belongs_to
+    from: ap_bill_lines
+    to: ap_bills
+    foreign_key: bill_id
+  ap_bill_lines_tax_code:
+    type: belongs_to
+    from: ap_bill_lines
+    to: tax_codes
+    foreign_key: tax_code_id
+    name: tax_code
+    backref: ap_bill_lines
+  ap_bill_lines_account:
+    type: belongs_to
+    from: ap_bill_lines
+    to: gl_accounts
+    foreign_key: account_id
+    name: account
+    backref: ap_bill_lines
+  gl_payments_currency:
+    type: belongs_to
+    from: gl_payments
+    to: currencies
+    foreign_key: currency_id
+    name: currency
+    backref: gl_payments
+  gl_payments_account:
+    type: belongs_to
+    from: gl_payments
+    to: gl_accounts
+    foreign_key: account_id
+    name: account
+    backref: gl_payments
+  gl_payments_journal_entry:
+    type: belongs_to
+    from: gl_payments
+    to: journal_entries
+    foreign_key: journal_entry_id
+    name: journal_entry
+    backref: gl_payments
+  gl_credit_notes_currency:
+    type: belongs_to
+    from: gl_credit_notes
+    to: currencies
+    foreign_key: currency_id
+    name: currency
+    backref: gl_credit_notes
+  gl_credit_notes_journal_entry:
+    type: belongs_to
+    from: gl_credit_notes
+    to: journal_entries
+    foreign_key: journal_entry_id
+    name: journal_entry
+    backref: gl_credit_notes
+  gl_credit_notes_allocations:
+    type: has_many
+    from: gl_credit_notes
+    to: gl_allocations
+    foreign_key: credit_note_id
+    name: allocations
+    backref: credit_note
+  gl_allocations_payment:
+    type: belongs_to
+    from: gl_allocations
+    to: gl_payments
+    foreign_key: payment_id
+    name: payment
+    backref: allocations
+  gl_allocations_invoice:
+    type: belongs_to
+    from: gl_allocations
+    to: ar_invoices
+    foreign_key: invoice_id
+    name: invoice
+    backref: allocations
+  gl_allocations_bill:
+    type: belongs_to
+    from: gl_allocations
+    to: ap_bills
+    foreign_key: bill_id
+    name: bill
+    backref: allocations
+  gl_allocations_credit_note:
+    type: belongs_to
+    from: gl_allocations
+    to: gl_credit_notes
+    foreign_key: credit_note_id
