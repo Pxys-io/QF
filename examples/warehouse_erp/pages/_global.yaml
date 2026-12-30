@@ -488,3 +488,456 @@ commands:
     service_name: accounting.document.post
     permission: manage_data
     required: [source_id, amount, document_type]
+
+  warehouse.stock.receive:
+    permission: manage_data
+    steps:
+      - with_lock:
+          key: {expr: "'stock:' + str(data.get('item_id') or '') + ':' + str(data.get('location_id') or '')"}
+          steps:
+            - create:
+                model: StockBatches
+                fields:
+                  item_id: {expr: "int(data.get('item_id') or 0)"}
+                  location_id: {expr: "int(data.get('location_id') or 0)"}
+                  batch_number: {expr: "str(data.get('batch_number') or '').strip()"}
+                  lot_number: {expr: "data.get('lot_number')"}
+                  quantity_received: {expr: "float(data.get('quantity') or 0)"}
+                  quantity_remaining: {expr: "float(data.get('quantity') or 0)"}
+                  unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+                  status: {value: available}
+                as: batch
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, value: {param: item_id}}
+                  - {field: location_id, value: {param: location_id}}
+                as: level
+            - if:
+                expr: "steps.level is None"
+                then:
+                  - create:
+                      model: StockLevels
+                      fields:
+                        item_id: {expr: "int(data.get('item_id') or 0)"}
+                        location_id: {expr: "int(data.get('location_id') or 0)"}
+                        quantity: {expr: "float(data.get('quantity') or 0)"}
+                        reserved_quantity: {value: 0}
+                      as: level
+                else:
+                  - update:
+                      model: StockLevels
+                      lookup: {id: {step: level, field: id}}
+                      fields:
+                        quantity: {expr: "float(steps.level.quantity or 0) + float(data.get('quantity') or 0)"}
+                      as: level
+            - create:
+                model: StockMovements
+                fields:
+                  item_id: {expr: "int(data.get('item_id') or 0)"}
+                  location_id: {expr: "int(data.get('location_id') or 0)"}
+                  movement_type: {value: receipt}
+                  quantity: {expr: "float(data.get('quantity') or 0)"}
+                  batch_id: {step: batch, field: id}
+                  unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+                  value_amount: {expr: "float(data.get('quantity') or 0) * float(data.get('unit_cost') or 0)"}
+                  reference: {expr: "data.get('reference')"}
+                  notes: {expr: "data.get('notes')"}
+            - create:
+                model: ValuationLayers
+                fields:
+                  item_id: {expr: "int(data.get('item_id') or 0)"}
+                  location_id: {expr: "int(data.get('location_id') or 0)"}
+                  batch_id: {step: batch, field: id}
+                  quantity: {expr: "float(data.get('quantity') or 0)"}
+                  unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+                  remaining_quantity: {expr: "float(data.get('quantity') or 0)"}
+            - return:
+                batch_id: "@batch.id"
+                stock_id: "@level.id"
+
+  warehouse.transfer.create:
+    permission: manage_data
+    fields: {}
+    steps:
+      - create:
+          model: StockTransfers
+          fields:
+            transfer_number: {expr: "str(data.get('transfer_number') or '').strip()"}
+            item_id: {expr: "int(data.get('item_id') or 0)"}
+            batch_id: {expr: "int(data.get('batch_id') or 0) if data.get('batch_id') not in (None, '') else None"}
+            from_location_id: {expr: "int(data.get('from_location_id') or 0)"}
+            to_location_id: {expr: "int(data.get('to_location_id') or 0)"}
+            quantity: {expr: "float(data.get('quantity') or 0)"}
+            status: {value: requested}
+            notes: {expr: "data.get('notes')"}
+          as: transfer
+      - return:
+          transfer_id: "@transfer.id"
+
+  warehouse.transfer.ship:
+    permission: manage_data
+    steps:
+      - with_lock:
+          key: {expr: "'transfer-ship:' + str(data.get('transfer_id') or '')"}
+          steps:
+            - find:
+                model: StockTransfers
+                where: [{field: id, value: {param: transfer_id}}]
+                as: transfer
+            - assert:
+                expr: "steps.transfer is not None"
+                message: "Transfer not found."
+            - assert:
+                expr: "str(steps.transfer.status or '') == 'requested'"
+                message: "Transfer is not in requested state."
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, value: {step: transfer, field: item_id}}
+                  - {field: location_id, value: {step: transfer, field: from_location_id}}
+                as: from_level
+            - assert:
+                expr: "steps.from_level is not None and float(steps.from_level.quantity or 0) >= float(steps.transfer.quantity or 0)"
+                message: "Insufficient stock to ship transfer."
+            - update:
+                model: StockLevels
+                lookup: {id: {step: from_level, field: id}}
+                fields:
+                  quantity: {expr: "float(steps.from_level.quantity or 0) - float(steps.transfer.quantity or 0)"}
+            - update:
+                model: StockTransfers
+                lookup: {id: {step: transfer, field: id}}
+                fields:
+                  status: {value: shipped}
+                  shipped_at: {now: true}
+            - create:
+                model: StockMovements
+                fields:
+                  item_id: {step: transfer, field: item_id}
+                  location_id: {step: transfer, field: from_location_id}
+                  movement_type: {value: transfer_out}
+                  quantity: {step: transfer, field: quantity}
+                  reference: {expr: "'TRF-' + str(data.get('transfer_id'))"}
+                  notes: {expr: "data.get('notes')"}
+            - return:
+                transfer_id: "@transfer.id"
+                status: shipped
+
+  warehouse.transfer.receive:
+    permission: manage_data
+    steps:
+      - with_lock:
+          key: {expr: "'transfer-recv:' + str(data.get('transfer_id') or '')"}
+          steps:
+            - find:
+                model: StockTransfers
+                where: [{field: id, value: {param: transfer_id}}]
+                as: transfer
+            - assert:
+                expr: "steps.transfer is not None"
+                message: "Transfer not found."
+            - assert:
+                expr: "str(steps.transfer.status or '') == 'shipped'"
+                message: "Transfer is not in shipped state."
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, value: {step: transfer, field: item_id}}
+                  - {field: location_id, value: {step: transfer, field: to_location_id}}
+                as: to_level
+            - if:
+                expr: "steps.to_level is None"
+                then:
+                  - create:
+                      model: StockLevels
+                      fields:
+                        item_id: {step: transfer, field: item_id}
+                        location_id: {step: transfer, field: to_location_id}
+                        quantity: {step: transfer, field: quantity}
+                        reserved_quantity: {value: 0}
+                      as: to_level
+                else:
+                  - update:
+                      model: StockLevels
+                      lookup: {id: {step: to_level, field: id}}
+                      fields:
+                        quantity: {expr: "float(steps.to_level.quantity or 0) + float(steps.transfer.quantity or 0)"}
+                      as: to_level
+            - update:
+                model: StockTransfers
+                lookup: {id: {step: transfer, field: id}}
+                fields:
+                  status: {value: received}
+                  received_at: {now: true}
+            - create:
+                model: StockMovements
+                fields:
+                  item_id: {step: transfer, field: item_id}
+                  location_id: {step: transfer, field: to_location_id}
+                  movement_type: {value: transfer_in}
+                  quantity: {step: transfer, field: quantity}
+                  reference: {expr: "'TRF-' + str(data.get('transfer_id'))"}
+            - return:
+                transfer_id: "@transfer.id"
+                status: received
+
+  warehouse.stock.reserve:
+    permission: manage_data
+    steps:
+      - with_lock:
+          key: {expr: "'reserve:' + str(data.get('item_id') or '') + ':' + str(data.get('location_id') or '')"}
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, value: {param: item_id}}
+                  - {field: location_id, value: {param: location_id}}
+                as: level
+            - assert:
+                expr: "steps.level is not None and float(steps.level.quantity or 0) - float(steps.level.reserved_quantity or 0) >= float(data.get('quantity') or 0)"
+                message: "Insufficient available stock to reserve."
+            - create:
+                model: StockReservations
+                fields:
+                  item_id: {expr: "int(data.get('item_id') or 0)"}
+                  location_id: {expr: "int(data.get('location_id') or 0)"}
+                  batch_id: {expr: "int(data.get('batch_id') or 0) if data.get('batch_id') not in (None, '') else None"}
+                  quantity: {expr: "float(data.get('quantity') or 0)"}
+                  reference: {expr: "data.get('reference')"}
+                  status: {value: active}
+                as: reservation
+            - update:
+                model: StockLevels
+                lookup: {id: {step: level, field: id}}
+                fields:
+                  reserved_quantity: {expr: "float(steps.level.reserved_quantity or 0) + float(data.get('quantity') or 0)"}
+            - return:
+                reservation_id: "@reservation.id"
+
+  warehouse.stock.release:
+    permission: manage_data
+    steps:
+      - find:
+          model: StockReservations
+          where: [{field: id, value: {param: reservation_id}}]
+          as: reservation
+      - assert:
+          expr: "steps.reservation is not None"
+          message: "Reservation not found."
+      - with_lock:
+          key: {expr: "'reserve:' + str(steps.reservation.item_id) + ':' + str(steps.reservation.location_id)"}
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, value: {step: reservation, field: item_id}}
+                  - {field: location_id, value: {step: reservation, field: location_id}}
+                as: level
+            - update:
+                model: StockReservations
+                lookup: {id: {step: reservation, field: id}}
+                fields:
+                  status: {value: released}
+            - if:
+                expr: "steps.level is not None"
+                then:
+                  - update:
+                      model: StockLevels
+                      lookup: {id: {step: level, field: id}}
+                      fields:
+                        reserved_quantity: {expr: "max(float(steps.level.reserved_quantity or 0) - float(steps.reservation.quantity or 0), 0.0)"}
+            - return:
+                reservation_id: "@reservation.id"
+                status: released
+
+  warehouse.stock.issue:
+    permission: manage_data
+    steps:
+      - with_lock:
+          key: {expr: "'stock:' + str(data.get('item_id') or '') + ':' + str(data.get('location_id') or '')"}
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, value: {param: item_id}}
+                  - {field: location_id, value: {param: location_id}}
+                as: level
+            - assert:
+                expr: "steps.level is not None and float(steps.level.quantity or 0) - float(steps.level.reserved_quantity or 0) >= float(data.get('quantity') or 0)"
+                message: "Insufficient available stock to issue."
+            - update:
+                model: StockLevels
+                lookup: {id: {step: level, field: id}}
+                fields:
+                  quantity: {expr: "float(steps.level.quantity or 0) - float(data.get('quantity') or 0)"}
+            - create:
+                model: StockMovements
+                fields:
+                  item_id: {expr: "int(data.get('item_id') or 0)"}
+                  location_id: {expr: "int(data.get('location_id') or 0)"}
+                  movement_type: {value: issue}
+                  quantity: {expr: "float(data.get('quantity') or 0)"}
+                  batch_id: {expr: "int(data.get('batch_id') or 0) if data.get('batch_id') not in (None, '') else None"}
+                  reference: {expr: "data.get('reference')"}
+                  notes: {expr: "data.get('notes')"}
+            - return:
+                status: issued
+
+  warehouse.return.create:
+    permission: manage_data
+    steps:
+      - create:
+          model: StockReturns
+          fields:
+            rma_number: {expr: "str(data.get('rma_number') or '').strip()"}
+            return_type: {expr: "str(data.get('return_type') or 'customer').strip()"}
+            customer_id: {expr: "int(data.get('customer_id') or 0) if data.get('customer_id') not in (None, '') else None"}
+            supplier_id: {expr: "int(data.get('supplier_id') or 0) if data.get('supplier_id') not in (None, '') else None"}
+            location_id: {expr: "int(data.get('location_id') or 0)"}
+            item_id: {expr: "int(data.get('item_id') or 0)"}
+            batch_id: {expr: "int(data.get('batch_id') or 0) if data.get('batch_id') not in (None, '') else None"}
+            quantity: {expr: "float(data.get('quantity') or 0)"}
+            reason: {expr: "data.get('reason')"}
+            status: {value: received}
+          as: rma
+      - with_lock:
+          key: {expr: "'stock:' + str(data.get('item_id') or '') + ':' + str(data.get('location_id') or '')"}
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, value: {param: item_id}}
+                  - {field: location_id, value: {param: location_id}}
+                as: level
+            - if:
+                expr: "steps.level is None"
+                then:
+                  - create:
+                      model: StockLevels
+                      fields:
+                        item_id: {expr: "int(data.get('item_id') or 0)"}
+                        location_id: {expr: "int(data.get('location_id') or 0)"}
+                        quantity: {expr: "float(data.get('quantity') or 0)"}
+                        reserved_quantity: {value: 0}
+                      as: level
+                else:
+                  - update:
+                      model: StockLevels
+                      lookup: {id: {step: level, field: id}}
+                      fields:
+                        quantity: {expr: "float(steps.level.quantity or 0) + float(data.get('quantity') or 0)"}
+            - create:
+                model: StockMovements
+                fields:
+                  item_id: {expr: "int(data.get('item_id') or 0)"}
+                  location_id: {expr: "int(data.get('location_id') or 0)"}
+                  movement_type: {value: return}
+                  quantity: {expr: "float(data.get('quantity') or 0)"}
+                  reference: {expr: "'RMA-' + str(data.get('rma_number'))"}
+                  notes: {expr: "data.get('reason')"}
+      - return:
+          rma_id: "@rma.id"
+          status: received
+
+  warehouse.stocktake.create:
+    permission: manage_data
+    steps:
+      - create:
+          model: Stocktakes
+          fields:
+            stocktake_number: {expr: "str(data.get('stocktake_number') or '').strip()"}
+            warehouse_id: {expr: "int(data.get('warehouse_id') or 0)"}
+            status: {value: open}
+            notes: {expr: "data.get('notes')"}
+          as: stocktake
+      - return:
+          stocktake_id: "@stocktake.id"
+
+  warehouse.stocktake.count:
+    permission: manage_data
+    steps:
+      - find:
+          model: StockLevels
+          where:
+            - {field: item_id, value: {param: item_id}}
+            - {field: location_id, value: {param: location_id}}
+          as: level
+      - create:
+          model: StocktakeLines
+          fields:
+            stocktake_id: {expr: "int(data.get('stocktake_id') or 0)"}
+            item_id: {expr: "int(data.get('item_id') or 0)"}
+            location_id: {expr: "int(data.get('location_id') or 0)"}
+            system_quantity: {expr: "float(steps.level.quantity or 0) if steps.level is not None else 0.0"}
+            counted_quantity: {expr: "float(data.get('counted_quantity') or 0)"}
+            variance: {expr: "float(data.get('counted_quantity') or 0) - (float(steps.level.quantity or 0) if steps.level is not None else 0.0)"}
+            status: {value: counted}
+            notes: {expr: "data.get('notes')"}
+          as: line
+      - return:
+          line_id: "@line.id"
+          variance: {expr: "float(data.get('counted_quantity') or 0) - (float(steps.level.quantity or 0) if steps.level is not None else 0.0)"}
+
+  warehouse.stocktake.approve:
+    permission: manage_data
+    steps:
+      - find:
+          model: Stocktakes
+          where: [{field: id, value: {param: stocktake_id}}]
+          as: stocktake
+      - assert:
+          expr: "steps.stocktake is not None"
+          message: "Stocktake not found."
+      - find:
+          model: StocktakeLines
+          where: [{field: stocktake_id, value: {param: stocktake_id}}]
+          first: false
+          as: lines
+      - foreach:
+          items: {step: lines}
+          as: line
+          steps:
+            - find:
+                model: StockLevels
+                where:
+                  - {field: item_id, value: {expr: "line.item_id"}}
+                  - {field: location_id, value: {expr: "line.location_id"}}
+                as: level
+            - if:
+                expr: "steps.level is not None"
+                then:
+                  - update:
+                      model: StockLevels
+                      lookup: {id: {step: level, field: id}}
+                      fields:
+                        quantity: {expr: "line.counted_quantity"}
+            - update:
+                model: StocktakeLines
+                lookup: {id: {expr: "line.id"}}
+                fields:
+                  status: {value: approved}
+      - update:
+          model: Stocktakes
+          lookup: {id: {param: stocktake_id}}
+          fields:
+            status: {value: approved}
+            approved_at: {now: true}
+      - return:
+          stocktake_id: "@stocktake.id"
+          status: approved
+
+  warehouse.reorder.suggest:
+    permission: manage_data
+    steps:
+      - create:
+          model: ReorderSuggestions
+          fields:
+            item_id: {expr: "int(data.get('item_id') or 0)"}
+            location_id: {expr: "int(data.get('location_id') or 0)"}
+            suggested_quantity: {expr: "float(data.get('suggested_quantity') or 0)"}
+            reason: {expr: "data.get('reason')"}
+            status: {value: open}
+          as: suggestion
+      - return:
+          suggestion_id: "@suggestion.id"

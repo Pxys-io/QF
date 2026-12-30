@@ -1,0 +1,32 @@
+locale: ar
+name: العربية
+dir: rtl
+rtl: true
+fallback: en
+translations:
+  app.name: HealthOS
+  app.tagline: نظام معلومات المستشفى
+  nav.dashboard: لوحة التحكم
+  nav.patients: المرضى
+  nav.clinical: سريري
+  nav.billing: الفواتير
+  page.home.dashboard.title: لوحة التحكم
+  page.home.dashboard.subtitle: نظرة عامة على المستشفى
+  common.save: حفظ
+  common.cancel: إلغاء
+  common.delete: حذف
+  common.edit: تعديل
+  common.search: بحث
+  common.loading: جاري التحميل
+  common.empty: لا توجد سجلات
+  validation.required: هذا الحقل مطلوب.
+  validation.invalid: قيمة غير صالحة.
+  validation.email: الرجاء إدخال بريد إلكتروني صالح.
+  messages.saved: تم الحفظ بنجاح.
+  messages.deleted: تم الحذف بنجاح.
+  messages.error: حدث خطأ ما.
+  messages.not_found: غير موجود.
+  email.welcome.subject: مرحبا بك في {app}
+  email.welcome.body: مرحبا {name}، حسابك جاهز.
+  plural.items.one: "عنصر واحد"
+  plural.items.other: "{count} عناصر"

@@ -54,6 +54,27 @@
 </form>
 {% endif %}
 
+{% if view_data is mapping and view_data.get('facets') %}
+<div class="row g-2 mb-3">
+  {% for fname, facet in view_data.get('facets', {}).items() %}
+  <div class="col-md-4 col-xl-3">
+    <div class="border rounded p-2 h-100">
+      <div class="small text-uppercase text-muted mb-2">{{ facet.get('label', fname) }}</div>
+      <div class="d-flex flex-wrap gap-1">
+        {% for opt in facet.get('options', []) %}
+          {% set active = request.args.get(fname, '')|string == opt.get('value','')|string %}
+          <a class="badge rounded-pill text-decoration-none {{ 'text-bg-primary' if active else 'text-bg-light border text-body' }}"
+             href="{{ request.path }}?{{ fname }}={{ opt.get('value','')|urlencode }}{% if request.args.get('q') %}&q={{ request.args.get('q')|urlencode }}{% endif %}{% if active %}&{{ fname }}={% endif %}">
+            {{ opt.get('label', opt.get('value')) }} <span class="ms-1 opacity-75">{{ opt.get('count', 0) }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 {% if view_chips %}
 <div class="row g-2 mb-3">
   {% for group in view_chips %}

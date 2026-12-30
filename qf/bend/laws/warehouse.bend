@@ -90,3 +90,38 @@ def shipment_transition_ok(+from_code: U32, +to_code: U32) -> Bool:
     Bool.or(
       Bool.and(U32.is_eq(from_code, 2), U32.is_eq(to_code, 2)),
       Bool.and(U32.is_eq(from_code, 3), U32.is_eq(to_code, 3))))
+
+# Batch/lot: nonempty batch number, quantity received positive, expiry not before current year.
+def warehouse_batch_ok(+batch_len: U32, +quantity_x100: U32,
+                      +expiry_year: U32, +current_year: U32) -> Bool:
+  Bool.and(C.positive(batch_len),
+    Bool.and(C.positive(quantity_x100),
+      U32.is_ge(expiry_year, current_year)))
+
+# Transfer: real from/to locations (distinct), positive quantity.
+def warehouse_transfer_ok(from_location_id: U32, to_location_id: U32,
+                          +quantity_x100: U32) -> Bool:
+  Bool.and(C.pair_distinct(from_location_id, to_location_id),
+    C.positive(quantity_x100))
+
+# Reservation: real item/location, positive quantity.
+def warehouse_reservation_ok(item_id: U32, location_id: U32,
+                            +quantity_x100: U32) -> Bool:
+  Bool.and(C.id_ok(item_id),
+    Bool.and(C.id_ok(location_id), C.positive(quantity_x100)))
+
+# Stocktake: real warehouse, nonempty number.
+def warehouse_stocktake_ok(warehouse_id: U32, +number_len: U32) -> Bool:
+  Bool.and(C.id_ok(warehouse_id), C.positive(number_len))
+
+# Return/RMA: real location/item, positive quantity.
+def warehouse_return_ok(location_id: U32, item_id: U32,
+                        +quantity_x100: U32) -> Bool:
+  Bool.and(C.id_ok(location_id),
+    Bool.and(C.id_ok(item_id), C.positive(quantity_x100)))
+
+# Reorder suggestion: real item/location, positive suggested quantity.
+def warehouse_reorder_ok(item_id: U32, location_id: U32,
+                        +quantity_x100: U32) -> Bool:
+  Bool.and(C.id_ok(item_id),
+    Bool.and(C.id_ok(location_id), C.positive(quantity_x100)))

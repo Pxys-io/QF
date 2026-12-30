@@ -219,6 +219,9 @@ LAW_MODULE = {
     'warehouse_stock_ok': 'Wh', 'purchase_order_ok': 'Wh',
     'sales_order_ok': 'Wh', 'shipment_ok': 'Wh',
     'shipment_transition_ok': 'Wh',
+    'warehouse_batch_ok': 'Wh', 'warehouse_transfer_ok': 'Wh',
+    'warehouse_reservation_ok': 'Wh', 'warehouse_stocktake_ok': 'Wh',
+    'warehouse_return_ok': 'Wh', 'warehouse_reorder_ok': 'Wh',
     # accounting
     'journal_balanced_ok': 'Ac',
     'journal_reversal_ok': 'Ac',

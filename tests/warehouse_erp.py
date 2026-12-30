@@ -173,7 +173,7 @@ with app.app_context():
         text("select name from sqlite_master where type='table'"))]
     assert 'clinics' not in tables, 'healthcare pack must not be loaded'
     assert 'warehouses' in tables and 'items' in tables
-    assert len(tables) == 53, tables
+    assert len(tables) == 63, tables
 print('OK native shipment.create')
 
 # Sales and purchase orders post to the generic accounting GL via QF actions.
@@ -311,4 +311,55 @@ assert resolve('domain.clinical', 'command', 'warehouse.item.create') is None
 assert resolve('domain.finance', 'command', 'warehouse.stock.adjust') is None
 assert resolve('domain.finance', 'command', 'accounting.document.post') is not None
 print('OK warehouse commands are pure QF (generic accounting capability reused)')
+
+# E2 inventory depth smoke: receive, transfer, reserve, issue, return, stocktake, reorder.
+post('/q/warehouse.stock/action/warehouse.stock.receive', {
+    'item_id': str(item_id), 'location_id': str(location_id),
+    'quantity': '5', 'batch_number': 'B-DEPTH', 'unit_cost': '10',
+})
+post('/q/warehouse.warehouses/action/warehouse.location.create', {
+    'warehouse_id': str(warehouse_id), 'code': 'B2', 'name': 'B aisle 2', 'is_active': '1',
+})
+Locations = get_model('Locations')
+with app.app_context():
+    loc2_id = Locations.query.filter_by(code='B2').one().id
+post('/q/warehouse.stock/action/warehouse.transfer.create', {
+    'transfer_number': 'TRF-DEPTH', 'item_id': str(item_id),
+    'from_location_id': str(location_id), 'to_location_id': str(loc2_id), 'quantity': '2',
+})
+StockTransfers = get_model('StockTransfers')
+with app.app_context():
+    tid = StockTransfers.query.filter_by(transfer_number='TRF-DEPTH').one().id
+post('/q/warehouse.stock/action/warehouse.transfer.ship', {'transfer_id': str(tid)})
+post('/q/warehouse.stock/action/warehouse.transfer.receive', {'transfer_id': str(tid)})
+post('/q/warehouse.stock/action/warehouse.stock.reserve', {
+    'item_id': str(item_id), 'location_id': str(location_id), 'quantity': '1', 'reference': 'DEPTH',
+})
+StockReservations = get_model('StockReservations')
+with app.app_context():
+    rid = StockReservations.query.order_by(StockReservations.id.desc()).first().id
+post('/q/warehouse.stock/action/warehouse.stock.release', {'reservation_id': str(rid)})
+post('/q/warehouse.stock/action/warehouse.stock.issue', {
+    'item_id': str(item_id), 'location_id': str(location_id), 'quantity': '1', 'reference': 'DEPTH-ISSUE',
+})
+post('/q/warehouse.stock/action/warehouse.return.create', {
+    'rma_number': 'RMA-DEPTH', 'location_id': str(location_id), 'item_id': str(item_id),
+    'quantity': '1', 'reason': 'damaged', 'return_type': 'customer',
+})
+post('/q/warehouse.stock/action/warehouse.stocktake.create', {
+    'stocktake_number': 'ST-DEPTH', 'warehouse_id': str(warehouse_id),
+})
+Stocktakes = get_model('Stocktakes')
+with app.app_context():
+    sid = Stocktakes.query.filter_by(stocktake_number='ST-DEPTH').one().id
+post('/q/warehouse.stock/action/warehouse.stocktake.count', {
+    'stocktake_id': str(sid), 'item_id': str(item_id), 'location_id': str(location_id),
+    'counted_quantity': '30',
+})
+post('/q/warehouse.stock/action/warehouse.stocktake.approve', {'stocktake_id': str(sid)})
+post('/q/warehouse.stock/action/warehouse.reorder.suggest', {
+    'item_id': str(item_id), 'location_id': str(location_id), 'suggested_quantity': '7', 'reason': 'low',
+})
+print('OK E2 inventory depth flows')
+
 print('WAREHOUSE ERP TESTS PASSED')
