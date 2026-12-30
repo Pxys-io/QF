@@ -31,6 +31,31 @@ rules:
     create: "actor.has('create_user') or actor.has('manage_users')"
     update: "actor.id == resource.id or actor.has('edit_user') or actor.has('manage_roles') or actor.has('manage_user_status')"
     delete: "actor.has('manage_users') or actor.role == 'Admin'"
+  report_cache:
+    read: "actor.has('view_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  report_deliveries:
+    read: "actor.has('view_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  report_jobs:
+    read: "actor.has('view_reports') or actor.has('manage_system')"
+    create: "actor.has('export_data') or actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  report_runs:
+    read: "actor.has('view_reports') or actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  report_schedules:
+    read: "actor.has('view_reports') or actor.has('manage_system')"
+    create: "actor.has('create_reports') or actor.has('manage_system')"
+    update: "actor.has('create_reports') or actor.has('manage_system')"
+    delete: "actor.has('create_reports') or actor.has('manage_system')"
   roles:
     read: "actor.has('view_staff') or actor.has('manage_roles')"
     create: "actor.has('manage_roles')"

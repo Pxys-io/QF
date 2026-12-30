@@ -370,3 +370,11 @@ QF enforces composable record access in the generic runtime (no per-screen route
 - **Simulator**: `access.simulator` query/command (and `system.access` QF page) evaluates direct vs delegated vs scoped/ACL record access for a selected user.
 
 Performance note: scope filters apply on the base SQL query (owner/unit/assignee fields) and deny-share ids are excluded; add indexes on owner/unit fields used by high-volume scoped models in production.
+
+## Search, indexing and facets
+
+Declare searchable models in YAML (`search_indexes:`). The engine indexes
+configured fields into SQLite FTS5 and keeps it in sync on QF command
+create/update/delete. Rebuild/inspect: `python manage.py search-reindex`,
+`python manage.py search-status`. Global search is a QF query (`qf.search`) via
+`/api/query/<name>`. Use the `search` widget type and `facets:` on list queries.
