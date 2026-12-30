@@ -157,6 +157,10 @@ python manage.py seed         # roles/admin/modules/menu only
 python manage.py create-admin # create/reset the admin account
 ```
 
+## Frontend assets (offline)
+
+All runtime frontend dependencies are vendored under `static/vendor/` and loaded via `url_for('static', ...)`. No CDN is used at runtime. See `docs/frontend-assets.md` and `vendor/manifest.json` for versions, licenses and SHA-256 hashes. `tests/offline_assets.py` and `tests/e2e_offline.py` guard against regressions.
+
 ## Tests
 
 The suite uses its own SQLite database and its own web server, so it never touches

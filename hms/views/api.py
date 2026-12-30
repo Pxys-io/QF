@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import uuid
 
-from flask import Blueprint, Response, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request, url_for
 
 from hms.extensions import db
 from hms.services.qf_api import (
@@ -218,10 +218,12 @@ def openapi():
 @api_bp.route('/docs/', methods=['GET'])
 @api_bp.route('/swagger', methods=['GET'])
 def docs():
+    css_url = url_for('static', filename='vendor/swagger-ui/5.x/css/swagger-ui.css')
+    js_url = url_for('static', filename='vendor/swagger-ui/5.x/js/swagger-ui-bundle.js')
     html = '''<!doctype html><html><head><title>QF API Docs</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist/swagger-ui.css">
+<link rel="stylesheet" href="''' + css_url + '''">
 </head><body><div id="swagger-ui"></div>
-<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist/swagger-ui-bundle.js"></script>
+<script src="''' + js_url + '''"></script>
 <script>SwaggerUIBundle({url:'/api/openapi.json',dom_id:'#swagger-ui'});</script>
 </body></html>'''
     return Response(html, mimetype='text/html')

@@ -83,9 +83,8 @@ with sync_playwright() as pw:
     )
     context = browser.new_context(viewport={'width': 1440, 'height': 1000})
     page = context.new_page()
-    # The app loads Bootstrap/jQuery/Select2 from public CDNs, which are slow
-    # or intermittent on some networks. Allow them to finish rather than racing
-    # a 30s default against a half-rendered page.
+    # Assets are now self-hosted under static/vendor; keep generous timeouts
+    # for slower CI machines.
     page.set_default_timeout(120000)
     page.set_default_navigation_timeout(120000)
     page.on('pageerror', lambda exc: errors.append(f'{page.url}: {exc}'))
@@ -380,7 +379,7 @@ print('Console errors:', len(console_errors))
 for c in console_errors[:10]:
     print('  -', c)
 
-# CDN assets may be blocked in some sandboxes; only fail on app-route 4xx/5xx.
+# Only fail on app-route 4xx/5xx; ignore static-asset noise.
 app_http_errors = [(s, u) for s, u in http_errors if BASE in u]
 if errors or app_http_errors:
     print('\nE2E FAILED')

@@ -18,6 +18,23 @@ export DATABASE_URL="sqlite:///$DB"
 # midnight in positive-offset timezones.
 export TZ=UTC
 
+# Locate a Chromium binary for the Playwright E2E tests.
+if [ -z "${CHROMIUM_PATH:-}" ]; then
+  for c in /repl/tools/bin/chromium /usr/bin/chromium /usr/bin/chromium-browser; do
+    if [ -x "$c" ]; then CHROMIUM_PATH="$c"; break; fi
+  done
+fi
+export CHROMIUM_PATH="${CHROMIUM_PATH:-/usr/bin/chromium}"
+
+# Locate the Bend binary for command-law validation.
+if [ -z "${BEND_BIN:-}" ]; then
+  for c in /home/runner/workspace/GoodWill/state/bend/bin/bend $HOME/.bend/bin/bend /usr/local/bin/bend /usr/bin/bend; do
+    if [ -x "$c" ]; then BEND_BIN="$c"; break; fi
+  done
+fi
+export BEND_BIN="${BEND_BIN:-}"
+if [ -n "$BEND_BIN" ]; then export BEND_HOME="${BEND_HOME:-$(dirname $(dirname "$BEND_BIN"))}"; fi
+
 echo "== resetting $DB =="
 "$PY" "$ROOT/manage.py" reset-db
 
@@ -31,7 +48,7 @@ for qf_db in qf-m1 qf-m2 qf-m3 qf-m4 qf-q1 qf-schema qf-r1; do
   DATABASE_URL="sqlite:////tmp/$qf_db.db" "$PY" "$ROOT/manage.py" reset-db >/dev/null
 done
 
-for test in crawl_get post_flows post_flows_extended security navigation dynamic_fields regressions role_access upload_test concurrency codes rcm workflows encounters ux_forms pharmacy radiology deposits billing kpis clinical_ux arrival surgery dialysis equipment housekeeping criticalcare lab_pipeline radiology_reports bloodbank qf_language qf_migration_audit qf_advanced_language catalogs chat profile flow nursing vitals medications beds printing qrokflow qrokflow_pages qrokflow_widgets qf_widgets fmoh_features permissions_clinical permissions_emergency permissions_finance permissions_admin qf_schema qf_purity qf_packs qf_module_purity qf_db_registry qf_crud_permissions qf_rules qf_migrations qf_global_queries qf_search qf_writes_clinical qf_writes_patient qf_writes_finance qf_writes_admin routes_qf warehouse_erp qf_erp_widgets oncoengine qf_builder builder_standalone qf_builder_parity qf_builder_battle qf_builder_widgets qf_services qf_primitive_purity bend_laws bend_booking bend_warehouse hms_builder_representation admin_qf_pages; do
+for test in crawl_get post_flows post_flows_extended security navigation dynamic_fields regressions role_access upload_test concurrency codes rcm workflows encounters ux_forms pharmacy radiology deposits billing kpis clinical_ux arrival surgery dialysis equipment housekeeping criticalcare lab_pipeline radiology_reports bloodbank qf_language qf_migration_audit qf_advanced_language catalogs chat profile flow nursing vitals medications beds printing qrokflow qrokflow_pages qrokflow_widgets qf_widgets fmoh_features permissions_clinical permissions_emergency permissions_finance permissions_admin qf_schema qf_purity qf_packs qf_module_purity qf_db_registry qf_crud_permissions qf_rules qf_migrations qf_global_queries qf_search qf_writes_clinical qf_writes_patient qf_writes_finance qf_writes_admin routes_qf warehouse_erp qf_erp_widgets oncoengine qf_builder builder_standalone qf_builder_parity qf_builder_battle qf_builder_widgets qf_services qf_primitive_purity bend_laws bend_booking bend_warehouse hms_builder_representation admin_qf_pages offline_assets; do
   echo "== $test =="
   "$PY" "$ROOT/tests/$test.py"
 done
@@ -74,5 +91,6 @@ if [ "$READY" -ne 1 ]; then
 fi
 HMS_URL="http://127.0.0.1:$PORT" "$PY" "$ROOT/tests/e2e_smoke.py"
 HMS_URL="http://127.0.0.1:$PORT" "$PY" "$ROOT/tests/link_check.py"
+HMS_URL="http://127.0.0.1:$PORT" "$PY" "$ROOT/tests/e2e_offline.py"
 
 echo "ALL TESTS PASSED"
