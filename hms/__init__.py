@@ -44,6 +44,8 @@ def create_app(config_name=None, auto_migrate=True):
     csrf.init_app(app)
     from hms.services.qf_tenancy import install_guards
     install_guards(db)
+    from hms.views.api import api_bp as _api_bp_csrf
+    csrf.exempt(_api_bp_csrf)
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Please log in to access this page.'
     login_manager.login_message_category = 'info'
@@ -67,6 +69,53 @@ def create_app(config_name=None, auto_migrate=True):
         except Exception:
             return {'qf_tenant_context': {}}
 
+    # i18n / localization context
+    @app.before_request
+    def _qf_set_locale():
+        try:
+            from hms.services.qf_i18n import current_locale, set_locale
+            set_locale(current_locale(), session_store=False)
+        except Exception:
+            pass
+
+    @app.context_processor
+    def inject_locale():
+        try:
+            from hms.services.qf_i18n import (current_locale, is_rtl, translate,
+                                             format_date, format_number,
+                                             format_money)
+            loc = current_locale()
+        except Exception:
+            loc = 'en'
+        rtl = False
+        try:
+            rtl = bool(is_rtl(loc))
+        except Exception:
+            rtl = str(loc).split('-')[0].lower() in ('ar', 'he', 'fa', 'ur')
+        return {
+            'locale': loc,
+            'lang': str(loc).split('-')[0],
+            'dir': 'rtl' if rtl else 'ltr',
+            'is_rtl': rtl,
+            'rtl': rtl,
+            't': translate,
+            'translate': translate,
+            '_': translate,
+            'format_date': format_date,
+            'format_number': format_number,
+            'format_money': format_money,
+        }
+
+    try:
+        from hms.services.qf_i18n import translate, format_date, format_number, format_money
+        app.jinja_env.filters.setdefault('t', translate)
+        app.jinja_env.filters.setdefault('translate', translate)
+        app.jinja_env.filters.setdefault('format_date', format_date)
+        app.jinja_env.filters.setdefault('format_number', format_number)
+        app.jinja_env.filters.setdefault('format_money', format_money)
+    except Exception:
+        pass
+
     import hms.models  # noqa: F401  (register metadata)
     from hms.services.qf_connectors import load_packs
     from hms.services.pages import register_page_runtime
@@ -84,6 +133,8 @@ def create_app(config_name=None, auto_migrate=True):
         # Qrokflow 1.1: make YAML-native queries/commands available even on a
         # fresh database that has not been seeded yet.
         register_page_runtime()
+        from hms.services.qf_api import register_api_runtime
+        register_api_runtime()
 
     return app
 
@@ -165,6 +216,10 @@ def _register_blueprints(app):
 
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(pages_bp, url_prefix='/q')
+    from hms.views.api import api_bp
+    app.register_blueprint(api_bp, url_prefix='/api')
+    app.register_blueprint(api_bp, url_prefix='/q/api', name='q_api')
+    app.register_blueprint(api_bp, url_prefix='/api/v1', name='api_v1')
 
 
 def _register_system_routes(app):

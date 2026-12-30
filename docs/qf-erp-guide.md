@@ -372,3 +372,11 @@ python manage.py tenant-create --name "Acme" --slug acme --admin-username acme-a
 ```
 
 `reset-db`/`seed` creates a default tenant and backfills existing single-tenant rows.
+
+## Search, indexing and facets
+
+Declare searchable models in YAML (`search_indexes:`). The engine indexes
+configured fields into SQLite FTS5 and keeps it in sync on QF command
+create/update/delete. Rebuild/inspect: `python manage.py search-reindex`,
+`python manage.py search-status`. Global search is a QF query (`qf.search`) via
+`/api/query/<name>`. Use the `search` widget type and `facets:` on list queries.

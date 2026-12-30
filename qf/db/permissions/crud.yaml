@@ -593,6 +593,36 @@ tables:
     update: [Admin, Doctor]
     delete: []
 
+  report_cache:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  report_deliveries:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  report_jobs:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin, Doctor, Nurse, Receptionist]
+    update: [Admin]
+    delete: [Admin]
+
+  report_runs:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
+  report_schedules:
+    read: [Admin, Doctor, Nurse, Receptionist]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
+
   result_views:
     read: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]
     create: [Admin, Doctor, Nurse, Lab Technician, Blood Bank Doctor]

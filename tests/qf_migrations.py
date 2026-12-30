@@ -5,7 +5,7 @@ Run with the project virtualenv::
     .venv/bin/python tests/qf_migrations.py
 
 Proves, on ``/tmp/qf-migrations.db`` only:
-* the 0001 baseline creates the 67-table schema, is recorded once and a second
+* the 0001 baseline creates the 72-table schema, is recorded once and a second
   apply is a no-op;
 * a simulated add-column migration is detected, applied once and recorded;
 * a destructive type change is skipped without ``allow_destructive`` and
@@ -57,10 +57,10 @@ migrations = load_migrations()
 assert [migration.id for migration in migrations] == [
     '0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank'], migrations
 baseline = migrations[0]
-assert len(baseline.operations) == 67, len(baseline.operations)
+assert len(baseline.operations) == 72, len(baseline.operations)
 assert all(op['type'] == 'create_table' for op in baseline.operations)
 assert not baseline.destructive
-print('OK registry loads one ordered migration with 67 create_table operations')
+print('OK registry loads one ordered migration with 72 create_table operations')
 
 # --- baseline is pending on an empty database -------------------------------
 assert [migration.id for migration in pending(engine)] == [
@@ -73,7 +73,7 @@ assert not fresh_status['in_sync']
 first = apply(engine)
 assert first['applied'] == ['0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank'], first
 assert first['failed'] == [] and first['skipped'] == [], first
-assert len(first['tables_created']) == 86, first['tables_created']
+assert len(first['tables_created']) == 91, first['tables_created']
 live = set(inspect(engine).get_table_names())
 assert set(load_schema()) <= live, sorted(set(load_schema()) - live)
 print(f"OK baseline applied once: {len(first['tables_created'])} tables created from table specs")
@@ -86,8 +86,8 @@ baseline_changes = applied_status['migrations'][0]['changes']
 assert baseline_changes[0]['type'] == 'migration'
 assert baseline_changes[0]['id'] == '0001-baseline'
 assert sum(1 for change in baseline_changes
-           if change['type'] == 'create_table') == 67
-print('OK baseline recorded with its 67-operation change set')
+           if change['type'] == 'create_table') == 72
+print('OK baseline recorded with its 72-operation change set')
 
 # --- a second apply is a no-op ---------------------------------------------
 second = apply(engine)
@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory(dir='/tmp/opencode') as directory:
     directory = Path(directory)
     # 0001 is already applied, so only 0002 is pending; keep ids contiguous.
     (directory / '0001-baseline.yaml').write_text(
-        'id: 0001-baseline\ndescription: Initial 67-table schema\n'
+        'id: 0001-baseline\ndescription: Initial 72-table schema\n'
         'operations:\n  - {type: create_table, table: patients}\n',
         encoding='utf-8')
     (directory / '0002-add-qf-probe.yaml').write_text(
@@ -159,7 +159,7 @@ assert 'patients' in diff_schema(engine, drifted)['type_mismatches']
 with tempfile.TemporaryDirectory(dir='/tmp/opencode') as directory:
     directory = Path(directory)
     (directory / '0001-baseline.yaml').write_text(
-        'id: 0001-baseline\ndescription: Initial 67-table schema\n'
+        'id: 0001-baseline\ndescription: Initial 72-table schema\n'
         'operations:\n  - {type: create_table, table: patients}\n',
         encoding='utf-8')
     (directory / '0002-rebuild-phone.yaml').write_text(

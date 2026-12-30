@@ -31,7 +31,7 @@ class QFLanguageError(WorkflowError):
 
 
 # Declarative page-widget types supported by the language/runtime.
-WIDGET_TYPES = ('metric', 'list', 'chart', 'detail', 'quick_actions', 'custom')
+WIDGET_TYPES = ('metric', 'list', 'chart', 'detail', 'quick_actions', 'custom', 'search')
 
 
 class LibraryDefinitions(dict):
@@ -817,6 +817,50 @@ def expression_scope(row: dict | None = None, data: dict | None = None,
     scope.update({'row': row or {}, 'data': data or {},
                   'params': params or {}, 'context': context or {}})
     return scope
+
+
+# ---------------------------------------------------------------------------
+# i18n expression helpers
+# ---------------------------------------------------------------------------
+
+def _i18n_t(key, *args, **kwargs):
+    from hms.services.qf_i18n import translate
+    return translate(key, *args, **kwargs)
+
+
+def _i18n_translate(key, *args, **kwargs):
+    from hms.services.qf_i18n import translate
+    return translate(key, *args, **kwargs)
+
+
+def _i18n_is_rtl(locale=None):
+    from hms.services.qf_i18n import is_rtl
+    return is_rtl(locale)
+
+
+def _i18n_format_date(value, locale=None, fmt=None):
+    from hms.services.qf_i18n import format_date
+    return format_date(value, locale=locale, fmt=fmt)
+
+
+def _i18n_format_number(value, locale=None):
+    from hms.services.qf_i18n import format_number
+    return format_number(value, locale=locale)
+
+
+def _i18n_format_money(value, locale=None, currency=None):
+    from hms.services.qf_i18n import format_money
+    return format_money(value, locale=locale, currency=currency)
+
+
+EXPRESSION_FUNCTIONS.update({
+    't': _i18n_t,
+    'translate': _i18n_translate,
+    'is_rtl': _i18n_is_rtl,
+    'format_date': _i18n_format_date,
+    'format_number': _i18n_format_number,
+    'format_money': _i18n_format_money,
+})
 
 
 # ---------------------------------------------------------------------------
@@ -1607,6 +1651,14 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         handled, result = query_override(spec, context, params)
         if handled:
             return result
+    if spec.get('global_search'):
+        from hms.services.qf_search import search as _global_search, suggest as _global_suggest, status as _search_status
+        mode = spec.get('global_search')
+        if mode == 'suggest':
+            return _global_suggest(context, params)
+        if mode == 'status':
+            return _search_status()
+        return _global_search(context, params)
     if spec.get('steps'):
         from hms.services.qf_steps import run_steps
         return run_steps(spec, context, params)
@@ -2109,6 +2161,54 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         if clauses:
             query = query.filter(or_(*clauses))
     total = query.count()
+    facets = {}
+    if spec.get('facets'):
+        from sqlalchemy import func as _func
+        for facet in spec.get('facets') or []:
+            if not isinstance(facet, dict):
+                continue
+            field_name = facet.get('field')
+            facet_col = _path(model, field_name) if field_name else None
+            if facet_col is None:
+                continue
+            fq = db.session.query(model)
+            for item in spec.get('filters') or []:
+                fq = _query_filter(fq, item, model, context, params)
+            if search and term:
+                fclauses = []
+                for fname in search:
+                    clause = _relation_clause(
+                        model, fname, lambda column, _t=term: column.ilike(f'%{_t}%'))
+                    if clause is not None:
+                        fclauses.append(clause)
+                if fclauses:
+                    fq = fq.filter(or_(*fclauses))
+            facet_rows = fq.with_entities(
+                facet_col.label('value'), _func.count().label('count')
+            ).group_by(facet_col).all()
+            options = []
+            for value, count in facet_rows:
+                if value in (None, ''):
+                    continue
+                options.append({'value': str(value), 'label': str(value), 'count': int(count)})
+            catalog = facet.get('catalog')
+            if catalog:
+                try:
+                    from hms.services.qf_catalogs import ensure_catalogs
+                    from hms.services.qf_models import get_model as _gm
+                    ensure_catalogs()
+                    CatalogModel = _gm('Catalog')
+                    cat = CatalogModel.query.filter_by(key=catalog).first() if CatalogModel else None
+                    label_map = {(it.code or it.name): it.name for it in (cat.items if cat else []) if it.is_active}
+                    for opt in options:
+                        opt['label'] = label_map.get(opt['value'], opt['label'])
+                except Exception:
+                    pass
+            facets[field_name] = {
+                'field': field_name,
+                'label': facet.get('label') or field_name.replace('_', ' ').title(),
+                'options': options,
+            }
     for order in spec.get('order') or []:
         column = _path(model, order.get('field')) if isinstance(order, dict) else None
         if column is not None:
@@ -2289,9 +2389,14 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
                 {'params': params, 'context': context}):
             return run_query_spec(spec['fallback'], context, params)
     if spec.get('paginate') is False or spec.get('rows_only'):
+        if facets:
+            return {'rows': rows, 'facets': facets, 'total': total}
         return rows
-    return {'rows': rows, 'total': total, 'page': page,
-            'pages': max((total + size - 1) // size, 1)}
+    result = {'rows': rows, 'total': total, 'page': page,
+              'pages': max((total + size - 1) // size, 1)}
+    if facets:
+        result['facets'] = facets
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -2678,19 +2783,32 @@ def run_command_spec(spec: dict, context: dict, data: dict,
         if record is None:
             return {}
         _db_rule_guard(spec, context, 'delete', resource=record, data=data)
+        deleted_id = record.id
+        model_name = spec.get('model')
         if operation == 'soft_delete':
             setattr(record, spec.get('active_field', 'is_active'), False)
+            db.session.flush()
+            try:
+                from hms.services.qf_search import sync_model_record
+                sync_model_record(model_name, record, deleted=False)
+            except Exception:
+                pass
         else:
+            try:
+                from hms.services.qf_search import sync_model_record
+                sync_model_record(model_name, record, deleted=True)
+            except Exception:
+                pass
             db.session.delete(record)
         if spec.get('audit'):
             from hms.utils import log_audit_event
             audit = spec['audit']
             log_audit_event(
-                audit.get('table') or model.__tablename__, record.id,
+                audit.get('table') or model.__tablename__, deleted_id,
                 audit.get('action') or 'DELETE',
                 new_values={spec.get('active_field', 'is_active'): False},
                 user_id=getattr(context.get('actor'), 'id', None))
-        return {'deleted': True, 'id': record.id}
+        return {'deleted': True, 'id': deleted_id}
 
     key_spec = spec.get('key')
     generated_key = None
@@ -2831,6 +2949,12 @@ def run_command_spec(spec: dict, context: dict, data: dict,
                     flask_session[key] = value
             for key in state.get('clear') or []:
                 flask_session.pop(key, None)
+    # Generic search-index sync (QF search primitive).
+    try:
+        from hms.services.qf_search import sync_model_record
+        sync_model_record(spec.get('model'), record, deleted=False)
+    except Exception:
+        pass
     result = {'id': record.id, 'created': created}
     for key, source in (spec.get('result') or {}).items():
         if isinstance(source, str) and source.startswith('row.'):

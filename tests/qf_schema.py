@@ -51,8 +51,8 @@ with app.app_context():
     model_tables = set(db.metadata.tables)
     qf_tables = set(schema)
 
-    # --- 83/83 table and column coverage ------------------------------------
-    assert len(schema) == 86, len(schema)
+    # --- 91/91 table and column coverage ------------------------------------
+    assert len(schema) == 91, len(schema)
     assert qf_tables == model_tables, (
         f'QF-only: {sorted(qf_tables - model_tables)}; '
         f'model-only: {sorted(model_tables - qf_tables)}')

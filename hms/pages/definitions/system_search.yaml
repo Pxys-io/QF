@@ -1,0 +1,25 @@
+key: system.search
+version: 1
+status: published
+name: Search
+description: Global search across indexed records.
+page:
+  title: Search
+  icon: fas fa-search
+  tabs:
+    - key: main
+      label: Search
+      view: search.main
+      default: true
+views:
+  search.main:
+    type: dashboard
+    widgets:
+      - type: search
+        title: Global search
+        description: Find patients, appointments, bills and other indexed records.
+        query: qf.search
+        placeholder: Search by name, number, or keyword...
+        limit: 20
+        col: 12
+        icon: fas fa-magnifying-glass
