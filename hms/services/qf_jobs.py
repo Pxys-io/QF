@@ -252,6 +252,47 @@ def download_job(job_id):
         return None
     return path, os.path.basename(path), _mimetype(record.format)
 
+# ---------------------------------------------------------------------------
+# Generic background callable jobs (used by webhooks/integrations)
+# ---------------------------------------------------------------------------
+
+def enqueue_callable(fn, *args, delay_seconds: int = 0, name: str = 'qf-job', **kwargs):
+    """Run a callable in a background thread with app context.
+
+    This is the lightweight generic worker used by integration delivery and
+    other async runtime tasks (issue 2.3 / 3.2).
+    """
+    try:
+        from flask import current_app
+        app = current_app._get_current_object()
+    except Exception:
+        app = None
+
+    def worker():
+        if delay_seconds:
+            import time as _time
+            _time.sleep(max(0, int(delay_seconds)))
+        try:
+            if app is not None:
+                with app.app_context():
+                    fn(*args, **kwargs)
+            else:
+                fn(*args, **kwargs)
+        except Exception:
+            # callable is responsible for its own error handling/persistence
+            try:
+                if app is not None:
+                    with app.app_context():
+                        from hms.extensions import db
+                        db.session.rollback()
+            except Exception:
+                pass
+
+    thread = threading.Thread(target=worker, daemon=True, name=name)
+    thread.start()
+    return thread
+
+
 
 # aliases
 enqueue_export = enqueue_job

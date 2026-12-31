@@ -118,10 +118,109 @@ tables:
     indexes:
       - {name: "ix_usage_events_tenant_metric", columns: ["tenant_key", "metric"]}
       - {name: "ix_usage_events_occurred_at", columns: ["occurred_at"]}
-      - {name: "ix_usage_events_period_month", columns: ["period_month"]}
-      - {name: "ix_usage_events_tenant_day", columns: ["tenant_key", "period_day"]}
+
+  webhook_subscriptions:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      event_selector: {type: "string(200)", nullable: false}
+      target_url: {type: "string(1000)", nullable: false}
+      secret_ref: {type: "string(200)"}
+      secret_encrypted: {type: "text"}
+      headers_json: {type: "json"}
+      payload_template: {type: "text"}
+      is_active: {type: "boolean", default: true}
+      tenant_key: {type: "string(120)", default: "default"}
+      source: {type: "string(40)", default: "db"}
+      description: {type: "string(500)"}
+      retry_max: {type: "integer", default: 5}
+      timeout_seconds: {type: "integer", default: 10}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_webhook_subscriptions_event", columns: ["event_selector"]}
+      - {name: "ix_webhook_subscriptions_active", columns: ["is_active"]}
+      - {name: "ix_webhook_subscriptions_tenant", columns: ["tenant_key"]}
+    unique_constraints:
+      - {name: "uq_webhook_subscriptions_name", columns: ["name"]}
+
+  webhook_deliveries:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      subscription_id: {type: "integer"}
+      subscription_name: {type: "string(120)"}
+      event_name: {type: "string(200)"}
+      target_url: {type: "string(1000)"}
+      request_headers: {type: "json"}
+      payload: {type: "json"}
+      payload_text: {type: "text"}
+      status: {type: "string(30)", nullable: false, default: "pending"}
+      attempt_count: {type: "integer", default: 0}
+      max_attempts: {type: "integer", default: 5}
+      next_attempt_at: {type: "timestamp"}
+      last_attempt_at: {type: "timestamp"}
+      response_status: {type: "integer"}
+      response_body: {type: "text"}
+      error: {type: "text"}
+      signature: {type: "string(200)"}
+      idempotency_key: {type: "string(200)"}
+      tenant_key: {type: "string(120)", default: "default"}
+      dead_lettered_at: {type: "timestamp"}
+      delivered_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_webhook_deliveries_status", columns: ["status"]}
+      - {name: "ix_webhook_deliveries_subscription", columns: ["subscription_id"]}
+      - {name: "ix_webhook_deliveries_event", columns: ["event_name"]}
+      - {name: "ix_webhook_deliveries_next_attempt", columns: ["next_attempt_at"]}
+      - {name: "ix_webhook_deliveries_tenant", columns: ["tenant_key"]}
     foreign_keys:
-      - {columns: ["actor_user_id"], target: "users.id"}
+      - {columns: ["subscription_id"], target: "webhook_subscriptions.id"}
+
+  webhook_inbound_events:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      source_name: {type: "string(120)", nullable: false}
+      idempotency_key: {type: "string(200)", nullable: false}
+      command_name: {type: "string(200)"}
+      payload_hash: {type: "string(128)"}
+      status: {type: "string(30)", default: "received"}
+      result_json: {type: "json"}
+      error: {type: "text"}
+      received_at: {type: "timestamp", default: "current_timestamp"}
+      processed_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_webhook_inbound_source", columns: ["source_name"]}
+      - {name: "ix_webhook_inbound_status", columns: ["status"]}
+    unique_constraints:
+      - {name: "uq_webhook_inbound_source_key", columns: ["source_name", "idempotency_key"]}
+
+  integration_connectors:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      provider: {type: "string(80)", default: "http"}
+      description: {type: "string(500)"}
+      auth_type: {type: "string(40)", default: "none"}
+      config_schema: {type: "json"}
+      config: {type: "json"}
+      secret_refs: {type: "json"}
+      request_mapping: {type: "json"}
+      response_mapping: {type: "json"}
+      test_action: {type: "json"}
+      is_active: {type: "boolean", default: true}
+      tenant_key: {type: "string(120)", default: "default"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_integration_connectors_name", columns: ["name"]}
+      - {name: "ix_integration_connectors_active", columns: ["is_active"]}
+      - {name: "ix_integration_connectors_tenant", columns: ["tenant_key"]}
+    unique_constraints:
+      - {name: "uq_integration_connectors_name", columns: ["name"]}
 
   usage_counters:
     columns:

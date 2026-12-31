@@ -2500,8 +2500,28 @@ def _command_value(source, data: dict, params: dict, context: dict,
 
 def run_command_spec(spec: dict, context: dict, data: dict,
                      _skip_service: bool = False,
-                     _skip_repeat: bool = False) -> dict:
+                     _skip_repeat: bool = False,
+                     _name: str | None = None) -> dict:
     """Execute a generic create/update/transition/delete command."""
+    result = _run_command_spec_impl(spec, context, data, _skip_service=_skip_service,
+                                    _skip_repeat=_skip_repeat, _name=_name)
+    # Outbound webhooks: command triggers (best effort, after success)
+    try:
+        command_name = _name or (spec or {}).get('name') or (spec or {}).get('key') or (spec or {}).get('service_name')
+        if command_name and not _skip_repeat:
+            from hms.services.qf_integrations import dispatch_command_webhooks
+            dispatch_command_webhooks(command_name, spec=spec, context=context, data=data, result=result)
+    except Exception:
+        pass
+    return result
+
+
+def _run_command_spec_impl(spec: dict, context: dict, data: dict,
+                     _skip_service: bool = False,
+                     _skip_repeat: bool = False,
+                     _name: str | None = None) -> dict:
+    """Execute a generic create/update/transition/delete command."""
+    _command_name = _name or (spec or {}).get('name') or (spec or {}).get('key')
     from hms.services.qf_permissions import command_permitted
     if not command_permitted(spec, context.get('actor')):
         raise QFLanguageError('You do not have permission to perform this action.')

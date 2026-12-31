@@ -1,0 +1,327 @@
+key: admin.integrations
+version: 1
+status: published
+name: Integrations
+description: Webhooks, delivery log, rate limits and external connectors (2.3).
+page:
+  title: Integrations & Webhooks
+  actions:
+    - {type: link, label: New webhook subscription, icon: 'fas fa-plus', page: admin.integrations,
+       tab: subscription-form, variant: primary, permission: manage_system}
+    - {type: link, label: New connector, icon: 'fas fa-plug-circle-plus', page: admin.integrations,
+       tab: connector-form, variant: outline-secondary, permission: manage_system}
+  tabs:
+    - key: subscriptions
+      label: Webhook subscriptions
+      icon: fas fa-bolt
+      view: integrations.subscriptions
+      permission: manage_system
+      default: true
+    - key: subscription-form
+      label: Subscription
+      icon: fas fa-pen
+      view: integrations.subscription_form
+      permission: manage_system
+      hidden: true
+    - key: deliveries
+      label: Delivery log
+      icon: fas fa-list-check
+      view: integrations.deliveries
+      permission: manage_system
+    - key: replay
+      label: Replay delivery
+      icon: fas fa-rotate-right
+      view: integrations.replay_form
+      permission: manage_system
+      hidden: true
+    - key: connectors
+      label: Connectors
+      icon: fas fa-plug
+      view: integrations.connectors
+      permission: manage_system
+    - key: connector-form
+      label: Connector
+      icon: fas fa-pen
+      view: integrations.connector_form
+      permission: manage_system
+      hidden: true
+    - key: connector-test
+      label: Test connector
+      icon: fas fa-vial
+      view: integrations.connector_test_form
+      permission: manage_system
+      hidden: true
+
+views:
+  integrations.subscriptions:
+    type: list
+    query: integrations.subscriptions
+    search:
+      param: q
+      placeholder: Filter subscriptions by name, event or URL
+    columns:
+      - {key: name, label: Name}
+      - {key: event_selector, label: Event selector}
+      - {key: target_url, label: Target URL}
+      - {key: is_active, label: Active, type: badge}
+      - {key: tenant_key, label: Tenant}
+      - {key: source, label: Source}
+      - {key: has_secret, label: Secret configured, type: badge}
+      - {key: retry_max, label: Max retries}
+    row_page: admin.integrations
+    row_tab: subscription-form
+    row_param: subscription_id
+    row_label: Edit
+    empty: No webhook subscriptions configured. Add one or declare it in qf/services/integrations.yaml.
+
+  integrations.subscription_form:
+    type: form
+    query: integrations.subscription_form
+    action: integrations.webhook.save
+    submit: Save subscription
+    cancel_page: admin.integrations
+    fields:
+      - {key: subscription_id, type: hidden}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Subscription, icon: 'fas fa-tag'}
+      - {key: event_selector, label: Event selector, type: text, required: true, col: 4, section: Subscription, help: 'Examples: command.*, event.patient_admitted, *'}
+      - {key: target_url, label: Target URL, type: url, required: true, col: 4, section: Subscription}
+      - {key: tenant_key, label: Tenant key, type: text, col: 3, section: Scope, value: default}
+      - {key: is_active, label: Active, type: checkbox, col: 2, section: Scope}
+      - {key: retry_max, label: Max retries, type: number, col: 2, section: Delivery, value: 5}
+      - {key: timeout_seconds, label: Timeout (seconds), type: number, col: 2, section: Delivery, value: 10}
+      - {key: secret_ref, label: Secret reference, type: text, col: 4, section: Security, help: 'Use env:NAME for environment secrets.'}
+      - {key: secret, label: Secret (set/rotate), type: password, col: 4, section: Security, help: 'Stored encrypted. Leave blank to keep existing secret.'}
+      - {key: clear_secret, label: Clear stored secret, type: checkbox, col: 2, section: Security}
+      - {key: headers_json, label: Headers (JSON), type: textarea, rows: 3, col: 6, section: Payload, help: 'Optional JSON object of extra HTTP headers.'}
+      - {key: payload_template, label: Payload template, type: textarea, rows: 5, col: 6, section: Payload, help: 'Optional JSON/text template. Use {{ event }}, {{ payload }}, {{ tenant_key }}.'}
+
+  integrations.deliveries:
+    type: list
+    query: integrations.deliveries
+    search:
+      param: q
+      placeholder: Filter deliveries by subscription, event or status
+    filters:
+      - {label: Status, param: status, type: select, col: 3, options: [{value: all, label: All statuses}, {value: pending, label: Pending}, {value: retry, label: Retry}, {value: delivered, label: Delivered}, {value: dead_letter, label: Dead letter}]}
+    columns:
+      - {key: subscription_name, label: Subscription}
+      - {key: event_name, label: Event}
+      - {key: status, label: Status, type: badge}
+      - {key: attempt_count, label: Attempts}
+      - {key: response_status, label: HTTP status}
+      - {key: next_attempt_at, label: Next attempt}
+      - {key: last_attempt_at, label: Last attempt}
+      - {key: error, label: Error}
+    row_page: admin.integrations
+    row_tab: replay
+    row_param: delivery_id
+    row_label: Replay
+    empty: No webhook deliveries yet.
+
+  integrations.replay_form:
+    type: form
+    query: integrations.delivery_form
+    action: integrations.delivery.replay
+    submit: Replay delivery
+    cancel_page: admin.integrations
+    description: Replays a failed or dead-lettered delivery. The original payload is resent with a fresh signature/timestamp.
+    fields:
+      - {key: delivery_id, label: Delivery ID, type: number, required: true, col: 3, section: Replay}
+      - {key: subscription_name, label: Subscription, type: text, col: 4, section: Delivery, readonly: true}
+      - {key: event_name, label: Event, type: text, col: 3, section: Delivery, readonly: true}
+      - {key: status, label: Current status, type: text, col: 2, section: Delivery, readonly: true}
+      - {key: target_url, label: Target URL, type: text, col: 8, section: Delivery, readonly: true}
+      - {key: error, label: Last error, type: textarea, rows: 3, col: 8, section: Delivery, readonly: true}
+
+  integrations.connectors:
+    type: list
+    query: integrations.connectors
+    search:
+      param: q
+      placeholder: Filter connectors by name or provider
+    columns:
+      - {key: name, label: Name}
+      - {key: provider, label: Provider}
+      - {key: auth_type, label: Auth}
+      - {key: is_active, label: Active, type: badge}
+      - {key: tenant_key, label: Tenant}
+      - {key: source, label: Source}
+      - {key: has_secret_refs, label: Secrets configured, type: badge}
+      - {key: description, label: Description}
+    row_page: admin.integrations
+    row_tab: connector-form
+    row_param: connector_id
+    row_label: Edit
+    empty: No connectors configured. Add one or declare it in qf/services/integrations.yaml.
+
+  integrations.connector_form:
+    type: form
+    query: integrations.connector_form
+    action: integrations.connector.save
+    submit: Save connector
+    cancel_page: admin.integrations
+    fields:
+      - {key: connector_id, type: hidden}
+      - {key: name, label: Name, type: text, required: true, col: 4, section: Connector}
+      - {key: provider, label: Provider, type: text, col: 3, section: Connector, value: http}
+      - {key: auth_type, label: Auth type, type: select, col: 3, section: Connector, options: [{value: none, label: None}, {value: bearer, label: Bearer token}, {value: api_key, label: API key}, {value: basic, label: Basic auth}]}
+      - {key: is_active, label: Active, type: checkbox, col: 2, section: Connector}
+      - {key: tenant_key, label: Tenant key, type: text, col: 3, section: Scope, value: default}
+      - {key: description, label: Description, type: text, col: 7, section: Scope}
+      - {key: config_schema, label: Config schema (JSON), type: textarea, rows: 4, col: 6, section: Config}
+      - {key: config, label: Config (JSON), type: textarea, rows: 4, col: 6, section: Config}
+      - {key: secret_refs, label: Secret refs (JSON), type: textarea, rows: 3, col: 6, section: Secrets, help: 'References only (env:NAME or key names). Secrets are never displayed back.'}
+      - {key: request_mapping, label: Request mapping (JSON), type: textarea, rows: 3, col: 6, section: Mapping}
+      - {key: response_mapping, label: Response mapping (JSON), type: textarea, rows: 3, col: 6, section: Mapping}
+      - {key: test_action, label: Test action (JSON), type: textarea, rows: 3, col: 6, section: Test, help: 'Example: {"method":"GET","url":"https://api.example/health"}'}
+
+  integrations.connector_test_form:
+    type: form
+    action: integrations.connector.test
+    submit: Run test connection
+    cancel_page: admin.integrations
+    description: Runs the connector test action (HTTP request) using configured auth and secret refs. Secrets are never shown.
+    fields:
+      - {key: name, label: Connector name, type: text, required: true, col: 4, section: Test}
+
+actions:
+  integrations.webhook.save:
+    command: integrations.webhook.save
+    permission: manage_system
+    required: [name, event_selector, target_url]
+    message: Webhook subscription saved.
+    redirect: {page: admin.integrations, tab: subscriptions}
+  integrations.delivery.replay:
+    command: integrations.delivery.replay
+    permission: manage_system
+    required: [delivery_id]
+    redirect: {page: admin.integrations, tab: deliveries}
+  integrations.delivery.process_due:
+    command: integrations.delivery.process_due
+    permission: manage_system
+    redirect: {page: admin.integrations, tab: deliveries}
+  integrations.connector.save:
+    command: integrations.connector.save
+    permission: manage_system
+    required: [name]
+    message: Connector saved.
+    redirect: {page: admin.integrations, tab: connectors}
+  integrations.connector.test:
+    command: integrations.connector.test
+    permission: manage_system
+    required: [name]
+    redirect: {page: admin.integrations, tab: connectors}
+
+queries:
+  integrations.subscriptions:
+    permission: manage_system
+    service: domain.system
+    service_name: integrations.webhooks.list
+  integrations.connectors:
+    permission: manage_system
+    service: domain.system
+    service_name: integrations.connectors.list
+  integrations.deliveries:
+    permission: manage_system
+    model: WebhookDelivery
+    rows:
+      id: id
+      subscription_name: {field: subscription_name, default: ''}
+      event_name: {field: event_name, default: ''}
+      status: {field: status, default: pending}
+      attempt_count: {field: attempt_count, default: 0}
+      response_status: response_status
+      next_attempt_at: next_attempt_at
+      last_attempt_at: last_attempt_at
+      error: {field: error, default: ''}
+      target_url: target_url
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all]}
+    search: [subscription_name, event_name, status, target_url, error]
+    order: [{field: id, dir: desc}]
+    paginate: false
+  integrations.subscription_form:
+    permission: manage_system
+    model: WebhookSubscription
+    single:
+      key: subscription_id
+      param: subscription_id
+      columns:
+        subscription_id: id
+        name: name
+        event_selector: event_selector
+        target_url: target_url
+        secret_ref: secret_ref
+        headers_json: headers_json
+        payload_template: payload_template
+        is_active: is_active
+        tenant_key: tenant_key
+        retry_max: retry_max
+        timeout_seconds: timeout_seconds
+        description: description
+      defaults:
+        tenant_key: default
+        is_active: true
+        retry_max: 5
+        timeout_seconds: 10
+  integrations.delivery_form:
+    permission: manage_system
+    model: WebhookDelivery
+    single:
+      key: delivery_id
+      param: delivery_id
+      columns:
+        delivery_id: id
+        subscription_name: subscription_name
+        event_name: event_name
+        status: status
+        target_url: target_url
+        error: error
+      defaults: {}
+  integrations.connector_form:
+    permission: manage_system
+    model: IntegrationConnector
+    single:
+      key: connector_id
+      param: connector_id
+      columns:
+        connector_id: id
+        name: name
+        provider: provider
+        description: description
+        auth_type: auth_type
+        config_schema: config_schema
+        config: config
+        secret_refs: secret_refs
+        request_mapping: request_mapping
+        response_mapping: response_mapping
+        test_action: test_action
+        is_active: is_active
+        tenant_key: tenant_key
+      defaults:
+        provider: http
+        auth_type: none
+        is_active: true
+        tenant_key: default
+
+commands:
+  integrations.webhook.save:
+    permission: manage_system
+    service: domain.system
+    service_name: integrations.webhook.save
+  integrations.delivery.replay:
+    permission: manage_system
+    service: domain.system
+    service_name: integrations.delivery.replay
+  integrations.delivery.process_due:
+    permission: manage_system
+    service: domain.system
+    service_name: integrations.delivery.process_due
+  integrations.connector.save:
+    permission: manage_system
+    service: domain.system
+    service_name: integrations.connector.save
+  integrations.connector.test:
+    permission: manage_system
+    service: domain.system
+    service_name: integrations.connector.test

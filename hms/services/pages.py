@@ -70,8 +70,10 @@ def _register_document_runtime(data: dict) -> None:
             return run_query_spec(_spec, context, params)
         QUERIES[name] = _query
     for name, spec in (data.get('commands') or {}).items():
-        def _command(context, payload, _spec=spec):
-            return run_command_spec(_spec, context, payload)
+        def _command(context, payload, _spec=spec, _name=name):
+            if isinstance(_spec, dict) and 'name' not in _spec:
+                _spec = {**_spec, 'name': _name}
+            return run_command_spec(_spec, context, payload, _name=_name)
         COMMANDS[name] = _command
 
 
