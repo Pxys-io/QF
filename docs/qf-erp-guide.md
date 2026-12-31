@@ -33,7 +33,8 @@ my_erp/
 ```
 
 Run `manage.py reset-db` after changing `qf/db/**` to create the tables and
-regenerate ORM models, then sync/validate the pages.
+regenerate ORM models, then sync/validate the pages. For deterministic demo
+or fixture data use declarative seed profiles (§9).
 
 ## 2. Page YAML skeleton
 
@@ -343,8 +344,13 @@ full-YAML mode, so newer language features round-trip safely.
 ## 8. Run the warehouse ERP example
 
 ```bash
-# create/seed the isolated warehouse database
-./examples/warehouse_erp/run.sh reset-db
+# create/seed the isolated warehouse database (declarative profile)
+./examples/warehouse_erp/run.sh seed --profile warehouse
+
+# deterministic dry run, repeatable seed override and scoped reset
+./examples/warehouse_erp/run.sh seed --profile warehouse --dry-run
+./examples/warehouse_erp/run.sh seed --profile warehouse --seed 120
+./examples/warehouse_erp/run.sh seed --reset-project
 
 # serve on http://127.0.0.1:5050 (admin / admin123)
 ./examples/warehouse_erp/run.sh serve
@@ -378,3 +384,80 @@ configured fields into SQLite FTS5 and keeps it in sync on QF command
 create/update/delete. Rebuild/inspect: `python manage.py search-reindex`,
 `python manage.py search-status`. Global search is a QF query (`qf.search`) via
 `/api/query/<name>`. Use the `search` widget type and `facets:` on list queries.
+
+## 9. Declarative seed profiles, fixtures and demo generators
+
+Seed profiles are first-class QF definitions (P1.20). They live in
+`qf/seeds/<profile>.yaml` or under `seeds:` in `qf/db/manifest.yaml`, and are
+executed by the generic `hms/services/qf_seeds.py` engine against the project's
+schema. No Python connector is required.
+
+```yaml
+version: 1
+profile: warehouse
+description: Warehouse demo
+seed: 120                  # deterministic RNG seed (override with --seed N)
+extends: base              # chain profiles; cycles are rejected
+params: {batch: DEMO}
+records:
+  - model: warehouses
+    alias: main
+    key: {code: WH-MAIN}   # idempotent upsert key
+    fields: {code: WH-MAIN, name: Main Warehouse, is_active: true}
+  - model: items
+    alias: bolt
+    key: {sku: SKU-1001}
+    fields:
+      sku: SKU-1001
+      name: Hex Bolt M8
+      category_id: {ref: category_fasteners}
+      reorder_level: {rand: {int: [15, 25]}}
+  - model: purchase_orders
+    key: {po_number: PO-1001}
+    fields:
+      po_number: PO-1001
+      supplier_id: {ref: supplier_acme}
+      warehouse_id: {ref: main}
+      item_id: {ref: bolt}
+      order_date: {today: '-3d'}
+      expected_date: {today: '+7d'}
+      notes: {template: "Seeded purchase order {params.batch}"}
+```
+
+Directives include relation refs (`{ref: alias.field}`, `$ref.alias.field`,
+`@alias.field`, mapping refs), UTC relative dates (`{today: +3d}`,
+`{today: '-2d'}`, `{date: '+2d'}`, `{today: 3}`, `{days: 3}`, `{days_ago: 2}`,
+`{now: '+2h'}`, shorthands like `today+3d`), deterministic `$rand`/`{rand}`
+values seeded by `seed`/`--seed`, safe `{expr}`/`{template}`, dev-only
+`{password}` hashing and `when` guards. Unknown tables, fields, aliases, refs,
+FK mismatches, dates, functions, permissions and `extends` cycles fail
+validation before any write; `when` runtime errors are raised, never skipped.
+
+Built-in profiles: `minimal` (admin/roles login), `base` (+ modules/menu/quick
+actions/settings), `test` (deterministic clinic/doctor/patients) and `demo`
+(staff, clinics, catalogs, patients, appointments). The warehouse example ships
+`base` and `warehouse` profiles under `examples/warehouse_erp/qf/seeds/`.
+
+```bash
+python manage.py seed --list
+python manage.py seed --profile demo --dry-run --json
+python manage.py seed --profile demo --seed 42
+python manage.py seed --reset-project --profile demo --dry-run
+python manage.py seed --reset-project --profile demo
+```
+
+`--dry-run` validates/reports counts without writing rows or creating the
+SQLite file/ledger. `--reset-project` deletes only rows recorded in
+`qf_seed_ledger` for the project and tenant (optionally scoped to `--profile`),
+never drops tables and preserves unrelated rows (clearing nullable references
+from history rows). Tenants are inherited by `tenant_key` columns.
+
+Builder integration: the **Seeds** tab lists/validates profiles, runs profiles
+(with seed override/dry-run), resets project-ledger rows with confirmation and
+downloads per-table fixture CSV from an isolated in-memory preview. Programmatic
+helpers live in `hms.services.qf_builder` (`list_seed_profiles`,
+`validate_project_seeds`, `preview_project_seed`, `seed_project`,
+`reset_project_seeds`, `project_fixture_csv`) and `hms.services.qf_seeds`
+(`preview_profile`, `fixture_rows`, `fixture_csv`, `write_fixture_csv`).
+
+Full reference: [`docs/qf-seeds.md`](qf-seeds.md).

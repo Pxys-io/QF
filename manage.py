@@ -5,6 +5,9 @@ Usage:
     python manage.py init-db            # create schema + seed baseline data
     python manage.py reset-db           # DROP everything, recreate and seed
     python manage.py seed               # auto-migrate, then seed baseline data
+    python manage.py seed --list        # list declarative seed profiles
+    python manage.py seed --profile demo [--seed 42] [--dry-run]
+    python manage.py seed --profile demo --reset-project [--dry-run]
     python manage.py schema-check       # diff QF YAML against the database
     python manage.py schema-sync        # apply safe QF schema changes
     python manage.py schema-migration-status   # applied/pending migration specs
@@ -19,6 +22,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 from hms import create_app
 from hms.extensions import db
@@ -333,6 +337,139 @@ def seed_all():
     seed_pages()
 
 
+def _parse_seed_vars(items):
+    params = {}
+    for item in items or []:
+        if '=' not in item:
+            raise ValueError(f'--var expects key=value, got {item!r}')
+        key, raw = item.split('=', 1)
+        key = key.strip()
+        if not key:
+            raise ValueError(f'--var expects key=value, got {item!r}')
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError):
+            value = raw
+        params[key] = value
+    return params
+
+
+def seed_profiles_command(args):
+    """Handle declarative seed profile CLI options; returns exit code.
+
+    Returns ``None`` when the command should fall back to the legacy
+    ``seed_all`` baseline (no profile options supplied).
+    """
+    from hms.services import qf_seeds
+
+    if args.list:
+        rows = qf_seeds.list_profiles(args.seed_dir)
+        if args.json:
+            print(json.dumps({'profiles': rows}, indent=2, default=str))
+        else:
+            if not rows:
+                print('No seed profiles found.')
+            for row in rows:
+                chain = f" extends {row['extends']}" if row.get('extends') else ''
+                dev = ' [dev-only]' if row.get('dev_only') else ''
+                print(f"  {row['name']:<16} {row['records']:>3} records{chain}{dev}  {row['description']}")
+        return 0
+
+    if args.reset_project:
+        db_url = os.environ.get('DATABASE_URL') or ''
+        offline_dry = bool(args.dry_run) and db_url.startswith('sqlite:///')
+        if offline_dry:
+            db_file = db_url[len('sqlite:///'):]
+            if db_file and db_file != ':memory:' and not Path(db_file).is_file():
+                # A read-only reset preview must not create an empty SQLite
+                # database file just to report zero tracked rows.
+                report = qf_seeds.reset_project(
+                    engine=None, directory=args.seed_dir,
+                    profile=args.profile, dry_run=True,
+                    project_key=args.project_key, tenant_key=args.tenant)
+            else:
+                offline_dry = False
+        if not offline_dry:
+            with create_app(auto_migrate=False).app_context():
+                try:
+                    report = qf_seeds.reset_project(
+                        engine=db.engine, directory=args.seed_dir,
+                        profile=args.profile, dry_run=args.dry_run,
+                        project_key=args.project_key, tenant_key=args.tenant)
+                except qf_seeds.QFSeedError as exc:
+                    print(f'Error: {exc}', file=sys.stderr)
+                    return 1
+        if args.json:
+            print(json.dumps(report, indent=2, default=str))
+        else:
+            mode = 'Would delete' if args.dry_run else 'Deleted'
+            print(f"  seed reset ({report['project_key']} / {report['tenant_key']}): "
+                  f"{mode.lower()} {report['deleted']} row(s) "
+                  f"from {report['ledger_rows']} ledger entr(y/ies)")
+            for table, count in sorted(report['by_table'].items()):
+                print(f"    - {table}: {count}")
+            if report.get('stale_ledger_rows'):
+                print(f"    ! {report['stale_ledger_rows']} stale ledger row(s)")
+        return 0
+
+    if not args.profile:
+        return None
+
+    try:
+        params = _parse_seed_vars(args.var)
+    except ValueError as exc:
+        print(f'Error: {exc}', file=sys.stderr)
+        return 2
+    with create_app(auto_migrate=False).app_context():
+        if not args.dry_run:
+            from hms.services.qf_schema import auto_migrate
+            result = auto_migrate(db.engine)
+            if result['applied'] and not args.json:
+                print(f"  schema: {result['applied']} change(s) applied")
+        run_engine = db.engine
+        if args.dry_run and run_engine.url.get_backend_name() == 'sqlite':
+            db_file = run_engine.url.database
+            if db_file and db_file != ':memory:' and not Path(db_file).is_file():
+                # Offline dry-run: do not create an empty SQLite file just to
+                # report the planned record counts.
+                run_engine = None
+        try:
+            report = qf_seeds.run_profile(
+                args.profile, engine=run_engine, directory=args.seed_dir,
+                seed=args.seed, dry_run=args.dry_run,
+                project_key=args.project_key, tenant_key=args.tenant,
+                allow_dev_users=True if args.allow_dev_users else None,
+                params=params or None)
+        except qf_seeds.QFSeedError as exc:
+            print(f'Error: {exc}', file=sys.stderr)
+            return 1
+        if not args.dry_run:
+            # Declarative profiles own their data rows; keep the QF page and
+            # workflow definitions synced so the seeded baseline stays usable.
+            # Use no actor reference so reset-project can remove seeded users
+            # without unrelated definition rows blocking FK deletion.
+            from hms.services.pages import sync_pages
+            from hms.services.qf_workflow import sync_definitions
+            sync_definitions(actor_id=None)
+            sync_pages(actor_id=None)
+            db.session.commit()
+        if args.json:
+            print(json.dumps(report, indent=2, default=str))
+        else:
+            mode = 'Dry run' if args.dry_run else 'Seeded'
+            print(f"  {mode}: profile {report['profile']} "
+                  f"(chain: {' -> '.join(report['chain'])}, seed: {report['seed']})")
+            print(f"  created: {report['created']}, updated: {report['updated']}, "
+                  f"skipped: {report['skipped']}")
+            for table, counts in sorted(report['tables'].items()):
+                print(f"    - {table}: {counts['created']} created, "
+                      f"{counts['updated']} updated, {counts['skipped']} skipped")
+            if report['dev_users_seeded']:
+                print(f"  dev-only users seeded: {report['dev_users_seeded']} "
+                      f"(password hashes were stored; change them before production)")
+        return 0
+
+
 def init_db(reset=False):
     import hms.models  # noqa: F401 - register metadata
 
@@ -484,6 +621,22 @@ def main():
     parser.add_argument('--keep-data', action='store_true', help='Keep owned data/tables on uninstall/disable')
     parser.add_argument('--drop-data', action='store_true', help='Drop owned tables on uninstall when safe')
     parser.add_argument('--refresh', action='store_true', help='Rebuild lockfile from disk')
+    parser.add_argument('--profile', help='Declarative seed profile (for seed / seed --reset-project)')
+    parser.add_argument('--list', action='store_true', help='seed: list available seed profiles')
+    parser.add_argument('--reset-project', action='store_true',
+                        help='seed: remove only rows tracked in the project seed ledger')
+    parser.add_argument('--seed', type=int, default=None,
+                        help='seed: override deterministic random seed')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='seed: validate/report without writing or deleting data')
+    parser.add_argument('--json', action='store_true', help='seed: print JSON output')
+    parser.add_argument('--seed-dir', help='seed: directory containing profile YAML files')
+    parser.add_argument('--tenant', help='seed: tenant_key scope (default env/default)')
+    parser.add_argument('--project-key', help='seed: project identity for the seed ledger')
+    parser.add_argument('--allow-dev-users', action='store_true',
+                        help='seed: allow dev-only password profiles in production')
+    parser.add_argument('--var', action='append', default=[],
+                        help='seed: profile parameter key=value (repeatable)')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -491,13 +644,17 @@ def main():
     elif args.command == 'reset-db':
         init_db(reset=True)
     elif args.command == 'seed':
-        with create_app(auto_migrate=False).app_context():
-            from hms.services.qf_schema import auto_migrate
+        code = seed_profiles_command(args)
+        if code is None:
+            with create_app(auto_migrate=False).app_context():
+                from hms.services.qf_schema import auto_migrate
 
-            result = auto_migrate(db.engine)
-            if result['applied']:
-                print(f"  schema: {result['applied']} change(s) applied")
-            seed_all()
+                result = auto_migrate(db.engine)
+                if result['applied']:
+                    print(f"  schema: {result['applied']} change(s) applied")
+                seed_all()
+        else:
+            return code
     elif args.command == 'schema-check':
         return schema_check()
     elif args.command == 'schema-sync':

@@ -154,8 +154,16 @@ Default login: `admin` / `admin123`.
 python manage.py init-db      # migrate + seed an empty/existing DB
 python manage.py reset-db     # destructive full reset
 python manage.py seed         # roles/admin/modules/menu only
+python manage.py seed --list  # list declarative seed profiles
+python manage.py seed --profile demo --dry-run
+python manage.py seed --profile demo
+python manage.py seed --reset-project
 python manage.py create-admin # create/reset the admin account
 ```
+
+Declarative seed profiles (built-in `minimal`/`base`/`demo`/`test`, project
+`qf/seeds/*.yaml` or manifest `seeds:`, fixture/CSV helpers and builder Seeds
+tab) are documented in [`docs/qf-seeds.md`](docs/qf-seeds.md).
 
 ## Tests
 

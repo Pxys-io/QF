@@ -1,0 +1,66 @@
+# Minimal core profile for the standalone warehouse example.
+version: 1
+profile: base
+description: Core roles, admin login and baseline settings
+seed: 100
+
+records:
+  - model: roles
+    alias: role_admin
+    key: {name: Admin}
+    fields:
+      name: Admin
+      description: System Administrator with full access
+      is_system_role: true
+      is_db_admin: true
+      permissions:
+        view_dashboard: true
+        manage_system: true
+        manage_data: true
+        manage_users: true
+        manage_roles: true
+        manage_user_status: true
+        reset_password: true
+        create_user: true
+        edit_user: true
+        view_staff: true
+        view_reports: true
+        create_reports: true
+        export_data: true
+        manage_forms: true
+        view_submissions: true
+        approve_submissions: true
+        submit_forms: true
+        view_workflows: true
+        start_workflow: true
+        complete_workflow_task: true
+        manage_workflows: true
+
+  - model: roles
+    alias: role_user
+    key: {name: User}
+    fields:
+      name: User
+      description: Standard user with read-only access
+      is_system_role: true
+      is_db_admin: false
+      permissions:
+        view_dashboard: true
+        submit_forms: true
+
+  - model: users
+    alias: admin
+    key: {username: admin}
+    fields:
+      username: admin
+      email: admin@warehouse.local
+      password: {password: "admin123"}
+      first_name: System
+      last_name: Administrator
+      employee_id: EMP-0001
+      role_id: {ref: role_admin}
+      active: true
+
+  - model: system_settings
+    key: {key: org_name}
+    fields: {key: org_name, value: "Warehouse ERP"}

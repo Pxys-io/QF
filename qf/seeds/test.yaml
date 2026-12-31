@@ -1,0 +1,127 @@
+# Deterministic fixture profile for automated tests.
+# Fixed IDs through stable upsert keys and a fixed seed make every run identical.
+version: 1
+profile: test
+description: Deterministic test fixture clinic and patients
+seed: 7
+extends: base
+
+records:
+  - model: roles
+    alias: role_doctor
+    key: {name: Doctor}
+    fields:
+      name: Doctor
+      description: Physician with clinical access
+      is_system_role: true
+      is_db_admin: false
+      permissions:
+        view_dashboard: true
+        view_patients: true
+        create_patient: true
+        edit_patient: true
+        view_appointments: true
+        create_appointment: true
+        edit_appointment: true
+        view_medical_records: true
+        create_medical_record: true
+        view_lab_tests: true
+        view_lab_results: true
+        view_medication: true
+        prescribe_medication: true
+        view_billing: true
+        view_reports: true
+        manage_data: true
+        view_workflows: true
+        start_workflow: true
+        complete_workflow_task: true
+        submit_forms: true
+
+  - model: clinics
+    alias: test_clinic
+    key: {name: test_clinic}
+    fields:
+      name: test_clinic
+      display_name: Test Clinic
+      open_time: "08:00"
+      close_time: "16:00"
+      slot_minutes: 15
+      working_days: "0,1,2,3,4"
+      is_active: true
+
+  - model: users
+    alias: test_doctor
+    key: {username: test_doctor}
+    fields:
+      username: test_doctor
+      email: test.doctor@healthos.local
+      password: {password: "testdoctor123"}
+      first_name: Test
+      last_name: Doctor
+      employee_id: EMP-TEST-01
+      role: {ref: role_doctor}
+      department_id: {ref: test_clinic}
+      doctor_level: specialist
+      active: true
+
+  - model: patients
+    alias: test_patient_a
+    key: {patient_number: TEST-0001}
+    fields:
+      patient_number: TEST-0001
+      first_name: Test
+      last_name: Alpha
+      date_of_birth: {date: '1990-01-15'}
+      gender: female
+      phone: "+251900000001"
+      medical_record_number: MRN-TEST-0001
+      registration_date: {today: '-10d'}
+      is_active: true
+      created_by: {ref: admin}
+
+  - model: patients
+    alias: test_patient_b
+    key: {patient_number: TEST-0002}
+    fields:
+      patient_number: TEST-0002
+      first_name: Test
+      last_name: Beta
+      date_of_birth: {date: '1985-06-20'}
+      gender: male
+      phone: "+251900000002"
+      medical_record_number: MRN-TEST-0002
+      registration_date: {today: '-1d'}
+      is_active: true
+      created_by: {ref: admin}
+
+  - model: appointments
+    key: {patient_id: {ref: test_patient_a}, doctor_id: {ref: test_doctor}, appointment_date: {today: '+2d'}}
+    fields:
+      patient: {ref: test_patient_a}
+      doctor: {ref: test_doctor}
+      department_id: {ref: test_clinic}
+      appointment_date: {today: '+2d'}
+      duration_minutes: 15
+      appointment_type: consultation
+      status: scheduled
+      notes: Deterministic test appointment
+      created_by: {ref: admin}
+
+  - model: catalogs
+    alias: test_catalog
+    key: {key: test_categories}
+    fields:
+      key: test_categories
+      name: Test Categories
+      scope: test
+      sort_order: 99
+      is_active: true
+
+  - model: catalog_items
+    key: {catalog_id: {ref: test_catalog}, name: Alpha}
+    fields:
+      catalog: {ref: test_catalog}
+      name: Alpha
+      code: alpha
+      sort_order: 1
+      is_active: true

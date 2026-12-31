@@ -8,12 +8,29 @@ is no warehouse Python connector; the QF engine plus the `core_platform` pack
 ## Run
 
 ```bash
-# create/seed the isolated warehouse database
-./examples/warehouse_erp/run.sh reset-db
+# create the schema and seed via the declarative warehouse profile
+./examples/warehouse_erp/run.sh seed --profile warehouse
+
+# deterministic dry run: validates and counts rows without writing
+./examples/warehouse_erp/run.sh seed --profile warehouse --dry-run
+
+# reset only ledger-tracked seed rows (tables and unrelated data stay)
+./examples/warehouse_erp/run.sh seed --reset-project
 
 # serve on http://127.0.0.1:5050 (admin / admin123)
 ./examples/warehouse_erp/run.sh serve
 ```
+
+`./examples/warehouse_erp/run.sh reset-db` remains available for a full
+schema rebuild. The declarative profiles live in `examples/warehouse_erp/qf/seeds/`:
+
+- `base` — admin role, admin login (`admin` / `admin123`) and org settings.
+- `warehouse` (extends `base`) — deterministic warehouses, locations, item
+  categories/items, suppliers, customers, purchase/sales orders, a shipment,
+  stock levels and a stock movement.
+
+Both profiles are idempotent on repeat and accept `--seed N` for deterministic
+random values. `seed --list` prints every available profile.
 
 ## What is inside
 
@@ -24,6 +41,8 @@ examples/warehouse_erp/
   qf/db/relations/warehouse.yaml  named relations
   qf/db/permissions/crud.yaml     table-level CRUD contract
   qf/db/permissions/rules.yaml    row/field equations (Firestore style)
+  qf/seeds/base.yaml              core roles/admin profile
+  qf/seeds/warehouse.yaml         deterministic warehouse demo data
   pages/                          QF pages + global queries/commands
 ```
 

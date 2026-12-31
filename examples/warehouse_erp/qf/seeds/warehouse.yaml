@@ -1,0 +1,194 @@
+# Deterministic warehouse demo profile (extends base).
+version: 1
+profile: warehouse
+description: Warehouse demo with stock, partners, purchase/sales orders and a shipment
+seed: 120
+extends: base
+params:
+  batch: "DEMO"
+
+records:
+  - model: warehouses
+    alias: warehouse_main
+    key: {code: WH-MAIN}
+    fields:
+      code: WH-MAIN
+      name: Main Warehouse
+      address: 12 Market Street
+      city: Addis Ababa
+      country: ET
+      is_active: true
+
+  - model: warehouses
+    alias: warehouse_secondary
+    key: {code: WH-SECONDARY}
+    fields:
+      code: WH-SECONDARY
+      name: Secondary Warehouse
+      city: Adama
+      country: ET
+      is_active: true
+
+  - model: locations
+    alias: location_a1
+    key: {warehouse_id: {ref: warehouse_main}, code: LOC-A1}
+    fields:
+      warehouse_id: {ref: warehouse_main}
+      code: LOC-A1
+      name: Aisle A Bin 1
+      zone: A
+      aisle: "1"
+      bin: "1"
+      is_active: true
+
+  - model: locations
+    alias: location_b2
+    key: {warehouse_id: {ref: warehouse_secondary}, code: LOC-B2}
+    fields:
+      warehouse_id: {ref: warehouse_secondary}
+      code: LOC-B2
+      name: Aisle B Bin 2
+      zone: B
+      aisle: "2"
+      bin: "2"
+      is_active: true
+
+  - model: item_categories
+    alias: category_fasteners
+    key: {code: FASTENER}
+    fields: {code: FASTENER, name: Fasteners, is_active: true}
+
+  - model: item_categories
+    alias: category_tools
+    key: {code: TOOLS}
+    fields: {code: TOOLS, name: Tools, is_active: true}
+
+  - model: items
+    alias: item_bolt
+    key: {sku: SKU-1001}
+    fields:
+      sku: SKU-1001
+      name: Hex Bolt M8
+      category_id: {ref: category_fasteners}
+      uom: piece
+      unit_cost: 10.5
+      sale_price: 18.75
+      costing_method: FIFO
+      track_batch: false
+      track_serial: false
+      track_expiry: false
+      reorder_policy: fixed
+      reorder_quantity: 100
+      safety_stock: 20
+      lead_time_days: {rand: {int: [3, 7]}}
+      reorder_level: {rand: {int: [15, 25]}}
+      is_active: true
+
+  - model: items
+    alias: item_drill
+    key: {sku: SKU-1002}
+    fields:
+      sku: SKU-1002
+      name: Cordless Drill
+      category_id: {ref: category_tools}
+      uom: piece
+      unit_cost: 85
+      sale_price: 129.99
+      costing_method: weighted_average
+      track_batch: false
+      track_serial: true
+      track_expiry: false
+      reorder_policy: min_max
+      reorder_quantity: 10
+      safety_stock: 2
+      lead_time_days: {rand: {int: [5, 10]}}
+      reorder_level: {rand: {int: [3, 8]}}
+      is_active: true
+
+  - model: suppliers
+    alias: supplier_acme
+    key: {code: SUP-001}
+    fields:
+      code: SUP-001
+      name: ACME Supplies
+      contact_name: Sales Desk
+      email: sales@acme.example.test
+      phone: "+251900100001"
+      address: Industrial Park
+      is_active: true
+
+  - model: customers
+    alias: customer_amina
+    key: {code: CUS-001}
+    fields:
+      code: CUS-001
+      name: Blue Nile Hardware
+      email: orders@bluenile.example.test
+      phone: "+251900200001"
+      address: Bole Road
+      is_active: true
+
+  - model: purchase_orders
+    alias: po_demo
+    key: {po_number: PO-1001}
+    fields:
+      po_number: PO-1001
+      supplier_id: {ref: supplier_acme}
+      warehouse_id: {ref: warehouse_main}
+      item_id: {ref: item_bolt}
+      quantity: 120
+      unit_cost: {rand: {float: [9.5, 11.5], round: 2}}
+      total_amount: 1260.0
+      status: approved
+      order_date: {today: '-3d'}
+      expected_date: {today: '+7d'}
+      notes: {template: "Seeded purchase order {params.batch}"}
+
+  - model: sales_orders
+    alias: so_demo
+    key: {so_number: SO-1001}
+    fields:
+      so_number: SO-1001
+      customer_id: {ref: customer_amina}
+      warehouse_id: {ref: warehouse_main}
+      item_id: {ref: item_bolt}
+      quantity: 25
+      unit_price: 18.75
+      total_amount: 468.75
+      status: confirmed
+      order_date: {today: '-1d'}
+      notes: {template: "Seeded sales order {params.batch}"}
+
+  - model: shipments
+    alias: shipment_demo
+    key: {shipment_number: SHIP-1001}
+    fields:
+      shipment_number: SHIP-1001
+      sales_order_id: {ref: so_demo}
+      warehouse_id: {ref: warehouse_main}
+      status: ready
+      ship_date: {today: '+2d'}
+      carrier: Demo Carrier
+      tracking_number: {template: "TRK-{params.batch}-1001"}
+
+  - model: stock_levels
+    key: {item_id: {ref: item_bolt}, location_id: {ref: location_a1}}
+    fields:
+      item_id: {ref: item_bolt}
+      location_id: {ref: location_a1}
+      quantity: 95
+      reserved_quantity: 25
+      quarantined_quantity: 0
+
+  - model: stock_movements
+    key: {item_id: {ref: item_bolt}, location_id: {ref: location_a1}, movement_type: receipt, reference: PO-1001}
+    fields:
+      item_id: {ref: item_bolt}
+      location_id: {ref: location_a1}
+      movement_type: receipt
+      quantity: 120
+      unit_cost: 10.5
+      value_amount: 1260.0
+      status: posted
+      reference: PO-1001
+      notes: Initial demo receipt
