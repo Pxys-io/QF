@@ -24,9 +24,8 @@ def _rid():
 @api_bp.before_request
 def _before():
     g.request_id = request.headers.get('X-Request-ID') or str(uuid.uuid4())
-    key = request.headers.get('Authorization') or request.remote_addr or 'anon'
-    if not check_rate_limit(key):
-        return jsonify(error='Rate limit exceeded', request_id=g.request_id), 429
+    # Rate limiting is enforced globally by qf_rate_limit middleware (route class aware).
+    return None
 
 
 @api_bp.after_request
@@ -225,6 +224,83 @@ def docs():
 <script>SwaggerUIBundle({url:'/api/openapi.json',dom_id:'#swagger-ui'});</script>
 </body></html>'''
     return Response(html, mimetype='text/html')
+
+
+
+@api_bp.route('/webhooks/inbound/<source_name>', methods=['POST'])
+@api_bp.route('/integrations/inbound/<source_name>', methods=['POST'])
+def inbound_webhook(source_name):
+    """Generic inbound webhook endpoint (declarative source config).
+
+    Validates signature/secret, enforces idempotency, maps payload and executes
+    the configured QF command.
+    """
+    from hms.services.qf_integrations import IntegrationError, receive_inbound
+    raw_body = request.get_data(cache=True) or b''
+    payload = _json_body()
+    headers = {k: v for k, v in request.headers.items()}
+    actor, _err = _actor_or_401()
+    # inbound webhooks may be machine-to-machine with signature only; allow
+    # unauthenticated when signature is configured. receive_inbound enforces.
+    try:
+        result = receive_inbound(source_name, payload if isinstance(payload, dict) else {'payload': payload},
+                                 headers, raw_body=raw_body, actor=actor)
+    except IntegrationError as exc:
+        return _handle_exception(exc)
+    except Exception as exc:
+        return _handle_exception(exc)
+    status = 200 if result.get('idempotent') else 201
+    return jsonify({**result, 'request_id': _rid()}), status
+
+
+@api_bp.route('/webhooks/deliveries/<int:delivery_id>/replay', methods=['POST'])
+def webhook_delivery_replay(delivery_id):
+    """Replay a webhook delivery (admin/operator)."""
+    actor, err = _actor_or_401()
+    if err:
+        return err
+    # permission: manage_system/admin
+    try:
+        from hms.services.qf_permissions import allowed
+        if not (allowed('manage_system', actor) or allowed('admin', actor)):
+            return jsonify(error='Forbidden', message='Permission denied.', request_id=_rid()), 403
+    except Exception:
+        pass
+    from hms.services.qf_integrations import replay_delivery, IntegrationError
+    try:
+        result = replay_delivery(delivery_id, actor=actor)
+    except IntegrationError as exc:
+        return _handle_exception(exc)
+    except Exception as exc:
+        return _handle_exception(exc)
+    return jsonify({'data': result, 'request_id': _rid()})
+
+
+@api_bp.route('/webhooks/deliveries/<int:delivery_id>', methods=['GET'])
+def webhook_delivery_get(delivery_id):
+    actor, err = _actor_or_401()
+    if err:
+        return err
+    try:
+        from hms.services.qf_permissions import allowed
+        if not (allowed('manage_system', actor) or allowed('admin', actor)):
+            return jsonify(error='Forbidden', message='Permission denied.', request_id=_rid()), 403
+    except Exception:
+        pass
+    from hms.services.qf_models import get_model
+    from hms.services.qf_integrations import redact
+    Delivery = get_model('WebhookDelivery') or get_model('WebhookDeliveries')
+    if Delivery is None:
+        return jsonify(error='Not found', request_id=_rid()), 404
+    row = db.session.get(Delivery, int(delivery_id))
+    if row is None:
+        return jsonify(error='Not found', request_id=_rid()), 404
+    data = {}
+    for c in row.__table__.columns:
+        data[c.name] = getattr(row, c.name)
+    # redact secrets/headers
+    data = redact(data)
+    return jsonify({'data': data, 'request_id': _rid()})
 
 
 @api_bp.route('/health', methods=['GET'])

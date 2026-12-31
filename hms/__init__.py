@@ -52,6 +52,17 @@ def create_app(config_name=None, auto_migrate=True):
     _register_blueprints(app)
     _register_system_routes(app)
 
+    # Generic rate limiting (api/auth/upload/action) - fail-closed on limit.
+    from hms.services.qf_rate_limit import rate_limit_middleware as _qf_rate_limit, after_request as _qf_rate_limit_after
+
+    @app.before_request
+    def _qf_rate_limit_before():
+        return _qf_rate_limit()
+
+    @app.after_request
+    def _qf_rate_limit_headers(resp):
+        return _qf_rate_limit_after(resp)
+
     # i18n / localization context
     @app.before_request
     def _qf_set_locale():
@@ -118,6 +129,11 @@ def create_app(config_name=None, auto_migrate=True):
         register_page_runtime()
         from hms.services.qf_api import register_api_runtime
         register_api_runtime()
+        # Register integration/webhook domain services (issue 2.3).
+        try:
+            import hms.services.qf_integrations  # noqa: F401
+        except Exception:
+            app.logger.exception('Failed to load qf_integrations')
 
     return app
 

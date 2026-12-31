@@ -1,0 +1,60 @@
+version: 1
+# Declarative integration metadata (issue 2.3).
+# Webhook subscriptions/connectors can be declared here and/or managed in the
+# admin integrations page (DB records). Secrets use env refs (env:NAME) or the
+# encrypted secret field; never commit real secrets.
+
+webhook_subscriptions:
+  example.audit_log:
+    event: "command.*"
+    url: "https://example.invalid/webhooks/qf"
+    secret_ref: "env:QF_WEBHOOK_EXAMPLE_SECRET"
+    headers:
+      X-Source: qf
+    payload_template: |
+      {"event":"{{ event }}","tenant":"{{ tenant_key }}","occurred_at":"{{ occurred_at }}","payload":{{ payload }}}
+    active: false
+    tenant_key: default
+    retry_max: 5
+    timeout_seconds: 10
+
+inbound_webhooks:
+  example.partner:
+    command: integrations.noop
+    secret_ref: "env:QF_INBOUND_EXAMPLE_SECRET"
+    signature_header: "X-QF-Signature"
+    timestamp_header: "X-QF-Timestamp"
+    idempotency_header: "X-Idempotency-Key"
+    tenant_key: default
+    mapping:
+      external_id: "$.id"
+      message: "$.message"
+
+connectors:
+  example.http:
+    provider: http
+    description: Example HTTP connector (inactive)
+    auth_type: bearer
+    config:
+      base_url: "https://example.invalid"
+    secret_refs:
+      token_ref: "env:QF_CONNECTOR_EXAMPLE_TOKEN"
+    request_mapping: {}
+    response_mapping: {}
+    test_action:
+      method: GET
+      url: "https://example.invalid/health"
+      timeout: 5
+    active: false
+
+services:
+  integrations.noop:
+    kind: command
+    provider: qf
+    permission: manage_system
+    description: No-op command used for inbound webhook mapping examples/tests.
+    spec:
+      steps:
+        - return:
+            ok: true
+            received: {expr: "data"}
