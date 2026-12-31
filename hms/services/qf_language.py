@@ -363,10 +363,16 @@ def _user_name(user_id):
 
 
 def _setting(key, default=None):
-    from hms.services.qf_models import get_model
-    SystemSetting = get_model('SystemSetting')
-    row = SystemSetting.query.filter_by(key=key).first()
-    return row.value if row is not None and row.value not in (None, '') else default
+    try:
+        from hms.services.qf_typed_settings import setting_compat
+        return setting_compat(key, default)
+    except Exception:
+        from hms.services.qf_models import get_model
+        SystemSetting = get_model('SystemSetting')
+        if SystemSetting is None:
+            return default
+        row = SystemSetting.query.filter_by(key=key).first()
+        return row.value if row is not None and row.value not in (None, '') else default
 
 
 def _join_parts(*values) -> str:

@@ -1758,6 +1758,12 @@ def _validate_project_uncached(slug: str) -> dict:
     except Exception as exc:
         errors.append(f'schema: {exc}')
     try:
+        from hms.services.qf_typed_settings import validate_registry
+        for err in validate_registry():
+            errors.append(f'settings registry: {err}')
+    except Exception as exc:
+        errors.append(f'settings registry: {exc}')
+    try:
         errors.extend(qf_crud.validate(path=db_dir / 'permissions' / 'crud.yaml',
                                        db_dir=db_dir))
     except Exception as exc:

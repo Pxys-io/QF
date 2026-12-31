@@ -205,6 +205,48 @@ tables:
     foreign_keys:
       - {columns: ["updated_by"], target: "users.id"}
 
+  setting_overrides:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      key: {type: "string(120)", nullable: false}
+      scope: {type: "string(20)", nullable: false, default: "tenant"}
+      tenant_id: {type: "integer"}
+      user_id: {type: "integer"}
+      page_key: {type: "string(160)"}
+      value: {type: "text"}
+      is_encrypted: {type: "boolean", default: false}
+      updated_by: {type: "integer"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_setting_overrides_key_scope", columns: ["key", "scope"]}
+      - {name: "ix_setting_overrides_tenant", columns: ["tenant_id"]}
+      - {name: "ix_setting_overrides_user", columns: ["user_id"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["updated_by"], target: "users.id"}
+
+  feature_flag_overrides:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      key: {type: "string(120)", nullable: false}
+      scope: {type: "string(20)", nullable: false, default: "tenant"}
+      tenant_id: {type: "integer"}
+      user_id: {type: "integer"}
+      enabled: {type: "boolean", default: false}
+      rollout_percentage: {type: "integer", default: 100}
+      kill_switch: {type: "boolean", default: false}
+      start_at: {type: "timestamp"}
+      end_at: {type: "timestamp"}
+      updated_by: {type: "integer"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_feature_flag_overrides_key_scope", columns: ["key", "scope"]}
+      - {name: "ix_feature_flag_overrides_tenant", columns: ["tenant_id"]}
+      - {name: "ix_feature_flag_overrides_user", columns: ["user_id"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["updated_by"], target: "users.id"}
+
   users:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}

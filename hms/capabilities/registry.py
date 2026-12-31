@@ -14,6 +14,14 @@ COMMANDS: dict[str, Callable] = {}
 # domain service stays a connector and never recurses through its YAML wrapper.
 PYTHON_COMMANDS: dict[str, Callable] = {}
 
+# Register typed settings/flags commands (QF P1.29).
+try:
+    from hms.services import qf_typed_settings as _qf_typed_settings
+    _qf_typed_settings.register_services()
+except Exception:
+    _qf_typed_settings = None
+
+
 
 class WorkflowError(Exception):
     """A workflow definition, transition or capability request is invalid."""

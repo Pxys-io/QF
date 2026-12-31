@@ -1,0 +1,75 @@
+# Typed settings and feature-flag registry (QF P1.29).
+# Apps/packs declare settings and flags here; runtime resolves, validates,
+# encrypts secrets, and evaluates deterministic rollout.
+settings:
+  waiting_alarm_minutes:
+    type: int
+    default: 30
+    scope: system
+    group: operations
+    label: Waiting-room alarm after (minutes)
+    description: Minutes before a waiting patient triggers the alarm.
+    permission: manage_system
+    validation: {min: 0, max: 1440}
+  task_before_minutes:
+    type: int
+    default: 30
+    scope: system
+    group: operations
+    label: Task warning before due (minutes)
+    permission: manage_system
+    validation: {min: 0, max: 10080}
+  task_after_minutes:
+    type: int
+    default: 30
+    scope: system
+    group: operations
+    label: Task overdue after (minutes)
+    permission: manage_system
+    validation: {min: 0, max: 10080}
+  procedure_warning_minutes:
+    type: int
+    default: 60
+    scope: system
+    group: operations
+    label: Procedure advance warning (minutes)
+    permission: manage_system
+    validation: {min: 0, max: 10080}
+  timezone:
+    type: string
+    default: "UTC"
+    scope: system
+    group: operations
+    label: Organisation time zone
+    permission: manage_system
+  ui_theme:
+    type: enum
+    default: light
+    scope: user
+    group: appearance
+    label: UI theme
+    description: Per-user theme preference (tenant/user overridable).
+    permission: manage_system
+    options: [light, dark, system]
+  smtp_password:
+    type: secret
+    default: ""
+    scope: system
+    group: integrations
+    label: SMTP password
+    description: Secret setting; encrypted at rest and masked in UI/API.
+    permission: manage_system
+
+feature_flags:
+  new_reports_ui:
+    default: false
+    description: Roll out the new reports UI.
+    owner: platform
+    scope: tenant
+    permission: manage_system
+  strict_waiting_alarm:
+    default: true
+    description: Enforce strict waiting-room alarm behavior.
+    owner: operations
+    scope: tenant
+    permission: manage_system
