@@ -11,6 +11,8 @@ Usage:
     python manage.py schema-migrate     # apply pending migration specs
     python manage.py search-reindex     # rebuild QF search indexes
     python manage.py search-status      # show QF search index health
+    python manage.py docs-build         # generate QF DSL reference docs
+    python manage.py docs-check         # fail on DSL/docs drift
     python manage.py create-admin       # create (or reset) the admin account
     python manage.py shell              # open a Python shell with the app context
 """
@@ -467,6 +469,7 @@ def main():
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'search-reindex', 'search-status',
+        'docs-build', 'docs-check',
         'create-admin', 'shell',
         'pack-validate', 'pack-install', 'pack-upgrade', 'pack-uninstall',
         'pack-disable', 'pack-enable', 'pack-list', 'pack-lock',
@@ -529,6 +532,34 @@ def main():
             print(f"  documents: {st.get('documents', 0)}")
             for row in (st.get('by_index') or []):
                 print(f"    - {row.get('index_key')}: {row.get('n')}")
+        return 0
+    elif args.command == 'docs-build':
+        from hms.services.qf_docs import build_docs
+        result = build_docs()
+        print('Generated QF reference docs:')
+        for key in ('json', 'markdown', 'html'):
+            print(f'  - {key}: {result[key]}')
+        print(f"  widget_types: {result['widget_types']}")
+        print(f"  expression_functions: {result['expression_functions']}")
+        print(f"  tables: {result['tables']}")
+        print(f"  pages: {result['pages']}")
+        print(f"  examples: {result['examples']}")
+        return 0
+    elif args.command == 'docs-check':
+        from hms.services.qf_docs import check_drift, collect_spec
+        spec = collect_spec()
+        errors = check_drift(spec)
+        if errors:
+            print(f'QF docs drift detected ({len(errors)}):')
+            for err in errors:
+                print(f'  - {err}')
+            return 1
+        print('QF docs are in sync with runtime vocabulary.')
+        print(f"  widget_types: {len(spec['vocabulary']['widget_types'])}")
+        print(f"  expression_functions: {len(spec['vocabulary']['expression_functions'])}")
+        print(f"  tables: {spec['schema_catalog']['table_count']}")
+        print(f"  pages: {len([p for p in spec['page_catalog'] if p.get('kind') == 'page'])}")
+        print(f"  examples: {len(spec['examples_catalog'])}")
         return 0
     elif args.command == 'create-admin':
         with create_app(auto_migrate=False).app_context():
