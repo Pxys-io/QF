@@ -53,6 +53,11 @@ def create_builder_app(config_name: str | None = None) -> Flask:
     from hms.services.qf_connectors import load_packs
     with app.app_context():
         load_packs()
+        try:
+            from hms.services.qf_plugins import load_plugins
+            load_plugins(strict=False)
+        except Exception:
+            app.logger.exception('Optional QF plugin loading failed')
     login_manager.login_view = 'builder_auth.login'
     login_manager.login_message = 'Please sign in to use the QF Builder.'
     login_manager.login_message_category = 'info'

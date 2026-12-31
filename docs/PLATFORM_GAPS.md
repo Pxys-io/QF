@@ -61,7 +61,7 @@ P1 — DSL/runtime/UI: tooling, hooks, audit, collaboration, bulk/saved views, q
 | [#55](https://github.com/Pxys-io/QF/issues/55) | `P1.19` | Rich field types and composite inputs | area:dsl, area:widgets |
 | [#56](https://github.com/Pxys-io/QF/issues/56) | `P1.20` | Declarative seed profiles, fixtures and demo data generators | area:dsl, area:platform, area:qa |
 | [#57](https://github.com/Pxys-io/QF/issues/57) | `P1.21` | Declarative app testing SDK: fixtures, page/action assertions and golden contracts | area:builder, area:dsl, area:qa |
-| [#58](https://github.com/Pxys-io/QF/issues/58) | `P1.22` | Connector and capability plugin SDK with versioned extension contract | area:dsl, area:packaging, area:platform |
+| [#58](https://github.com/Pxys-io/QF/issues/58) | `P1.22` | Connector and capability plugin SDK with versioned extension contract — implemented in `hms/services/qf_plugin_sdk.py` + `qf_plugins.py`, docs in `docs/plugins.md`, tests in `tests/qf_plugins.py` | area:dsl, area:packaging, area:platform |
 | [#59](https://github.com/Pxys-io/QF/issues/59) | `P1.23` | Generic duplicate detection, merge and data-quality rules | area:dsl, area:erp, area:platform |
 | [#64](https://github.com/Pxys-io/QF/issues/64) | `P1.28` | Record sharing, hierarchy/territory scopes and delegated permissions | area:erp, area:platform, area:security |
 | [#65](https://github.com/Pxys-io/QF/issues/65) | `P1.29` | Typed settings, feature flags and tenant rollout controls | area:dsl, area:platform |

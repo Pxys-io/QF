@@ -1573,9 +1573,17 @@ def build_services(slug: str) -> dict:
                            if entry.get('provider', 'qf') == 'qf'),
         'connector': sum(1 for entry in services.values()
                          if entry.get('provider') == 'connector'),
-        'services': {name: {'kind': entry.get('kind', 'query'),
-                            'provider': entry.get('provider', 'qf')}
-                     for name, entry in sorted(services.items())},
+        'plugin': sum(1 for entry in services.values()
+                      if entry.get('provider') == 'plugin'),
+        'services': {name: {
+            'kind': entry.get('kind', 'query'),
+            'provider': entry.get('provider', 'qf'),
+            **({'plugin': entry.get('plugin') or entry.get('service')}
+               if entry.get('provider') == 'plugin' else {}),
+            **({'capability': entry.get('capability')
+                or entry.get('service_name') or name}
+               if entry.get('provider') == 'plugin' else {}),
+        } for name, entry in sorted(services.items())},
         'errors': errors,
     }
     _write_yaml(_project_path(slug) / 'qf' / 'services.lock.yaml', lock)

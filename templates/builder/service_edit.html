@@ -3,7 +3,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
     <span class="h5 font-monospace">{{ name or 'New service' }}</span>
-    <div class="small text-muted">Service definition stored in the project. <code>provider: qf</code> executes the spec; <code>provider: connector</code> is explicit migration debt.</div>
+    <div class="small text-muted">Service definition stored in the project. <code>provider: qf</code> executes the spec; <code>provider: plugin</code> calls a versioned plugin capability; <code>provider: connector</code> is explicit migration debt.</div>
   </div>
   <div class="d-flex gap-2">
     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.services', slug=project.slug) }}">All services</a>
@@ -25,11 +25,13 @@
           <div class="row g-2">
             <div class="col-md-5"><label class="form-label">Name</label><input class="form-control font-monospace" name="name" value="{{ name or entry.get('name', '') }}" required placeholder="financial.deposit_balance"></div>
             <div class="col-md-3"><label class="form-label">Kind</label><select class="form-select" name="kind">{% for kind in ['query', 'command'] %}<option value="{{ kind }}" {{ 'selected' if entry.get('kind', 'query') == kind }}>{{ kind }}</option>{% endfor %}</select></div>
-            <div class="col-md-4"><label class="form-label">Provider</label><select class="form-select" name="provider">{% for provider in ['qf', 'connector'] %}<option value="{{ provider }}" {{ 'selected' if entry.get('provider', 'qf') == provider }}>{{ provider }}</option>{% endfor %}</select></div>
+            <div class="col-md-4"><label class="form-label">Provider</label><select class="form-select" name="provider">{% for provider in ['qf', 'connector', 'plugin'] %}<option value="{{ provider }}" {{ 'selected' if entry.get('provider', 'qf') == provider }}>{{ provider }}</option>{% endfor %}</select></div>
             <div class="col-md-6"><label class="form-label">Description</label><input class="form-control" name="description" value="{{ entry.get('description', '') }}"></div>
             <div class="col-md-3"><label class="form-label">Permission</label><input class="form-control" name="permission" value="{{ entry.get('permission', '') }}"></div>
             <div class="col-md-3"><label class="form-label">Connector domain</label><input class="form-control" name="service" value="{{ entry.get('service', '') }}" placeholder="domain.system"></div>
             <div class="col-md-4"><label class="form-label">Connector name</label><input class="form-control" name="service_name" value="{{ entry.get('service_name', '') }}"></div>
+            <div class="col-md-3"><label class="form-label">Plugin name</label><input class="form-control font-monospace" name="plugin" value="{{ entry.get('plugin', '') }}" placeholder="plugin_example"></div>
+            <div class="col-md-3"><label class="form-label">Plugin capability</label><input class="form-control font-monospace" name="capability" value="{{ entry.get('capability', '') }}" placeholder="example.touch"></div>
             <div class="col-md-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="db_guard_off" value="1" id="db-guard-off" {{ 'checked' if entry.get('db_guard') is sameas false }}><label class="form-check-label small" for="db-guard-off">Skip table CRUD guard (outer action contract still applies)</label></div></div>
           </div>
 
@@ -80,7 +82,8 @@
       <div class="card-header fw-semibold">Provider</div>
       <div class="card-body small">
         <p><span class="badge text-bg-success">qf</span> the engine executes the YAML spec. No Python business function is involved.</p>
-        <p class="mb-0"><span class="badge text-bg-warning text-dark">connector</span> still calls the registered external connector. The builder keeps it visible so it can be replaced with a declarative spec.</p>
+        <p><span class="badge text-bg-warning text-dark">connector</span> still calls the registered external connector. The builder keeps it visible so it can be replaced with a declarative spec.</p>
+        <p class="mb-0"><span class="badge text-bg-primary">plugin</span> calls a capability from a versioned <code>qf-plugin.yaml</code> package (<code>plugin</code> + <code>capability</code>). Plugin capabilities are request/response schema validated and permission checked.</p>
       </div>
     </div>
   </div>

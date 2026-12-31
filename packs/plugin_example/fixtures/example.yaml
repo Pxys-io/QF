@@ -1,0 +1,9 @@
+items:
+  alpha:
+    label: Alpha fixture
+  beta:
+    label: Beta fixture
+operations:
+  touch:
+    response:
+      touched: true

@@ -40,6 +40,42 @@ project = qf_builder.project_summary(slug)
 assert project['tables'] >= 26
 print('OK create project', slug)
 
+# Connector/capability plugin services are authorable in the Services screen.
+response = client.post(f'/builder/{slug}/services/new', data={
+    'name': 'demo.plugin', 'kind': 'query', 'provider': 'plugin',
+    'description': 'Builder plugin service', 'plugin': 'plugin_example',
+    'capability': 'example.ping', 'permission': 'plugin_example.view',
+    'save': '1',
+}, follow_redirects=False)
+assert response.status_code == 302, response.status_code
+entry = qf_builder.load_service(slug, 'demo.plugin')
+assert entry and entry['provider'] == 'plugin'
+assert entry['plugin'] == 'plugin_example'
+assert entry['capability'] == 'example.ping'
+services_html = client.get(f'/builder/{slug}/services').get_data(as_text=True)
+assert 'demo.plugin' in services_html and 'plugin_example' in services_html
+assert '1 plugin' in services_html
+response = client.post(f'/builder/{slug}/services/demo.plugin', data={
+    'name': 'demo.plugin', 'kind': 'query', 'provider': 'plugin',
+    'description': 'Edited plugin service', 'plugin': 'plugin_example',
+    'capability': 'example.catalog', 'permission': 'plugin_example.view',
+    'save': '1',
+}, follow_redirects=False)
+assert response.status_code == 302
+assert qf_builder.load_service(slug, 'demo.plugin')['capability'] == \
+    'example.catalog'
+response = client.post(f'/builder/{slug}/services/build', data={},
+                       follow_redirects=False)
+assert response.status_code == 302
+lock_text = (PROJECTS / slug / 'qf' / 'services.lock.yaml').read_text()
+assert 'plugin: 1' in lock_text, lock_text
+assert 'example.catalog' in lock_text
+response = client.post(f'/builder/{slug}/services/demo.plugin/delete',
+                       data={}, follow_redirects=False)
+assert response.status_code == 302
+assert qf_builder.load_service(slug, 'demo.plugin') is None
+print('OK plugin service create/edit/build/delete in Services screen')
+
 response = client.post(f'/builder/{slug}/identity', data={
     'name': 'Builder Test', 'short_name': 'BT', 'tagline': 'Built in QF',
     'icon': 'fas fa-cube', 'login_title': 'Builder Test',

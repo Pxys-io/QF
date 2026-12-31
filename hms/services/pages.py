@@ -1,6 +1,7 @@
 """Qrokflow page, tab, view and action engine."""
 from __future__ import annotations
 
+import logging
 import os
 from urllib.parse import urlencode
 
@@ -8,6 +9,7 @@ import yaml
 from markupsafe import Markup
 
 _YAML_LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
+LOGGER = logging.getLogger(__name__)
 from flask import has_request_context, request, session, url_for
 
 from hms.services.qf_queries import QUERIES, QueryError, run_query
@@ -116,6 +118,11 @@ def register_page_runtime() -> list[dict]:
     This is deliberately independent of the database: a fresh database has no
     synced page rows yet, but its definitions must still be executable.
     """
+    try:
+        from hms.services.qf_plugins import load_plugins
+        load_plugins(strict=False)
+    except Exception:
+        LOGGER.exception('Optional QF plugin loading failed')
     try:
         import hms.services.qf_access  # noqa: F401  register platform queries
     except Exception:

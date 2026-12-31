@@ -85,11 +85,28 @@ In production nginx proxies `/builder` to `127.0.0.1:5001`; see
 app's Administration → **QF pages** tab lists every published QF page.
 
 Services used by pages live in the project at `qf/services/*.yaml`. A service
-can be `provider: qf` (executed entirely by the QF language) or
-`provider: connector` (reserved for an external system). The builder's
-**Services** tab lists, edits, builds and runs them. The HMS project has 112
-declarative services, 2 external connectors and **0 internal services running
-Python**.
+can be `provider: qf` (executed entirely by the QF language),
+`provider: plugin` (versioned connector/capability plugin) or `provider:
+connector` (reserved for an external system). The builder's **Services** tab
+lists, edits, builds and runs them. The HMS project has 112 declarative
+services, 2 external connectors and **0 internal services running Python**.
+
+## Connector and capability plugins (P1.22)
+
+A plugin is a local package under `packs/<name>/` with a versioned
+`qf-plugin.yaml` manifest (QF/API compatibility, dependencies, permissions,
+config schema, typed query/command contracts) and an entrypoint built against
+`hms.services.qf_plugin_sdk`: `Plugin`, stable `PluginError` taxonomy, schema
+validation, `FixtureAdapter` and the offline `PluginTestHarness`. The generic
+runtime in `hms.services.qf_plugins` discovers/loads plugins at boot (a broken
+plugin never blocks core boot), enforces fail-closed permissions and timeouts,
+registers models/seeders/capabilities atomically with rollback, and supports
+install/enable/disable/pinning through `qf/plugins.lock.yaml`.
+
+Example: `packs/plugin_example` (no network surface). See
+[`docs/plugins.md`](docs/plugins.md) for the manifest and SDK reference, and run
+`tests/qf_plugins.py` or
+`packs/plugin_example/tests/test_plugin_example.py`.
 
 ## Localization / i18n
 

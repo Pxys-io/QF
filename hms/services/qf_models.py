@@ -21,6 +21,14 @@ def register_models(module) -> list[str]:
     return registered
 
 
+def register_model(name: str, cls: type) -> type:
+    """Register an explicit model (for example from a connector plugin)."""
+    MODELS[name] = cls
+    import hms.models as core_models
+    setattr(core_models, name, cls)
+    return cls
+
+
 def get_model(name: str):
     if name in MODELS:
         return MODELS[name]

@@ -378,3 +378,34 @@ configured fields into SQLite FTS5 and keeps it in sync on QF command
 create/update/delete. Rebuild/inspect: `python manage.py search-reindex`,
 `python manage.py search-status`. Global search is a QF query (`qf.search`) via
 `/api/query/<name>`. Use the `search` widget type and `facets:` on list queries.
+
+## Connector and capability plugins (P1.22)
+
+A project can bind a query or command service to a versioned plugin capability
+instead of `provider: qf` engine logic or a legacy Python connector:
+
+```yaml
+services:
+  my_plugin.ping:
+    kind: query
+    provider: plugin
+    plugin: plugin_example
+    capability: example.ping
+    permission: plugin_example.view
+  my_plugin.touch:
+    kind: command
+    provider: plugin
+    plugin: plugin_example
+    capability: example.touch
+    permission: plugin_example.manage
+```
+
+Plugin packages live under `packs/<name>/` with a `qf-plugin.yaml` manifest
+and Python entrypoint; the generic runtime discovers and loads them at boot
+without per-screen code. Manifest contracts validate request/response schemas,
+permissions fail closed, config secrets resolve recursively, errors map to the
+stable `PluginError` taxonomy and calls honor timeouts. Test plugins offline with
+`PluginTestHarness` and local `FixtureAdapter` fixtures. The reference is
+`packs/plugin_example/`; see `docs/plugins.md` for the manifest reference, SDK
+API and test commands. The builder's Services screen supports
+`provider: plugin` with `plugin` and `capability` fields.

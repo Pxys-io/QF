@@ -1399,7 +1399,8 @@ def _service_entry(form):
     kind = form.get('kind') or 'query'
     provider = form.get('provider') or 'qf'
     entry = {'kind': kind, 'provider': provider}
-    for name in ('description', 'permission', 'service', 'service_name'):
+    for name in ('description', 'permission', 'service', 'service_name',
+                 'plugin', 'capability'):
         _set_if(entry, form, name, (form.get(name) or '').strip())
     if _flag(form, 'db_guard_off'):
         entry['db_guard'] = False

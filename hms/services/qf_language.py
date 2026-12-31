@@ -1675,9 +1675,26 @@ def run_query_spec(spec: dict, context: dict, params: dict | None = None,
         else:
             from hms.services.qf_queries import PYTHON_QUERIES
             func = PYTHON_QUERIES.get(service)
-        if func is None:
-            raise QFLanguageError(f'Unknown QF query service {service!r}.')
-        return func(context, params)
+        if func is not None:
+            return func(context, params)
+        from hms.services import qf_plugins, qf_services
+        plugin_name = spec.get('plugin')
+        if plugin_name:
+            capability = (spec.get('capability') or spec.get('service_name')
+                          or spec.get('name') or service)
+            return qf_plugins.call_capability(
+                'query', capability, context, params, plugin=plugin_name,
+                permission_spec=qf_plugins.permission_spec(spec))
+        entry = qf_services.resolve(service, 'query')
+        if entry is not None and entry.get('provider') == 'plugin':
+            return qf_services.run_query(
+                service, context, params,
+                outer_permission=qf_plugins.permission_spec(spec))
+        if qf_plugins.has_capability('query', service):
+            return qf_plugins.call_capability(
+                'query', service, context, params,
+                permission_spec=qf_plugins.permission_spec(spec))
+        raise QFLanguageError(f'Unknown QF query service {service!r}.')
     seeder = spec.get('ensure')
     if seeder == 'catalogs':
         from hms.services.qf_catalogs import ensure_catalogs
@@ -2675,6 +2692,31 @@ def run_command_spec(spec: dict, context: dict, data: dict,
             from hms.capabilities.registry import PYTHON_COMMANDS
             func = PYTHON_COMMANDS.get(service)
         if func is None:
+            from hms.services import qf_plugins, qf_services
+            plugin_name = spec.get('plugin')
+            if plugin_name:
+                capability = (spec.get('capability')
+                              or spec.get('service_name')
+                              or spec.get('name') or service)
+                result = qf_plugins.call_capability(
+                    'command', capability, context, data,
+                    plugin=plugin_name,
+                    permission_spec=qf_plugins.permission_spec(spec))
+                return result if isinstance(result, dict) else {
+                    'result': result}
+            entry = qf_services.resolve(service, 'command')
+            if entry is not None and entry.get('provider') == 'plugin':
+                result = qf_services.run_command(
+                    service, context, data,
+                    outer_permission=qf_plugins.permission_spec(spec))
+                return result if isinstance(result, dict) else {
+                    'result': result}
+            if qf_plugins.has_capability('command', service):
+                result = qf_plugins.call_capability(
+                    'command', service, context, data,
+                    permission_spec=qf_plugins.permission_spec(spec))
+                return result if isinstance(result, dict) else {
+                    'result': result}
             raise QFLanguageError(f'Unknown QF command service {service!r}.')
         result = func(context, data) or {}
         return result if isinstance(result, dict) else {'result': result}

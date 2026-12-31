@@ -106,6 +106,16 @@ engine 23  qf_*.py, pages.py, utils.py, capabilities/registry.py, events.py
 There is no core `permissions.py`, `dynamic.py`, `workflow.py`, `catalogs.py`,
 `operations.py` or `widgets` module.
 
+### Plugin SDK/runtime exception (P1.22)
+
+`hms/services/qf_plugins.py` (generic discovery/load/lifecycle/registries/
+permission/schema/timeout runtime) and `hms/services/qf_plugin_sdk.py` (public
+author SDK: `Plugin`, error taxonomy, schema validator, `FixtureAdapter`,
+`PluginTestHarness`) are **QF engine** modules, not vertical/plugin-specific
+code. They are allowlisted as engine in `scripts/qf_module_report.py` and
+tested by `tests/qf_plugins.py`; example plugin code lives outside the core in
+`packs/plugin_example/`.
+
 ## The one explicit exception: the QF engine
 
 The 23 engine modules are the interpreter/runtime that makes the rest
