@@ -7,6 +7,8 @@ PY="$ROOT/.venv/bin/python"
 PORT="${TEST_PORT:-5002}"
 DB="$ROOT/instance/test-suite.db"
 
+mkdir -p "$ROOT/logs" "$ROOT/instance"
+
 if [ ! -x "$PY" ]; then
   echo "Missing $PY. Create the venv first." >&2
   exit 1
@@ -31,7 +33,7 @@ for qf_db in qf-m1 qf-m2 qf-m3 qf-m4 qf-q1 qf-schema qf-r1; do
   DATABASE_URL="sqlite:////tmp/$qf_db.db" "$PY" "$ROOT/manage.py" reset-db >/dev/null
 done
 
-for test in crawl_get post_flows post_flows_extended security navigation dynamic_fields regressions role_access upload_test concurrency codes rcm workflows encounters ux_forms pharmacy radiology deposits billing kpis clinical_ux arrival surgery dialysis equipment housekeeping criticalcare lab_pipeline radiology_reports bloodbank qf_language qf_migration_audit qf_advanced_language catalogs chat profile flow nursing vitals medications beds printing qrokflow qrokflow_pages qrokflow_widgets qf_widgets fmoh_features permissions_clinical permissions_emergency permissions_finance permissions_admin qf_schema qf_purity qf_packs qf_module_purity qf_db_registry qf_crud_permissions qf_rules qf_migrations qf_global_queries qf_search qf_writes_clinical qf_writes_patient qf_writes_finance qf_writes_admin routes_qf warehouse_erp qf_erp_widgets oncoengine metering qf_builder builder_standalone qf_builder_parity qf_builder_battle qf_builder_widgets qf_services qf_primitive_purity bend_laws bend_booking bend_warehouse hms_builder_representation admin_qf_pages; do
+for test in crawl_get post_flows post_flows_extended security navigation dynamic_fields regressions role_access upload_test concurrency codes rcm workflows encounters ux_forms pharmacy radiology deposits billing kpis clinical_ux arrival surgery dialysis equipment housekeeping criticalcare lab_pipeline radiology_reports bloodbank qf_language qf_migration_audit qf_advanced_language catalogs chat profile flow nursing vitals medications beds printing qrokflow qrokflow_pages qrokflow_widgets qf_widgets fmoh_features permissions_clinical permissions_emergency permissions_finance permissions_admin qf_schema qf_purity qf_packs qf_module_purity qf_db_registry qf_crud_permissions qf_rules qf_migrations qf_global_queries qf_search qf_writes_clinical qf_writes_patient qf_writes_finance qf_writes_admin routes_qf warehouse_erp qf_erp_widgets oncoengine metering qf_builder builder_standalone qf_builder_parity qf_builder_battle qf_builder_widgets qf_services qf_primitive_purity bend_laws bend_booking bend_warehouse hms_builder_representation admin_qf_pages offline_assets; do
   echo "== $test =="
   "$PY" "$ROOT/tests/$test.py"
 done
@@ -74,5 +76,6 @@ if [ "$READY" -ne 1 ]; then
 fi
 HMS_URL="http://127.0.0.1:$PORT" "$PY" "$ROOT/tests/e2e_smoke.py"
 HMS_URL="http://127.0.0.1:$PORT" "$PY" "$ROOT/tests/link_check.py"
+HMS_URL="http://127.0.0.1:$PORT" "$PY" "$ROOT/tests/e2e_offline.py"
 
 echo "ALL TESTS PASSED"

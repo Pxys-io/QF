@@ -1,0 +1,246 @@
+{
+  "schema": 1,
+  "policy": "No runtime CDN/external asset fetch. All frontend runtime assets are vendored under static/vendor/.",
+  "update_procedure": "See docs/frontend-assets.md",
+  "assets": [
+    {
+      "name": "bootstrap",
+      "version": "5.3.0",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css",
+      "path": "vendor/bootstrap/5.3.0/bootstrap.min.css",
+      "sha256": "7f1d37f0d90b6385354c2ac10e2bb91563c46bd7a266ed351222ebcac8496c2a",
+      "bytes": 232914
+    },
+    {
+      "name": "bootstrap-rtl",
+      "version": "5.3.0",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css",
+      "path": "vendor/bootstrap/5.3.0/bootstrap.rtl.min.css",
+      "sha256": "61ef1e6300ead679b00ee4a9a1d77ef110a851de50e58bfeb0bfb66a7ba4e7b9",
+      "bytes": 233021
+    },
+    {
+      "name": "bootstrap-bundle",
+      "version": "5.3.0",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js",
+      "path": "vendor/bootstrap/5.3.0/bootstrap.bundle.min.js",
+      "sha256": "aa53d582f97eb594c2a5cc5824574707f9ba9837bce3046bfa5f3556860f4e04",
+      "bytes": 80421,
+      "notes": "Includes Popper."
+    },
+    {
+      "name": "bootstrap-agent-dark-theme",
+      "version": "0.1.0-replit-2024",
+      "license": "MIT (Bootstrap-based; Replit agent theme distribution)",
+      "source": "https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css",
+      "path": "vendor/bootstrap/5.3.0/bootstrap-agent-dark-theme.min.css",
+      "sha256": "8e10cffb4bc5fd8ee6db54790f891c12c8862c1e8c6b25aee3ba81695ad0ebc1",
+      "bytes": 233722,
+      "notes": "External Google Fonts @import removed for offline/air-gapped use; system font fallbacks apply."
+    },
+    {
+      "name": "font-awesome-css",
+      "version": "6.4.0",
+      "license": "MIT (code), CC BY 4.0 (icons), SIL OFL 1.1 (fonts)",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
+      "path": "vendor/fontawesome/6.4.0/css/all.min.css",
+      "sha256": "1edb1725a9ea8ca4dcf2f5508cee183218aa1685e47c1b23056717f754f58ebf",
+      "bytes": 102025,
+      "notes": "Webfonts vendored alongside; relative ../webfonts/ references preserved."
+    },
+    {
+      "name": "font-awesome-webfont",
+      "version": "6.4.0",
+      "license": "CC BY 4.0 / SIL OFL 1.1",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-brands-400.ttf",
+      "path": "vendor/fontawesome/6.4.0/webfonts/fa-brands-400.ttf",
+      "sha256": "20c4a58bc9d1d69e935d06f1528923646a715be5e218665655cade8f5f1b8c00",
+      "bytes": 187208
+    },
+    {
+      "name": "font-awesome-webfont",
+      "version": "6.4.0",
+      "license": "CC BY 4.0 / SIL OFL 1.1",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-brands-400.woff2",
+      "path": "vendor/fontawesome/6.4.0/webfonts/fa-brands-400.woff2",
+      "sha256": "748332090c4b8e20f95d0ff59f0be20fa9c889359d3b36d4b886d73376054207",
+      "bytes": 108020
+    },
+    {
+      "name": "font-awesome-webfont",
+      "version": "6.4.0",
+      "license": "CC BY 4.0 / SIL OFL 1.1",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-regular-400.ttf",
+      "path": "vendor/fontawesome/6.4.0/webfonts/fa-regular-400.ttf",
+      "sha256": "528d022dce6725f8a0811fd91d8e6513445c81ef33353a5c3234eab932551abf",
+      "bytes": 63952
+    },
+    {
+      "name": "font-awesome-webfont",
+      "version": "6.4.0",
+      "license": "CC BY 4.0 / SIL OFL 1.1",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-regular-400.woff2",
+      "path": "vendor/fontawesome/6.4.0/webfonts/fa-regular-400.woff2",
+      "sha256": "8e7e5ea1b15f62ab14dbd41768e8fbcd21cc859a4ea5da812457ee714299fb35",
+      "bytes": 24948
+    },
+    {
+      "name": "font-awesome-webfont",
+      "version": "6.4.0",
+      "license": "CC BY 4.0 / SIL OFL 1.1",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-solid-900.ttf",
+      "path": "vendor/fontawesome/6.4.0/webfonts/fa-solid-900.ttf",
+      "sha256": "67a65763c7f80903d81603bbeb9049fc2bf28508479b83ed011fe24c71fa950a",
+      "bytes": 394628
+    },
+    {
+      "name": "font-awesome-webfont",
+      "version": "6.4.0",
+      "license": "CC BY 4.0 / SIL OFL 1.1",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-solid-900.woff2",
+      "path": "vendor/fontawesome/6.4.0/webfonts/fa-solid-900.woff2",
+      "sha256": "7152a6933ee3d690ec2af3d09da9d701723d16aa3410a6d80f28ff8866f3b880",
+      "bytes": 150124
+    },
+    {
+      "name": "font-awesome-webfont",
+      "version": "6.4.0",
+      "license": "CC BY 4.0 / SIL OFL 1.1",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-v4compatibility.ttf",
+      "path": "vendor/fontawesome/6.4.0/webfonts/fa-v4compatibility.ttf",
+      "sha256": "0515a423f828ce4e6accf92a2ea0b03d19d31cc86d9af0373291e1fd4db5f348",
+      "bytes": 10172
+    },
+    {
+      "name": "font-awesome-webfont",
+      "version": "6.4.0",
+      "license": "CC BY 4.0 / SIL OFL 1.1",
+      "source": "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-v4compatibility.woff2",
+      "path": "vendor/fontawesome/6.4.0/webfonts/fa-v4compatibility.woff2",
+      "sha256": "694a17c3d9d6c05f8aac63c544615552a4b220e9a4de863d87341a6bcfc1bc8d",
+      "bytes": 4564
+    },
+    {
+      "name": "jquery",
+      "version": "3.7.1",
+      "license": "MIT",
+      "source": "https://code.jquery.com/jquery-3.7.1.min.js",
+      "path": "vendor/jquery/3.7.1/jquery-3.7.1.min.js",
+      "sha256": "fc9a93dd241f6b045cbff0481cf4e1901becd0e12fb45166a8f17f95823f0b1a",
+      "bytes": 87533
+    },
+    {
+      "name": "datatables-bs5-css",
+      "version": "1.13.6",
+      "license": "MIT",
+      "source": "https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css",
+      "path": "vendor/datatables/1.13.6/css/dataTables.bootstrap5.min.css",
+      "sha256": "e16fe3d8fbf737955f6d50e1cc8f122b31c51c17da39d676099d655dfc4da1f5",
+      "bytes": 11981
+    },
+    {
+      "name": "datatables-core-js",
+      "version": "1.13.6",
+      "license": "MIT",
+      "source": "https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js",
+      "path": "vendor/datatables/1.13.6/js/jquery.dataTables.min.js",
+      "sha256": "24362c145a81e1e2fd95185c4300d2595afb2cadd9f1580c2ddce95bc19b2084",
+      "bytes": 87103
+    },
+    {
+      "name": "datatables-bs5-js",
+      "version": "1.13.6",
+      "license": "MIT",
+      "source": "https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js",
+      "path": "vendor/datatables/1.13.6/js/dataTables.bootstrap5.min.js",
+      "sha256": "de25c7adf49de31cc8d58caba281748c6e0e5701a2480a14d7e59d6301306199",
+      "bytes": 2358
+    },
+    {
+      "name": "select2-css",
+      "version": "4.1.0-rc.0",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css",
+      "path": "vendor/select2/4.1.0-rc.0/css/select2.min.css",
+      "sha256": "cda4a81c187015d95ed2c71f1841540b08203cdec5fa2a7d5d1825a3c2166f8c",
+      "bytes": 16264
+    },
+    {
+      "name": "select2-js",
+      "version": "4.1.0-rc.0",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js",
+      "path": "vendor/select2/4.1.0-rc.0/js/select2.min.js",
+      "sha256": "f7244fff610595b944f76bf3080d74e3af42b5dd234f8f079e698cc39ac966b0",
+      "bytes": 73163
+    },
+    {
+      "name": "select2-bootstrap-5-theme",
+      "version": "1.3.0",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css",
+      "path": "vendor/select2-bootstrap-5-theme/1.3.0/select2-bootstrap-5-theme.min.css",
+      "sha256": "5cb35411fccf18705e4ad112d836cb514459ddeefddc169b970cc99588fa5b64",
+      "bytes": 31223
+    },
+    {
+      "name": "chart.js",
+      "version": "4.4.7",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js",
+      "path": "vendor/chartjs/4.4.7/chart.umd.min.js",
+      "sha256": "206b6e8bb00fc7bba2c7ee80ca41db3e9e05ba7be0aa35abeba9cfd5357f5d0e",
+      "bytes": 205889,
+      "notes": "Pinned exact version (template previously used unpinned chart.js)."
+    },
+    {
+      "name": "htmx",
+      "version": "1.9.12",
+      "license": "BSD-2-Clause",
+      "source": "https://cdn.jsdelivr.net/npm/htmx.org@1.9.12/dist/htmx.min.js",
+      "path": "vendor/htmx/1.9.12/htmx.min.js",
+      "sha256": "449317ade7881e949510db614991e195c3a099c4c791c24dacec55f9f4a2a452",
+      "bytes": 48101
+    },
+    {
+      "name": "alpinejs-csp",
+      "version": "3.14.1",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.14.1/dist/cdn.min.js",
+      "path": "vendor/alpinejs-csp/3.14.1/cdn.min.js",
+      "sha256": "40f00d7aaa543eabd17c3a0f79ce2ac62e6be17caa9564527c20ec39152bb157",
+      "bytes": 45228,
+      "notes": "CSP-compatible Alpine build."
+    },
+    {
+      "name": "sortablejs",
+      "version": "1.15.2",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js",
+      "path": "vendor/sortablejs/1.15.2/Sortable.min.js",
+      "sha256": "ca68430703c4f5960e90735867c6e94d29b5a3de37107d8100e5a301007e9e6e",
+      "bytes": 44581
+    },
+    {
+      "name": "swagger-ui-css",
+      "version": "5.17.14",
+      "license": "Apache-2.0",
+      "source": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css",
+      "path": "vendor/swagger-ui/5.17.14/swagger-ui.css",
+      "sha256": "40170f0ee859d17f92131ba707329a88a070e4f66874d11365e9a77d232f6117",
+      "bytes": 152071
+    },
+    {
+      "name": "swagger-ui-bundle",
+      "version": "5.17.14",
+      "license": "Apache-2.0",
+      "source": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js",
+      "path": "vendor/swagger-ui/5.17.14/swagger-ui-bundle.js",
+      "sha256": "c2e4a9ef08144839ff47c14202063ecfe4e59e70a4e7154a26bd50d880c88ba1",
+      "bytes": 1452753
+    }
+  ]
+}

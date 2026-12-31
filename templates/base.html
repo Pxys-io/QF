@@ -9,25 +9,25 @@
 
     <!-- Bootstrap CSS -->
     {% if dir|default('ltr') == 'rtl' %}
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet" id="bootstrap-css">
+    <link href="{{ url_for('static', filename='vendor/bootstrap/5.3.0/bootstrap.rtl.min.css') }}" rel="stylesheet" id="bootstrap-css">
     {% else %}
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" id="bootstrap-css">
+    <link href="{{ url_for('static', filename='vendor/bootstrap/5.3.0/bootstrap.min.css') }}" rel="stylesheet" id="bootstrap-css">
     {% endif %}
     <!-- Custom theme CSS -->
     <link href="{{ url_for('static', filename='css/custom.css') }}" rel="stylesheet" id="theme-css">
 
     <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/6.4.0/css/all.min.css') }}">
 
     <!-- DataTables CSS -->
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/datatables/1.13.6/css/dataTables.bootstrap5.min.css') }}">
 
     <!-- Select2 (searchable selects) -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/select2/4.1.0-rc.0/css/select2.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/select2-bootstrap-5-theme/1.3.0/select2-bootstrap-5-theme.min.css') }}">
 
     <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="{{ url_for('static', filename='vendor/chartjs/4.4.7/chart.umd.min.js') }}"></script>
 
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
@@ -120,24 +120,24 @@
     </footer>
 
     <!-- htmx (progressive enhancement) -->
-    <script src="https://cdn.jsdelivr.net/npm/htmx.org@1.9.12/dist/htmx.min.js" defer></script>
+    <script src="{{ url_for('static', filename='vendor/htmx/1.9.12/htmx.min.js') }}" defer></script>
 
     <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='vendor/bootstrap/5.3.0/bootstrap.bundle.min.js') }}"></script>
 
     <!-- jQuery -->
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="{{ url_for('static', filename='vendor/jquery/3.7.1/jquery-3.7.1.min.js') }}"></script>
 
     <!-- DataTables JS -->
-    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="{{ url_for('static', filename='vendor/datatables/1.13.6/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/datatables/1.13.6/js/dataTables.bootstrap5.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/select2/4.1.0-rc.0/js/select2.min.js') }}"></script>
 
     <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <!-- Declarative UI runtime (Alpine CSP + htmx + SortableJS) -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.14.1/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script defer src="{{ url_for('static', filename='vendor/alpinejs-csp/3.14.1/cdn.min.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='vendor/sortablejs/1.15.2/Sortable.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/qf-client.js') }}"></script>
     <script src="{{ url_for('static', filename='js/qf-preview.js') }}"></script>
     <script src="{{ url_for('static', filename='js/qf-defaults.js') }}"></script>
