@@ -37,6 +37,7 @@ for test in crawl_get post_flows post_flows_extended security navigation dynamic
 done
 
 echo "== e2e =="
+mkdir -p "$ROOT/logs"
 "$PY" "$ROOT/manage.py" reset-db >/dev/null
 if curl -sf "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
   echo "Port $PORT is already serving; stop it or set TEST_PORT." >&2
