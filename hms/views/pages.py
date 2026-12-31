@@ -89,6 +89,13 @@ def render_page(key: str, tab_key: str | None = None,
                                      params=params)
     except (PageError, WorkflowError) as exc:
         flash(str(exc), 'error')
+        if key == 'home.dashboard':
+            from hms.models import QrokflowPage
+            first = QrokflowPage.query.filter_by(is_published=True).order_by(QrokflowPage.name).first()
+            if first and first.key != key:
+                return redirect(url_for('pages.page', key=first.key))
+            flash('No published pages are available.', 'error')
+            return redirect(url_for('auth.login'))
         return redirect(url_for('pages.page', key='home.dashboard'))
     definition = context['page'].definition or {}
     for action_key, action in (definition.get('actions') or {}).items():

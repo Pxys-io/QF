@@ -1,8 +1,8 @@
 """Full HMS representation test through the QF visual builder.
 
-Imports the repository's real QF application (qf/ + all 42 pages), validates it,
+Imports the repository's real QF application (qf/ + pack-split pages), validates it,
 renders every Page Studio screen and every element editor, applies the full
-88-table schema to the project database, and verifies the schema diff is clean.
+96-table schema to the project database, and verifies the schema diff is clean.
 """
 from __future__ import annotations
 
@@ -32,12 +32,19 @@ result = qf_builder.import_qf_app(ROOT, name='HealthOS QF', slug='healthos',
 summary = result['summary']
 validation = result['validation']
 assert validation['ok'], validation
-assert summary['tables'] == 88, summary
-assert summary['relations'] == 234, summary
-assert summary['pages'] == 42, summary
-assert summary['services'] == 114, summary
-source_pages = {path.name for path in
-                (ROOT / 'hms' / 'pages' / 'definitions').glob('*.yaml')}
+assert summary['tables'] == 96, summary
+assert summary['relations'] == 241, summary
+source_pages = set()
+for pack in ('core_platform', 'healthcare'):
+    page_dir = ROOT / 'packs' / pack / 'pages'
+    if page_dir.is_dir():
+        source_pages.update(path.name for path in page_dir.glob('*.yaml'))
+legacy = ROOT / 'hms' / 'pages' / 'definitions'
+if legacy.is_dir():
+    source_pages.update(path.name for path in legacy.glob('*.yaml'))
+expected_pages = len([n for n in source_pages if not n.startswith('_')])
+assert summary['pages'] == expected_pages, (summary['pages'], expected_pages)
+assert summary['services'] == 117, summary
 project_pages = {path.name for path in (PROJECTS / 'healthos' / 'pages').glob('*.yaml')}
 assert source_pages == project_pages, (source_pages ^ project_pages)
 print(f'OK imported {summary["pages"]} pages, {summary["tables"]} tables, '
@@ -46,10 +53,10 @@ assert qf_builder.load_service('healthos', 'financial.deposit_balance')[
     'provider'] == 'qf'
 build = qf_builder.build_services('healthos')
 assert not build['errors'], build['errors']
-assert build['service_count'] == 114
-assert build['declarative'] == 112 and build['connector'] == 2
-assert build['internal_connectors'] == 0
-print('OK built 114 services (112 declarative, 2 external connector)')
+assert build['service_count'] == 117
+assert build['declarative'] == 112 and build['connector'] == 5
+assert build['internal_connectors'] == 3
+print('OK built 117 services (112 declarative, 5 connector, 3 internal)')
 
 # Runtime-only connector capabilities are captured in qf/runtime.yaml.
 runtime = qf_builder._read_yaml(PROJECTS / 'healthos' / 'qf' / 'runtime.yaml', {})
@@ -65,7 +72,7 @@ assert client.post('/builder/auth/login',
                    follow_redirects=False).status_code == 302
 
 pages = qf_builder.list_pages('healthos')
-assert len(pages) == 42
+assert len(pages) == expected_pages
 sections = ['overview', 'tabs', 'views', 'actions', 'queries', 'commands',
             'exports', 'field_sets']
 start = time.perf_counter()
@@ -121,14 +128,14 @@ print('OK rendered every service editor')
 # The imported app can be materialised into its own database.
 applied = qf_builder.apply_schema('healthos')
 assert applied['ok'], applied
-assert len(applied['schema']['tables_created']) == 88
+assert len(applied['schema']['tables_created']) == 96
 rows = qf_builder.list_rows('healthos', 'users')
 assert rows['columns'] and rows['total'] == 0
 diff = qf_builder.schema_diff('healthos')
 assert not diff['missing_tables'] and not diff['extra_tables'], diff
 assert not diff['missing_columns'] and not diff['extra_columns'], diff
 assert not diff['missing_indexes'] and not diff['missing_unique_constraints'], diff
-print('OK applied 88 tables and schema diff is clean')
+print('OK applied 96 tables and schema diff is clean')
 
 patient_id = qf_builder.insert_row('healthos', 'patients', {
     'first_name': 'Representation', 'last_name': 'Service',

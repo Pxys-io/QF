@@ -29,11 +29,57 @@ _DEFAULT_PAGE_DIR = os.path.join(
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
-PAGE_DIR = PAGE_DIRS[0]
+_PACKS_ROOT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    'packs',
+)
+
+
+def _pack_page_dirs() -> list[str]:
+    """Resolve page directories from enabled connector packs.
+
+    Precedence:
+    1. Explicit ``QF_PAGES_DIR`` (comma/os.pathsep separated) — used by
+       standalone projects and tests.
+    2. Enabled packs (``QF_PACKS`` / lockfile / default) in configured order,
+       using ``packs/<name>/pages`` when present.
+    3. Legacy ``hms/pages/definitions`` fallback when no pack dirs exist.
+    """
+    explicit = [
+        part.strip() for part in os.environ.get('QF_PAGES_DIR', '').replace(
+            os.pathsep, ',').split(',') if part.strip()
+    ]
+    if explicit:
+        return explicit
+    # Import lazily to avoid circular imports during early boot.
+    try:
+        from hms.services.qf_connectors import configured_packs
+        names = configured_packs()
+    except Exception:
+        names = ['core_platform', 'healthcare']
+    dirs: list[str] = []
+    for name in names:
+        candidate = os.path.join(_PACKS_ROOT, name, 'pages')
+        if os.path.isdir(candidate):
+            dirs.append(candidate)
+    if dirs:
+        return dirs
+    if os.path.isdir(_DEFAULT_PAGE_DIR):
+        return [_DEFAULT_PAGE_DIR]
+    return []
+
+
+PAGE_DIRS = _pack_page_dirs()
+PAGE_DIR = PAGE_DIRS[0] if PAGE_DIRS else _DEFAULT_PAGE_DIR
+
+
+def page_path(filename: str) -> str:
+    """Return the path to a page/shared YAML file across configured PAGE_DIRS."""
+    for directory in PAGE_DIRS:
+        candidate = os.path.join(directory, filename)
+        if os.path.isfile(candidate):
+            return candidate
+    return os.path.join(PAGE_DIR, filename)
 
 
 def _merged_library() -> LibraryDefinitions:
@@ -87,13 +133,19 @@ def load_page_file(path: str) -> dict:
 
 def page_files() -> list[str]:
     files = []
+    seen: dict[str, str] = {}
     for directory in PAGE_DIRS:
         if not os.path.isdir(directory):
             continue
-        files.extend(os.path.join(directory, name)
-                     for name in os.listdir(directory)
-                     if name.endswith(('.yaml', '.yml'))
-                     and not name.startswith('_'))
+        for name in sorted(os.listdir(directory)):
+            if not (name.endswith(('.yaml', '.yml')) and not name.startswith('_')):
+                continue
+            path = os.path.join(directory, name)
+            if name in seen:
+                raise PageError(
+                    f'duplicate page definition {name!r}: {seen[name]} and {path}')
+            seen[name] = path
+            files.append(path)
     return sorted(files)
 
 

@@ -4,7 +4,6 @@ navigation:
       icon: fas fa-house
       items:
         - {label: Dashboard, icon: 'fas fa-gauge-high', page: home.dashboard, permission: view_dashboard}
-        - {label: Search, icon: 'fas fa-magnifying-glass', page: system.search, permission: view_dashboard}
         - {label: Worklists, icon: 'fas fa-list-check', page: care.worklists, permission: view_patients}
         - {label: Chat, icon: 'fas fa-comments', page: care.chat, permission: view_patients}
         - {label: Patients, icon: 'fas fa-users', page: patient.list, permission: view_patients}
@@ -54,9 +53,3 @@ navigation:
       icon: fas fa-sliders
       items:
         - {label: Clinical catalogs, icon: 'fas fa-book-medical', page: settings.catalogs, permission: manage_system}
-        - {label: Operations settings, icon: 'fas fa-sliders', page: settings.operations, permission: manage_system}
-        - {label: Organisation settings, icon: 'fas fa-building', page: settings.organisation, permission: manage_system}
-        - {label: Table builder, icon: 'fas fa-table-columns', page: core.tables, permission: manage_data}
-        - {label: QF pages, icon: 'fas fa-table-list', page: admin.qf_pages, permission: manage_system}
-        - {label: Tenant metering, icon: 'fas fa-gauge-high', page: admin.metering, permission: manage_system}
-        - {label: QF Builder, icon: 'fas fa-wand-magic-sparkles', url: /builder, permission: manage_system}

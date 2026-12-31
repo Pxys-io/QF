@@ -1,0 +1,15 @@
+navigation:
+  groups:
+    - label: Workspace
+      icon: fas fa-house
+      items:
+        - {label: Search, icon: 'fas fa-magnifying-glass', page: system.search, permission: view_dashboard}
+    - label: Settings
+      icon: fas fa-sliders
+      items:
+        - {label: Operations settings, icon: 'fas fa-sliders', page: settings.operations, permission: manage_system}
+        - {label: Organisation settings, icon: 'fas fa-building', page: settings.organisation, permission: manage_system}
+        - {label: Table builder, icon: 'fas fa-table-columns', page: core.tables, permission: manage_data}
+        - {label: QF pages, icon: 'fas fa-table-list', page: admin.qf_pages, permission: manage_system}
+        - {label: Tenant metering, icon: 'fas fa-gauge-high', page: admin.metering, permission: manage_system}
+        - {label: QF Builder, icon: 'fas fa-wand-magic-sparkles', url: /builder, permission: manage_system}
