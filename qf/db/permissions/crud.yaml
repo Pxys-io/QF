@@ -63,6 +63,12 @@ tables:
     update: [Admin, Receptionist]
     delete: []
 
+  billing_records:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: []
+
   blood_crossmatches:
     read:
       - Admin
@@ -344,6 +350,12 @@ tables:
     update: [Admin, Doctor]
     delete: [Admin]
 
+
+  feature_flag_overrides:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
   file_uploads:
     read:
       - Admin
@@ -944,6 +956,12 @@ tables:
       - Receptionist
     delete: []
 
+
+  setting_overrides:
+    read: [Admin]
+    create: [Admin]
+    update: [Admin]
+    delete: [Admin]
   surgery_cases:
     read:
       - Admin
@@ -977,12 +995,6 @@ tables:
     create: [Admin]
     update: [Admin]
     delete: [Admin]
-
-  billing_records:
-    read: [Admin]
-    create: [Admin]
-    update: [Admin]
-    delete: []
 
   usage_counters:
     read: [Admin]

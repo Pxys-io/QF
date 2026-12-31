@@ -418,3 +418,13 @@ Remaining work is concentrated in patient audit, KPI/patient-activity reports,
 `core.foreign_options`, forms render/field builders, workflow widgets, and genuine
 domain commands (billing, RCM, pharmacy stock, appointments, encounters, staff
 credentials).
+
+## P1.29 typed settings and feature flags (2026-12-31)
+
+- Added typed settings/feature-flag registry at `qf/settings/definitions.yaml` (settings + feature_flags definitions with type/default/scope/permission/validation/rollout/schedule metadata).
+- Added `qf/db/tables/core.yaml` tables `setting_overrides` and `feature_flag_overrides` (+ CRUD/rule entries) for scoped overrides.
+- Added `hms/services/qf_typed_settings.py`: typed coercion/validation, precedence (env > page > user > tenant > system/legacy > default), secret encryption/masking, deterministic rollout, schedule/kill-switch evaluation, and audit logging.
+- Wired `setting()` expression / `qf_settings.setting()` to typed resolver with legacy fallback.
+- Registered QF services: queries `settings.registry|settings.flags|settings.detail`, commands `settings.set|flags.set|flags.clear`.
+- Added admin page `hms/pages/definitions/settings_flags.yaml` and nav entry.
+- Builder validates typed settings registry (`validate_registry()`).

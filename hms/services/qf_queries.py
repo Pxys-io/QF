@@ -16,6 +16,14 @@ from hms.extensions import db
 QUERIES: dict[str, Callable] = {}
 PYTHON_QUERIES: dict[str, Callable] = {}
 
+# Register typed settings/flags services (QF P1.29).
+try:
+    from hms.services import qf_typed_settings as _qf_typed_settings
+    _qf_typed_settings.register_services()
+except Exception:
+    _qf_typed_settings = None
+
+
 
 class QueryError(Exception):
     """A Qrokflow query is missing or invalid."""

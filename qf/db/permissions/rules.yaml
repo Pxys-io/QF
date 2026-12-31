@@ -26,6 +26,18 @@ rules:
     create: "actor.has('manage_system')"
     update: "actor.has('manage_system')"
     delete: "actor.has('manage_system')"
+
+  feature_flag_overrides:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+
+  setting_overrides:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
   users:
     read: "actor.id == resource.id or actor.has('view_staff') or actor.has('manage_users')"
     create: "actor.has('create_user') or actor.has('manage_users')"
@@ -809,6 +821,10 @@ fields:
   payers.is_active:
     write: "actor.has('manage_claims')"
   system_settings.value:
+    write: "actor.has('manage_system')"
+  setting_overrides.value:
+    write: "actor.has('manage_system')"
+  feature_flag_overrides.enabled:
     write: "actor.has('manage_system')"
   modules.is_active:
     write: "actor.has('manage_system')"

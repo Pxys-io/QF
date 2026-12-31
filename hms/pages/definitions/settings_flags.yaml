@@ -1,0 +1,167 @@
+key: settings.flags
+version: 1
+status: published
+name: Typed settings & feature flags
+description: Admin control plane for typed settings and feature-flag rollout.
+page:
+  title: Settings & feature flags
+  tabs:
+    - key: settings
+      label: Settings
+      icon: fas fa-sliders
+      view: settings.registry
+      permission: manage_system
+      default: true
+    - key: flags
+      label: Feature flags
+      icon: fas fa-flag
+      view: settings.flags
+      permission: manage_system
+    - key: setting-edit
+      label: Set setting
+      icon: fas fa-pen
+      view: settings.set
+      permission: manage_system
+    - key: flag-edit
+      label: Set flag
+      icon: fas fa-toggle-on
+      view: flags.set
+      permission: manage_system
+
+views:
+  settings.registry:
+    type: list
+    query: settings.registry
+    title: Typed settings
+    description: Registry-backed settings resolved with precedence (env > page > user > tenant > system). Secrets are masked.
+    columns:
+      - {key: key, label: Key}
+      - {key: label, label: Label}
+      - {key: value, label: Effective value}
+      - {key: source, label: Source}
+      - {key: scope, label: Scope}
+      - {key: type, label: Type}
+      - {key: group, label: Group}
+    empty: No settings registered.
+
+  settings.flags:
+    type: list
+    query: settings.flags
+    title: Feature flags
+    description: Deterministic rollout flags with tenant/user overrides, schedule and kill switch.
+    columns:
+      - {key: key, label: Flag}
+      - {key: enabled, label: Enabled}
+      - {key: source, label: Source}
+      - {key: rollout_percentage, label: Rollout %}
+      - {key: kill_switch, label: Kill switch}
+      - {key: reason, label: Reason}
+      - {key: owner, label: Owner}
+    empty: No feature flags registered.
+
+  settings.set:
+    type: form
+    title: Set typed setting
+    description: Set a typed setting value. System-scoped settings reject tenant/user overrides. Secrets are encrypted at rest.
+    action: settings.set
+    submit: Save setting
+    cancel_page: settings.flags
+    fields:
+      - {key: key, label: Setting key, type: text, required: true, col: 4, section: Setting}
+      - {key: value, label: Value, type: text, required: true, col: 4, section: Setting}
+      - key: scope
+        label: Scope
+        type: select
+        col: 4
+        section: Setting
+        default: system
+        options:
+          - {value: system, label: System}
+          - {value: tenant, label: Tenant}
+          - {value: user, label: User}
+          - {value: page, label: Page}
+      - {key: tenant_id, label: Tenant ID (for tenant scope), type: number, col: 4, section: Target}
+      - {key: user_id, label: User ID (for user scope), type: number, col: 4, section: Target}
+      - {key: page_key, label: Page key (for page scope), type: text, col: 4, section: Target}
+
+  flags.set:
+    type: form
+    title: Set feature flag override
+    description: Create/update a flag override. Schedule is evaluated before rollout; kill switch wins.
+    action: flags.set
+    submit: Save flag override
+    cancel_page: settings.flags
+    fields:
+      - {key: key, label: Flag key, type: text, required: true, col: 4, section: Flag}
+      - key: scope
+        label: Scope
+        type: select
+        col: 4
+        section: Flag
+        default: tenant
+        options:
+          - {value: system, label: System}
+          - {value: tenant, label: Tenant}
+          - {value: user, label: User}
+      - {key: tenant_id, label: Tenant ID, type: number, col: 4, section: Target}
+      - {key: user_id, label: User ID (user scope), type: number, col: 4, section: Target}
+      - key: enabled
+        label: Enabled
+        type: select
+        col: 4
+        section: Rollout
+        default: "true"
+        options:
+          - {value: "true", label: Enabled}
+          - {value: "false", label: Disabled}
+      - {key: rollout_percentage, label: Rollout percentage (0-100), type: number, col: 4, section: Rollout, default: 100}
+      - key: kill_switch
+        label: Kill switch
+        type: select
+        col: 4
+        section: Rollout
+        default: "false"
+        options:
+          - {value: "false", label: Off}
+          - {value: "true", label: On (force disabled)}
+      - {key: start_at, label: Start at (ISO datetime), type: text, col: 6, section: Schedule}
+      - {key: end_at, label: End at (ISO datetime), type: text, col: 6, section: Schedule}
+
+actions:
+  settings.set:
+    command: settings.set
+    permission: manage_system
+    message: Setting saved.
+    redirect: {page: settings.flags, tab: settings}
+  flags.set:
+    command: flags.set
+    permission: manage_system
+    message: Feature flag override saved.
+    redirect: {page: settings.flags, tab: flags}
+  flags.clear:
+    command: flags.clear
+    permission: manage_system
+    message: Feature flag override cleared.
+    redirect: {page: settings.flags, tab: flags}
+
+commands:
+  settings.set:
+    service: settings.set
+    permission: manage_system
+  flags.set:
+    service: flags.set
+    permission: manage_system
+  flags.clear:
+    service: flags.clear
+    permission: manage_system
+
+queries:
+  settings.registry:
+    service: settings.registry
+    permission: manage_system
+  settings.flags:
+    service: settings.flags
+    permission: manage_system
+  settings.detail:
+    service: settings.detail
+    permission: manage_system

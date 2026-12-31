@@ -4,46 +4,44 @@ version: 1
 description: "Access control relations"
 
 relations:
-
-  org_unit.parent:
+  org_unit_parent:
     type: belongs_to
-    source: {table: org_units, key: parent_id}
-    target: {table: org_units, key: id}
-    name: parent
-    backref: {name: children}
+    from: org_units
+    to: org_units
+    foreign_key: parent_id
 
-  org_membership.user:
+  org_membership_user:
     type: belongs_to
-    source: {table: org_memberships, key: user_id}
-    target: {table: users, key: id}
-    name: user
+    from: org_memberships
+    to: users
+    foreign_key: user_id
 
-  org_membership.org_unit:
+  org_membership_org_unit:
     type: belongs_to
-    source: {table: org_memberships, key: org_unit_id}
-    target: {table: org_units, key: id}
-    name: org_unit
+    from: org_memberships
+    to: org_units
+    foreign_key: org_unit_id
 
-  record_share.granter:
+  record_share_granter:
     type: belongs_to
-    source: {table: record_shares, key: granted_by}
-    target: {table: users, key: id}
-    name: granter
+    from: record_shares
+    to: users
+    foreign_key: granted_by
 
-  record_share.revoker:
+  record_share_revoker:
     type: belongs_to
-    source: {table: record_shares, key: revoked_by}
-    target: {table: users, key: id}
-    name: revoker
+    from: record_shares
+    to: users
+    foreign_key: revoked_by
 
-  permission_delegation.delegator:
+  permission_delegation_delegator:
     type: belongs_to
-    source: {table: permission_delegations, key: delegator_id}
-    target: {table: users, key: id}
-    name: delegator
+    from: permission_delegations
+    to: users
+    foreign_key: delegator_id
 
-  permission_delegation.delegate:
+  permission_delegation_delegate:
     type: belongs_to
-    source: {table: permission_delegations, key: delegate_id}
-    target: {table: users, key: id}
-    name: delegate
+    from: permission_delegations
+    to: users
+    foreign_key: delegate_id
