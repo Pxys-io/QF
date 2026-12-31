@@ -38,7 +38,10 @@ from scripts.permission_report import (  # noqa: E402
 
 FRAMEWORK_ENDPOINTS = {
     'auth.login', 'auth.logout', 'auth.profile', 'auth.register',
-    'auth.change_password', 'health', 'favicon', 'uploaded_file',
+    'auth.change_password',
+    # Generic SSO protocol handlers (provider-key driven, not per-screen CRUD).
+    'auth.sso_provider_start', 'auth.sso_provider_callback', 'auth.sso_provider_acs',
+    'health', 'favicon', 'uploaded_file',
     'pages.theme', 'pages.upload', 'pages.download_attachment',
     'pages.download_file',
     'pages.job_status', 'pages.job_download',
@@ -85,11 +88,13 @@ def route_stats() -> dict:
             continue
         rules.append((str(rule), rule.endpoint))
     qf = [r for r in rules if r[1] in QF_ENDPOINTS]
-    framework = [r for r in rules if r[1] in FRAMEWORK_ENDPOINTS]
+    framework = [r for r in rules if r[1] in FRAMEWORK_ENDPOINTS
+                 or r[1].startswith('api.') or r[1].startswith('q_api.') or r[1].startswith('api_v1.')]
     builder = [r for r in rules if r[1] in BUILDER_ENDPOINTS]
     legacy = [r for r in rules
               if r[1] not in QF_ENDPOINTS and r[1] not in FRAMEWORK_ENDPOINTS
-              and r[1] not in BUILDER_ENDPOINTS]
+              and r[1] not in BUILDER_ENDPOINTS
+              and not r[1].startswith('api.') and not r[1].startswith('q_api.') and not r[1].startswith('api_v1.')]
     return {
         'total': len(rules),
         'qf': qf,

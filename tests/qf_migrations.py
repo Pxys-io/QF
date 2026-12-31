@@ -73,7 +73,7 @@ assert not fresh_status['in_sync']
 first = apply(engine)
 assert first['applied'] == ['0001-baseline', '0002-wave1-modules', '0003-critical-care', '0004-lab-pipeline', '0005-radiology-reports', '0006-blood-bank'], first
 assert first['failed'] == [] and first['skipped'] == [], first
-assert len(first['tables_created']) == 88, first['tables_created']
+assert len(first['tables_created']) == 102, first['tables_created']
 live = set(inspect(engine).get_table_names())
 assert set(load_schema()) <= live, sorted(set(load_schema()) - live)
 print('OK baseline applied once: 88 tables created from table specs')

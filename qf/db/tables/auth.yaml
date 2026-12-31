@@ -1,0 +1,143 @@
+# Enterprise auth tables: SSO providers, identities, API tokens, service
+# accounts, TOTP 2FA and recovery codes. Secrets are never stored in repo
+# files; provider secrets are kept as env-var references or encrypted values.
+version: 1
+
+description: "Enterprise authentication: providers, SSO identities, tokens, service accounts, 2FA"
+
+tables:
+
+  auth_providers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      key: {type: "string(80)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      provider_type: {type: "string(30)", nullable: false, default: "oidc"}
+      enabled: {type: "boolean", default: false}
+      is_default: {type: "boolean", default: false}
+      tenant_key: {type: "string(120)", default: "default"}
+      # Non-secret config: issuer/url/metadata/scopes/mapping/policy.
+      config_json: {type: "json"}
+      # Secret reference (env var name like OIDC_CLIENT_SECRET) or encrypted
+      # secret blob. Never logged; never returned by read APIs.
+      client_id: {type: "string(300)"}
+      client_secret_ref: {type: "string(300)"}
+      issuer_url: {type: "string(500)"}
+      authorization_url: {type: "string(500)"}
+      token_url: {type: "string(500)"}
+      userinfo_url: {type: "string(500)"}
+      jwks_url: {type: "string(500)"}
+      saml_metadata_url: {type: "string(500)"}
+      saml_entity_id: {type: "string(300)"}
+      saml_acs_url: {type: "string(500)"}
+      ldap_url: {type: "string(500)"}
+      ldap_base_dn: {type: "string(500)"}
+      ldap_user_filter: {type: "string(500)"}
+      ldap_bind_dn: {type: "string(300)"}
+      ldap_bind_password_ref: {type: "string(300)"}
+      scopes: {type: "string(500)", default: "openid email profile"}
+      link_policy: {type: "string(30)", default: "deny"}
+      default_role_id: {type: "integer"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_auth_providers_key", columns: ["key"], unique: true}
+      - {name: "ix_auth_providers_type", columns: ["provider_type"]}
+      - {name: "ix_auth_providers_enabled", columns: ["enabled"]}
+    foreign_keys:
+      - {columns: ["default_role_id"], target: "roles.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  auth_identities:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      provider_key: {type: "string(80)", nullable: false}
+      subject: {type: "string(300)", nullable: false}
+      email: {type: "string(200)"}
+      email_verified: {type: "boolean", default: false}
+      profile_json: {type: "json"}
+      last_login_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_auth_identities_user_id", columns: ["user_id"]}
+      - {name: "ix_auth_identities_provider_subject", columns: ["provider_key", "subject"], unique: true}
+      - {name: "ix_auth_identities_provider_email", columns: ["provider_key", "email"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id", ondelete: "CASCADE"}
+
+  service_accounts:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(120)", nullable: false}
+      description: {type: "string(500)"}
+      role_id: {type: "integer", nullable: false}
+      is_active: {type: "boolean", default: true}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_service_accounts_name", columns: ["name"], unique: true}
+      - {name: "ix_service_accounts_active", columns: ["is_active"]}
+    foreign_keys:
+      - {columns: ["role_id"], target: "roles.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  api_tokens:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      name: {type: "string(200)", nullable: false}
+      token_prefix: {type: "string(24)", nullable: false}
+      token_hash: {type: "string(128)", nullable: false}
+      # 'user' or 'service_account'
+      subject_type: {type: "string(30)", nullable: false, default: "user"}
+      user_id: {type: "integer"}
+      service_account_id: {type: "integer"}
+      scopes_json: {type: "json"}
+      expires_at: {type: "timestamp"}
+      last_used_at: {type: "timestamp"}
+      revoked_at: {type: "timestamp"}
+      revoked_by: {type: "integer"}
+      created_by: {type: "integer"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_api_tokens_prefix", columns: ["token_prefix"]}
+      - {name: "ix_api_tokens_hash", columns: ["token_hash"]}
+      - {name: "ix_api_tokens_user_id", columns: ["user_id"]}
+      - {name: "ix_api_tokens_service_account_id", columns: ["service_account_id"]}
+      - {name: "ix_api_tokens_revoked_at", columns: ["revoked_at"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id"}
+      - {columns: ["service_account_id"], target: "service_accounts.id"}
+      - {columns: ["revoked_by"], target: "users.id"}
+      - {columns: ["created_by"], target: "users.id"}
+
+  user_2fa:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      method: {type: "string(20)", nullable: false, default: "totp"}
+      secret_ref: {type: "string(300)"}
+      is_enabled: {type: "boolean", default: false}
+      confirmed_at: {type: "timestamp"}
+      last_used_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_user_2fa_user_method", columns: ["user_id", "method"], unique: true}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id", ondelete: "CASCADE"}
+
+  user_recovery_codes:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer", nullable: false}
+      code_hash: {type: "string(128)", nullable: false}
+      used_at: {type: "timestamp"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_user_recovery_codes_user_id", columns: ["user_id"]}
+      - {name: "ix_user_recovery_codes_hash", columns: ["code_hash"]}
+    foreign_keys:
+      - {columns: ["user_id"], target: "users.id", ondelete: "CASCADE"}

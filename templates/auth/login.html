@@ -37,7 +37,34 @@
                         
                         <form method="POST">
                             {{ form.hidden_tag() }}
-                            
+                            {% if show_2fa %}
+                            <div class="alert alert-info small">
+                                <i class="fas fa-shield-halved me-1"></i>
+                                Two-factor verification for <strong>{{ pending_username }}</strong>.
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="otp">Authenticator code</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fas fa-key"></i></span>
+                                    <input class="form-control" id="otp" name="otp" autocomplete="one-time-code" inputmode="numeric" placeholder="6-digit code">
+                                </div>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label" for="recovery_code">Or recovery code</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fas fa-life-ring"></i></span>
+                                    <input class="form-control" id="recovery_code" name="recovery_code" autocomplete="off" placeholder="Recovery code">
+                                </div>
+                                <div class="text-muted small mt-1">Use a recovery code if you cannot access your authenticator. Each code works once.</div>
+                            </div>
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-shield-halved me-2"></i>
+                                    Verify
+                                </button>
+                                <a class="btn btn-outline-secondary" href="{{ url_for('auth.login', restart=1) }}">Start over</a>
+                            </div>
+                            {% else %}
                             <div class="mb-3">
                                 {{ form.username.label(class="form-label") }}
                                 <div class="input-group">
@@ -78,7 +105,19 @@
                                     Sign In
                                 </button>
                             </div>
+                            {% endif %}
                         </form>
+                        {% if not show_2fa and sso_providers %}
+                        <hr class="my-4">
+                        <div class="text-center small text-muted mb-2">Or sign in with</div>
+                        {% for p in sso_providers %}
+                        <div class="d-grid mb-2">
+                            <a class="btn btn-outline-light" href="{{ url_for('auth.sso_provider_start', provider_key=p.key, next=request.args.get('next')) }}">
+                                <i class="fas fa-right-to-bracket me-2"></i>{{ p.name }}
+                            </a>
+                        </div>
+                        {% endfor %}
+                        {% endif %}
                         
                         {% if app_config.show_default_credentials %}
                         <div class="text-center mt-4">

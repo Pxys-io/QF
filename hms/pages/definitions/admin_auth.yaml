@@ -1,0 +1,390 @@
+key: admin.auth
+version: 1
+status: published
+name: Enterprise auth
+description: SSO providers, service accounts, API tokens and 2FA policy (P0.2).
+page:
+  title: Enterprise auth
+  actions:
+    - {type: link, label: New provider, icon: 'fas fa-plus', page: admin.auth, tab: provider-form, variant: primary, permission: manage_system}
+    - {type: link, label: New service account, icon: 'fas fa-robot', page: admin.auth, tab: service-account-form, variant: outline-secondary, permission: manage_system}
+    - {type: link, label: New API token, icon: 'fas fa-key', page: admin.auth, tab: token-form, variant: outline-secondary, permission: manage_users}
+  tabs:
+    - {key: providers, label: Providers, icon: fas fa-id-card, view: auth.providers, permission: manage_system, default: true}
+    - {key: provider-form, label: Provider, icon: fas fa-pen, view: auth.provider_form, permission: manage_system, hidden: true}
+    - {key: service-accounts, label: Service accounts, icon: fas fa-robot, view: auth.service_accounts, permission: manage_system}
+    - {key: service-account-form, label: Service account, icon: fas fa-pen, view: auth.service_account_form, permission: manage_system, hidden: true}
+    - {key: tokens, label: API tokens, icon: fas fa-key, view: auth.tokens, permission: manage_users}
+    - {key: token-form, label: Create token, icon: fas fa-plus, view: auth.token_form, permission: manage_users, hidden: true}
+    - {key: security, label: 2FA / Security, icon: fas fa-shield-halved, view: auth.security, permission: manage_system}
+
+views:
+  auth.providers:
+    type: list
+    query: auth.providers
+    search: {param: q, placeholder: Filter providers by name or key}
+    columns:
+      - {key: key, label: Key}
+      - {key: name, label: Name}
+      - {key: provider_type, label: Type}
+      - {key: enabled, label: Enabled, type: badge}
+      - {key: link_policy, label: Link policy}
+      - {key: tenant_key, label: Tenant}
+    row_page: admin.auth
+    row_tab: provider-form
+    row_param: provider_id
+    row_label: Edit
+    row_actions:
+      - {label: Test, action: auth.provider.test, permission: manage_system, params: {provider_key: key}, variant: outline-secondary}
+    empty: No auth providers configured. Local password login remains active by default.
+
+  auth.provider_form:
+    type: form
+    query: auth.provider_form
+    action: auth.provider.save
+    submit: Save provider
+    fields:
+      - {name: provider_id, type: hidden}
+      - {name: key, label: Provider key, type: text, required: true, help: "Stable key used in URLs (e.g. google, okta)."}
+      - {name: name, label: Display name, type: text, required: true}
+      - {name: provider_type, label: Type, type: select, required: true, options: [{value: oidc, label: OIDC / OAuth2}, {value: saml, label: SAML}, {value: ldap, label: LDAP / AD}, {value: local, label: Local password}]}
+      - {name: enabled, label: Enabled, type: checkbox}
+      - {name: tenant_key, label: Tenant key, type: text, help: "Use 'default' for all tenants or a specific tenant key."}
+      - {name: issuer_url, label: Issuer / discovery URL, type: text}
+      - {name: client_id, label: Client ID, type: text}
+      - {name: client_secret_ref, label: Client secret env ref, type: text, help: "Environment variable name or ${ENV_VAR}. Never paste the secret itself."}
+      - {name: authorization_url, label: Authorization URL, type: text}
+      - {name: token_url, label: Token URL, type: text}
+      - {name: userinfo_url, label: Userinfo URL, type: text}
+      - {name: jwks_url, label: JWKS URL, type: text}
+      - {name: scopes, label: Scopes, type: text}
+      - {name: saml_entity_id, label: SAML entity ID, type: text}
+      - {name: saml_acs_url, label: SAML ACS URL, type: text}
+      - {name: saml_metadata_url, label: SAML metadata URL, type: text}
+      - {name: ldap_url, label: LDAP URL, type: text}
+      - {name: ldap_base_dn, label: LDAP base DN, type: text}
+      - {name: ldap_user_filter, label: LDAP user filter, type: text, help: "Use {username} placeholder."}
+      - {name: ldap_bind_dn, label: LDAP bind DN, type: text}
+      - {name: ldap_bind_password_ref, label: LDAP bind password env ref, type: text, help: "Environment variable name or ${ENV_VAR}. Never paste the secret itself."}
+      - {name: link_policy, label: Unmatched user policy, type: select, options: [{value: deny, label: Deny (require existing link)}, {value: link_verified_email, label: Link by verified email}, {value: provision, label: Provision new user (requires verified email + default role)}]}
+      - {name: default_role_id, label: Default role (for provisioning), type: select, options: {query: auth.roles}}
+
+  auth.service_accounts:
+    type: list
+    query: auth.service_accounts
+    search: {param: q, placeholder: Filter service accounts}
+    columns:
+      - {key: name, label: Name}
+      - {key: description, label: Description}
+      - {key: role_name, label: Role}
+      - {key: is_active, label: Active, type: badge}
+    row_page: admin.auth
+    row_tab: service-account-form
+    row_param: service_account_id
+    row_label: Edit
+    empty: No service accounts yet.
+
+  auth.service_account_form:
+    type: form
+    query: auth.service_account_form
+    action: auth.service_account.save
+    submit: Save service account
+    fields:
+      - {name: service_account_id, type: hidden}
+      - {name: name, label: Name, type: text, required: true}
+      - {name: description, label: Description, type: text}
+      - {name: role_id, label: Role, type: select, required: true, options: {query: auth.roles}}
+      - {name: is_active, label: Active, type: checkbox}
+
+  auth.tokens:
+    type: list
+    query: auth.tokens
+    search: {param: q, placeholder: Filter tokens by name or prefix}
+    columns:
+      - {key: name, label: Name}
+      - {key: token_prefix, label: Prefix}
+      - {key: subject_type, label: Subject type}
+      - {key: subject_label, label: Subject}
+      - {key: scopes, label: Scopes}
+      - {key: expires_at, label: Expires}
+      - {key: revoked_at, label: Revoked}
+      - {key: last_used_at, label: Last used}
+    row_actions:
+      - {label: Revoke, action: auth.token.revoke, confirm: "Revoke this token? It will stop working immediately.", permission: manage_users, params: {token_id: id}}
+    empty: No API tokens yet.
+
+  auth.token_form:
+    type: form
+    query: auth.token_form
+    action: auth.token.create
+    submit: Create token
+    fields:
+      - {name: name, label: Token name, type: text, required: true}
+      - {name: subject_type, label: Subject type, type: select, options: [{value: user, label: User (personal)}, {value: service_account, label: Service account}], help: "Service-account tokens require administrator permission."}
+      - {name: service_account_id, label: Service account, type: select, options: {query: auth.service_account_options}}
+      - {name: scopes, label: Scopes (comma/space separated), type: text, required: true, help: "Examples: read, query, action, write, or a path prefix like /q/api/query/. Use * only for admin tokens."}
+      - {name: expires_days, label: Expires in days, type: number}
+
+  auth.security:
+    type: form
+    query: auth.security_status
+    action: auth.2fa.enroll
+    submit: Start 2FA enrollment (self)
+    fields:
+      - {name: status, label: 2FA status, type: text, readonly: true}
+      - {name: method, label: Method, type: text, readonly: true, default: totp}
+      - {name: code, label: Confirm code (after scanning QR/secret), type: text, help: "Enter 6-digit code then use Confirm 2FA action."}
+      - {name: user_id, label: User ID (admin disable/reset target), type: number, help: "Admin only: target user for disable/reset."}
+
+actions:
+  auth.provider.save:
+    command: auth.provider.save
+    permission: manage_system
+    required: [key, name, provider_type]
+    message: Provider saved.
+    redirect: {page: admin.auth, tab: providers}
+  auth.provider.test:
+    command: auth.provider.test
+    permission: manage_system
+    required: [provider_key]
+    message: Provider test completed.
+  auth.service_account.save:
+    command: auth.service_account.save
+    permission: manage_system
+    required: [name, role_id]
+    message: Service account saved.
+    redirect: {page: admin.auth, tab: service-accounts}
+  auth.token.create:
+    command: auth.token.create
+    permission: manage_users
+    required: [name, scopes]
+    message: Token created. Copy it now; it will not be shown again.
+    redirect: {page: admin.auth, tab: tokens}
+  auth.token.revoke:
+    command: auth.token.revoke
+    permission: manage_users
+    required: [token_id]
+    message: Token revoked.
+    redirect: {page: admin.auth, tab: tokens}
+  auth.2fa.enroll:
+    command: auth.2fa.enroll
+    permission: manage_users
+    message: 2FA enrollment started. Scan the secret in your authenticator app, then confirm.
+  auth.2fa.confirm:
+    command: auth.2fa.confirm
+    permission: manage_users
+    required: [code]
+    message: 2FA confirmed.
+  auth.2fa.disable:
+    command: auth.2fa.disable
+    permission: manage_system
+    required: [user_id]
+    message: 2FA disabled.
+  auth.2fa.reset:
+    command: auth.2fa.reset
+    permission: manage_system
+    required: [user_id]
+    message: 2FA reset.
+
+queries:
+  auth.providers:
+    permission: manage_system
+    model: AuthProviders
+    rows:
+      id: id
+      key: key
+      name: name
+      provider_type: provider_type
+      enabled: {field: enabled, default: false}
+      link_policy: {field: link_policy, default: deny}
+      tenant_key: {field: tenant_key, default: default}
+    search: [key, name, provider_type, tenant_key]
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  auth.provider_form:
+    permission: manage_system
+    model: AuthProviders
+    single:
+      lookup: {param: provider_id, field: id}
+      defaults:
+        provider_type: oidc
+        enabled: false
+        tenant_key: default
+        scopes: "openid email profile"
+        link_policy: deny
+        ldap_user_filter: "(uid={username})"
+    rows:
+      provider_id: id
+      key: key
+      name: name
+      provider_type: provider_type
+      enabled: enabled
+      tenant_key: tenant_key
+      issuer_url: issuer_url
+      client_id: client_id
+      client_secret_ref: client_secret_ref
+      authorization_url: authorization_url
+      token_url: token_url
+      userinfo_url: userinfo_url
+      jwks_url: jwks_url
+      scopes: scopes
+      saml_entity_id: saml_entity_id
+      saml_acs_url: saml_acs_url
+      saml_metadata_url: saml_metadata_url
+      ldap_url: ldap_url
+      ldap_base_dn: ldap_base_dn
+      ldap_user_filter: ldap_user_filter
+      ldap_bind_dn: ldap_bind_dn
+      ldap_bind_password_ref: ldap_bind_password_ref
+      link_policy: link_policy
+      default_role_id: default_role_id
+
+  auth.service_accounts:
+    permission: manage_system
+    model: ServiceAccounts
+    rows:
+      id: id
+      name: name
+      description: {field: description, default: ''}
+      role_id: role_id
+      role_name: {relation: role_id, field: name}
+      is_active: {field: is_active, default: true}
+    search: [name, description]
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  auth.service_account_form:
+    permission: manage_system
+    model: ServiceAccounts
+    single:
+      lookup: {param: service_account_id, field: id}
+      defaults:
+        is_active: true
+    rows:
+      service_account_id: id
+      name: name
+      description: description
+      role_id: role_id
+      is_active: is_active
+
+  auth.service_account_options:
+    permission: manage_system
+    model: ServiceAccounts
+    rows:
+      value: id
+      label: name
+    filters:
+      - {field: is_active, op: eq, value: true}
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  auth.roles:
+    permission: manage_system
+    model: Roles
+    rows:
+      value: id
+      label: name
+    order: [{field: name, dir: asc}]
+    paginate: false
+
+  auth.tokens:
+    permission: manage_users
+    model: ApiTokens
+    rows:
+      id: id
+      name: name
+      token_prefix: token_prefix
+      subject_type: subject_type
+      user_id: user_id
+      service_account_id: service_account_id
+      subject_label:
+        expr:
+          "fn:concat":
+            - {field: subject_type}
+            - ":"
+            - {default: [{field: user_id}, {field: service_account_id}, ""]}
+      scopes: {field: scopes_json, default: []}
+      expires_at: expires_at
+      revoked_at: revoked_at
+      last_used_at: last_used_at
+      created_at: created_at
+    search: [name, token_prefix, subject_type]
+    order: [{field: id, dir: desc}]
+    paginate: false
+
+  auth.token_form:
+    permission: manage_users
+    model: ApiTokens
+    single:
+      defaults:
+        subject_type: user
+        expires_days: 30
+        scopes: "query"
+    rows:
+      name: name
+      subject_type: subject_type
+      service_account_id: service_account_id
+      scopes: scopes
+      expires_days: expires_days
+
+  auth.security_status:
+    permission: manage_users
+    service: domain.system
+    service_name: auth.2fa.status
+
+commands:
+  auth.provider.save:
+    permission: manage_system
+    model: AuthProviders
+    operation: create
+    upsert: true
+    lookup: {param: provider_id, field: id}
+    defaults: {enabled: false, tenant_key: default, link_policy: deny, scopes: "openid email profile"}
+    fields:
+      key: {field: key, transform: strip}
+      name: {field: name, transform: strip}
+      provider_type: {field: provider_type, transform: strip}
+      enabled: {field: enabled, transform: bool}
+      tenant_key: {field: tenant_key, transform: strip}
+      issuer_url: {field: issuer_url, transform: strip}
+      client_id: {field: client_id, transform: strip}
+      client_secret_ref: {field: client_secret_ref, transform: strip}
+      authorization_url: {field: authorization_url, transform: strip}
+      token_url: {field: token_url, transform: strip}
+      userinfo_url: {field: userinfo_url, transform: strip}
+      jwks_url: {field: jwks_url, transform: strip}
+      scopes: {field: scopes, transform: strip}
+      saml_entity_id: {field: saml_entity_id, transform: strip}
+      saml_acs_url: {field: saml_acs_url, transform: strip}
+      saml_metadata_url: {field: saml_metadata_url, transform: strip}
+      ldap_url: {field: ldap_url, transform: strip}
+      ldap_base_dn: {field: ldap_base_dn, transform: strip}
+      ldap_user_filter: {field: ldap_user_filter, transform: strip}
+      ldap_bind_dn: {field: ldap_bind_dn, transform: strip}
+      ldap_bind_password_ref: {field: ldap_bind_password_ref, transform: strip}
+      link_policy: {field: link_policy, transform: strip}
+      default_role_id: {field: default_role_id}
+    required: [key, name, provider_type]
+    unique: {key: {field: key}}
+    unique_error: Provider key already exists.
+    audit: {table: auth_providers, fields: [key, name, provider_type, enabled, tenant_key, link_policy]}
+    result: {provider_id: id}
+
+  auth.service_account.save:
+    permission: manage_system
+    model: ServiceAccounts
+    operation: create
+    upsert: true
+    lookup: {param: service_account_id, field: id}
+    defaults: {is_active: true}
+    fields:
+      name: {field: name, transform: strip}
+      description: {field: description, transform: strip}
+      role_id: {field: role_id}
+      is_active: {field: is_active, transform: bool}
+    required: [name, role_id]
+    unique: {name: {field: name}}
+    unique_error: Service account name already exists.
+    audit: {table: service_accounts, fields: [name, role_id, is_active]}
+    result: {service_account_id: id}
