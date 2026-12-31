@@ -25,7 +25,7 @@ from app import app
 from hms.extensions import db
 from hms.models import (Appointment, Billing, Claim, Patient, Payment,
                         PriorAuthorization, Role, User)
-from hms.services.pages import PAGE_DIR, load_page_file
+from hms.services.pages import PAGE_DIRS, load_page_file
 from hms.services.qf_permissions import field_access, item_permitted
 from hms.utils import generate_invoice_number
 from werkzeug.security import generate_password_hash
@@ -39,7 +39,16 @@ PAGE_FILES = {
     'leave': 'clinical_leave.yaml',
 }
 
-PAGES = {name: load_page_file(os.path.join(PAGE_DIR, filename))
+
+def _find_page(filename):
+    for directory in PAGE_DIRS:
+        path = os.path.join(directory, filename)
+        if os.path.isfile(path):
+            return path
+    return os.path.join(PAGE_DIRS[0], filename)
+
+
+PAGES = {name: load_page_file(_find_page(filename))
          for name, filename in PAGE_FILES.items()}
 
 USERS = {

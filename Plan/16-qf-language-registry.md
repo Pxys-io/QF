@@ -289,7 +289,7 @@ Migrated in this run: `patient.census`, `patient.get`, `patient.timeline`,
 ## 9b. Query fleet (Q1) status - 2026-12-02
 
 All 46 pending page-facing Python queries are now QF-owned in
-`hms/pages/definitions/_global.yaml`. `scripts/qf_purity_report.py` reports
+`packs/core_platform/pages/_global.yaml (pack-owned; see packs/*/pages/)`. `scripts/qf_purity_report.py` reports
 **0 active Python queries**.
 
 ### Declarative (14) — Python implementation removed

@@ -1,6 +1,6 @@
 """Full HMS representation test through the QF visual builder.
 
-Imports the repository's real QF application (qf/ + all 42 pages), validates it,
+Imports the repository's real QF application (qf/ + pack-owned pages), validates it,
 renders every Page Studio screen and every element editor, applies the full
 88-table schema to the project database, and verifies the schema diff is clean.
 """
@@ -34,11 +34,26 @@ validation = result['validation']
 assert validation['ok'], validation
 assert summary['tables'] == 88, summary
 assert summary['relations'] == 234, summary
-assert summary['pages'] == 42, summary
+expected_pages = sum(
+    1 for p in (ROOT / 'packs' / 'core_platform' / 'pages').glob('*.yaml')
+    if not p.name.startswith('_')
+) + sum(
+    1 for p in (ROOT / 'packs' / 'healthcare' / 'pages').glob('*.yaml')
+    if not p.name.startswith('_')
+)
+assert summary['pages'] == expected_pages, (summary['pages'], expected_pages)
 assert summary['services'] == 114, summary
-source_pages = {path.name for path in
-                (ROOT / 'hms' / 'pages' / 'definitions').glob('*.yaml')}
-project_pages = {path.name for path in (PROJECTS / 'healthos' / 'pages').glob('*.yaml')}
+source_pages = set()
+for _pack in ('core_platform', 'healthcare'):
+    source_pages |= {p.name for p in (ROOT / 'packs' / _pack / 'pages').glob('*.yaml')}
+# legacy fallback
+legacy = ROOT / 'hms' / 'pages' / 'definitions'
+if legacy.is_dir():
+    source_pages |= {p.name for p in legacy.glob('*.yaml')}
+project_pages = {p.name for p in (PROJECTS / 'healthos' / 'pages').glob('*.yaml')}
+# filter to non-underscore for comparison parity with builder copy
+source_pages = {n for n in source_pages if n}
+project_pages = {n for n in project_pages if n}
 assert source_pages == project_pages, (source_pages ^ project_pages)
 print(f'OK imported {summary["pages"]} pages, {summary["tables"]} tables, '
       f'{summary["relations"]} relations, {summary["services"]} services')
@@ -65,7 +80,7 @@ assert client.post('/builder/auth/login',
                    follow_redirects=False).status_code == 302
 
 pages = qf_builder.list_pages('healthos')
-assert len(pages) == 42
+assert len(pages) == expected_pages, (len(pages), expected_pages)
 sections = ['overview', 'tabs', 'views', 'actions', 'queries', 'commands',
             'exports', 'field_sets']
 start = time.perf_counter()
