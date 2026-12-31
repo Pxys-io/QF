@@ -1,0 +1,85 @@
+version: 1
+name: Warehouse ERP declarative tests
+project: ..
+
+config:
+  login: true
+
+fixtures:
+  - actors:
+      - username: viewer
+        password: viewer123
+        role: Viewer
+        permissions: [view_dashboard]
+
+cases:
+  - name: dashboard page renders for admin
+    page:
+      key: home.dashboard
+    expect:
+      status: 200
+      contains: ["Warehouse"]
+
+  - name: dashboard query returns KPI contract
+    query:
+      name: warehouse.dashboard
+    expect:
+      status: 200
+      json:
+        contains_keys: [items, stock_lines, stock_units, purchase_orders, sales_orders, shipments]
+
+  - name: create item succeeds and persists DB side effect
+    action:
+      page: warehouse.items
+      name: warehouse.item.create
+      data:
+        sku: SKU-1
+        name: Widget
+        uom: unit
+        unit_cost: "10"
+        sale_price: "15"
+        reorder_level: "5"
+        is_active: "1"
+    expect:
+      status: 302
+      redirect_contains: /q/warehouse.items
+      db:
+        model: Items
+        where: {sku: SKU-1}
+        exists: true
+        fields:
+          name: Widget
+
+  - name: create item validation error fails closed with no DB side effect
+    action:
+      page: warehouse.items
+      name: warehouse.item.create
+      data:
+        name: ""
+    expect:
+      status: 200
+      contains: ["Items"]
+      db:
+        - model: Items
+          where: {sku: SKU-1}
+          count: 1
+
+  - name: unauthenticated actor is denied item create (permission denial)
+    actor: anonymous
+    action:
+      page: warehouse.items
+      name: warehouse.item.create
+      data:
+        sku: SKU-NOPE
+        name: Should Not Exist
+        uom: unit
+        unit_cost: "1"
+        sale_price: "2"
+        reorder_level: "0"
+        is_active: "1"
+    expect:
+      denied: true
+      db:
+        model: Items
+        where: {sku: SKU-NOPE}
+        exists: false

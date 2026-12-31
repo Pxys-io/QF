@@ -462,12 +462,18 @@ def schema_migration_status():
 
 
 def main():
+    # Declarative QF test runner (kept lightweight; no app boot required).
+    if len(sys.argv) > 1 and sys.argv[1] in ('qf-test', 'test-qf'):
+        from qf.testing.cli import main as qf_test_main
+        return qf_test_main(sys.argv[2:])
+
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
         'schema-migrate', 'schema-migration-status',
         'search-reindex', 'search-status',
         'create-admin', 'shell',
+        'qf-test', 'test-qf',
         'pack-validate', 'pack-install', 'pack-upgrade', 'pack-uninstall',
         'pack-disable', 'pack-enable', 'pack-list', 'pack-lock',
         'pack-export', 'pack-plan',
