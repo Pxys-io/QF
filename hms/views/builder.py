@@ -724,14 +724,23 @@ def _build_field(form):
     _set_if(field, form, 'label', (form.get('label') or '').strip())
     for name in ('section', 'icon', 'help', 'placeholder', 'value', 'name',
                  'name_prefix', 'label_column', 'search_placeholder',
-                 'format', 'align', 'width'):
+                 'format', 'align', 'width',
+                 'currency_placeholder', 'unit_placeholder', 'pattern', 'mask'):
         _set_if(field, form, name, (form.get(name) or '').strip())
     for name in ('col', 'rows', 'size'):
         value = _optional_int(form, name)
         if value is not None:
             field[name] = value
+    # numeric/length metadata (accept int or float)
+    for name in ('min', 'max', 'step', 'max_length', 'maxlength'):
+        raw = (form.get(name) or '').strip()
+        if raw:
+            try:
+                field[name] = int(raw) if re.fullmatch(r'-?\d+', raw) else float(raw)
+            except ValueError:
+                pass
     for name in ('required', 'readonly', 'hidden', 'free_text', 'live',
-                 'multiple', 'sortable'):
+                 'multiple', 'sortable', 'integer'):
         if _flag(form, name):
             field[name] = True
     if (form.get('options_catalog') or '').strip():
@@ -752,6 +761,15 @@ def _build_field(form):
     depends = _csv(form.get('depends_on'))
     if depends:
         field['depends_on'] = depends
+    # rich/composite metadata
+    if (form.get('schema_yaml') or '').strip():
+        field['schema'] = _mapping(form.get('schema_yaml'), 'json schema')
+    if (form.get('currencies_yaml') or '').strip():
+        field['currencies'] = _load(form['currencies_yaml'], None)
+    elif (form.get('currencies') or '').strip():
+        field['currencies'] = _csv(form.get('currencies'))
+    if (form.get('subfields_yaml') or '').strip():
+        field['subfields'] = _load(form['subfields_yaml'], None)
     for name in ('permission', 'edit_permission', 'required_permission',
                  'fixed_by_permission', 'readonly_by_permission',
                  'required_by_permission', 'options_by_permission',

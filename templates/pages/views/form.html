@@ -278,6 +278,153 @@
               </template>
               <button type="button" class="btn btn-sm btn-outline-secondary" data-add-row><i class="fas fa-plus me-1"></i>Add row</button>
             </div>
+            {% elif field.get('type') == 'color' %}
+            <div class="d-flex align-items-center gap-2">
+              <input class="form-control form-control-color" type="color" id="field-{{ field.key }}"
+                     name="{{ field.key }}" value="{{ value or '#3366ff' }}"
+                     title="{{ field.label }}" {{ 'disabled' if field.get('readonly') else '' }}>
+              <input class="form-control" type="text" value="{{ value or '' }}"
+                     placeholder="#3366ff" data-color-text-for="field-{{ field.key }}"
+                     {{ 'readonly' if field.get('readonly') else '' }} style="max-width: 10rem;">
+            </div>
+            {% elif field.get('type') in ('currency', 'quantity', 'unit') %}
+            {% set cv = value if value is mapping else {} %}
+            {% if value is string and value.startswith('{') %}{% set cv = {'__json__': value} %}{% endif %}
+            {% set amount_key = 'amount' if field.get('type') == 'currency' else 'value' %}
+            {% set cur_key = 'currency' if field.get('type') == 'currency' else 'unit' %}
+            {% set amount_val = request.form.get(field.key ~ '__' ~ amount_key, cv.get(amount_key, cv.get('value', cv.get('amount', '')))) %}
+            {% set cur_val = request.form.get(field.key ~ '__' ~ cur_key, cv.get(cur_key, cv.get('unit', cv.get('currency', '')))) %}
+            <div class="row g-2">
+              <div class="col-md-7">
+                <input class="form-control" type="number" step="{{ field.get('step', '0.01') }}"
+                       id="field-{{ field.key }}-amount"
+                       name="{{ field.key }}__{{ 'amount' if field.get('type') == 'currency' else 'value' }}"
+                       value="{{ amount_val }}" placeholder="{{ field.get('placeholder', '0.00') }}"
+                       {{ 'required' if field.get('required') else '' }} {{ 'readonly' if field.get('readonly') else '' }}>
+              </div>
+              <div class="col-md-5">
+                {% if field.get('type') == 'currency' %}
+                {% set currencies = field.get('currencies') or field.get('options') or ['USD','EUR','GBP','KES','NGN','ZAR','GHS','TZS','UGX','XAF','XOF','INR'] %}
+                <select class="form-select" id="field-{{ field.key }}-currency" name="{{ field.key }}__currency"
+                        {{ 'disabled' if field.get('readonly') else '' }}>
+                  <option value="">{{ field.get('currency_placeholder', 'Currency') }}</option>
+                  {% for c in currencies %}
+                    {% set cval = c.value if c is mapping else c %}
+                    {% set clabel = c.label if c is mapping else c %}
+                    <option value="{{ cval }}" {{ 'selected' if cur_val|string == cval|string else '' }}>{{ clabel }}</option>
+                  {% endfor %}
+                </select>
+                {% else %}
+                <input class="form-control" type="text" id="field-{{ field.key }}-unit" name="{{ field.key }}__unit"
+                       value="{{ cur_val }}" placeholder="{{ field.get('unit_placeholder', field.get('unit', 'Unit')) }}"
+                       {{ 'readonly' if field.get('readonly') else '' }}>
+                {% endif %}
+              </div>
+            </div>
+            {% elif field.get('type') == 'address' %}
+            {% set av = value if value is mapping else {} %}
+            <div class="row g-2">
+              <div class="col-12"><input class="form-control" name="{{ field.key }}__line1" value="{{ av.get('line1','') }}" placeholder="Address line 1" {{ 'readonly' if field.get('readonly') else '' }}></div>
+              <div class="col-12"><input class="form-control" name="{{ field.key }}__line2" value="{{ av.get('line2','') }}" placeholder="Address line 2" {{ 'readonly' if field.get('readonly') else '' }}></div>
+              <div class="col-md-4"><input class="form-control" name="{{ field.key }}__city" value="{{ av.get('city','') }}" placeholder="City" {{ 'readonly' if field.get('readonly') else '' }}></div>
+              <div class="col-md-4"><input class="form-control" name="{{ field.key }}__state" value="{{ av.get('state','') }}" placeholder="State/Province" {{ 'readonly' if field.get('readonly') else '' }}></div>
+              <div class="col-md-4"><input class="form-control" name="{{ field.key }}__postal_code" value="{{ av.get('postal_code','') }}" placeholder="Postal code" {{ 'readonly' if field.get('readonly') else '' }}></div>
+              <div class="col-md-6"><input class="form-control" name="{{ field.key }}__country" value="{{ av.get('country','') }}" placeholder="Country" {{ 'readonly' if field.get('readonly') else '' }}></div>
+            </div>
+            {% elif field.get('type') == 'geolocation' %}
+            {% set gv = value if value is mapping else {} %}
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label small text-muted mb-1" for="field-{{ field.key }}-lat">Latitude</label>
+                <input class="form-control" type="number" step="any" min="-90" max="90"
+                       id="field-{{ field.key }}-lat" name="{{ field.key }}__lat"
+                       value="{{ gv.get('lat','') }}" placeholder="e.g. -1.286389" {{ 'readonly' if field.get('readonly') else '' }}>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small text-muted mb-1" for="field-{{ field.key }}-lng">Longitude</label>
+                <input class="form-control" type="number" step="any" min="-180" max="180"
+                       id="field-{{ field.key }}-lng" name="{{ field.key }}__lng"
+                       value="{{ gv.get('lng','') }}" placeholder="e.g. 36.817223" {{ 'readonly' if field.get('readonly') else '' }}>
+              </div>
+            </div>
+            <div class="form-text">Enter coordinates (decimal degrees). Map preview unavailable offline.</div>
+            {% elif field.get('type') in ('richtext', 'markdown') %}
+            <textarea class="form-control font-monospace" id="field-{{ field.key }}" name="{{ field.key }}"
+                      rows="{{ field.get('rows', 8) }}" placeholder="{{ field.get('placeholder', '') }}"
+                      data-richtext="{{ field.get('type') }}" {{ 'readonly' if field.get('readonly') else '' }}>{{ value if value is string else (value or '') }}</textarea>
+            <div class="d-flex justify-content-between">
+              <div class="form-text">{{ 'Markdown supported (headings, lists, bold, italic, links, code).' if field.get('type') == 'markdown' else 'Rich text (HTML will be sanitized on display).' }}</div>
+              <button type="button" class="btn btn-sm btn-link p-0" data-richtext-preview="field-{{ field.key }}">Preview</button>
+            </div>
+            <div class="border rounded p-2 mt-1 bg-body-tertiary d-none" data-richtext-preview-target="field-{{ field.key }}"></div>
+            {% elif field.get('type') in ('json', 'json_schema') %}
+            <textarea class="form-control font-monospace" id="field-{{ field.key }}" name="{{ field.key }}"
+                      rows="{{ field.get('rows', 8) }}" placeholder="{{ field.get('placeholder', '{ }') }}"
+                      data-json-editor="1" {{ 'readonly' if field.get('readonly') else '' }}>{{ value if value is string else (value|tojson if value is mapping or (value is sequence and value is not string) else (value or '')) }}</textarea>
+            <div class="form-text" data-json-status="field-{{ field.key }}">
+              {{ 'JSON (validated against schema on save).' if field.get('type') == 'json_schema' else 'JSON value.' }}
+            </div>
+            {% elif field.get('type') == 'coded' %}
+            {# coded terminology picker: autocomplete + code display #}
+            {% set current = namespace(label='', found=false) %}
+            {% for option in field.get('options', []) %}
+              {% if option.value|string == value|string %}{% set current.label = option.label %}{% set current.found = true %}{% endif %}
+            {% endfor %}
+            {% if not current.found and value not in (none, '') %}{% set current.label = value %}{% endif %}
+            <input class="form-control" type="text" id="field-{{ field.key }}-label"
+                   data-options-list="field-{{ field.key }}-options"
+                   value="{{ current.label }}"
+                   placeholder="{{ field.get('placeholder', 'Search code or term…') }}"
+                   autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                   {{ 'required' if field.get('required') else '' }}
+                   data-autocomplete="field-{{ field.key }}"
+                   data-autocomplete-free="{{ '1' if field.get('free_text') else '0' }}"
+                   data-autocomplete-live="{{ '1' if field.get('live', true) else '0' }}"
+                   {% if field.get('options_query') %}
+                   data-autocomplete-query="{{ field.options_query }}"
+                   data-autocomplete-value="{{ field.get('options_value', 'code') }}"
+                   data-autocomplete-label="{{ field.get('options_label', 'label') }}"
+                   data-autocomplete-params='{{ (field.get('options_params') or {})|tojson }}'
+                   data-autocomplete-fill='{{ (field.get('fill') or {})|tojson }}'
+                   {% endif %}>
+            <input type="hidden" name="{{ field.get('name', field.key) }}" id="field-{{ field.key }}" value="{{ value or '' }}">
+            <datalist id="field-{{ field.key }}-options">
+              {% if not current.found and value not in (none, '') %}
+              <option value="{{ value }}" data-value="{{ value }}"></option>
+              {% endif %}
+              {% for option in field.get('options', []) %}
+              <option value="{{ option.label }}" data-value="{{ option.value }}"
+                {% for key, item in (option.get('data') or {}).items() %} data-fill-{{ key }}="{{ item }}"{% endfor %}></option>
+              {% endfor %}
+            </datalist>
+            <div class="form-text qf-autocomplete-status" data-autocomplete-status="field-{{ field.key }}">
+              {% if value not in (none, '') %}<span class="text-muted">Code: <code>{{ value }}</code></span>{% endif %}
+            </div>
+            {% elif field.get('type') in ('secret', 'masked') %}
+            <div class="input-group">
+              <input class="form-control" type="password" id="field-{{ field.key }}" name="{{ field.key }}"
+                     value="{{ value or '' }}" placeholder="{{ field.get('placeholder', '') }}"
+                     autocomplete="new-password"
+                     {{ 'required' if field.get('required') else '' }} {{ 'readonly' if field.get('readonly') else '' }}>
+              <button class="btn btn-outline-secondary" type="button" data-toggle-secret="field-{{ field.key }}" aria-label="Show value">
+                <i class="fas fa-eye"></i>
+              </button>
+            </div>
+            {% elif field.get('type') == 'duration' %}
+            <input class="form-control" type="text" id="field-{{ field.key }}" name="{{ field.key }}"
+                   value="{{ value or '' }}" placeholder="{{ field.get('placeholder', 'PT1H30M or 01:30') }}"
+                   {{ 'required' if field.get('required') else '' }} {{ 'readonly' if field.get('readonly') else '' }}>
+            <div class="form-text">Use ISO 8601 duration (e.g. <code>PT30M</code>), <code>HH:MM</code>, or seconds.</div>
+            {% elif field.get('type') == 'timezone' %}
+            <input class="form-control" type="text" id="field-{{ field.key }}" name="{{ field.key }}"
+                   value="{{ value or '' }}" placeholder="{{ field.get('placeholder', 'e.g. UTC or Africa/Nairobi') }}"
+                   list="tz-options-{{ field.key }}" autocomplete="off"
+                   {{ 'required' if field.get('required') else '' }} {{ 'readonly' if field.get('readonly') else '' }}>
+            <datalist id="tz-options-{{ field.key }}">
+              {% for tz in ['UTC','Africa/Nairobi','Africa/Lagos','Africa/Cairo','Africa/Johannesburg','America/New_York','America/Chicago','America/Denver','America/Los_Angeles','Europe/London','Europe/Paris','Europe/Berlin','Asia/Dubai','Asia/Kolkata','Asia/Singapore','Asia/Tokyo','Australia/Sydney'] %}
+              <option value="{{ tz }}"></option>
+              {% endfor %}
+            </datalist>
             {% else %}
             <input class="form-control" type="{{ field.get('type', 'text') }}" id="field-{{ field.key }}"
                    name="{{ field.key }}" value="{{ value or '' }}"

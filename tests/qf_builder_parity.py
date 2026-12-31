@@ -270,7 +270,10 @@ field_types = ['text', 'textarea', 'number', 'email', 'tel', 'url',
                'password', 'date', 'time', 'datetime-local', 'select',
                'multiselect', 'autocomplete', 'checkbox', 'checkbox_group',
                'radio', 'file', 'repeater', 'selection_rows', 'static',
-               'hidden']
+               'hidden',
+               'currency', 'quantity', 'unit', 'address', 'color',
+               'richtext', 'markdown', 'json', 'json_schema',
+               'duration', 'timezone', 'geolocation', 'coded', 'secret', 'masked']
 for index, field_type in enumerate(field_types):
     data = {'view_key': 'parity.form', 'list_key': 'fields', 'index': '',
             'field_kind': 'field', 'key': f'field_{index}', 'label': field_type,
@@ -299,7 +302,7 @@ field = page()['views']['parity.form']['fields'][0]
 assert field['permission'] == 'view_items'
 assert field['edit_permission'] == {'all': ['manage_items', 'view_items']}
 assert field['field_rules'][0]['permission'] == 'manage_items'
-print('OK all 21 field types and field permissions')
+print(f'OK all {len(field_types)} field types and field permissions')
 
 # ---------------------------------------------------------------------------
 # Fragment + global query/command

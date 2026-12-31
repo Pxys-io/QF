@@ -1401,6 +1401,53 @@ def build_page_context(key: str, actor, tab_key: str | None = None,
     for field in view.get('fields') or []:
         resolve_options(field)
 
+    # Normalize composite field values stored as JSON strings for display/edit.
+    try:
+        from hms.services.qf_language import COMPOSITE_FIELD_TYPES, _ensure_dict, format_field_display
+        def _norm_composite(container, format_for_display=False):
+            if not isinstance(container, dict):
+                return
+            specs = []
+            for field in (view.get('fields') or []) + (view.get('columns') or []):
+                if isinstance(field, dict):
+                    specs.append(field)
+            # also details/summary specs
+            details = view.get('details') or {}
+            if isinstance(details, dict):
+                for item in (details.get('summary') or []):
+                    if isinstance(item, dict) and item.get('field'):
+                        specs.append({'key': item['field'], 'type': item.get('type'), 'format': item.get('format')})
+            for field in specs:
+                ftype = field.get('type') or ''
+                k = field.get('key') or field.get('field')
+                if not k:
+                    continue
+                val = container.get(k)
+                if ftype in COMPOSITE_FIELD_TYPES and isinstance(val, str):
+                    parsed = _ensure_dict(val)
+                    if parsed is not None:
+                        val = parsed
+                        container[k] = parsed
+                if format_for_display and ftype in COMPOSITE_FIELD_TYPES and isinstance(val, dict):
+                    container[k] = format_field_display(val, field)
+                if format_for_display and ftype in ('secret', 'masked') and val not in (None, ''):
+                    container[k] = format_field_display(val, field)
+                if format_for_display and ftype in ('json', 'json_schema') and isinstance(val, (dict, list)):
+                    container[k] = format_field_display(val, field)
+        is_form = (view.get('type') == 'form')
+        if isinstance(view_data, dict):
+            # form/detail record (not a list wrapper)
+            if isinstance(view_data.get('rows'), list):
+                for row in view_data['rows']:
+                    _norm_composite(row, format_for_display=True)
+            else:
+                _norm_composite(view_data, format_for_display=(not is_form))
+        elif isinstance(view_data, list):
+            for row in view_data:
+                _norm_composite(row, format_for_display=True)
+    except Exception:
+        pass
+
     filter_view(view, actor)
     _normalise_rows(view, view_data, params, actor,
                     {key: entry.get('permission') for key, entry in actions.items()})

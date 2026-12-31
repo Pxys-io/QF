@@ -33,6 +33,725 @@ class QFLanguageError(WorkflowError):
 # Declarative page-widget types supported by the language/runtime.
 WIDGET_TYPES = ('metric', 'list', 'chart', 'detail', 'quick_actions', 'custom', 'search')
 
+# ---------------------------------------------------------------------------
+# Field types (runtime source of truth)
+# ---------------------------------------------------------------------------
+
+FIELD_TYPES = (
+    # existing
+    'text', 'textarea', 'number', 'email', 'tel', 'url', 'password',
+    'date', 'time', 'datetime-local', 'select', 'multiselect',
+    'autocomplete', 'checkbox', 'checkbox_group', 'radio', 'file',
+    'repeater', 'selection_rows', 'static', 'hidden',
+    # rich/composite additions (P1.19)
+    'currency', 'quantity', 'unit', 'address', 'color',
+    'richtext', 'markdown', 'json', 'json_schema',
+    'duration', 'timezone', 'geolocation', 'coded', 'secret', 'masked',
+)
+
+# Composite field subkey specs. Each subkey becomes a form input named
+# "<key>__<subkey>" and is composed into a canonical dict on submit.
+COMPOSITE_FIELD_SUBKEYS = {
+    'currency': [
+        {'key': 'amount', 'label': 'Amount', 'type': 'number', 'input_type': 'number'},
+        {'key': 'currency', 'label': 'Currency', 'type': 'text', 'input_type': 'text'},
+    ],
+    'quantity': [
+        {'key': 'value', 'label': 'Value', 'type': 'number', 'input_type': 'number'},
+        {'key': 'unit', 'label': 'Unit', 'type': 'text', 'input_type': 'text'},
+    ],
+    'unit': [
+        {'key': 'value', 'label': 'Value', 'type': 'number', 'input_type': 'number'},
+        {'key': 'unit', 'label': 'Unit', 'type': 'text', 'input_type': 'text'},
+    ],
+    'address': [
+        {'key': 'line1', 'label': 'Address line 1', 'type': 'text'},
+        {'key': 'line2', 'label': 'Address line 2', 'type': 'text'},
+        {'key': 'city', 'label': 'City', 'type': 'text'},
+        {'key': 'state', 'label': 'State/Province', 'type': 'text'},
+        {'key': 'postal_code', 'label': 'Postal code', 'type': 'text'},
+        {'key': 'country', 'label': 'Country', 'type': 'text'},
+    ],
+    'geolocation': [
+        {'key': 'lat', 'label': 'Latitude', 'type': 'number', 'input_type': 'number'},
+        {'key': 'lng', 'label': 'Longitude', 'type': 'number', 'input_type': 'number'},
+    ],
+}
+
+COMPOSITE_FIELD_TYPES = tuple(COMPOSITE_FIELD_SUBKEYS.keys())
+
+# Types whose submitted value should be masked in logs/display by default.
+MASKED_FIELD_TYPES = ('secret', 'masked')
+
+# Simple regex validators by type.
+_EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+_COLOR_RE = re.compile(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$')
+_TZ_RE = re.compile(r'^[A-Za-z_]+(?:/[A-Za-z0-9_+\-]+)+$|^UTC$|^GMT(?:[+-]\d{1,2}(?::?\d{2})?)?$')
+_DURATION_RE = re.compile(
+    r'^P(?=\d|T\d)(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$'
+)
+# BCP47-like / common locale-ish codes not needed; currency is ISO-4217 alpha-3.
+_CURRENCY_RE = re.compile(r'^[A-Z]{3}$')
+_GEO_NUM_RE = re.compile(r'^[-+]?\d+(?:\.\d+)?$')
+
+
+def _field_label(field) -> str:
+    if isinstance(field, dict):
+        return str(field.get('label') or field.get('key') or 'Field')
+    return 'Field'
+
+
+def _is_empty_value(value) -> bool:
+    return value in (None, '', [])
+
+
+def _parse_json_value(value, label='Value'):
+    if value is None or value == '':
+        return None
+    if isinstance(value, (dict, list, int, float, bool)):
+        return value
+    if isinstance(value, str):
+        try:
+            return __import__('json').loads(value)
+        except Exception as exc:
+            raise QFLanguageError(f'{label} must be valid JSON.') from exc
+    return value
+
+
+def _json_dumps(value):
+    import json
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+
+
+def _validate_json_schema_value(value, schema, path='$'):
+    """Validate a value against a small JSON-schema subset (no external deps)."""
+    if not isinstance(schema, dict):
+        return []
+    errors = []
+    if 'enum' in schema and value not in schema.get('enum') or []:
+        errors.append(f'{path} must be one of {schema.get("enum")!r}.')
+        return errors
+    expected = schema.get('type')
+    if expected:
+        types = expected if isinstance(expected, list) else [expected]
+        ok = False
+        for t in types:
+            if t == 'object':
+                ok = ok or isinstance(value, dict)
+            elif t == 'array':
+                ok = ok or isinstance(value, list)
+            elif t == 'string':
+                ok = ok or isinstance(value, str)
+            elif t == 'integer':
+                ok = ok or (isinstance(value, int) and not isinstance(value, bool))
+            elif t == 'number':
+                ok = ok or (isinstance(value, (int, float)) and not isinstance(value, bool))
+            elif t == 'boolean':
+                ok = ok or isinstance(value, bool)
+            elif t == 'null':
+                ok = ok or value is None
+        if not ok:
+            errors.append(f'{path} must be of type {expected}.')
+            return errors
+    if isinstance(value, str):
+        if 'minLength' in schema and len(value) < int(schema['minLength']):
+            errors.append(f'{path} must be at least {schema["minLength"]} characters.')
+        if 'maxLength' in schema and len(value) > int(schema['maxLength']):
+            errors.append(f'{path} must be at most {schema["maxLength"]} characters.')
+        if 'pattern' in schema:
+            try:
+                if not re.search(schema['pattern'], value):
+                    errors.append(f'{path} does not match the required pattern.')
+            except re.error:
+                errors.append(f'{path} has an invalid schema pattern.')
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if 'minimum' in schema and value < schema['minimum']:
+            errors.append(f'{path} must be >= {schema["minimum"]}.')
+        if 'maximum' in schema and value > schema['maximum']:
+            errors.append(f'{path} must be <= {schema["maximum"]}.')
+    if isinstance(value, list):
+        if 'minItems' in schema and len(value) < int(schema['minItems']):
+            errors.append(f'{path} must have at least {schema["minItems"]} items.')
+        if 'maxItems' in schema and len(value) > int(schema['maxItems']):
+            errors.append(f'{path} must have at most {schema["maxItems"]} items.')
+        item_schema = schema.get('items')
+        if isinstance(item_schema, dict):
+            for i, item in enumerate(value):
+                errors.extend(_validate_json_schema_value(item, item_schema, f'{path}[{i}]'))
+    if isinstance(value, dict):
+        required = schema.get('required') or []
+        for key in required:
+            if key not in value or value.get(key) in (None, ''):
+                errors.append(f'{path}.{key} is required.')
+        props = schema.get('properties') or {}
+        for key, prop_schema in props.items():
+            if key in value and isinstance(prop_schema, dict):
+                errors.extend(_validate_json_schema_value(value[key], prop_schema, f'{path}.{key}'))
+        if schema.get('additionalProperties') is False:
+            allowed = set(props.keys())
+            for key in value.keys():
+                if key not in allowed:
+                    errors.append(f'{path}.{key} is not allowed.')
+    return errors
+
+
+# --- safe HTML/markdown rendering (no external deps) ------------------------
+
+_ALLOWED_HTML_TAGS = {
+    'p', 'br', 'hr', 'strong', 'b', 'em', 'i', 'u', 's', 'code', 'pre',
+    'blockquote', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'span', 'div',
+}
+_ALLOWED_HTML_ATTRS = {
+    'a': {'href', 'title'},
+    'th': {'colspan', 'rowspan'},
+    'td': {'colspan', 'rowspan'},
+    'code': {'class'},
+    'span': {'class'},
+}
+_SAFE_URL_RE = re.compile(r'^(https?:|mailto:|/|#)', re.IGNORECASE)
+
+
+def _sanitize_html(raw: str) -> str:
+    """Allowlist-based HTML sanitizer for richtext fields."""
+    from html.parser import HTMLParser
+    from html import escape
+
+    class _Sanitizer(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=False)
+            self.out = []
+        def handle_starttag(self, tag, attrs):
+            tag = tag.lower()
+            if tag not in _ALLOWED_HTML_TAGS:
+                return
+            safe_attrs = []
+            allowed = _ALLOWED_HTML_ATTRS.get(tag, set())
+            for name, value in attrs:
+                name = (name or '').lower()
+                if name in ('style',) or name.startswith('on'):
+                    continue
+                if name not in allowed:
+                    continue
+                if name in ('href', 'src'):
+                    if not _SAFE_URL_RE.match((value or '').strip()):
+                        continue
+                safe_attrs.append((name, value))
+            attr_str = ''.join(
+                f' {name}="{escape(value or "", quote=True)}"' for name, value in safe_attrs)
+            if tag in ('br', 'hr'):
+                self.out.append(f'<{tag}{attr_str}>')
+            else:
+                self.out.append(f'<{tag}{attr_str}>')
+        def handle_endtag(self, tag):
+            tag = tag.lower()
+            if tag in _ALLOWED_HTML_TAGS and tag not in ('br', 'hr'):
+                self.out.append(f'</{tag}>')
+        def handle_startendtag(self, tag, attrs):
+            self.handle_starttag(tag, attrs)
+        def handle_data(self, data):
+            self.out.append(escape(data))
+        def handle_entityref(self, name):
+            self.out.append(f'&{name};')
+        def handle_charref(self, name):
+            self.out.append(f'&#{name};')
+
+    parser = _Sanitizer()
+    parser.feed(str(raw or ''))
+    parser.close()
+    return ''.join(parser.out)
+
+
+def _render_markdown_safe(raw: str) -> str:
+    """Render a small, safe markdown subset to sanitized HTML (no deps)."""
+    from html import escape
+    text = str(raw or '').replace('\r\n', '\n')
+    lines = text.split('\n')
+    out = []
+    in_code = False
+    in_list = False
+    list_tag = None
+    para = []
+
+    def flush_para():
+        if para:
+            out.append('<p>' + '<br>'.join(para) + '</p>')
+            para.clear()
+
+    def close_list():
+        nonlocal in_list, list_tag
+        if in_list:
+            out.append(f'</{list_tag}>')
+            in_list = False
+            list_tag = None
+
+    for line in lines:
+        if line.strip().startswith('```'):
+            flush_para(); close_list()
+            if not in_code:
+                in_code = True
+                out.append('<pre><code>')
+            else:
+                in_code = False
+                out.append('</code></pre>')
+            continue
+        if in_code:
+            out.append(escape(line) + '\n')
+            continue
+        if not line.strip():
+            flush_para(); close_list()
+            continue
+        m = re.match(r'^(#{1,6})\s+(.*)$', line)
+        if m:
+            flush_para(); close_list()
+            level = len(m.group(1))
+            out.append(f'<h{level}>{_inline_markdown(m.group(2))}</h{level}>')
+            continue
+        m = re.match(r'^[-*]\s+(.*)$', line)
+        if m:
+            flush_para()
+            if not in_list or list_tag != 'ul':
+                close_list(); out.append('<ul>'); in_list = True; list_tag = 'ul'
+            out.append(f'<li>{_inline_markdown(m.group(1))}</li>')
+            continue
+        m = re.match(r'^\d+\.\s+(.*)$', line)
+        if m:
+            flush_para()
+            if not in_list or list_tag != 'ol':
+                close_list(); out.append('<ol>'); in_list = True; list_tag = 'ol'
+            out.append(f'<li>{_inline_markdown(m.group(1))}</li>')
+            continue
+        m = re.match(r'^>\s?(.*)$', line)
+        if m:
+            flush_para(); close_list()
+            out.append(f'<blockquote>{_inline_markdown(m.group(1))}</blockquote>')
+            continue
+        para.append(_inline_markdown(line))
+    if in_code:
+        out.append('</code></pre>')
+    flush_para(); close_list()
+    return _sanitize_html(''.join(out))
+
+
+def _inline_markdown(text: str) -> str:
+    from html import escape
+    s = escape(str(text or ''))
+    s = re.sub(r'`([^`]+)`', lambda m: f'<code>{m.group(1)}</code>', s)
+    s = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', s)
+    s = re.sub(r'\*([^*]+)\*', r'<em>\1</em>', s)
+    s = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', _md_link, s)
+    return s
+
+
+def _md_link(match):
+    from html import escape
+    label = match.group(1)
+    href = (match.group(2) or '').strip()
+    if not _SAFE_URL_RE.match(href):
+        href = '#'
+    return f'<a href="{escape(href, quote=True)}">{label}</a>'
+
+
+def coerce_field_value(field: dict, raw, data=None):
+    """Coerce/validate a single submitted field value.
+
+    Returns (value, error_message_or_None). For composite fields, `data` is the
+    full submitted payload so subkeys can be composed.
+    """
+    ftype = (field or {}).get('type') or 'text'
+    label = _field_label(field)
+    required = bool((field or {}).get('required'))
+    # Composite composition
+    if ftype in COMPOSITE_FIELD_TYPES:
+        key = field.get('key') or field.get('name')
+        value = _compose_composite_value(ftype, key, raw, data)
+        if _is_empty_composite(ftype, value):
+            if required:
+                return None, f'{label} is required.'
+            return (None if raw in (None, '') else value), None
+        err = _validate_composite_value(ftype, value, field)
+        if err:
+            return value, f'{label}: {err}'
+        return value, None
+
+    if _is_empty_value(raw):
+        return raw, (f'{label} is required.' if required else None)
+
+    # normalize multivalue inputs
+    if ftype == 'multiselect' and isinstance(raw, str):
+        raw = [raw]
+
+    if ftype in ('number',):
+        try:
+            num = float(raw)
+        except (TypeError, ValueError):
+            return raw, f'{label} must be a number.'
+        if field.get('min') is not None and num < float(field['min']):
+            return raw, f'{label} must be at least {field["min"]}.'
+        if field.get('max') is not None and num > float(field['max']):
+            return raw, f'{label} must be at most {field["max"]}.'
+        if field.get('integer'):
+            if not num.is_integer():
+                return raw, f'{label} must be a whole number.'
+            return int(num), None
+        return num, None
+
+    if ftype == 'email':
+        v = str(raw).strip()
+        if not _EMAIL_RE.match(v):
+            return raw, f'{label} must be a valid email address.'
+        return v, None
+
+    if ftype in ('tel', 'phone'):
+        v = str(raw).strip()
+        if not re.match(r'^[+\d().\-\s]{5,32}$', v):
+            return raw, f'{label} must be a valid phone number.'
+        return v, None
+
+    if ftype == 'url':
+        v = str(raw).strip()
+        if not re.match(r'^https?://[^\s]+$', v):
+            return raw, f'{label} must be a valid URL (http/https).'
+        return v, None
+
+    if ftype == 'color':
+        v = str(raw).strip()
+        if not _COLOR_RE.match(v):
+            return raw, f'{label} must be a valid color (e.g. #3366ff).'
+        return v.lower(), None
+
+    if ftype == 'timezone':
+        v = str(raw).strip()
+        if not _TZ_RE.match(v) and v not in _COMMON_TIMEZONES:
+            return raw, f'{label} must be a valid timezone (e.g. UTC or Africa/Nairobi).'
+        return v, None
+
+    if ftype == 'duration':
+        v = str(raw).strip()
+        # Accept ISO 8601 duration or HH:MM[:SS] or plain seconds/minutes number
+        if _DURATION_RE.match(v):
+            return v, None
+        if re.match(r'^\d{1,3}:\d{2}(:\d{2})?$', v):
+            return v, None
+        try:
+            n = float(v)
+            if n < 0:
+                raise ValueError()
+            return v, None
+        except Exception:
+            return raw, f'{label} must be a valid duration (ISO 8601 like PT30M, HH:MM, or seconds).'
+
+    if ftype in ('json', 'json_schema'):
+        try:
+            parsed = _parse_json_value(raw, label)
+        except QFLanguageError as e:
+            return raw, str(e)
+        schema = field.get('schema')
+        if ftype == 'json_schema' and isinstance(schema, dict):
+            errs = _validate_json_schema_value(parsed, schema)
+            if errs:
+                return raw, f'{label}: ' + ' '.join(errs[:3])
+        # canonicalize to JSON string for text storage; keep dict/list for JSON cols
+        if isinstance(parsed, (dict, list)):
+            return _json_dumps(parsed), None
+        return parsed, None
+
+    if ftype in ('richtext', 'markdown'):
+        v = str(raw)
+        max_len = field.get('max_length') or field.get('maxlength')
+        if max_len and len(v) > int(max_len):
+            return raw, f'{label} must be at most {max_len} characters.'
+        # store as-is (source). Rendering is sanitized.
+        return v, None
+
+    if ftype in ('secret', 'masked'):
+        v = str(raw)
+        pattern = field.get('pattern')
+        if pattern:
+            try:
+                if not re.fullmatch(pattern, v):
+                    return raw, f'{label} does not match the required format.'
+            except re.error:
+                pass
+        return v, None
+
+    if ftype == 'coded':
+        # coded picker behaves like autocomplete: accept value (code) string.
+        # If options are present and free_text not allowed, enforce.
+        v = str(raw).strip()
+        options = field.get('options') or []
+        if options and not field.get('free_text'):
+            allowed = {str((o.get('value') if isinstance(o, dict) else o)) for o in options}
+            if v and v not in allowed:
+                return raw, f'{label} must be selected from the allowed codes.'
+        return v, None
+
+    # default: no special coercion
+    return raw, None
+
+
+def _is_empty_composite(ftype, value):
+    if not isinstance(value, dict):
+        return _is_empty_value(value)
+    return all(v in (None, '') for v in value.values())
+
+
+def _compose_composite_value(ftype, key, raw, data):
+    # If raw is already a dict (API/command), accept it.
+    if isinstance(raw, dict):
+        return raw
+    # If raw is a JSON string, parse it.
+    if isinstance(raw, str) and raw.strip().startswith('{'):
+        try:
+            parsed = __import__('json').loads(raw)
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            pass
+    subkeys = [s['key'] for s in COMPOSITE_FIELD_SUBKEYS.get(ftype, [])]
+    # Compose from data subkeys
+    if isinstance(data, dict) and key:
+        found = False
+        composed = {}
+        for sk in subkeys:
+            sub_name = f'{key}__{sk}'
+            if sub_name in data:
+                found = True
+                composed[sk] = data.get(sub_name)
+        if found:
+            return composed
+    # For scalar raw (unlikely), return as-is
+    if raw in (None, ''):
+        return {}
+    return raw
+
+
+def _validate_composite_value(ftype, value, field):
+    if not isinstance(value, dict):
+        return 'must be an object with structured subfields.'
+    if ftype == 'currency':
+        amount = value.get('amount')
+        currency = str(value.get('currency') or '').strip().upper()
+        if amount in (None, '') and currency in ('', None):
+            return None
+        if amount in (None, ''):
+            return 'amount is required.'
+        try:
+            float(amount)
+        except (TypeError, ValueError):
+            return 'amount must be a number.'
+        if not currency:
+            return 'currency code is required.'
+        if not _CURRENCY_RE.match(currency):
+            return 'currency must be a 3-letter ISO code (e.g. USD).'
+        value['currency'] = currency
+        value['amount'] = str(amount)
+        return None
+    if ftype in ('quantity', 'unit'):
+        num = value.get('value')
+        unit = str(value.get('unit') or '').strip()
+        if num in (None, '') and not unit:
+            return None
+        if num in (None, ''):
+            return 'value is required.'
+        try:
+            float(num)
+        except (TypeError, ValueError):
+            return 'value must be a number.'
+        if not unit:
+            return 'unit is required.'
+        value['value'] = str(num)
+        value['unit'] = unit
+        return None
+    if ftype == 'address':
+        # No strict required subfields beyond what's present; allow partial.
+        # Normalize to known keys.
+        for k in ('line1', 'line2', 'city', 'state', 'postal_code', 'country'):
+            value.setdefault(k, '')
+        return None
+    if ftype == 'geolocation':
+        lat = value.get('lat')
+        lng = value.get('lng')
+        if lat in (None, '') and lng in (None, ''):
+            return None
+        if lat in (None, '') or lng in (None, ''):
+            return 'both latitude and longitude are required.'
+        try:
+            latf = float(lat); lngf = float(lng)
+        except (TypeError, ValueError):
+            return 'latitude and longitude must be numbers.'
+        if not (-90 <= latf <= 90):
+            return 'latitude must be between -90 and 90.'
+        if not (-180 <= lngf <= 180):
+            return 'longitude must be between -180 and 180.'
+        value['lat'] = str(latf)
+        value['lng'] = str(lngf)
+        return None
+    return None
+
+
+def normalize_submitted_fields(view: dict, data: dict) -> list[str]:
+    """Coerce/validate submitted field values by field type.
+
+    Composes composite subkeys, validates types, and writes canonical values
+    back into `data`. Returns a list of friendly error messages.
+    """
+    errors = []
+    for field in (view or {}).get('fields') or []:
+        if not isinstance(field, dict):
+            continue
+        # Repeater: validate subfields per row when data is list-like in payload
+        ftype = field.get('type') or 'text'
+        key = field.get('key') or field.get('name')
+        payload_key = (field.get('name') or key or '')
+        if not payload_key:
+            continue
+
+        if ftype in COMPOSITE_FIELD_TYPES:
+            value, err = coerce_field_value(field, data.get(payload_key), data)
+            if err:
+                errors.append(err)
+            else:
+                # store composed value (JSON string for transport/storage safety)
+                if isinstance(value, dict):
+                    data[payload_key] = _json_dumps(value)
+                    if key and key != payload_key:
+                        data[key] = data[payload_key]
+                    # remove subkeys from payload
+                    for sk in COMPOSITE_FIELD_SUBKEYS.get(ftype, []):
+                        data.pop(f'{key}__{sk["key"]}', None)
+                elif value is None:
+                    data[payload_key] = ''
+                else:
+                    data[payload_key] = value
+            continue
+
+        # Only validate types that have meaningful constraints; skip files/repeaters/selection_rows
+        if ftype in ('file', 'repeater', 'selection_rows', 'checkbox_group', 'static', 'hidden'):
+            continue
+
+        if payload_key not in data:
+            # also check key
+            if key and key in data:
+                payload_key = key
+            else:
+                continue
+        raw = data.get(payload_key)
+        # allow empty optional values
+        if _is_empty_value(raw) and not field.get('required'):
+            # normalize empty json to ''
+            if ftype in ('json', 'json_schema'):
+                pass
+            continue
+        value, err = coerce_field_value(field, raw, data)
+        if err:
+            errors.append(err)
+        elif value is not raw:
+            data[payload_key] = value
+            if key and key != payload_key:
+                data[key] = value
+
+    return errors
+
+
+def format_field_display(value, field=None, context=None):
+    """Format a field value for list/detail display, type-aware."""
+    field = field or {}
+    ftype = field.get('type') or ''
+    fmt = field.get('format')
+    # explicit format wins
+    if fmt:
+        return _format_value(value, fmt, field, context)
+
+    # composite display
+    if ftype == 'currency':
+        v = _ensure_dict(value)
+        if not v:
+            return ''
+        amount = v.get('amount', '')
+        cur = v.get('currency', '')
+        if amount == '' and cur == '':
+            return ''
+        try:
+            amount_fmt = f"{float(amount):,.2f}"
+        except Exception:
+            amount_fmt = str(amount)
+        return f"{cur} {amount_fmt}".strip()
+    if ftype in ('quantity', 'unit'):
+        v = _ensure_dict(value)
+        if not v:
+            return ''
+        num = v.get('value', '')
+        unit = v.get('unit', '')
+        return f"{num} {unit}".strip()
+    if ftype == 'address':
+        v = _ensure_dict(value)
+        if not v:
+            return str(value or '')
+        parts = [v.get('line1'), v.get('line2'), v.get('city'),
+                 v.get('state'), v.get('postal_code'), v.get('country')]
+        return ', '.join([str(p).strip() for p in parts if str(p or '').strip()])
+    if ftype == 'geolocation':
+        v = _ensure_dict(value)
+        if not v:
+            return ''
+        lat = v.get('lat', '')
+        lng = v.get('lng', '')
+        if lat == '' and lng == '':
+            return ''
+        return f"{lat}, {lng}"
+    if ftype in ('secret', 'masked'):
+        if value in (None, ''):
+            return ''
+        s = str(value)
+        if len(s) <= 4:
+            return '••••'
+        return '••••' + s[-4:]
+    if ftype == 'color':
+        return str(value or '')
+    if ftype == 'json' or ftype == 'json_schema':
+        if isinstance(value, (dict, list)):
+            return _json_dumps(value)
+        return '' if value is None else str(value)
+    if ftype in ('richtext', 'markdown'):
+        # display as plain text summary (sanitized HTML is used by explicit renderer)
+        if value in (None, ''):
+            return ''
+        return str(value)
+    return value
+
+
+def render_richtext_html(value, ftype='richtext'):
+    """Render richtext/markdown to safe HTML (for detail/preview)."""
+    if value in (None, ''):
+        return ''
+    if ftype == 'markdown':
+        return _render_markdown_safe(str(value))
+    # richtext: sanitize provided HTML
+    return _sanitize_html(str(value))
+
+
+def _ensure_dict(value):
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str) and value.strip().startswith('{'):
+        try:
+            parsed = __import__('json').loads(value)
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            return None
+    return None
+
+
+_COMMON_TIMEZONES = {
+    'UTC', 'GMT', 'Africa/Nairobi', 'Africa/Lagos', 'Africa/Cairo',
+    'Africa/Johannesburg', 'America/New_York', 'America/Chicago',
+    'America/Denver', 'America/Los_Angeles', 'America/Sao_Paulo',
+    'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Asia/Dubai',
+    'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney',
+}
+
 
 class LibraryDefinitions(dict):
     """Shared definition map that also carries shared page widget libraries.

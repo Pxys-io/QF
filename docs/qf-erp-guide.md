@@ -112,6 +112,45 @@ Shared `_*.yaml` fragments may declare `queries:`, `commands:` and (for
 - **dashboard / widget** — a `type: dashboard` view renders `widgets:`; a
   `type: widget` view renders a single `widget:`.
 
+
+
+### Rich field types (P1.19)
+
+QF form fields support rich/composite types declaratively (no custom routes). Examples:
+
+```yaml
+fields:
+  - {key: price, label: Price, type: currency, required: true}
+  - {key: dose, label: Dose, type: quantity, unit_placeholder: Unit (mg/ml)}
+  - {key: address, label: Address, type: address}
+  - {key: brand_color, label: Brand color, type: color}
+  - {key: notes, label: Notes, type: markdown, rows: 8}
+  - {key: content_html, label: Content, type: richtext}
+  - {key: metadata, label: Metadata, type: json}
+  - key: payload
+    label: Payload
+    type: json_schema
+    schema:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+  - {key: duration, label: Duration, type: duration, placeholder: PT30M}
+  - {key: timezone, label: Timezone, type: timezone}
+  - {key: location, label: Location, type: geolocation}
+  - {key: diagnosis, label: Diagnosis code, type: coded, options_query: clinical.codes,
+     options_value: code, options_label: label, live: true}
+  - {key: api_key, label: API key, type: secret}
+```
+
+Notes:
+- `currency` stores `{amount, currency}`; `quantity`/`unit` stores `{value, unit}`.
+- `address` stores structured subfields (`line1..country`) and displays a single line.
+- `geolocation` stores `{lat, lng}` (decimal degrees; no external map dependency).
+- `markdown`/`richtext` render sanitized HTML; scripts/unsafe markup are rejected.
+- `json_schema` validates against a small JSON-schema subset (type/required/properties/items/enum/min/max/pattern).
+- `coded` uses the existing autocomplete/options_query picker for terminology/code lookup.
+- `secret`/`masked` mask values in list/detail display.
 ### Display widgets
 
 Widgets live in the page's top-level `widgets:` map (`name -> definition`) or
