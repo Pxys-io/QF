@@ -1,27 +1,59 @@
 name: healthcare
 version: 1.0.0
 qf: ">=1.0,<2.0"
-description: Healthcare vertical connectors (clinical, patient, pharmacy, billing, etc.).
+description: Healthcare vertical pages, navigation, connectors and services.
 dependencies:
   core_platform: ">=1.0.0"
+pages:
+  - packs/healthcare/pages/_global_healthcare.yaml
+  - packs/healthcare/pages/_shared_healthcare.yaml
+  - packs/healthcare/pages/care_chat.yaml
+  - packs/healthcare/pages/care_worklists.yaml
+  - packs/healthcare/pages/clinical_appointments.yaml
+  - packs/healthcare/pages/clinical_beds.yaml
+  - packs/healthcare/pages/clinical_bloodbank_inventory.yaml
+  - packs/healthcare/pages/clinical_bloodbank.yaml
+  - packs/healthcare/pages/clinical_clinics.yaml
+  - packs/healthcare/pages/clinical_criticalcare.yaml
+  - packs/healthcare/pages/clinical_dialysis.yaml
+  - packs/healthcare/pages/clinical_lab_pipeline.yaml
+  - packs/healthcare/pages/clinical_labs.yaml
+  - packs/healthcare/pages/clinical_leave.yaml
+  - packs/healthcare/pages/clinical_medications.yaml
+  - packs/healthcare/pages/clinical_pharmacy.yaml
+  - packs/healthcare/pages/clinical_queue.yaml
+  - packs/healthcare/pages/clinical_radiology_reports.yaml
+  - packs/healthcare/pages/clinical_radiology.yaml
+  - packs/healthcare/pages/clinical_records.yaml
+  - packs/healthcare/pages/clinical_referrals.yaml
+  - packs/healthcare/pages/clinical_results.yaml
+  - packs/healthcare/pages/clinical_surgery.yaml
+  - packs/healthcare/pages/clinical_vitals.yaml
+  - packs/healthcare/pages/emergency_admissions.yaml
+  - packs/healthcare/pages/emergency_board.yaml
+  - packs/healthcare/pages/emergency_encounters.yaml
+  - packs/healthcare/pages/financial_billing.yaml
+  - packs/healthcare/pages/home_dashboard.yaml
+  - packs/healthcare/pages/operations_equipment.yaml
+  - packs/healthcare/pages/operations_housekeeping.yaml
+  - packs/healthcare/pages/patient_list.yaml
+  - packs/healthcare/pages/patient_workspace.yaml
+  - packs/healthcare/pages/rcm_overview.yaml
+  - packs/healthcare/pages/reports_overview.yaml
+  - packs/healthcare/pages/settings_catalogs.yaml
+  - packs/healthcare/pages/staff_directory.yaml
 connectors:
-  - packs/healthcare/connectors/billing.py
-  - packs/healthcare/connectors/chat.py
-  - packs/healthcare/connectors/clinical.py
-  - packs/healthcare/connectors/core.py
-  - packs/healthcare/connectors/emergency.py
-  - packs/healthcare/connectors/encounter.py
-  - packs/healthcare/connectors/features.py
-  - packs/healthcare/connectors/financial.py
-  - packs/healthcare/connectors/forms.py
   - packs/healthcare/connectors/__init__.py
-  - packs/healthcare/connectors/locations.py
-  - packs/healthcare/connectors/nursing.py
-  - packs/healthcare/connectors/operations.py
-  - packs/healthcare/connectors/patient.py
-  - packs/healthcare/connectors/pharmacy.py
-  - packs/healthcare/connectors/profile.py
-  - packs/healthcare/connectors/queries.py
-  - packs/healthcare/connectors/rcm.py
-  - packs/healthcare/connectors/staff.py
-  - packs/healthcare/connectors/system.py
+  - packs/healthcare/models.py
+  - packs/healthcare/permissions.py
+services:
+  - packs/healthcare/services/billing.py
+  - packs/healthcare/services/chat.py
+  - packs/healthcare/services/codes.py
+  - packs/healthcare/services/dictionaries.py
+  - packs/healthcare/services/encounters.py
+  - packs/healthcare/services/merge.py
+  - packs/healthcare/services/pharmacy.py
+  - packs/healthcare/services/queue.py
+  - packs/healthcare/services/rcm.py
+  - packs/healthcare/services/scheduling.py

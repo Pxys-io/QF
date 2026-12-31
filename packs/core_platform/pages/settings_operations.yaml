@@ -68,4 +68,3 @@ queries:
       bed_count: {expr: "setting('bed_count', '0')"}
       mrn_first_number: {expr: "setting('mrn_first_number', '80000000')"}
       mrn_digits: {expr: "setting('mrn_digits', '8')"}
-

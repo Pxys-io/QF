@@ -378,3 +378,18 @@ configured fields into SQLite FTS5 and keeps it in sync on QF command
 create/update/delete. Rebuild/inspect: `python manage.py search-reindex`,
 `python manage.py search-status`. Global search is a QF query (`qf.search`) via
 `/api/query/<name>`. Use the `search` widget type and `facets:` on list queries.
+
+## Pack-owned pages and navigation (Plan 23)
+
+HMS page definitions are pack-owned (single source of truth, no duplicates):
+
+- `packs/core_platform/pages/` — generic/admin pages (`admin_*`, `core_*`, `forms_*`, `settings_operations/organisation`, `system_*`) plus shared `_global.yaml`/`_shared.yaml` for core queries/defs.
+- `packs/healthcare/pages/` — healthcare vertical pages (`patient_*`, `clinical_*`, `care_*`, `emergency_*`, `financial_*`, `rcm_*`, `operations_*`, `reports_*`, `staff_*`, `home_dashboard`, `settings_catalogs`) plus healthcare `_global.yaml`/`_shared.yaml`.
+- `packs/<name>/navigation.yaml` — pack-owned navigation fragments.
+
+Loader precedence (`hms/services/pages.py`):
+1. Explicit `QF_PAGES_DIR` env (comma/os.pathsep separated) — standalone projects/tests.
+2. Enabled packs (`QF_PACKS`, default `core_platform,healthcare`) in configured order; each contributes `packs/<name>/pages` when present.
+3. Legacy `hms/pages/definitions` fallback only when no pack page dirs exist.
+
+Navigation follows the same pack order and merges groups by label (`hms/services/qf_app.py`). Duplicate page basenames across configured dirs are rejected.

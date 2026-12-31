@@ -24,10 +24,19 @@ from hms.models import Billing, Claim, MetaTable, Patient, QrokflowWidget, User
 from hms.services.qf_language import QFLanguageError, run_query_spec
 
 app.config['WTF_CSRF_ENABLED'] = False
-DEFINITIONS = os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), 'hms', 'pages', 'definitions', '_global.yaml')
-with open(DEFINITIONS, encoding='utf-8') as handle:
-    SPECS = (yaml.safe_load(handle) or {}).get('queries') or {}
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+candidates = []
+for base in [os.path.join(ROOT, 'packs', 'core_platform', 'pages'),
+             os.path.join(ROOT, 'packs', 'healthcare', 'pages'),
+             os.path.join(ROOT, 'hms', 'pages', 'definitions')]:
+    if os.path.isdir(base):
+        for name in sorted(os.listdir(base)):
+            if name.startswith('_global') and name.endswith('.yaml'):
+                candidates.append(os.path.join(base, name))
+SPECS = {}
+for p in candidates:
+    with open(p, encoding='utf-8') as handle:
+        SPECS.update(((yaml.safe_load(handle) or {}).get('queries') or {}))
 
 assert len(SPECS) == 49, f'expected 49 global queries, got {len(SPECS)}'
 

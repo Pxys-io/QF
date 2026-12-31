@@ -60,14 +60,83 @@ def load_app_config() -> dict:
     return config
 
 
+def _merge_nav_groups(groups: list[dict], fragment: dict) -> None:
+    for group in (fragment.get('groups') or []):
+        if not isinstance(group, dict):
+            continue
+        label = group.get('label', '')
+        existing = next((g for g in groups if g.get('label') == label), None)
+        items = [item for item in (group.get('items') or [])
+                 if isinstance(item, dict)]
+        if existing is None:
+            merged = dict(group)
+            merged['items'] = list(items)
+            groups.append(merged)
+        else:
+            existing.setdefault('items', [])
+            existing['items'].extend(items)
+
+
+def _pack_navigation_dirs() -> list[Path]:
+    packs_root = ROOT / 'packs'
+    if not packs_root.is_dir():
+        return []
+    try:
+        from hms.services.qf_connectors import configured_packs
+        names = configured_packs()
+    except Exception:
+        names = ['core_platform', 'healthcare']
+    dirs = []
+    for name in names:
+        for candidate in (packs_root / name / 'navigation.yaml',
+                          packs_root / name / 'qf' / 'navigation.yaml'):
+            if candidate.is_file():
+                dirs.append(candidate)
+                break
+    return dirs
+
+
 def load_navigation() -> dict:
-    path = Path(os.environ.get('QF_NAVIGATION') or qf_dir() / 'navigation.yaml')
-    data = _read(path)
-    nav = data.get('navigation') or data
-    if not isinstance(nav, dict):
-        return {'groups': []}
-    groups = nav.get('groups') or []
-    return {'groups': groups if isinstance(groups, list) else []}
+    """Load navigation.
+
+    Precedence:
+    1. Explicit ``QF_NAVIGATION`` file.
+    2. Project-local ``qf/navigation.yaml`` (standalone/imported projects).
+    3. Pack-owned navigation fragments (``packs/<name>/navigation.yaml``) for
+       enabled packs, merged in pack order. Groups with the same label are
+       merged by appending items.
+    """
+    explicit = os.environ.get('QF_NAVIGATION')
+    if explicit:
+        path = Path(explicit)
+        data = _read(path)
+        nav = data.get('navigation') or data
+        if not isinstance(nav, dict):
+            return {'groups': []}
+        groups = nav.get('groups') or []
+        return {'groups': groups if isinstance(groups, list) else []}
+
+    local = qf_dir() / 'navigation.yaml'
+    if local.is_file():
+        data = _read(local)
+        nav = data.get('navigation') or data
+        if isinstance(nav, dict):
+            groups = nav.get('groups') or []
+            if isinstance(groups, list) and groups:
+                return {'groups': groups}
+
+    fragments = _pack_navigation_dirs()
+    if fragments:
+        groups: list[dict] = []
+        for fragment_path in fragments:
+            data = _read(fragment_path)
+            nav = data.get('navigation') or data
+            if isinstance(nav, dict):
+                _merge_nav_groups(groups, nav)
+        if groups:
+            return {'groups': groups}
+
+    return {'groups': []}
 
 
 def _item_href(item: dict) -> str:

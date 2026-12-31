@@ -72,6 +72,22 @@ ALLOWED_CORE = {
     'hms/widgets/__init__.py': ('engine', 'generic widget renderer'),
     'hms/services/qf_jobs.py': ('engine', 'report job queue and status'),
     'hms/services/qf_reporting.py': ('engine', 'reporting platform primitives'),
+    # platform infrastructure (i18n, metering, packs, search, access, api)
+    'hms/services/qf_metering.py': ('engine', 'usage metering / quota engine'),
+    'hms/services/qf_packs.py': ('engine', 'pack install/export/import/lock engine'),
+    'hms/services/qf_search.py': ('engine', 'global search/index engine'),
+    'hms/services/qf_access.py': ('engine', 'access delegation/sharing engine'),
+    'hms/services/qf_api.py': ('api', 'generic QF API surface'),
+    'hms/views/api.py': ('api', 'generic API routes'),
+    'hms/services/i18n.py': ('engine', 'i18n service'),
+    'hms/services/locale.py': ('engine', 'locale service'),
+    'hms/services/localization.py': ('engine', 'localization service'),
+    'hms/services/translation.py': ('engine', 'translation service'),
+    'hms/services/qf_i18n.py': ('engine', 'QF i18n hook'),
+    'hms/services/qf_locale.py': ('engine', 'QF locale hook'),
+    'hms/services/qf_localization.py': ('engine', 'QF localization hook'),
+    'hms/services/qf_translation.py': ('engine', 'QF translation hook'),
+    'hms/i18n/__init__.py': ('engine', 'i18n package'),
 }
 
 
