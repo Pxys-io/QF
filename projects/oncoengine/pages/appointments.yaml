@@ -1,0 +1,79 @@
+key: oncology.appointments
+version: 1
+status: published
+name: Appointments
+description: Oncology clinic schedule — book, check in and update appointments.
+page:
+  title: Appointments
+  actions:
+    - {type: link, label: New appointment, icon: 'fas fa-calendar-plus', page: oncology.appointments, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: schedule
+      label: Schedule
+      view: appointments.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New appointment
+      view: appointments.new
+      permission: manage_data
+      hidden: true
+    - key: edit
+      label: Appointment
+      view: appointments.edit
+      permission: manage_data
+      hidden: true
+views:
+  appointments.list:
+    type: list
+    query: onco.appointments
+    columns:
+      - {key: date, label: When}
+      - {key: patient_name, label: Patient}
+      - {key: clinic_name, label: Clinic}
+      - {key: doctor_name, label: Clinician}
+      - {key: type, label: Type}
+      - {key: status, label: Status}
+    row_page: oncology.appointment
+    row_param: appointment_id
+    row_key: id
+    row_extra: {patient_id: patient_id, doctor_id: doctor_id, clinic_id: clinic_id}
+    row_label: Open visit
+    empty: No appointments.
+  appointments.new:
+    type: form
+    action: onco.appointment.create
+    submit: Book appointment
+    cancel_page: oncology.appointments
+    fields:
+      - {key: patient_id, label: Patient, type: select, required: true, col: 6, section: Appointment, icon: 'fas fa-user-injured', options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: appointment_date, label: Date and time, type: datetime-local, required: true, col: 6, section: Appointment, icon: 'fas fa-calendar'}
+      - {key: clinic_id, label: Clinic, type: select, col: 4, section: Appointment, icon: 'fas fa-hospital', options_query: onco.clinic_options, options_value: id, options_label: name}
+      - {key: doctor_id, label: Clinician, type: select, col: 4, section: Appointment, icon: 'fas fa-user-doctor', options_query: onco.doctor_options, options_value: id, options_label: name}
+      - {key: duration_min, label: Duration (min), type: number, col: 2, value: 30, section: Appointment, icon: 'fas fa-clock'}
+      - {key: appointment_type, label: Type, type: select, col: 3, value: consultation, section: Appointment, options: [{value: consultation, label: Consultation}, {value: chemo, label: Chemotherapy}, {value: follow_up, label: Follow-up}, {value: procedure, label: Procedure}, {value: labs, label: Labs}]}
+      - {key: status, label: Status, type: select, col: 3, value: scheduled, section: Appointment, options: [{value: scheduled, label: Scheduled}, {value: checked_in, label: Checked in}, {value: cancelled, label: Cancelled}]}
+      - {key: reason, label: Reason, type: textarea, rows: 2, col: 12, section: Appointment, icon: 'fas fa-note-sticky'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Appointment}
+  appointments.edit:
+    type: form
+    query: onco.appointment
+    action: onco.appointment.update
+    submit: Save appointment
+    cancel_page: oncology.appointments
+    hidden: {appointment_id: appointment_id}
+    fields:
+      - {key: patient_id, label: Patient, type: select, col: 6, section: Appointment, options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: appointment_date, label: Date and time, type: datetime-local, col: 6, section: Appointment}
+      - {key: status, label: Status, type: select, col: 4, section: Appointment, options: [{value: scheduled, label: Scheduled}, {value: checked_in, label: Checked in}, {value: in_consultation, label: In consultation}, {value: completed, label: Completed}, {value: cancelled, label: Cancelled}, {value: no_show, label: No show}]}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 8, section: Appointment}
+actions:
+  onco.appointment.create:
+    command: onco.appointment.create
+    permission: manage_data
+    redirect: {page: oncology.appointments}
+  onco.appointment.update:
+    command: onco.appointment.update
+    permission: manage_data
+    required: [appointment_id]
+    redirect: {page: oncology.appointments}

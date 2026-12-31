@@ -1,0 +1,418 @@
+key: oncology.patient
+version: 1
+status: published
+name: Patient chart
+description: Longitudinal oncology chart — encounters, chemo, labs, vitals, insurance, documents and billing.
+page:
+  title: Patient chart
+  actions:
+    - {type: link, label: Edit, icon: 'fas fa-user-pen', page: oncology.patients, tab: edit, params: {patient_id: '$patient_id'}, variant: primary}
+    - {type: command, label: Set active patient, icon: 'fas fa-crosshairs', action: onco.patient.set_context, params: {patient_id: '$patient_id'}, variant: outline-success, when: [patient_id]}
+    - {type: link, label: Add allergy / risk, icon: 'fas fa-triangle-exclamation', page: oncology.patient, tab: profile-new, params: {patient_id: '$patient_id'}, variant: outline-danger, when: [patient_id], permission: manage_data}
+    - {type: command, label: Log view, action: onco.patient.view, params: {patient_id: '$patient_id'}, auto: true, render: false}
+    - {type: command, label: Clear context, icon: 'fas fa-xmark', action: onco.patient.clear_context, variant: outline-secondary}
+    - {type: link, label: New appointment, icon: 'fas fa-calendar-plus', page: oncology.appointments, tab: new, params: {patient_id: '$patient_id'}, variant: success}
+    - {type: link, label: New encounter, icon: 'fas fa-notes-medical', page: oncology.encounters, tab: new, params: {patient_id: '$patient_id'}, variant: info}
+    - {type: link, label: Start chemo cycle, icon: 'fas fa-syringe', page: oncology.chemo, tab: cycle-new, params: {patient_id: '$patient_id'}, variant: outline-success}
+    - {type: link, label: Order lab, icon: 'fas fa-vials', page: oncology.labs, tab: new, params: {patient_id: '$patient_id'}, variant: outline-info}
+    - {type: link, label: Record vitals, icon: 'fas fa-heart-pulse', page: oncology.patient, tab: vital-new, params: {patient_id: '$patient_id'}, variant: outline-primary}
+    - {type: link, label: New invoice, icon: 'fas fa-file-invoice-dollar', page: oncology.billing, tab: invoice-new, params: {patient_id: '$patient_id'}, variant: outline-warning}
+  tabs:
+    - key: encounters
+      label: Review
+      icon: fas fa-list-check
+      view: chart.encounters
+      permission: view_dashboard
+    - key: visit
+      label: Chart
+      icon: fas fa-file-medical
+      view: chart.visit
+      permission: view_dashboard
+      default: true
+    - key: overview
+      label: Details
+      icon: fas fa-id-card
+      view: chart.overview
+      permission: view_dashboard
+    - key: appointments
+      label: Appointments
+      icon: fas fa-calendar-check
+      view: chart.appointments
+      permission: view_dashboard
+    - key: chemo
+      label: Chemotherapy
+      icon: fas fa-syringe
+      view: chart.chemo
+      permission: view_dashboard
+    - key: labs
+      label: Laboratory
+      icon: fas fa-vials
+      view: chart.labs
+      permission: view_dashboard
+    - key: vitals
+      label: Vitals
+      icon: fas fa-heart-pulse
+      view: chart.vitals_chart
+      permission: view_dashboard
+    - key: profile
+      label: Profile
+      icon: fas fa-triangle-exclamation
+      view: chart.profile
+      permission: view_dashboard
+    - key: logs
+      label: Logs
+      icon: fas fa-clock-rotate-left
+      view: chart.logs
+      permission: view_dashboard
+    - key: profile-new
+      label: Add clinical entry
+      view: chart.profile_new
+      permission: manage_data
+      hidden: true
+    - key: diagnoses
+      label: Diagnoses
+      icon: fas fa-clipboard-check
+      view: chart.diagnoses
+      permission: view_dashboard
+    - key: insurance
+      label: Insurance
+      icon: fas fa-shield-heart
+      view: chart.insurance
+      permission: view_dashboard
+    - key: billing
+      label: Billing
+      icon: fas fa-receipt
+      view: chart.billing
+      permission: view_dashboard
+    - key: documents
+      label: Documents
+      icon: fas fa-folder-open
+      view: chart.documents
+      permission: view_dashboard
+    - key: vital-new
+      label: Record vitals
+      view: chart.vital_new
+      permission: manage_data
+      hidden: true
+    - key: diagnosis-new
+      label: Add diagnosis
+      view: chart.diagnosis_new
+      permission: manage_data
+      hidden: true
+    - key: insurance-new
+      label: Add insurance
+      view: chart.insurance_new
+      permission: manage_data
+      hidden: true
+    - key: document-new
+      label: Upload document
+      view: chart.document_new
+      permission: manage_data
+      hidden: true
+views:
+  chart.visit:
+    type: patient_chart
+    query: onco.patient_visit
+  chart.vitals_chart:
+    type: chart
+    query: onco.patient_vitals_series
+  chart.profile:
+    type: list
+    query: onco.patient_profile
+    columns:
+      - {key: category, label: Category}
+      - {key: name, label: Entry}
+      - {key: severity, label: Severity}
+      - {key: status, label: Status}
+      - {key: created_at, label: Recorded}
+    details:
+      summary:
+        - {label: Category, field: category}
+        - {label: Entry, field: name}
+        - {label: Severity, field: severity}
+        - {label: Status, field: status}
+      text:
+        - {label: Notes, field: notes}
+    row_actions:
+      - {label: Resolve, action: onco.profile.resolve, params: {profile_id: id}, variant: outline-secondary}
+    empty: No allergies, infections or risk flags recorded.
+  chart.profile_new:
+    type: form
+    action: onco.profile.create
+    submit: Save entry
+    cancel_page: oncology.patient
+    hidden: {patient_id: patient_id}
+    fields:
+      - {key: category, label: Category, type: select, required: true, col: 4, value: allergy, section: Entry, options: [{value: allergy, label: Allergy}, {value: infection, label: Infection}, {value: risk_flag, label: Risk flag}, {value: lifestyle, label: Lifestyle}, {value: note, label: Clinical note}]}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Entry}
+      - {key: severity, label: Severity, type: select, col: 3, section: Entry, options: [{value: mild, label: Mild}, {value: moderate, label: Moderate}, {value: severe, label: Severe}, {value: unknown, label: Unknown}]}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Entry}
+  chart.logs:
+    type: list
+    query: onco.patient_events
+    columns:
+      - {key: at, label: When}
+      - {key: event, label: Event}
+      - {key: actor, label: By}
+      - {key: details, label: Details}
+    empty: No activity recorded.
+  chart.overview:
+    type: detail
+    query: onco.patient
+    sections:
+      - {title: Identity, icon: 'fas fa-user', col: 6, keys: [name, patient_number, file_number, gender, date_of_birth, age, national_id]}
+      - {title: Contact, icon: 'fas fa-address-card', col: 6, keys: [phone_mobile, phone_home, phone_office, email, address, emergency, preferred_comm]}
+      - {title: Background, icon: 'fas fa-briefcase', col: 6, keys: [nationality, language, marital_status, occupation, employer, referred_by, know_about]}
+      - {title: Status, icon: 'fas fa-circle-info', col: 6, keys: [is_active, created_at, notes]}
+  chart.encounters:
+    type: list
+    query: onco.patient_encounters
+    expanded: true
+    columns:
+      - {key: date, label: Date}
+      - {key: type, label: Type}
+      - {key: status, label: Status}
+      - {key: doctor_name, label: Clinician}
+      - {key: complaint, label: Complaint}
+    details:
+      summary:
+        - {label: Date, field: date}
+        - {label: Type, field: type}
+        - {label: Status, field: status}
+        - {label: Clinician, field: doctor_name}
+      text:
+        - {label: Chief complaint, field: complaint}
+        - {label: Introduction / case, field: introduction_case}
+        - {label: Present history, field: present_history}
+        - {label: Past history, field: past_history}
+        - {label: Family history, field: family_history}
+        - {label: Smoking, field: smoking}
+        - {label: Alcohol, field: alcohol}
+        - {label: Caffeine, field: caffeine}
+        - {label: Diet, field: diet}
+        - {label: Other drugs, field: drugs}
+        - {label: Other habits, field: other_habits}
+        - {label: General examination, field: examination_general}
+        - {label: Local examination, field: examination_local}
+        - {label: Menopausal status, field: menopausal_status}
+        - {label: Specialist visit, field: specialist_visit}
+        - {label: Assessment, field: assessment}
+        - {label: Plan, field: plan}
+    row_page: oncology.encounters
+    row_tab: edit
+    row_param: encounter_id
+    row_key: id
+    row_extra: {patient_id: patient_id}
+    row_label: Open
+    empty: No encounters recorded.
+  chart.appointments:
+    type: list
+    query: onco.patient_appointments
+    columns:
+      - {key: date, label: Date}
+      - {key: type, label: Type}
+      - {key: status, label: Status}
+      - {key: clinic_name, label: Clinic}
+      - {key: doctor_name, label: Clinician}
+    empty: No appointments booked.
+  chart.chemo:
+    type: list
+    query: onco.patient_cycles
+    columns:
+      - {key: cycle_number, label: Cycle}
+      - {key: protocol_name, label: Protocol}
+      - {key: planned_date, label: Planned}
+      - {key: status, label: Status}
+      - {key: notes, label: Notes}
+    row_page: oncology.chemo
+    row_tab: cycle-edit
+    row_param: cycle_id
+    row_key: id
+    row_extra: {patient_id: patient_id}
+    row_label: Open cycle
+    empty: No chemotherapy cycles.
+  chart.labs:
+    type: list
+    query: onco.patient_labs
+    columns:
+      - {key: date, label: Ordered}
+      - {key: test_name, label: Test}
+      - {key: panel, label: Panel}
+      - {key: status, label: Status}
+      - {key: result_value, label: Result}
+      - {key: reference_range, label: Reference}
+    row_page: oncology.labs
+    row_tab: result
+    row_param: lab_id
+    row_key: id
+    row_extra: {patient_id: patient_id}
+    row_label: Enter result
+    empty: No laboratory tests.
+  chart.vitals:
+    type: list
+    query: onco.patient_vitals
+    columns:
+      - {key: measured_at, label: Measured}
+      - {key: blood_pressure, label: BP}
+      - {key: pulse, label: Pulse}
+      - {key: temperature, label: Temp}
+      - {key: spo2, label: SpO2}
+      - {key: weight_kg, label: Weight}
+      - {key: height_cm, label: Height}
+      - {key: bsa, label: BSA}
+      - {key: pain_score, label: Pain}
+    empty: No vital signs recorded.
+  chart.diagnoses:
+    type: list
+    query: onco.patient_diagnoses
+    columns:
+      - {key: created_at, label: Recorded}
+      - {key: name, label: Diagnosis}
+      - {key: code, label: Code}
+      - {key: stage, label: Stage}
+      - {key: grade, label: Grade}
+      - {key: status, label: Status}
+      - {key: notes, label: Notes}
+    empty: No diagnoses recorded.
+  chart.insurance:
+    type: list
+    query: onco.patient_insurances
+    columns:
+      - {key: payer_name, label: Insurer}
+      - {key: plan_name, label: Plan}
+      - {key: insured_id, label: Insured ID}
+      - {key: group_no, label: Group}
+      - {key: relationship, label: Relationship}
+      - {key: active, label: Active}
+    empty: No insurance on file.
+  chart.billing:
+    type: list
+    query: onco.patient_invoices
+    columns:
+      - {key: invoice_number, label: Invoice}
+      - {key: invoice_date, label: Date}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status}
+    empty: No invoices.
+  chart.documents:
+    type: list
+    query: onco.patient_documents
+    columns:
+      - {key: uploaded_at, label: Uploaded}
+      - {key: title, label: Document}
+      - {key: category, label: Category}
+      - {key: file_name, label: File}
+      - {key: notes, label: Notes}
+    empty: No documents attached.
+  chart.vital_new:
+    type: form
+    action: onco.vitals.create
+    submit: Save vitals
+    cancel_page: oncology.patient
+    hidden: {patient_id: patient_id}
+    fields:
+      - {key: height_cm, label: Height (cm), type: number, col: 3, section: Vitals, icon: 'fas fa-ruler-vertical'}
+      - {key: weight_kg, label: Weight (kg), type: number, col: 3, section: Vitals, icon: 'fas fa-weight-scale'}
+      - {key: bsa, label: BSA (m²), type: number, col: 3, section: Vitals, icon: 'fas fa-calculator'}
+      - {key: temperature, label: Temperature (°C), type: number, col: 3, section: Vitals, icon: 'fas fa-temperature-half'}
+      - {key: pulse, label: Pulse, type: number, col: 3, section: Vitals, icon: 'fas fa-heart-pulse'}
+      - {key: respiratory_rate, label: Respiratory rate, type: number, col: 3, section: Vitals}
+      - {key: systolic, label: Systolic BP, type: number, col: 3, section: Vitals}
+      - {key: diastolic, label: Diastolic BP, type: number, col: 3, section: Vitals}
+      - {key: spo2, label: SpO2 (%), type: number, col: 3, section: Vitals}
+      - {key: pain_score, label: Pain score /10, type: number, col: 3, section: Vitals}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Vitals}
+  chart.diagnosis_new:
+    type: form
+    action: onco.diagnosis.create
+    submit: Save diagnosis
+    cancel_page: oncology.patient
+    hidden: {patient_id: patient_id}
+    fields:
+      - {key: encounter_id, label: Encounter, type: select, required: true, col: 6, section: Diagnosis, options_query: onco.encounter_options, options_value: id, options_label: name, options_params: {patient_id: patient_id}}
+      - {key: name, label: Diagnosis, type: text, required: true, col: 6, section: Diagnosis, icon: 'fas fa-clipboard-check'}
+      - {key: code, label: ICD-10 code, type: text, col: 3, section: Diagnosis}
+      - {key: stage, label: Stage, type: text, col: 3, section: Diagnosis, placeholder: 'IIA'}
+      - {key: grade, label: Grade, type: text, col: 3, section: Diagnosis}
+      - {key: status, label: Status, type: select, col: 3, value: active, section: Diagnosis, options: [{value: active, label: Active}, {value: resolved, label: Resolved}]}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Diagnosis}
+  chart.insurance_new:
+    type: form
+    action: onco.patient_insurance.create
+    submit: Save insurance
+    cancel_page: oncology.patient
+    hidden: {patient_id: patient_id}
+    fields:
+      - {key: payer_id, label: Insurer, type: select, col: 6, section: Insurance, options_query: onco.payer_options, options_value: id, options_label: name}
+      - {key: plan_id, label: Plan, type: select, col: 6, section: Insurance, options_query: onco.plan_options, options_value: id, options_label: name}
+      - {key: insured_id, label: Insured ID, type: text, col: 4, section: Insurance}
+      - {key: group_no, label: Group number, type: text, col: 4, section: Insurance}
+      - {key: relationship, label: Relationship, type: select, col: 4, section: Insurance, options: [{value: self, label: Self}, {value: spouse, label: Spouse}, {value: child, label: Child}, {value: other, label: Other}]}
+      - {key: valid_from, label: Valid from, type: date, col: 4, section: Insurance}
+      - {key: valid_to, label: Valid to, type: date, col: 4, section: Insurance}
+      - {key: letter_required, label: Approval letter required, type: checkbox, section: Insurance}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Insurance}
+  chart.document_new:
+    type: form
+    action: onco.document.create
+    submit: Save document
+    cancel_page: oncology.patient
+    hidden: {patient_id: patient_id}
+    fields:
+      - {key: title, label: Title, type: text, required: true, col: 6, section: Document}
+      - {key: category, label: Category, type: select, col: 3, section: Document, options: [{value: pathology, label: Pathology}, {value: imaging, label: Imaging}, {value: consent, label: Consent}, {value: lab, label: Lab}, {value: other, label: Other}]}
+      - {key: file_name, label: File name, type: text, col: 3, section: Document}
+      - {key: file_path, label: Path / URL, type: text, col: 12, section: Document}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Document}
+actions:
+  onco.patient.set_context:
+    command: onco.patient.set_context
+    permission: view_dashboard
+    required: [patient_id]
+    message: Patient context set.
+    redirect: {page: oncology.patient, params: {patient_id: '$patient_id'}}
+  onco.profile.create:
+    command: onco.profile.create
+    permission: manage_data
+    required: [patient_id, name]
+    message: Clinical entry saved.
+    redirect: {page: oncology.patient, tab: profile, params: {patient_id: '$patient_id'}}
+  onco.profile.resolve:
+    command: onco.profile.resolve
+    permission: manage_data
+    required: [profile_id]
+    message: Entry resolved.
+    redirect: {page: oncology.patient, tab: profile, params: {patient_id: '$patient_id'}}
+  onco.patient.view:
+    command: onco.patient.view
+    permission: view_dashboard
+    required: [patient_id]
+    auto: true
+    render: false
+  onco.patient.clear_context:
+    command: onco.patient.clear_context
+    permission: view_dashboard
+    message: Patient context cleared.
+    redirect: {page: oncology.patients}
+  onco.vitals.create:
+    command: onco.vitals.create
+    permission: manage_data
+    required: [patient_id]
+    redirect: {page: oncology.patient, tab: vitals, params: {patient_id: '$patient_id'}}
+  onco.diagnosis.create:
+    command: onco.diagnosis.create
+    permission: manage_data
+    required: [encounter_id, patient_id, name]
+    redirect: {page: oncology.patient, tab: diagnoses, params: {patient_id: '$patient_id'}}
+  onco.patient_insurance.create:
+    command: onco.patient_insurance.create
+    permission: manage_data
+    required: [patient_id]
+    redirect: {page: oncology.patient, tab: insurance, params: {patient_id: '$patient_id'}}
+  onco.document.create:
+    command: onco.document.create
+    permission: manage_data
+    required: [patient_id, title]
+    redirect: {page: oncology.patient, tab: documents, params: {patient_id: '$patient_id'}}

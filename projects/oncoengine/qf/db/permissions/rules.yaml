@@ -1,0 +1,287 @@
+version: 1
+rules:
+  appointments:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  audit_logs:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  catalog_items:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  catalogs:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  chemo_cycles:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  chemo_orders:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  chemo_protocol_drugs:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  chemo_protocols:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  clinics:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  doctors:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  drawing_annotations:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  drugs:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  encounter_diagnoses:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  encounters:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  file_uploads:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  form_field_values:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  form_fields:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  form_sections:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  form_submissions:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  form_templates:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  insurance_payers:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  insurance_plans:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  invoice_lines:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  invoices:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  lab_catalog:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  lab_orders:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  lab_tests:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  menu_items:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  meta_fields:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  meta_relationships:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  meta_tables:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  modules:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  patient_documents:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  patient_events:
+    create: actor.has('view_dashboard')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('view_dashboard')
+  patient_habits:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  patient_insurances:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  patient_profile_entries:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  patients:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  payments:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  price_list_items:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  price_lists:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  qrokflow_pages:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  qrokflow_widgets:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  quick_actions:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  roles:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  services:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  stock_levels:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  stock_movements:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  system_settings:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  treatment_steps:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  users:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  vitals:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  workflow_attachments:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  workflow_definitions:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  workflow_events:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.has('manage_data')
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  workflow_instances:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+  workflow_tasks:
+    create: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')
+    delete: actor.role == 'Admin'
+    read: actor.has('view_dashboard')
+    update: actor.has('manage_data') or actor.has('manage_chemo') or actor.has('verify_dose') or actor.has('prepare_dose') or actor.has('dispense_dose') or actor.has('administer_dose')

@@ -1,0 +1,31 @@
+navigation:
+  groups:
+    - label: Reception
+      icon: fas fa-hospital-user
+      items:
+        - {label: Main Page, icon: 'fas fa-gauge-high', page: home.dashboard, permission: view_dashboard}
+        - {label: Patients, icon: 'fas fa-users', page: oncology.patients, permission: view_dashboard}
+        - {label: Add Patient, icon: 'fas fa-user-plus', page: oncology.patients, tab: new, permission: view_dashboard}
+        - {label: Appointments, icon: 'fas fa-calendar-check', page: oncology.appointments, permission: view_dashboard}
+        - {label: Whiteboard, icon: 'fas fa-table-columns', page: oncology.whiteboard, permission: view_dashboard}
+    - label: EMR
+      icon: fas fa-notes-medical
+      items:
+        - {label: Encounters, icon: 'fas fa-stethoscope', page: oncology.encounters, permission: view_dashboard}
+        - {label: Chemotherapy, icon: 'fas fa-syringe', page: oncology.chemo, permission: view_dashboard}
+        - {label: Chemo pharmacy, icon: 'fas fa-mortar-pestle', page: oncology.pharmacy, permission: view_dashboard}
+        - {label: Chemo administration, icon: 'fas fa-user-nurse', page: oncology.nurse, permission: view_dashboard}
+        - {label: Laboratory, icon: 'fas fa-vials', page: oncology.labs, permission: view_dashboard}
+    - label: Cash & Billing
+      icon: fas fa-file-invoice-dollar
+      items:
+        - {label: Cash / Invoices, icon: 'fas fa-receipt', page: oncology.billing, permission: view_dashboard}
+        - {label: Reports, icon: 'fas fa-chart-column', page: oncology.reports, permission: view_dashboard}
+    - label: Inventory
+      icon: fas fa-boxes-stacked
+      items:
+        - {label: Drugs & Stock, icon: 'fas fa-pills', page: oncology.inventory, permission: view_dashboard}
+    - label: Administration
+      icon: fas fa-gears
+      items:
+        - {label: Masters, icon: 'fas fa-database', page: oncology.masters, permission: view_dashboard}

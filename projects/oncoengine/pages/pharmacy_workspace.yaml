@@ -1,0 +1,144 @@
+key: oncology.pharmacy
+version: 1
+status: published
+name: Chemo pharmacy
+description: Chemotherapy verification, preparation and dispensing worklist.
+page:
+  title: Chemo pharmacy
+  actions:
+    - {type: link, label: Nurse administration, icon: 'fas fa-user-nurse', page: oncology.nurse, variant: outline-primary}
+  tabs:
+    - key: verify
+      label: To verify
+      view: pharmacy.verify
+      permission: view_dashboard
+      default: true
+    - key: prepare
+      label: To prepare
+      view: pharmacy.prepare
+      permission: view_dashboard
+    - key: dispense
+      label: To dispense
+      view: pharmacy.dispense
+      permission: view_dashboard
+    - key: prepare-form
+      label: Prepare
+      view: pharmacy.prepare_form
+      permission: view_dashboard
+      hidden: true
+views:
+  pharmacy.verify:
+    type: list
+    query: onco.pharmacy_queue
+    columns:
+      - {key: patient_name, label: Patient}
+      - {key: protocol_name, label: Regimen}
+      - {key: cycle_number, label: Cycle}
+      - {key: drug_name, label: Drug}
+      - {key: dose, label: Dose}
+      - {key: dose_unit, label: Unit}
+      - {key: day_schedule, label: Days}
+      - {key: start_date, label: Starts}
+      - {key: end_date, label: Ends}
+      - {key: start_date, label: Starts}
+      - {key: ordered_at, label: Ordered}
+    details:
+      summary:
+        - {label: Patient, field: patient_name}
+        - {label: Regimen, field: protocol_name}
+        - {label: Cycle, field: cycle_number}
+        - {label: Drug, field: drug_name}
+        - {label: Dose, field: dose}
+        - {label: Days, field: day_schedule}
+        - {label: Ordered, field: ordered_at}
+        - {label: Status, field: status}
+    row_actions:
+      - {label: Verify, action: onco.order.verify, params: {order_id: id}, variant: outline-success}
+    empty: Nothing to verify.
+  pharmacy.prepare:
+    type: list
+    query: onco.pharmacy_prep
+    columns:
+      - {key: patient_name, label: Patient}
+      - {key: drug_name, label: Drug}
+      - {key: dose, label: Dose}
+      - {key: dose_unit, label: Unit}
+      - {key: day_schedule, label: Days}
+      - {key: start_date, label: Starts}
+      - {key: end_date, label: Ends}
+      - {key: verified_by, label: Verified by}
+      - {key: verified_at, label: Verified at}
+    row_page: oncology.pharmacy
+    row_tab: prepare-form
+    row_param: order_id
+    row_key: id
+    row_label: Prepare
+    details:
+      summary:
+        - {label: Patient, field: patient_name}
+        - {label: Regimen, field: protocol_name}
+        - {label: Cycle, field: cycle_number}
+        - {label: Drug, field: drug_name}
+        - {label: Dose, field: dose}
+        - {label: Days, field: day_schedule}
+        - {label: Verified by, field: verified_by}
+        - {label: Verified at, field: verified_at}
+    empty: Nothing to prepare.
+  pharmacy.dispense:
+    type: list
+    query: onco.pharmacy_dispense
+    columns:
+      - {key: patient_name, label: Patient}
+      - {key: drug_name, label: Drug}
+      - {key: dose, label: Dose}
+      - {key: dose_unit, label: Unit}
+      - {key: day_schedule, label: Days}
+      - {key: start_date, label: Starts}
+      - {key: end_date, label: Ends}
+      - {key: lot_no, label: Lot}
+      - {key: prepared_by, label: Prepared by}
+    row_actions:
+      - {label: Dispense, action: onco.order.dispense, params: {order_id: id}, variant: outline-primary}
+    details:
+      summary:
+        - {label: Patient, field: patient_name}
+        - {label: Drug, field: drug_name}
+        - {label: Dose, field: dose}
+        - {label: Days, field: day_schedule}
+        - {label: Lot, field: lot_no}
+        - {label: Prepared by, field: prepared_by}
+        - {label: Prepared at, field: prepared_at}
+    empty: Nothing to dispense.
+  pharmacy.prepare_form:
+    type: form
+    query: onco.cycle_order
+    action: onco.order.prepare
+    submit: Mark prepared
+    cancel_page: oncology.pharmacy
+    hidden: {order_id: order_id}
+    fields:
+      - {key: drug_name, label: Drug, type: text, readonly: true, col: 6, section: Preparation}
+      - {key: dose, label: Dose, type: text, readonly: true, col: 3, section: Preparation}
+      - {key: dose_unit, label: Unit, type: text, readonly: true, col: 3, section: Preparation}
+      - {key: lot_no, label: Lot / batch, type: text, col: 6, section: Preparation}
+      - {key: expiry_date, label: Expiry date, type: date, col: 6, section: Preparation}
+      - {key: notes, label: Preparation notes, type: textarea, rows: 2, col: 12, section: Preparation}
+actions:
+  onco.order.verify:
+    command: onco.order.verify
+    permission: verify_dose
+    required: [order_id]
+    message: Order verified.
+    redirect: {page: oncology.pharmacy, tab: verify}
+  onco.order.prepare:
+    command: onco.order.prepare
+    permission: prepare_dose
+    required: [order_id]
+    message: Order prepared.
+    redirect: {page: oncology.pharmacy, tab: prepare}
+  onco.order.dispense:
+    command: onco.order.dispense
+    permission: dispense_dose
+    required: [order_id]
+    message: Order dispensed.
+    redirect: {page: oncology.pharmacy, tab: dispense}

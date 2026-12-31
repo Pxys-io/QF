@@ -1,0 +1,130 @@
+key: oncology.nurse
+version: 1
+status: published
+name: Chemo administration
+description: Nurse administration — sign the dose, witness, notes, and history.
+page:
+  title: Chemo administration
+  actions:
+    - {type: link, label: Pharmacy, icon: 'fas fa-mortar-pestle', page: oncology.pharmacy, variant: outline-primary}
+  tabs:
+    - key: administer
+      label: To administer
+      view: nurse.queue
+      permission: view_dashboard
+      default: true
+    - key: history
+      label: Given / skipped
+      view: nurse.history
+      permission: view_dashboard
+    - key: sign
+      label: Sign administration
+      view: nurse.sign
+      permission: view_dashboard
+      hidden: true
+    - key: skip
+      label: Skip dose
+      view: nurse.skip
+      permission: view_dashboard
+      hidden: true
+views:
+  nurse.queue:
+    type: list
+    query: onco.nurse_queue
+    columns:
+      - {key: patient_name, label: Patient}
+      - {key: protocol_name, label: Regimen}
+      - {key: cycle_number, label: Cycle}
+      - {key: drug_name, label: Drug}
+      - {key: dose, label: Dose}
+      - {key: dose_unit, label: Unit}
+      - {key: day_schedule, label: Days}
+      - {key: start_date, label: Starts}
+      - {key: end_date, label: Ends}
+      - {key: start_date, label: Starts}
+      - {key: dispensed_by, label: Dispensed by}
+    row_page: oncology.nurse
+    row_tab: sign
+    row_param: order_id
+    row_key: id
+    row_label: Administer
+    row_links:
+      - {label: Skip, field: id, param: order_id, page: oncology.nurse, tab: skip, variant: outline-danger}
+    details:
+      summary:
+        - {label: Patient, field: patient_name}
+        - {label: Regimen, field: protocol_name}
+        - {label: Cycle, field: cycle_number}
+        - {label: Drug, field: drug_name}
+        - {label: Dose, field: dose}
+        - {label: Days, field: day_schedule}
+        - {label: Dispensed by, field: dispensed_by}
+        - {label: Dispensed at, field: dispensed_at}
+    empty: Nothing to administer.
+  nurse.history:
+    type: list
+    query: onco.admin_history
+    columns:
+      - {key: patient_name, label: Patient}
+      - {key: drug_name, label: Drug}
+      - {key: dose, label: Dose}
+      - {key: day_schedule, label: Days}
+      - {key: start_date, label: Starts}
+      - {key: end_date, label: Ends}
+      - {key: status, label: Status}
+      - {key: administered_by, label: By}
+      - {key: administered_at, label: At}
+    details:
+      summary:
+        - {label: Patient, field: patient_name}
+        - {label: Regimen, field: protocol_name}
+        - {label: Drug, field: drug_name}
+        - {label: Dose, field: dose}
+        - {label: Status, field: status}
+        - {label: Administered by, field: administered_by}
+        - {label: Signed, field: signed_by}
+        - {label: At, field: administered_at}
+        - {label: Dispensed by, field: dispensed_by}
+      text:
+        - {label: Notes, field: notes}
+    empty: No administrations yet.
+  nurse.sign:
+    type: form
+    query: onco.cycle_order
+    action: onco.order.administer
+    submit: Sign and administer
+    cancel_page: oncology.nurse
+    hidden: {order_id: order_id}
+    description: Signing as the logged-in account. The signature, name and time are recorded automatically.
+    fields:
+      - {key: drug_name, label: Drug, type: text, readonly: true, col: 6, section: Dose}
+      - {key: dose, label: Dose, type: text, readonly: true, col: 3, section: Dose}
+      - {key: dose_unit, label: Unit, type: text, readonly: true, col: 3, section: Dose}
+      - {key: allergy_note, label: Allergy check, type: text, readonly: true, col: 12, section: Sign}
+      - {key: signing_user, label: Signing as, type: text, readonly: true, col: 6, section: Sign, icon: 'fas fa-signature'}
+      - {key: notes, label: Administration notes, type: textarea, rows: 2, col: 12, section: Sign}
+  nurse.skip:
+    type: form
+    query: onco.cycle_order
+    action: onco.order.skip
+    submit: Skip dose
+    cancel_page: oncology.nurse
+    hidden: {order_id: order_id}
+    fields:
+      - {key: drug_name, label: Drug, type: text, readonly: true, col: 6, section: Dose}
+      - {key: dose, label: Dose, type: text, readonly: true, col: 3, section: Dose}
+      - {key: skip_reason, label: Reason, type: textarea, rows: 2, required: true, col: 12, section: Skip}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Skip}
+actions:
+  onco.order.administer:
+    command: onco.order.administer
+    permission: administer_dose
+    required: [order_id]
+    message: Dose administered and signed.
+    redirect: {page: oncology.nurse, tab: administer}
+  onco.order.skip:
+    command: onco.order.skip
+    permission: administer_dose
+    required: [order_id, skip_reason]
+    message: Dose skipped.
+    redirect: {page: oncology.nurse, tab: administer}

@@ -1,0 +1,165 @@
+key: oncology.labs
+version: 1
+status: published
+name: Laboratory
+description: Lab orders (grouped), catalogue-driven ordering, and result entry.
+page:
+  title: Laboratory
+  actions:
+    - {type: link, label: Order lab, icon: 'fas fa-vials', page: oncology.labs, tab: new, variant: primary, permission: manage_data}
+    - {type: link, label: Test catalogue, icon: 'fas fa-book-medical', page: oncology.labs, tab: catalog, variant: outline-secondary}
+  tabs:
+    - key: orders
+      label: Orders
+      view: labs.orders
+      permission: view_dashboard
+      default: true
+    - key: order
+      label: Order tests
+      view: labs.order
+      permission: view_dashboard
+      hidden: true
+    - key: new
+      label: Order lab
+      view: labs.new
+      permission: manage_data
+      hidden: true
+    - key: result
+      label: Enter result
+      view: labs.result
+      permission: manage_data
+      hidden: true
+    - key: catalog
+      label: Catalogue
+      view: labs.catalog
+      permission: view_dashboard
+    - key: catalog-new
+      label: New test
+      view: labs.catalog_new
+      permission: manage_data
+      hidden: true
+views:
+  labs.orders:
+    type: list
+    query: onco.lab_orders
+    columns:
+      - {key: date, label: Ordered}
+      - {key: order_number, label: Order}
+      - {key: patient_name, label: Patient}
+      - {key: priority, label: Priority}
+      - {key: status, label: Status}
+    details:
+      summary:
+        - {label: Order, field: order_number}
+        - {label: Patient, field: patient_name}
+        - {label: Ordered, field: date}
+        - {label: Priority, field: priority}
+        - {label: Status, field: status}
+      tables:
+        - title: Tests in this order
+          query: onco.lab_order_tests
+          params: {order_id: id}
+          columns:
+            - {key: panel, label: Panel}
+            - {key: test_name, label: Test}
+            - {key: status, label: Status}
+            - {key: result_value, label: Result}
+            - {key: unit, label: Unit}
+            - {key: reference_range, label: Reference}
+      text:
+        - {label: Notes, field: notes}
+    row_page: oncology.labs
+    row_tab: order
+    row_param: order_id
+    row_key: id
+    row_label: Open order
+    empty: No lab orders.
+  labs.order:
+    type: list
+    query: onco.lab_order_tests
+    columns:
+      - {key: panel, label: Panel}
+      - {key: test_name, label: Test}
+      - {key: priority, label: Priority}
+      - {key: status, label: Status}
+      - {key: result_value, label: Result}
+      - {key: unit, label: Unit}
+      - {key: reference_range, label: Reference}
+    row_page: oncology.labs
+    row_tab: result
+    row_param: lab_id
+    row_key: id
+    row_extra: {patient_id: patient_id, order_id: order_id}
+    row_label: Enter result
+    empty: No tests in this order.
+  labs.new:
+    type: form
+    query: onco.lab_order_form
+    action: onco.lab_order.create
+    submit: Order lab
+    cancel_page: oncology.labs
+    fields:
+      - {key: patient_id, label: Patient, type: select, required: true, col: 6, section: Order, icon: 'fas fa-user-injured', options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: encounter_id, label: Encounter (optional), type: select, col: 6, section: Order, icon: 'fas fa-notes-medical', options_query: onco.patient_encounter_options, options_value: id, options_label: name, depends_on: [patient_id], placeholder: No encounter / walk-in}
+      - {key: test_ids, name: 'test_ids[]', label: Tests, type: multiselect, required: true, size: 12, col: 12, section: Tests, icon: 'fas fa-vials', options_query: onco.lab_catalog_options, options_value: id, options_label: name, help: Select one or more tests — panel, unit and reference range come from the catalogue.}
+      - {key: priority, label: Priority, type: select, col: 3, value: routine, section: Order, icon: 'fas fa-flag', options: [{value: routine, label: Routine}, {value: urgent, label: Urgent}, {value: stat, label: STAT}]}
+      - {key: ordered_by_id, label: Ordered by, type: select, col: 5, section: Order, icon: 'fas fa-user-doctor', options_query: onco.doctor_options, options_value: id, options_label: name}
+      - {key: status, label: Status, type: select, col: 4, value: ordered, section: Order, options: [{value: ordered, label: Ordered}, {value: collected, label: Collected}]}
+      - {key: notes, label: Clinical notes, type: textarea, rows: 2, col: 12, section: Order, icon: 'fas fa-note-sticky'}
+  labs.result:
+    type: form
+    query: onco.lab
+    action: onco.lab.result
+    submit: Save result
+    cancel_page: oncology.labs
+    hidden: {lab_id: lab_id, order_id: order_id}
+    fields:
+      - {key: test_name, label: Test, type: text, readonly: true, col: 6, section: Result}
+      - {key: status, label: Status, type: select, col: 6, section: Result, options: [{value: ordered, label: Ordered}, {value: collected, label: Collected}, {value: in_progress, label: In progress}, {value: resulted, label: Resulted}]}
+      - {key: result_value, label: Result, type: text, col: 3, section: Result, icon: 'fas fa-percent'}
+      - {key: unit, label: Unit, type: text, col: 3, section: Result}
+      - {key: reference_range, label: Reference range, type: text, col: 3, section: Result}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Result}
+  labs.catalog:
+    type: list
+    query: onco.lab_catalog
+    expandable: false
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Test}
+      - {key: panel, label: Panel}
+      - {key: specimen, label: Specimen}
+      - {key: unit, label: Unit}
+      - {key: reference_range, label: Reference}
+      - {key: active, label: Active}
+    empty: No tests in the catalogue.
+  labs.catalog_new:
+    type: form
+    action: onco.lab_catalog.create
+    submit: Save test
+    cancel_page: oncology.labs
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Test, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Test, icon: 'fas fa-vial'}
+      - {key: panel, label: Panel, type: select, col: 4, section: Test, options: [{value: Hematology, label: Hematology}, {value: Chemistry, label: Chemistry}, {value: Liver, label: Liver}, {value: Renal, label: Renal}, {value: Tumor markers, label: Tumor markers}, {value: Coagulation, label: Coagulation}, {value: Microbiology, label: Microbiology}, {value: Urinalysis, label: Urinalysis}]}
+      - {key: specimen, label: Specimen, type: select, col: 3, section: Test, options: [{value: blood, label: Blood}, {value: serum, label: Serum}, {value: plasma, label: Plasma}, {value: urine, label: Urine}, {value: tissue, label: Tissue}]}
+      - {key: unit, label: Unit, type: text, col: 3, section: Test, placeholder: 'g/dL'}
+      - {key: reference_range, label: Reference range, type: text, col: 6, section: Test, placeholder: '12.0 - 16.0'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Test}
+actions:
+  onco.lab_order.create:
+    command: onco.lab_order.create
+    permission: manage_data
+    required: [patient_id]
+    message: Lab order created.
+    redirect: {page: oncology.labs, tab: new, params: {patient_id: '$patient_id', encounter_id: '$encounter_id'}}
+  onco.lab.result:
+    command: onco.lab.result
+    permission: manage_data
+    required: [lab_id]
+    message: Result saved.
+    redirect: {page: oncology.labs, tab: order, params: {order_id: '$order_id'}}
+  onco.lab_catalog.create:
+    command: onco.lab_catalog.create
+    permission: manage_data
+    redirect: {page: oncology.labs, tab: catalog}

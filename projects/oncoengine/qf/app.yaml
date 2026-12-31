@@ -1,0 +1,14 @@
+app:
+  name: OncoEngine
+  short_name: OncoEngine
+  tagline: Oncology EMR — patients, encounters, chemotherapy, billing
+  icon: fas fa-ribbon
+  login_title: OncoEngine
+  login_subtitle: Oncology Engine — sign in to your account
+  show_patient_context: true
+  patient_page: oncology.patient
+  show_default_credentials: true
+  theme: light
+  skin: pulsonics
+  theme_css: /static/css/oncoengine.css
+  sidebar_patient_context: false

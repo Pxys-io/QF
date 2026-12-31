@@ -1,0 +1,49 @@
+key: oncology.reports
+version: 1
+status: published
+name: Reports
+description: Oncology activity and revenue reporting.
+page:
+  title: Reports
+  actions:
+    - {type: link, label: Dashboard, icon: 'fas fa-gauge-high', page: home.dashboard, variant: outline-primary}
+  tabs:
+    - key: overview
+      label: Overview
+      view: reports.overview
+      permission: view_dashboard
+      default: true
+    - key: activity
+      label: Clinical activity
+      view: reports.activity
+      permission: view_dashboard
+    - key: revenue
+      label: Revenue
+      view: reports.revenue
+      permission: view_dashboard
+views:
+  reports.overview:
+    type: dashboard
+    query: onco.reports
+  reports.activity:
+    type: list
+    query: onco.report_activity
+    columns:
+      - {key: date, label: Date}
+      - {key: patient_name, label: Patient}
+      - {key: type, label: Type}
+      - {key: status, label: Status}
+      - {key: doctor_name, label: Clinician}
+    empty: No activity in range.
+  reports.revenue:
+    type: list
+    query: onco.report_revenue
+    columns:
+      - {key: invoice_number, label: Invoice}
+      - {key: patient_name, label: Patient}
+      - {key: invoice_date, label: Date}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status}
+    empty: No invoices in range.

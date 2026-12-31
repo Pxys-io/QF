@@ -1,0 +1,1027 @@
+version: 1
+tables:
+  appointments:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  audit_logs:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete: []
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  catalog_items:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  catalogs:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  chemo_cycles:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  chemo_orders:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  chemo_protocol_drugs:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  chemo_protocols:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  clinics:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  doctors:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  drawing_annotations:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  drugs:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  encounter_diagnoses:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  encounters:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  file_uploads:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  form_field_values:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  form_fields:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  form_sections:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  form_submissions:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  form_templates:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  insurance_payers:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  insurance_plans:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  invoice_lines:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  invoices:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  lab_catalog:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  lab_orders:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  lab_tests:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  menu_items:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  meta_fields:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  meta_relationships:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  meta_tables:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  modules:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  patient_documents:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  patient_events:
+    create:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  patient_habits:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  patient_insurances:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  patient_profile_entries:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  patients:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  payments:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete: []
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  price_list_items:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  price_lists:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  qrokflow_pages:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  qrokflow_widgets:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  quick_actions:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  roles:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  services:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  stock_levels:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  stock_movements:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete: []
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  system_settings:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  treatment_steps:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  users:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  vitals:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  workflow_attachments:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  workflow_definitions:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  workflow_events:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete: []
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  workflow_instances:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse
+  workflow_tasks:
+    create:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    delete:
+    - Admin
+    read:
+    - Admin
+    - User
+    - Oncologist
+    - Pharmacist
+    - Nurse
+    update:
+    - Admin
+    - Oncologist
+    - Pharmacist
+    - Nurse

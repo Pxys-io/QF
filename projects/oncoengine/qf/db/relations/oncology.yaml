@@ -1,0 +1,375 @@
+version: 1
+relations:
+  # --- patient (has-many, reverse of the chart queries) --------------------
+  patient_insurances_list:
+    type: has_many
+    from: patients
+    to: patient_insurances
+    foreign_key: patient_id
+    name: insurances
+  patient_appointments:
+    type: has_many
+    from: patients
+    to: appointments
+    foreign_key: patient_id
+    name: appointments
+  patient_encounters:
+    type: has_many
+    from: patients
+    to: encounters
+    foreign_key: patient_id
+    name: encounters
+  patient_vitals:
+    type: has_many
+    from: patients
+    to: vitals
+    foreign_key: patient_id
+    name: vitals
+  patient_labs:
+    type: has_many
+    from: patients
+    to: lab_tests
+    foreign_key: patient_id
+    name: lab_tests
+  patient_cycles:
+    type: has_many
+    from: patients
+    to: chemo_cycles
+    foreign_key: patient_id
+    name: chemo_cycles
+  patient_invoices:
+    type: has_many
+    from: patients
+    to: invoices
+    foreign_key: patient_id
+    name: invoices
+  patient_documents_list:
+    type: has_many
+    from: patients
+    to: patient_documents
+    foreign_key: patient_id
+    name: documents
+
+  # --- insurance -----------------------------------------------------------
+  insurance_plan_payer:
+    type: belongs_to
+    from: insurance_plans
+    to: insurance_payers
+    foreign_key: payer_id
+    name: payer
+  patient_insurance_patient:
+    type: belongs_to
+    from: patient_insurances
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  patient_insurance_payer:
+    type: belongs_to
+    from: patient_insurances
+    to: insurance_payers
+    foreign_key: payer_id
+    name: payer
+  patient_insurance_plan:
+    type: belongs_to
+    from: patient_insurances
+    to: insurance_plans
+    foreign_key: plan_id
+    name: plan
+
+  # --- staff ---------------------------------------------------------------
+  doctor_clinic:
+    type: belongs_to
+    from: doctors
+    to: clinics
+    foreign_key: clinic_id
+    name: clinic
+
+  # --- appointments --------------------------------------------------------
+  appointment_patient:
+    type: belongs_to
+    from: appointments
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  appointment_clinic:
+    type: belongs_to
+    from: appointments
+    to: clinics
+    foreign_key: clinic_id
+    name: clinic
+  appointment_doctor:
+    type: belongs_to
+    from: appointments
+    to: doctors
+    foreign_key: doctor_id
+    name: doctor
+
+  # --- encounters ----------------------------------------------------------
+  encounter_patient:
+    type: belongs_to
+    from: encounters
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  encounter_doctor:
+    type: belongs_to
+    from: encounters
+    to: doctors
+    foreign_key: doctor_id
+    name: doctor
+  encounter_clinic:
+    type: belongs_to
+    from: encounters
+    to: clinics
+    foreign_key: clinic_id
+    name: clinic
+  encounter_appointment:
+    type: belongs_to
+    from: encounters
+    to: appointments
+    foreign_key: appointment_id
+    name: appointment
+  encounter_diagnoses_list:
+    type: has_many
+    from: encounters
+    to: encounter_diagnoses
+    foreign_key: encounter_id
+    name: diagnoses
+  encounter_habit:
+    type: has_many
+    from: encounters
+    to: patient_habits
+    foreign_key: encounter_id
+    name: habits
+
+  diagnosis_encounter:
+    type: belongs_to
+    from: encounter_diagnoses
+    to: encounters
+    foreign_key: encounter_id
+    name: encounter
+  diagnosis_patient:
+    type: belongs_to
+    from: encounter_diagnoses
+    to: patients
+    foreign_key: patient_id
+    name: patient
+
+  habit_patient:
+    type: belongs_to
+    from: patient_habits
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  habit_encounter:
+    type: belongs_to
+    from: patient_habits
+    to: encounters
+    foreign_key: encounter_id
+    name: encounter
+
+  vital_patient:
+    type: belongs_to
+    from: vitals
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  vital_encounter:
+    type: belongs_to
+    from: vitals
+    to: encounters
+    foreign_key: encounter_id
+    name: encounter
+
+  lab_patient:
+    type: belongs_to
+    from: lab_tests
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  lab_test_order:
+    type: belongs_to
+    from: lab_tests
+    to: lab_orders
+    foreign_key: order_id
+    name: order
+
+  lab_order_patient:
+    type: belongs_to
+    from: lab_orders
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  lab_order_encounter:
+    type: belongs_to
+    from: lab_orders
+    to: encounters
+    foreign_key: encounter_id
+    name: encounter
+  lab_order_doctor:
+    type: belongs_to
+    from: lab_orders
+    to: doctors
+    foreign_key: ordered_by_id
+    name: doctor
+  lab_order_tests:
+    type: has_many
+    from: lab_orders
+    to: lab_tests
+    foreign_key: order_id
+    name: tests
+  lab_encounter:
+    type: belongs_to
+    from: lab_tests
+    to: encounters
+    foreign_key: encounter_id
+    name: encounter
+
+  # --- chemotherapy --------------------------------------------------------
+  cycle_patient:
+    type: belongs_to
+    from: chemo_cycles
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  cycle_protocol:
+    type: belongs_to
+    from: chemo_cycles
+    to: chemo_protocols
+    foreign_key: protocol_id
+    name: protocol
+  protocol_drugs:
+    type: has_many
+    from: chemo_protocols
+    to: chemo_protocol_drugs
+    foreign_key: protocol_id
+    name: drugs
+  protocol_drug_protocol:
+    type: belongs_to
+    from: chemo_protocol_drugs
+    to: chemo_protocols
+    foreign_key: protocol_id
+    name: protocol
+  protocol_drug:
+    type: belongs_to
+    from: chemo_protocol_drugs
+    to: drugs
+    foreign_key: drug_id
+    name: drug
+  protocol_drug_step:
+    type: belongs_to
+    from: chemo_protocol_drugs
+    to: treatment_steps
+    foreign_key: step_id
+    name: step
+  cycle_dose_level:
+    type: belongs_to
+    from: chemo_cycles
+    to: treatment_steps
+    foreign_key: dose_level_id
+    name: dose_level
+  cycle_orders:
+    type: has_many
+    from: chemo_cycles
+    to: chemo_orders
+    foreign_key: cycle_id
+    name: orders
+
+  order_cycle:
+    type: belongs_to
+    from: chemo_orders
+    to: chemo_cycles
+    foreign_key: cycle_id
+    name: cycle
+  order_patient:
+    type: belongs_to
+    from: chemo_orders
+    to: patients
+    foreign_key: patient_id
+    name: patient
+
+  # --- inventory -----------------------------------------------------------
+  stock_drug:
+    type: belongs_to
+    from: stock_levels
+    to: drugs
+    foreign_key: drug_id
+    name: drug
+  movement_drug:
+    type: belongs_to
+    from: stock_movements
+    to: drugs
+    foreign_key: drug_id
+    name: drug
+
+  # --- billing -------------------------------------------------------------
+  invoice_patient:
+    type: belongs_to
+    from: invoices
+    to: patients
+    foreign_key: patient_id
+    name: patient
+  invoice_lines_list:
+    type: has_many
+    from: invoices
+    to: invoice_lines
+    foreign_key: invoice_id
+    name: lines
+  invoice_payments:
+    type: has_many
+    from: invoices
+    to: payments
+    foreign_key: invoice_id
+    name: payments
+
+  line_invoice:
+    type: belongs_to
+    from: invoice_lines
+    to: invoices
+    foreign_key: invoice_id
+    name: invoice
+  line_service:
+    type: belongs_to
+    from: invoice_lines
+    to: services
+    foreign_key: service_id
+    name: service
+
+  payment_invoice:
+    type: belongs_to
+    from: payments
+    to: invoices
+    foreign_key: invoice_id
+    name: invoice
+  payment_patient:
+    type: belongs_to
+    from: payments
+    to: patients
+    foreign_key: patient_id
+    name: patient
+
+  document_patient:
+    type: belongs_to
+    from: patient_documents
+    to: patients
+    foreign_key: patient_id
+    name: patient
+
+  price_list_items_list:
+    type: has_many
+    from: price_lists
+    to: price_list_items
+    foreign_key: price_list_id
+    name: items
+  price_list_item_list:
+    type: belongs_to
+    from: price_list_items
+    to: price_lists
+    foreign_key: price_list_id
+    name: price_list
+  price_list_item_service:
+    type: belongs_to
+    from: price_list_items
+    to: services
+    foreign_key: service_id
+    name: service

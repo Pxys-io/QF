@@ -1,0 +1,150 @@
+key: oncology.encounters
+version: 1
+status: published
+name: Encounters
+description: Oncology encounter note — history, habits, examination, menopausal status, specialist visit, assessment and plan.
+page:
+  title: Encounters
+  actions:
+    - {type: link, label: New encounter, icon: 'fas fa-notes-medical', page: oncology.encounters, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Encounters
+      view: encounters.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New encounter
+      view: encounters.new
+      permission: manage_data
+      hidden: true
+    - key: edit
+      label: Encounter note
+      view: encounters.edit
+      permission: manage_data
+      hidden: true
+    - key: story
+      label: Story
+      view: encounters.story
+      permission: view_dashboard
+      hidden: true
+views:
+  encounters.list:
+    type: list
+    query: onco.encounters
+    expanded: true
+    columns:
+      - {key: date, label: Date}
+      - {key: patient_name, label: Patient}
+      - {key: type, label: Type}
+      - {key: status, label: Status}
+      - {key: doctor_name, label: Clinician}
+      - {key: complaint, label: Complaint}
+    details:
+      summary:
+        - {label: Date, field: date}
+        - {label: Type, field: type}
+        - {label: Status, field: status}
+        - {label: Clinician, field: doctor_name}
+      text:
+        - {label: Patient, field: patient_name}
+        - {label: Chief complaint, field: complaint}
+        - {label: Introduction / case, field: introduction_case}
+        - {label: Present history, field: present_history}
+        - {label: Past history, field: past_history}
+        - {label: Family history, field: family_history}
+        - {label: Smoking, field: smoking}
+        - {label: Alcohol, field: alcohol}
+        - {label: Caffeine, field: caffeine}
+        - {label: Diet, field: diet}
+        - {label: Other drugs, field: drugs}
+        - {label: Other habits, field: other_habits}
+        - {label: General examination, field: examination_general}
+        - {label: Local examination, field: examination_local}
+        - {label: Menopausal status, field: menopausal_status}
+        - {label: Specialist visit, field: specialist_visit}
+        - {label: Assessment, field: assessment}
+        - {label: Plan, field: plan}
+    row_page: oncology.encounters
+    row_tab: edit
+    row_param: encounter_id
+    row_key: id
+    row_label: Open note
+    empty: No encounters recorded.
+  encounters.new:
+    type: form
+    action: onco.encounter.create
+    submit: Create encounter
+    cancel_page: oncology.encounters
+    fields:
+      - {key: patient_id, label: Patient, type: select, required: true, col: 6, section: Visit, icon: 'fas fa-user-injured', options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: encounter_date, label: Date and time, type: datetime-local, col: 3, section: Visit, icon: 'fas fa-calendar'}
+      - {key: encounter_type, label: Type, type: select, col: 3, value: outpatient, section: Visit, options: [{value: outpatient, label: Outpatient}, {value: inpatient, label: Inpatient}, {value: chemo, label: Chemotherapy}, {value: follow_up, label: Follow-up}]}
+      - {key: doctor_id, label: Clinician, type: select, col: 6, section: Visit, icon: 'fas fa-user-doctor', options_query: onco.doctor_options, options_value: id, options_label: name}
+      - {key: clinic_id, label: Clinic, type: select, col: 6, section: Visit, icon: 'fas fa-hospital', options_query: onco.clinic_options, options_value: id, options_label: name}
+      - {key: introduction_case, label: Introduction / case summary, type: textarea, rows: 3, col: 12, section: Visit, icon: 'fas fa-file-medical'}
+      - {key: history_date, label: History date, type: date, col: 3, section: History, icon: 'fas fa-calendar-day'}
+      - {key: chief_complaint, label: Complaint, type: textarea, rows: 2, col: 9, section: History, icon: 'fas fa-comment-medical'}
+      - {key: present_history, label: Present history, type: textarea, rows: 3, col: 12, section: History, icon: 'fas fa-clock-rotate-left'}
+      - {key: past_history, label: Past history, type: textarea, rows: 3, col: 6, section: History, icon: 'fas fa-book-medical'}
+      - {key: family_history, label: Family history, type: textarea, rows: 3, col: 6, section: History, icon: 'fas fa-people-group'}
+      - {key: smoking, label: Smoking, type: select, col: 2, section: Habits, icon: 'fas fa-smoking', options: [{value: never, label: Never}, {value: ex, label: Ex-smoker}, {value: current, label: Current}]}
+      - {key: alcohol, label: Alcohol, type: select, col: 2, section: Habits, options: [{value: never, label: Never}, {value: occasional, label: Occasional}, {value: regular, label: Regular}]}
+      - {key: caffeine, label: Caffeine, type: text, col: 2, section: Habits, placeholder: '3 cups/day'}
+      - {key: diet, label: Diet, type: text, col: 3, section: Habits}
+      - {key: drugs, label: Other drugs, type: text, col: 3, section: Habits}
+      - {key: other_habits, label: Other habits, type: textarea, rows: 2, col: 12, section: Habits}
+      - {key: exam_date, label: Examination date, type: date, col: 3, section: Examination, icon: 'fas fa-calendar-day'}
+      - {key: examination_general, label: General examination, type: textarea, rows: 3, col: 9, section: Examination, icon: 'fas fa-stethoscope'}
+      - {key: examination_local, label: Local examination, type: textarea, rows: 3, col: 12, section: Examination, icon: 'fas fa-hand-holding-medical'}
+      - {key: menopausal_status, label: Menopausal status, type: select, col: 3, section: Specialist, options: [{value: premenopausal, label: Premenopausal}, {value: perimenopausal, label: Perimenopausal}, {value: postmenopausal, label: Postmenopausal}, {value: not_applicable, label: Not applicable}]}
+      - {key: specialist_visit, label: Specialist visit, type: textarea, rows: 3, col: 9, section: Specialist, icon: 'fas fa-user-doctor'}
+      - {key: assessment, label: Assessment, type: textarea, rows: 3, col: 6, section: Plan, icon: 'fas fa-clipboard-check'}
+      - {key: plan, label: Plan, type: textarea, rows: 3, col: 6, section: Plan, icon: 'fas fa-list-check'}
+      - {key: status, label: Status, type: select, col: 3, value: draft, section: Plan, options: [{value: draft, label: Draft}, {value: signed, label: Signed}, {value: amended, label: Amended}]}
+  encounters.edit:
+    type: form
+    query: onco.encounter
+    action: onco.encounter.update
+    submit: Save encounter
+    cancel_page: oncology.encounters
+    hidden: {encounter_id: encounter_id}
+    fields:
+      - {key: encounter_date, label: Date and time, type: datetime-local, col: 4, section: Visit}
+      - {key: encounter_type, label: Type, type: select, col: 4, section: Visit, options: [{value: outpatient, label: Outpatient}, {value: inpatient, label: Inpatient}, {value: chemo, label: Chemotherapy}, {value: follow_up, label: Follow-up}]}
+      - {key: status, label: Status, type: select, col: 4, section: Visit, options: [{value: draft, label: Draft}, {value: signed, label: Signed}, {value: amended, label: Amended}]}
+      - {key: introduction_case, label: Introduction / case summary, type: textarea, rows: 3, col: 12, section: Visit}
+      - {key: history_date, label: History date, type: date, col: 3, section: History}
+      - {key: chief_complaint, label: Complaint, type: textarea, rows: 2, col: 9, section: History}
+      - {key: present_history, label: Present history, type: textarea, rows: 3, col: 12, section: History}
+      - {key: past_history, label: Past history, type: textarea, rows: 3, col: 6, section: History}
+      - {key: family_history, label: Family history, type: textarea, rows: 3, col: 6, section: History}
+      - {key: smoking, label: Smoking, type: select, col: 2, section: Habits, options: [{value: never, label: Never}, {value: ex, label: Ex-smoker}, {value: current, label: Current}]}
+      - {key: alcohol, label: Alcohol, type: select, col: 2, section: Habits, options: [{value: never, label: Never}, {value: occasional, label: Occasional}, {value: regular, label: Regular}]}
+      - {key: caffeine, label: Caffeine, type: text, col: 2, section: Habits}
+      - {key: diet, label: Diet, type: text, col: 3, section: Habits}
+      - {key: drugs, label: Other drugs, type: text, col: 3, section: Habits}
+      - {key: other_habits, label: Other habits, type: textarea, rows: 2, col: 12, section: Habits}
+      - {key: exam_date, label: Examination date, type: date, col: 3, section: Examination}
+      - {key: examination_general, label: General examination, type: textarea, rows: 3, col: 9, section: Examination}
+      - {key: examination_local, label: Local examination, type: textarea, rows: 3, col: 12, section: Examination}
+      - {key: menopausal_status, label: Menopausal status, type: select, col: 3, section: Specialist, options: [{value: premenopausal, label: Premenopausal}, {value: perimenopausal, label: Perimenopausal}, {value: postmenopausal, label: Postmenopausal}, {value: not_applicable, label: Not applicable}]}
+      - {key: specialist_visit, label: Specialist visit, type: textarea, rows: 3, col: 9, section: Specialist}
+      - {key: assessment, label: Assessment, type: textarea, rows: 3, col: 6, section: Plan}
+      - {key: plan, label: Plan, type: textarea, rows: 3, col: 6, section: Plan}
+  encounters.story:
+    type: print
+    query: onco.encounter
+    title: Encounter story
+    back_page: oncology.encounters
+    empty: No encounter data.
+actions:
+  onco.encounter.create:
+    command: onco.encounter.create
+    permission: manage_data
+    redirect: {page: oncology.encounters, tab: edit, params: {encounter_id: '$encounter_id'}}
+  onco.encounter.update:
+    command: onco.encounter.update
+    permission: manage_data
+    required: [encounter_id]
+    redirect: {page: oncology.encounters}

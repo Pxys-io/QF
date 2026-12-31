@@ -1,0 +1,597 @@
+# OncoEngine — oncology EMR domain tables (QF-only project pack)
+# Reconstructed from the legacy ASP application's modules:
+#   Reception (patients, insurance, appointments), EMR (history/exam/habits),
+#   Chemotherapy (protocols/cycles/orders), Labs, Billing/Cash, Inventory.
+version: 1
+description: "Oncology EMR tables (patients, encounters, chemo, labs, billing, inventory)"
+
+tables:
+
+  patient_profile_entries:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      category: {type: "string(30)", default: "allergy"}
+      name: {type: "string(160)", nullable: false}
+      severity: {type: "string(30)"}
+      status: {type: "string(30)", default: "active"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_patient_profile_entries_patient", columns: ["patient_id"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+
+  patient_events:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      event: {type: "string(60)", nullable: false}
+      actor: {type: "string(120)"}
+      details: {type: "text"}
+      at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_patient_events_patient", columns: ["patient_id"]}
+      - {name: "ix_patient_events_at", columns: ["at"]}
+
+  patients:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_number: {type: "string(32)", nullable: false}
+      file_number: {type: "string(32)"}
+      first_name: {type: "string(80)", nullable: false}
+      middle_name: {type: "string(80)"}
+      last_name: {type: "string(80)", nullable: false}
+      national_id: {type: "string(40)"}
+      date_of_birth: {type: "date"}
+      gender: {type: "string(20)"}
+      nationality: {type: "string(80)"}
+      language: {type: "string(40)"}
+      marital_status: {type: "string(30)"}
+      phone_home: {type: "string(40)"}
+      phone_mobile: {type: "string(40)"}
+      phone_office: {type: "string(40)"}
+      email: {type: "string(160)"}
+      address_line1: {type: "string(200)"}
+      address_line2: {type: "string(200)"}
+      city: {type: "string(120)"}
+      postcode: {type: "string(30)"}
+      country: {type: "string(120)"}
+      occupation: {type: "string(120)"}
+      employer: {type: "string(160)"}
+      referred_by: {type: "string(160)"}
+      know_about: {type: "string(120)"}
+      emergency_name: {type: "string(160)"}
+      emergency_relationship: {type: "string(40)"}
+      emergency_phone: {type: "string(40)"}
+      preferred_comm: {type: "string(40)"}
+      price_list_id: {type: "integer"}
+      notes: {type: "text"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_patients_name", columns: ["last_name", "first_name"]}
+      - {name: "ix_patients_mobile", columns: ["phone_mobile"]}
+    unique_constraints:
+      - {name: "uq_patients_number", columns: ["patient_number"]}
+
+  insurance_payers:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      phone: {type: "string(40)"}
+      address: {type: "string(300)"}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_insurance_payers_code", columns: ["code"]}
+
+  insurance_plans:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      payer_id: {type: "integer", nullable: false}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      is_active: {type: "boolean", default: true}
+    indexes:
+      - {name: "ix_insurance_plans_payer", columns: ["payer_id"]}
+    unique_constraints:
+      - {name: "uq_insurance_plans_code", columns: ["payer_id", "code"]}
+    foreign_keys:
+      - {columns: ["payer_id"], target: "insurance_payers.id"}
+
+  patient_insurances:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      payer_id: {type: "integer"}
+      plan_id: {type: "integer"}
+      insured_id: {type: "string(60)"}
+      group_no: {type: "string(60)"}
+      relationship: {type: "string(40)"}
+      letter_required: {type: "boolean", default: false}
+      valid_from: {type: "date"}
+      valid_to: {type: "date"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_patient_insurances_patient", columns: ["patient_id"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["payer_id"], target: "insurance_payers.id"}
+      - {columns: ["plan_id"], target: "insurance_plans.id"}
+
+  price_lists:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      discount_pct: {type: "float", default: 0}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_price_lists_code", columns: ["code"]}
+
+  price_list_items:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      price_list_id: {type: "integer", nullable: false}
+      service_id: {type: "integer", nullable: false}
+      price: {type: "float", default: 0}
+      discount_pct: {type: "float", default: 0}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_price_list_items_list", columns: ["price_list_id"]}
+      - {name: "ix_price_list_items_service", columns: ["service_id"]}
+    unique_constraints:
+      - {name: "uq_price_list_items", columns: ["price_list_id", "service_id"]}
+    foreign_keys:
+      - {columns: ["price_list_id"], target: "price_lists.id"}
+      - {columns: ["service_id"], target: "services.id"}
+
+  clinics:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      specialty: {type: "string(120)"}
+      location: {type: "string(120)"}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_clinics_code", columns: ["code"]}
+
+  doctors:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      user_id: {type: "integer"}
+      code: {type: "string(40)", nullable: false}
+      first_name: {type: "string(80)", nullable: false}
+      last_name: {type: "string(80)", nullable: false}
+      specialty: {type: "string(120)"}
+      clinic_id: {type: "integer"}
+      phone: {type: "string(40)"}
+      email: {type: "string(160)"}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_doctors_code", columns: ["code"]}
+    foreign_keys:
+      - {columns: ["clinic_id"], target: "clinics.id"}
+      - {columns: ["user_id"], target: "users.id"}
+
+  appointments:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      clinic_id: {type: "integer"}
+      doctor_id: {type: "integer"}
+      appointment_date: {type: "timestamp", nullable: false}
+      duration_min: {type: "integer", default: 30}
+      appointment_type: {type: "string(40)", default: "consultation"}
+      status: {type: "string(30)", default: "scheduled"}
+      reason: {type: "text"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_appointments_date", columns: ["appointment_date"]}
+      - {name: "ix_appointments_patient", columns: ["patient_id"]}
+      - {name: "ix_appointments_doctor", columns: ["doctor_id"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["clinic_id"], target: "clinics.id"}
+      - {columns: ["doctor_id"], target: "doctors.id"}
+
+  encounters:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      appointment_id: {type: "integer"}
+      doctor_id: {type: "integer"}
+      clinic_id: {type: "integer"}
+      encounter_date: {type: "timestamp", default: "current_timestamp"}
+      encounter_type: {type: "string(40)", default: "outpatient"}
+      introduction_case: {type: "text"}
+      history_date: {type: "date"}
+      exam_date: {type: "date"}
+      chief_complaint: {type: "text"}
+      present_history: {type: "text"}
+      past_history: {type: "text"}
+      family_history: {type: "text"}
+      examination_general: {type: "text"}
+      examination_local: {type: "text"}
+      smoking: {type: "string(40)"}
+      alcohol: {type: "string(40)"}
+      caffeine: {type: "string(40)"}
+      diet: {type: "string(80)"}
+      drugs: {type: "string(80)"}
+      other_habits: {type: "text"}
+      menopausal_status: {type: "string(40)"}
+      specialist_visit: {type: "text"}
+      assessment: {type: "text"}
+      plan: {type: "text"}
+      status: {type: "string(30)", default: "draft"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+      updated_at: {type: "timestamp"}
+    indexes:
+      - {name: "ix_encounters_patient", columns: ["patient_id"]}
+      - {name: "ix_encounters_date", columns: ["encounter_date"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["appointment_id"], target: "appointments.id"}
+      - {columns: ["doctor_id"], target: "doctors.id"}
+      - {columns: ["clinic_id"], target: "clinics.id"}
+
+  encounter_diagnoses:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      encounter_id: {type: "integer", nullable: false}
+      patient_id: {type: "integer", nullable: false}
+      code: {type: "string(40)"}
+      name: {type: "string(200)", nullable: false}
+      stage: {type: "string(40)"}
+      grade: {type: "string(40)"}
+      status: {type: "string(30)", default: "active"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_encounter_diagnoses_encounter", columns: ["encounter_id"]}
+    foreign_keys:
+      - {columns: ["encounter_id"], target: "encounters.id"}
+      - {columns: ["patient_id"], target: "patients.id"}
+
+  patient_habits:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      encounter_id: {type: "integer"}
+      smoking: {type: "string(40)"}
+      alcohol: {type: "string(40)"}
+      caffeine: {type: "string(40)"}
+      diet: {type: "string(80)"}
+      drugs: {type: "string(80)"}
+      other: {type: "text"}
+      notes: {type: "text"}
+      recorded_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_patient_habits_patient", columns: ["patient_id"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["encounter_id"], target: "encounters.id"}
+
+  vitals:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      encounter_id: {type: "integer"}
+      measured_at: {type: "timestamp", default: "current_timestamp"}
+      height_cm: {type: "float"}
+      weight_kg: {type: "float"}
+      bsa: {type: "float"}
+      temperature: {type: "float"}
+      pulse: {type: "integer"}
+      respiratory_rate: {type: "integer"}
+      systolic: {type: "integer"}
+      diastolic: {type: "integer"}
+      spo2: {type: "integer"}
+      pain_score: {type: "integer"}
+      notes: {type: "text"}
+    indexes:
+      - {name: "ix_vitals_patient", columns: ["patient_id"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["encounter_id"], target: "encounters.id"}
+
+  lab_orders:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      order_number: {type: "string(40)", nullable: false}
+      patient_id: {type: "integer", nullable: false}
+      encounter_id: {type: "integer"}
+      ordered_by_id: {type: "integer"}
+      priority: {type: "string(20)", default: "routine"}
+      status: {type: "string(30)", default: "ordered"}
+      ordered_at: {type: "timestamp", default: "current_timestamp"}
+      notes: {type: "text"}
+    indexes:
+      - {name: "ix_lab_orders_patient", columns: ["patient_id"]}
+      - {name: "ix_lab_orders_date", columns: ["ordered_at"]}
+    unique_constraints:
+      - {name: "uq_lab_orders_number", columns: ["order_number"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["encounter_id"], target: "encounters.id"}
+
+  lab_tests:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      order_id: {type: "integer"}
+      patient_id: {type: "integer", nullable: false}
+      encounter_id: {type: "integer"}
+      ordered_by_id: {type: "integer"}
+      test_name: {type: "string(160)", nullable: false}
+      panel: {type: "string(120)"}
+      priority: {type: "string(20)", default: "routine"}
+      ordered_at: {type: "timestamp", default: "current_timestamp"}
+      resulted_at: {type: "timestamp"}
+      status: {type: "string(30)", default: "ordered"}
+      result_value: {type: "string(80)"}
+      unit: {type: "string(40)"}
+      reference_range: {type: "string(80)"}
+      notes: {type: "text"}
+    indexes:
+      - {name: "ix_lab_tests_patient", columns: ["patient_id"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["encounter_id"], target: "encounters.id"}
+
+  lab_catalog:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      panel: {type: "string(120)"}
+      specimen: {type: "string(60)"}
+      unit: {type: "string(40)"}
+      reference_range: {type: "string(80)"}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_lab_catalog_code", columns: ["code"]}
+
+  treatment_steps:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(120)", nullable: false}
+      kind: {type: "string(30)", default: "day"}
+      value: {type: "float", default: 0}
+      sort_order: {type: "integer", default: 0}
+      is_active: {type: "boolean", default: true}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    unique_constraints:
+      - {name: "uq_treatment_steps_code", columns: ["code"]}
+
+  chemo_protocols:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(160)", nullable: false}
+      cancer_type: {type: "string(120)"}
+      intent: {type: "string(40)"}
+      cycles_planned: {type: "integer"}
+      drugs_summary: {type: "text"}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_chemo_protocols_code", columns: ["code"]}
+
+  chemo_protocol_drugs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      protocol_id: {type: "integer", nullable: false}
+      drug_id: {type: "integer"}
+      drug_name: {type: "string(160)", nullable: false}
+      dose_mg_m2: {type: "float", default: 0}
+      dose_mg_kg: {type: "float", default: 0}
+      fixed_dose: {type: "float", default: 0}
+      dose_type: {type: "string(20)", default: "BSA"}
+      max_dose: {type: "float", default: 0}
+      step_id: {type: "integer"}
+      dose_unit: {type: "string(20)", default: "mg"}
+      route: {type: "string(40)", default: "IV"}
+      day_number: {type: "integer", default: 1}
+      day_schedule: {type: "string(60)"}
+      frequency: {type: "string(60)", default: "q3w"}
+      notes: {type: "text"}
+    indexes:
+      - {name: "ix_chemo_protocol_drugs_protocol", columns: ["protocol_id"]}
+    foreign_keys:
+      - {columns: ["protocol_id"], target: "chemo_protocols.id"}
+      - {columns: ["drug_id"], target: "drugs.id"}
+
+  chemo_cycles:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      protocol_id: {type: "integer"}
+      cycle_number: {type: "integer", nullable: false}
+      planned_date: {type: "date"}
+      height_cm: {type: "float"}
+      weight_kg: {type: "float"}
+      bsa: {type: "float"}
+      dose_reduction_pct: {type: "float", default: 0}
+      dose_level_id: {type: "integer"}
+      status: {type: "string(30)", default: "planned"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_chemo_cycles_patient", columns: ["patient_id"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+      - {columns: ["protocol_id"], target: "chemo_protocols.id"}
+
+  chemo_orders:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      cycle_id: {type: "integer", nullable: false}
+      patient_id: {type: "integer", nullable: false}
+      drug_name: {type: "string(160)", nullable: false}
+      dose: {type: "string(40)"}
+      calculated_dose: {type: "float", default: 0}
+      dose_reduction_pct: {type: "float", default: 0}
+      dose_type: {type: "string(20)", default: "BSA"}
+      max_dose_applied: {type: "float", default: 0}
+      dose_source: {type: "string(20)", default: "calculated"}
+      manual_dose: {type: "boolean", default: false}
+      dose_edited_by: {type: "string(120)"}
+      dose_edited_at: {type: "timestamp"}
+      dose_unit: {type: "string(40)"}
+      route: {type: "string(40)"}
+      frequency: {type: "string(40)"}
+      day_number: {type: "integer"}
+      day_schedule: {type: "string(60)"}
+      start_date: {type: "date"}
+      end_date: {type: "date"}
+      status: {type: "string(30)", default: "ordered"}
+      ordered_at: {type: "timestamp", default: "current_timestamp"}
+      verified_by: {type: "string(120)"}
+      verified_at: {type: "timestamp"}
+      prepared_by: {type: "string(120)"}
+      prepared_at: {type: "timestamp"}
+      lot_no: {type: "string(60)"}
+      expiry_date: {type: "date"}
+      dispensed_by: {type: "string(120)"}
+      dispensed_at: {type: "timestamp"}
+      administered_by: {type: "string(120)"}
+      administered_at: {type: "timestamp"}
+      witness_name: {type: "string(160)"}
+      signed_by: {type: "string(160)"}
+      skip_reason: {type: "text"}
+      notes: {type: "text"}
+    indexes:
+      - {name: "ix_chemo_orders_cycle", columns: ["cycle_id"]}
+      - {name: "ix_chemo_orders_status", columns: ["status"]}
+    foreign_keys:
+      - {columns: ["cycle_id"], target: "chemo_cycles.id"}
+      - {columns: ["patient_id"], target: "patients.id"}
+
+  drugs:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      form: {type: "string(40)"}
+      strength: {type: "string(40)"}
+      unit: {type: "string(20)"}
+      category: {type: "string(80)"}
+      is_chemo: {type: "boolean", default: false}
+      reorder_level: {type: "float", default: 0}
+      unit_cost: {type: "float", default: 0}
+      sale_price: {type: "float", default: 0}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_drugs_code", columns: ["code"]}
+
+  stock_levels:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      drug_id: {type: "integer", nullable: false}
+      location: {type: "string(80)", default: "main"}
+      quantity: {type: "float", default: 0}
+      reserved_quantity: {type: "float", default: 0}
+      updated_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_levels_drug", columns: ["drug_id"]}
+    unique_constraints:
+      - {name: "uq_stock_levels_drug_location", columns: ["drug_id", "location"]}
+    foreign_keys:
+      - {columns: ["drug_id"], target: "drugs.id"}
+
+  stock_movements:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      drug_id: {type: "integer", nullable: false}
+      movement_type: {type: "string(30)", nullable: false}
+      quantity: {type: "float", nullable: false}
+      reference: {type: "string(80)"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_stock_movements_drug", columns: ["drug_id"]}
+    foreign_keys:
+      - {columns: ["drug_id"], target: "drugs.id"}
+
+  services:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      code: {type: "string(40)", nullable: false}
+      name: {type: "string(200)", nullable: false}
+      category: {type: "string(80)"}
+      price: {type: "float", default: 0}
+      is_active: {type: "boolean", default: true}
+    unique_constraints:
+      - {name: "uq_services_code", columns: ["code"]}
+
+  invoices:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      invoice_number: {type: "string(40)", nullable: false}
+      invoice_date: {type: "date"}
+      total_amount: {type: "float", default: 0}
+      paid_amount: {type: "float", default: 0}
+      status: {type: "string(30)", default: "pending"}
+      notes: {type: "text"}
+      created_at: {type: "timestamp", default: "current_timestamp"}
+    indexes:
+      - {name: "ix_invoices_patient", columns: ["patient_id"]}
+      - {name: "ix_invoices_date", columns: ["invoice_date"]}
+    unique_constraints:
+      - {name: "uq_invoices_number", columns: ["invoice_number"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}
+
+  invoice_lines:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      invoice_id: {type: "integer", nullable: false}
+      service_id: {type: "integer"}
+      description: {type: "string(200)"}
+      quantity: {type: "float", default: 1}
+      unit_price: {type: "float", default: 0}
+      line_total: {type: "float", default: 0}
+    indexes:
+      - {name: "ix_invoice_lines_invoice", columns: ["invoice_id"]}
+    foreign_keys:
+      - {columns: ["invoice_id"], target: "invoices.id"}
+      - {columns: ["service_id"], target: "services.id"}
+
+  payments:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      invoice_id: {type: "integer", nullable: false}
+      patient_id: {type: "integer"}
+      paid_at: {type: "timestamp", default: "current_timestamp"}
+      amount: {type: "float", default: 0}
+      method: {type: "string(40)"}
+      reference: {type: "string(80)"}
+      notes: {type: "text"}
+    indexes:
+      - {name: "ix_payments_invoice", columns: ["invoice_id"]}
+    foreign_keys:
+      - {columns: ["invoice_id"], target: "invoices.id"}
+      - {columns: ["patient_id"], target: "patients.id"}
+
+  patient_documents:
+    columns:
+      id: {type: "integer", primary_key: true, autoincrement: true}
+      patient_id: {type: "integer", nullable: false}
+      title: {type: "string(160)", nullable: false}
+      category: {type: "string(60)"}
+      file_name: {type: "string(200)"}
+      file_path: {type: "string(300)"}
+      uploaded_at: {type: "timestamp", default: "current_timestamp"}
+      notes: {type: "text"}
+    indexes:
+      - {name: "ix_patient_documents_patient", columns: ["patient_id"]}
+    foreign_keys:
+      - {columns: ["patient_id"], target: "patients.id"}

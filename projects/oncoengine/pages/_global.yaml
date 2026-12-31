@@ -1,0 +1,2442 @@
+version: 1
+description: OncoEngine global QF queries and commands (pure QF, no Python connector)
+
+queries:
+
+  # ---------------------------------------------------------------- dashboard
+  onco.dashboard:
+    permission: view_dashboard
+    summary:
+      active_patients: {model: Patients, where: {is_active: true}}
+      appointments: {model: Appointments}
+      encounters: {model: Encounters}
+      chemo_cycles: {model: ChemoCycles}
+      lab_tests: {model: LabTests}
+      invoices: {model: Invoices}
+
+  onco.dashboard_summary:
+    permission: view_dashboard
+    compose:
+      stats:
+        summary:
+          total_patients: {model: Patients, where: {is_active: true}}
+          todays_appointments:
+            model: Appointments
+            expr: "1 if (record.appointment_date and record.appointment_date.day == today().day and record.appointment_date.month == today().month and record.appointment_date.year == today().year) else 0"
+          pending_tests:
+            model: LabTests
+            filters: [{field: status, op: in, value: [ordered, collected, in_progress]}]
+          pending_bills:
+            model: Invoices
+            filters: [{field: status, op: in, value: [pending, partial]}]
+          scheduled_appointments:
+            model: Appointments
+            filters: [{field: status, op: eq, value: scheduled}]
+          revenue_this_month:
+            model: Payments
+            expr: "float(record.amount or 0) if (record.paid_at and record.paid_at.month == today().month and record.paid_at.year == today().year) else 0"
+          outstanding_amount:
+            model: Invoices
+            expr: "float(record.total_amount or 0) - float(record.paid_amount or 0)"
+      recent_patients:
+        model: Patients
+        rows:
+          id: id
+          first_name: first_name
+          last_name: last_name
+          patient_number: patient_number
+          created_at: {field: created_at, format: datetime}
+          url: {expr: "page_url('oncology.patient', {'patient_id': record.id})"}
+        filters: [{field: is_active, op: eq, value: true}]
+        order: [{field: created_at, dir: desc}]
+        paginate: false
+        limit: 8
+      recent_appointments:
+        model: Appointments
+        rows:
+          id: id
+          patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+          appointment_date: {field: appointment_date, format: datetime}
+          status: status
+        order: [{field: appointment_date, dir: desc}]
+        paginate: false
+        limit: 8
+
+  onco.patient_visit:
+    permission: view_dashboard
+    compose:
+      patient:
+        single:
+          model: Patients
+          lookup: {param: patient_id, field: id}
+        rows:
+          patient_id: id
+          name: {expr: "join_with(' ', [record.first_name, record.middle_name, record.last_name])"}
+          patient_number: patient_number
+          age: {expr: "age(record.date_of_birth)"}
+          gender: {field: gender, default: ''}
+          date_of_birth: {field: date_of_birth, format: date}
+          phone: {field: phone_mobile, default: ''}
+          address: {expr: "join_with(', ', [record.address_line1, record.address_line2, record.city, record.country])"}
+          marital_status: {field: marital_status, default: ''}
+          occupation: {field: occupation, default: ''}
+          created_at: {field: created_at, format: datetime}
+      allergies:
+        model: PatientProfileEntries
+        rows:
+          name: name
+          severity: {field: severity, default: ''}
+        filters:
+          - {context: patient_id, field: patient_id, op: eq}
+          - {field: category, op: eq, value: allergy}
+          - {field: status, op: eq, value: active}
+        order: [{field: name}]
+        paginate: false
+      insurances:
+        model: PatientInsurances
+        rows:
+          payer: {expr: "record.payer.name if record.payer else ''"}
+          plan: {expr: "record.plan.name if record.plan else ''"}
+          insured_id: {field: insured_id, default: ''}
+          group_no: {field: group_no, default: ''}
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        paginate: false
+      encounters:
+        model: Encounters
+        rows:
+          id: id
+          date: {field: encounter_date, format: datetime}
+          complaint: {field: chief_complaint, default: ''}
+          introduction: {field: introduction_case, default: ''}
+          present_history: {field: present_history, default: ''}
+          past_history: {field: past_history, default: ''}
+          family_history: {field: family_history, default: ''}
+          examination_general: {field: examination_general, default: ''}
+          examination_local: {field: examination_local, default: ''}
+          assessment: {field: assessment, default: ''}
+          plan: {field: plan, default: ''}
+          status: {field: status, default: ''}
+          doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+          clinic_name: {expr: "record.clinic.name if record.clinic else ''"}
+          menopausal_status: {field: menopausal_status, default: ''}
+          smoking: {field: smoking, default: ''}
+          alcohol: {field: alcohol, default: ''}
+          caffeine: {field: caffeine, default: ''}
+          diet: {field: diet, default: ''}
+          drugs: {field: drugs, default: ''}
+          other_habits: {field: other_habits, default: ''}
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        order: [{field: encounter_date, dir: desc}]
+        paginate: false
+        limit: 50
+      labs:
+        model: LabTests
+        rows:
+          order_number: {expr: "record.order.order_number if record.order else ''"}
+          date: {field: ordered_at, format: datetime}
+          test_name: test_name
+          panel: {field: panel, default: ''}
+          result_value: {field: result_value, default: ''}
+          unit: {field: unit, default: ''}
+          reference_range: {field: reference_range, default: ''}
+          status: status
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        order: [{field: ordered_at, dir: desc}]
+        paginate: false
+        limit: 200
+      diagnoses:
+        model: EncounterDiagnoses
+        rows:
+          date: {field: created_at, format: date}
+          code: {field: code, default: ''}
+          name: name
+          stage: {field: stage, default: ''}
+          grade: {field: grade, default: ''}
+          status: status
+          notes: {field: notes, default: ''}
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        order: [{field: created_at, dir: desc}]
+        paginate: false
+        limit: 50
+      cycles:
+        model: ChemoCycles
+        rows:
+          cycle_number: cycle_number
+          protocol_name: {expr: "record.protocol.name if record.protocol else ''"}
+          planned_date: {field: planned_date, format: date}
+          status: status
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        order: [{field: cycle_number, dir: asc}]
+        paginate: false
+        limit: 50
+      orders:
+        model: ChemoOrders
+        rows:
+          cycle_label: {expr: "'Cycle ' + str(record.cycle.cycle_number) if record.cycle else ''"}
+          drug_name: drug_name
+          dose: {field: dose, default: ''}
+          dose_unit: {field: dose_unit, default: ''}
+          route: {field: route, default: ''}
+          status: status
+          administered_at: {field: administered_at, format: datetime}
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        order: [{field: ordered_at, dir: asc}]
+        paginate: false
+        limit: 100
+      appointments:
+        model: Appointments
+        rows:
+          date: {field: appointment_date, format: datetime}
+          type: {field: appointment_type, format: title}
+          status: status
+          doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+        filters: [{context: patient_id, field: patient_id, op: eq}]
+        order: [{field: appointment_date, dir: desc}]
+        paginate: false
+        limit: 20
+
+  # ---------------------------------------------------------------- patients
+  onco.patients:
+    permission: view_dashboard
+    model: Patients
+    rows:
+      id: id
+      patient_id: id
+      patient_number: patient_number
+      file_number: {field: file_number, default: ''}
+      name: {expr: "join_with(' ', [record.first_name, record.middle_name, record.last_name])"}
+      first_name: first_name
+      last_name: last_name
+      gender: {field: gender, default: ''}
+      date_of_birth: {field: date_of_birth, format: date}
+      age: {expr: "age(record.date_of_birth)"}
+      phone_mobile: {field: phone_mobile, default: ''}
+      city: {field: city, default: ''}
+      national_id: {field: national_id, default: ''}
+      active: {field: is_active, format: bool}
+    search: [first_name, middle_name, last_name, patient_number, phone_mobile, national_id]
+    order: [{field: last_name}, {field: first_name}]
+    paginate: false
+    limit: 500
+
+  onco.patient:
+    permission: view_dashboard
+    single:
+      model: Patients
+      lookup: {param: patient_id, field: id}
+    rows:
+      patient_id: id
+      patient_number: patient_number
+      file_number: {field: file_number, default: ''}
+      name: {expr: "join_with(' ', [record.first_name, record.middle_name, record.last_name])"}
+      first_name: first_name
+      middle_name: {field: middle_name, default: ''}
+      last_name: last_name
+      gender: {field: gender, default: ''}
+      date_of_birth: {field: date_of_birth, format: date}
+      age: {expr: "age(record.date_of_birth)"}
+      national_id: {field: national_id, default: ''}
+      nationality: {field: nationality, default: ''}
+      language: {field: language, default: ''}
+      marital_status: {field: marital_status, default: ''}
+      phone_home: {field: phone_home, default: ''}
+      phone_mobile: {field: phone_mobile, default: ''}
+      phone_office: {field: phone_office, default: ''}
+      email: {field: email, default: ''}
+      address: {expr: "join_with(', ', [record.address_line1, record.address_line2, record.city, record.postcode, record.country])"}
+      city: {field: city, default: ''}
+      country: {field: country, default: ''}
+      occupation: {field: occupation, default: ''}
+      employer: {field: employer, default: ''}
+      referred_by: {field: referred_by, default: ''}
+      know_about: {field: know_about, default: ''}
+      notes: {field: notes, default: ''}
+      is_active: {field: is_active, format: bool}
+      created_at: {field: created_at, format: datetime}
+      emergency_name: {field: emergency_name, default: ''}
+      emergency_relationship: {field: emergency_relationship, default: ''}
+      emergency_phone: {field: emergency_phone, default: ''}
+      preferred_comm: {field: preferred_comm, default: ''}
+      emergency: {expr: "join_with(' · ', [record.emergency_name, record.emergency_relationship, record.emergency_phone])"}
+      price_list_id: {field: price_list_id, default: ''}
+    lookups:
+      insurance:
+        model: PatientInsurances
+        match: {patient_id: id}
+        where: [{field: is_active, op: eq, value: true}]
+        order: [{field: created_at, dir: desc}]
+        fields:
+          payer_name: {expr: "record.payer.name if record.payer else ''"}
+          insured_id: {field: insured_id, default: ''}
+          group_no: {field: group_no, default: ''}
+
+  onco.patient_options:
+    permission: view_dashboard
+    model: Patients
+    rows:
+      id: id
+      name: {expr: "record.patient_number + ' — ' + join_with(' ', [record.first_name, record.last_name])"}
+    filters: [{field: is_active, op: eq, value: true}]
+    search: [first_name, last_name, patient_number]
+    order: [{field: last_name}]
+    paginate: false
+    limit: 500
+
+  # ---------------------------------------------------------------- patient chart
+  onco.patient_appointments:
+    permission: view_dashboard
+    model: Appointments
+    rows:
+      id: id
+      date: {field: appointment_date, format: datetime}
+      type: {field: appointment_type, format: title}
+      status: status
+      doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+      clinic_name: {expr: "record.clinic.name if record.clinic else ''"}
+      reason: {field: reason, default: ''}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: appointment_date, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.patient_encounters:
+    permission: view_dashboard
+    model: Encounters
+    rows:
+      id: id
+      encounter_id: id
+      date: {field: encounter_date, format: datetime}
+      type: {field: encounter_type, format: title}
+      status: {field: status, format: title}
+      doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+      complaint: {field: chief_complaint, default: ''}
+      introduction_case: {field: introduction_case, default: ''}
+      present_history: {field: present_history, default: ''}
+      past_history: {field: past_history, default: ''}
+      family_history: {field: family_history, default: ''}
+      examination_general: {field: examination_general, default: ''}
+      examination_local: {field: examination_local, default: ''}
+      smoking: {field: smoking, default: ''}
+      alcohol: {field: alcohol, default: ''}
+      caffeine: {field: caffeine, default: ''}
+      diet: {field: diet, default: ''}
+      drugs: {field: drugs, default: ''}
+      other_habits: {field: other_habits, default: ''}
+      menopausal_status: {field: menopausal_status, default: ''}
+      specialist_visit: {field: specialist_visit, default: ''}
+      assessment: {field: assessment, default: ''}
+      plan: {field: plan, default: ''}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: encounter_date, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.patient_labs:
+    permission: view_dashboard
+    model: LabTests
+    rows:
+      id: id
+      date: {field: ordered_at, format: datetime}
+      test_name: test_name
+      panel: {field: panel, default: ''}
+      status: {field: status, format: title}
+      result_value: {field: result_value, default: ''}
+      unit: {field: unit, default: ''}
+      reference_range: {field: reference_range, default: ''}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: ordered_at, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.patient_cycles:
+    permission: view_dashboard
+    model: ChemoCycles
+    rows:
+      id: id
+      cycle_number: cycle_number
+      protocol_name: {expr: "record.protocol.name if record.protocol else ''"}
+      planned_date: {field: planned_date, format: date}
+      status: {field: status, format: title}
+      notes: {field: notes, default: ''}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: cycle_number, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.patient_documents:
+    permission: view_dashboard
+    model: PatientDocuments
+    rows:
+      id: id
+      title: title
+      category: {field: category, default: ''}
+      file_name: {field: file_name, default: ''}
+      uploaded_at: {field: uploaded_at, format: datetime}
+      notes: {field: notes, default: ''}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: uploaded_at, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.patient_invoices:
+    permission: view_dashboard
+    model: Invoices
+    rows:
+      id: id
+      invoice_number: invoice_number
+      invoice_date: {field: invoice_date, format: date}
+      total_amount: {field: total_amount, format: money}
+      paid_amount: {field: paid_amount, format: money}
+      outstanding: {expr: "round(float(record.total_amount or 0) - float(record.paid_amount or 0), 2)", format: money}
+      status: {field: status, format: title}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: invoice_date, dir: desc}]
+    paginate: false
+    limit: 200
+
+  # ---------------------------------------------------------------- appointments
+  onco.appointments:
+    permission: view_dashboard
+    model: Appointments
+    rows:
+      id: id
+      appointment_id: id
+      patient_id: patient_id
+      doctor_id: {field: doctor_id, default: ''}
+      clinic_id: {field: clinic_id, default: ''}
+      date: {field: appointment_date, format: datetime}
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+      clinic_name: {expr: "record.clinic.name if record.clinic else ''"}
+      type: {field: appointment_type, format: title}
+      status: status
+      reason: {field: reason, default: ''}
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all, '']}
+      - {param: clinic_id, field: clinic_id, op: eq, skip: ['', 0]}
+    search: [reason, notes]
+    order: [{field: appointment_date, dir: desc}]
+    paginate: false
+    limit: 300
+
+  onco.appointment:
+    permission: view_dashboard
+    single:
+      model: Appointments
+      lookup: {param: appointment_id, field: id}
+    rows:
+      appointment_id: id
+      patient_id: patient_id
+      clinic_id: {field: clinic_id, default: ''}
+      doctor_id: {field: doctor_id, default: ''}
+      appointment_date: {field: appointment_date, format: datetime}
+      date: {field: appointment_date, format: datetime}
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+      clinic_name: {expr: "record.clinic.name if record.clinic else ''"}
+      appointment_type: {field: appointment_type, default: 'consultation'}
+      type: {field: appointment_type, format: title}
+      status: {field: status, default: 'scheduled'}
+      duration_min: {field: duration_min, default: 30}
+      reason: {field: reason, default: ''}
+      notes: {field: notes, default: ''}
+
+  onco.appointment_encounters:
+    permission: view_dashboard
+    model: Encounters
+    rows:
+      id: id
+      encounter_id: id
+      date: {field: encounter_date, format: datetime}
+      type: {field: encounter_type, format: title}
+      status: {field: status, format: title}
+      doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+      complaint: {field: chief_complaint, default: ''}
+      assessment: {field: assessment, default: ''}
+    filters:
+      - {param: appointment_id, field: appointment_id, op: eq}
+    order: [{field: encounter_date, dir: desc}]
+    paginate: false
+
+  onco.encounter_form:
+    permission: view_dashboard
+    single:
+      model: Encounters
+      lookup: {param: encounter_id, field: id}
+      defaults:
+        patient_id: {param: patient_id, default: ''}
+        appointment_id: {param: appointment_id, default: ''}
+        doctor_id: {param: doctor_id, default: ''}
+        clinic_id: {param: clinic_id, default: ''}
+        encounter_type: outpatient
+        status: draft
+    rows:
+      encounter_id: id
+      patient_id: patient_id
+      appointment_id: {field: appointment_id, default: ''}
+      doctor_id: {field: doctor_id, default: ''}
+      clinic_id: {field: clinic_id, default: ''}
+      encounter_date: {field: encounter_date, format: datetime}
+      encounter_type: {field: encounter_type, default: 'outpatient'}
+      chief_complaint: {field: chief_complaint, default: ''}
+
+  onco.clinic_options:
+    permission: view_dashboard
+    model: Clinics
+    rows: {id: id, name: name}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  onco.doctor_options:
+    permission: view_dashboard
+    model: Doctors
+    rows: {id: id, name: {expr: "join_with(' ', [record.first_name, record.last_name])"}}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: last_name}]
+    paginate: false
+
+  # ---------------------------------------------------------------- encounters
+  onco.encounters:
+    permission: view_dashboard
+    model: Encounters
+    rows:
+      id: id
+      encounter_id: id
+      date: {field: encounter_date, format: datetime}
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+      type: {field: encounter_type, format: title}
+      status: {field: status, format: title}
+      complaint: {field: chief_complaint, default: ''}
+      introduction_case: {field: introduction_case, default: ''}
+      present_history: {field: present_history, default: ''}
+      past_history: {field: past_history, default: ''}
+      family_history: {field: family_history, default: ''}
+      examination_general: {field: examination_general, default: ''}
+      examination_local: {field: examination_local, default: ''}
+      smoking: {field: smoking, default: ''}
+      alcohol: {field: alcohol, default: ''}
+      caffeine: {field: caffeine, default: ''}
+      diet: {field: diet, default: ''}
+      drugs: {field: drugs, default: ''}
+      other_habits: {field: other_habits, default: ''}
+      menopausal_status: {field: menopausal_status, default: ''}
+      specialist_visit: {field: specialist_visit, default: ''}
+      assessment: {field: assessment, default: ''}
+      plan: {field: plan, default: ''}
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all, '']}
+    search: [chief_complaint, assessment]
+    order: [{field: encounter_date, dir: desc}]
+    paginate: false
+    limit: 50
+
+  onco.encounter:
+    permission: view_dashboard
+    single:
+      model: Encounters
+      lookup: {param: encounter_id, field: id}
+    rows:
+      encounter_id: id
+      patient_id: patient_id
+      doctor_id: {field: doctor_id, default: ''}
+      clinic_id: {field: clinic_id, default: ''}
+      encounter_date: {field: encounter_date, format: datetime}
+      encounter_type: {field: encounter_type, default: 'outpatient'}
+      introduction_case: {field: introduction_case, default: ''}
+      history_date: {field: history_date, format: date}
+      exam_date: {field: exam_date, format: date}
+      chief_complaint: {field: chief_complaint, default: ''}
+      present_history: {field: present_history, default: ''}
+      past_history: {field: past_history, default: ''}
+      family_history: {field: family_history, default: ''}
+      examination_general: {field: examination_general, default: ''}
+      examination_local: {field: examination_local, default: ''}
+      smoking: {field: smoking, default: ''}
+      alcohol: {field: alcohol, default: ''}
+      caffeine: {field: caffeine, default: ''}
+      diet: {field: diet, default: ''}
+      drugs: {field: drugs, default: ''}
+      other_habits: {field: other_habits, default: ''}
+      menopausal_status: {field: menopausal_status, default: ''}
+      specialist_visit: {field: specialist_visit, default: ''}
+      assessment: {field: assessment, default: ''}
+      plan: {field: plan, default: ''}
+      status: {field: status, default: 'draft'}
+
+  onco.encounter_diagnoses:
+    permission: view_dashboard
+    model: EncounterDiagnoses
+    rows:
+      id: id
+      code: {field: code, default: ''}
+      name: name
+      stage: {field: stage, default: ''}
+      grade: {field: grade, default: ''}
+      status: {field: status, format: title}
+      notes: {field: notes, default: ''}
+    filters:
+      - {context: encounter_id, field: encounter_id, op: eq}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  # ---------------------------------------------------------------- chemotherapy
+  onco.steps:
+    permission: view_dashboard
+    model: TreatmentSteps
+    rows:
+      id: id
+      code: code
+      name: name
+      kind: {field: kind, format: title}
+      value: {field: value, default: 0}
+      sort_order: {field: sort_order, default: 0}
+      active: {field: is_active, format: bool}
+    search: [code, name]
+    order: [{field: kind}, {field: sort_order}]
+    paginate: false
+    limit: 200
+
+  onco.step_options:
+    permission: view_dashboard
+    model: TreatmentSteps
+    rows: {id: id, name: {expr: "record.kind.title() + ' · ' + record.name"}}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: kind}, {field: sort_order}]
+    paginate: false
+    limit: 200
+
+  onco.chemo_cycles:
+    permission: view_dashboard
+    model: ChemoCycles
+    rows:
+      id: id
+      cycle_id: id
+      patient_id: patient_id
+      protocol_id: {field: protocol_id, default: ''}
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      protocol_name: {expr: "record.protocol.name if record.protocol else ''"}
+      cycle_number: cycle_number
+      planned_date: {field: planned_date, format: date}
+      bsa: {field: bsa, default: ''}
+      dose_reduction_pct: {field: dose_reduction_pct, default: 0}
+      status: status
+      notes: {field: notes, default: ''}
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all, '']}
+    order: [{field: planned_date, dir: desc}]
+    paginate: false
+    limit: 300
+
+  onco.chemo_orders:
+    permission: view_dashboard
+    model: ChemoOrders
+    rows:
+      id: id
+      order_id: id
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      cycle_label: {expr: "'Cycle ' + str(record.cycle.cycle_number) if record.cycle else ''"}
+      drug_name: drug_name
+      dose: {field: dose, default: ''}
+      dose_unit: {field: dose_unit, default: ''}
+      route: {field: route, default: ''}
+      day_number: {field: day_number, default: ''}
+      status: status
+      administered_at: {field: administered_at, format: datetime}
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all, '']}
+    search: [drug_name]
+    order: [{field: ordered_at, dir: desc}]
+    paginate: false
+    limit: 300
+
+  onco.chemo_protocols:
+    permission: view_dashboard
+    model: ChemoProtocols
+    rows:
+      id: id
+      code: code
+      name: name
+      cancer_type: {field: cancer_type, default: ''}
+      intent: {field: intent, default: ''}
+      cycles_planned: {field: cycles_planned, default: ''}
+      active: {field: is_active, format: bool}
+    search: [code, name, cancer_type]
+    order: [{field: name}]
+    paginate: false
+
+  onco.protocol_drugs:
+    permission: view_dashboard
+    model: ChemoProtocolDrugs
+    rows:
+      id: id
+      drug_name: drug_name
+      dose_type: {field: dose_type, default: 'BSA'}
+      dose_mg_m2: {field: dose_mg_m2, default: 0}
+      dose_mg_kg: {field: dose_mg_kg, default: 0}
+      fixed_dose: {field: fixed_dose, default: 0}
+      max_dose: {field: max_dose, default: 0}
+      step_id: {field: step_id, default: ''}
+      dose_unit: {field: dose_unit, default: 'mg'}
+      route: {field: route, default: 'IV'}
+      day_number: {field: day_number, default: 1}
+      day_schedule: {field: day_schedule, default: ''}
+      frequency: {field: frequency, default: 'q3w'}
+      notes: {field: notes, default: ''}
+    filters:
+      - {param: protocol_id, field: protocol_id, op: eq}
+    order: [{field: day_number}, {field: drug_name}]
+    paginate: false
+    limit: 100
+
+  onco.protocol_options:
+    permission: view_dashboard
+    model: ChemoProtocols
+    rows: {id: id, name: {expr: "record.code + ' — ' + record.name"}}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  onco.cycle:
+    permission: view_dashboard
+    single:
+      model: ChemoCycles
+      lookup: {param: cycle_id, field: id}
+    rows:
+      cycle_id: id
+      patient_id: patient_id
+      protocol_id: {field: protocol_id, default: ''}
+      protocol_name: {expr: "record.protocol.name if record.protocol else ''"}
+      cycle_number: cycle_number
+      planned_date: {field: planned_date, format: date}
+      height_cm: {field: height_cm, default: ''}
+      weight_kg: {field: weight_kg, default: ''}
+      bsa: {field: bsa, default: ''}
+      dose_reduction_pct: {field: dose_reduction_pct, default: 0}
+      dose_level_id: {field: dose_level_id, default: ''}
+      dose_level_name: {expr: "record.dose_level.name if record.dose_level else ''"}
+      status: {field: status, default: 'planned'}
+      notes: {field: notes, default: ''}
+
+  onco.cycle_options:
+    permission: view_dashboard
+    model: ChemoCycles
+    rows:
+      id: id
+      name: {expr: "('Cycle ' + str(record.cycle_number)) + (' · ' + record.patient.patient_number if record.patient else '')"}
+    order: [{field: cycle_number, dir: desc}]
+    paginate: false
+    limit: 300
+
+  # ---------------------------------------------------------------- labs
+  onco.lab_catalog:
+    permission: view_dashboard
+    model: LabCatalog
+    rows:
+      id: id
+      code: code
+      name: name
+      panel: {field: panel, default: ''}
+      specimen: {field: specimen, default: ''}
+      unit: {field: unit, default: ''}
+      reference_range: {field: reference_range, default: ''}
+      active: {field: is_active, format: bool}
+    search: [code, name, panel]
+    order: [{field: panel}, {field: name}]
+    paginate: false
+    limit: 300
+
+  onco.lab_catalog_options:
+    permission: view_dashboard
+    model: LabCatalog
+    rows:
+      id: id
+      name: {expr: "record.panel + ' · ' + record.name if record.panel else record.name"}
+      test_name: name
+      panel: {field: panel, default: ''}
+      unit: {field: unit, default: ''}
+      reference_range: {field: reference_range, default: ''}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: panel}, {field: name}]
+    paginate: false
+    limit: 300
+
+  onco.patient_encounter_options:
+    permission: view_dashboard
+    model: Encounters
+    rows:
+      id: id
+      name: {expr: "(record.encounter_date.strftime('%d %b %Y') if record.encounter_date else '') + ' · ' + (record.encounter_type or 'encounter') + (' · ' + record.chief_complaint if record.chief_complaint else '')"}
+    filters:
+      - {param: patient_id, field: patient_id, op: eq}
+    order: [{field: encounter_date, dir: desc}]
+    paginate: false
+    limit: 100
+
+  onco.lab_orders:
+    permission: view_dashboard
+    model: LabOrders
+    rows:
+      id: id
+      order_id: id
+      order_number: order_number
+      date: {field: ordered_at, format: datetime}
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      priority: {field: priority, default: 'routine'}
+      status: status
+      notes: {field: notes, default: ''}
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all, '']}
+    search: [order_number]
+    order: [{field: ordered_at, dir: desc}]
+    paginate: false
+    limit: 100
+
+  onco.lab_order:
+    permission: view_dashboard
+    single:
+      model: LabOrders
+      lookup: {param: order_id, field: id}
+    rows:
+      order_id: id
+      order_number: order_number
+      patient_id: patient_id
+      encounter_id: {field: encounter_id, default: ''}
+      ordered_by_id: {field: ordered_by_id, default: ''}
+      priority: priority
+      status: status
+      ordered_at: {field: ordered_at, format: datetime}
+      notes: {field: notes, default: ''}
+
+  onco.lab_order_form:
+    permission: view_dashboard
+    single:
+      model: LabOrders
+      lookup: {param: order_id, field: id}
+      defaults:
+        patient_id: {param: patient_id, default: ''}
+        encounter_id: {param: encounter_id, default: ''}
+        priority: routine
+        status: ordered
+    rows:
+      patient_id: patient_id
+      encounter_id: {field: encounter_id, default: ''}
+      priority: {field: priority, default: 'routine'}
+      status: {field: status, default: 'ordered'}
+
+  onco.lab_order_tests:
+    permission: view_dashboard
+    model: LabTests
+    rows:
+      id: id
+      lab_id: id
+      order_id: {field: order_id, default: ''}
+      patient_id: patient_id
+      test_name: test_name
+      panel: {field: panel, default: ''}
+      priority: {field: priority, default: 'routine'}
+      status: status
+      result_value: {field: result_value, default: ''}
+      unit: {field: unit, default: ''}
+      reference_range: {field: reference_range, default: ''}
+      resulted_at: {field: resulted_at, format: datetime}
+    filters:
+      - {param: order_id, field: order_id, op: eq}
+    order: [{field: panel}, {field: test_name}]
+    paginate: false
+    limit: 100
+
+  onco.labs:
+    permission: view_dashboard
+    model: LabTests
+    rows:
+      id: id
+      lab_id: id
+      date: {field: ordered_at, format: datetime}
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      test_name: test_name
+      panel: {field: panel, default: ''}
+      priority: {field: priority, default: 'routine'}
+      status: status
+      result_value: {field: result_value, default: ''}
+      unit: {field: unit, default: ''}
+      reference_range: {field: reference_range, default: ''}
+      resulted_at: {field: resulted_at, format: datetime}
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all, '']}
+    search: [test_name, panel]
+    order: [{field: ordered_at, dir: desc}]
+    paginate: false
+    limit: 300
+
+  onco.lab:
+    permission: view_dashboard
+    single:
+      model: LabTests
+      lookup: {param: lab_id, field: id}
+    rows:
+      lab_id: id
+      patient_id: patient_id
+      test_name: test_name
+      panel: {field: panel, default: ''}
+      status: {field: status, default: 'ordered'}
+      result_value: {field: result_value, default: ''}
+      unit: {field: unit, default: ''}
+      reference_range: {field: reference_range, default: ''}
+      notes: {field: notes, default: ''}
+
+  onco.cycle_orders:
+    permission: view_dashboard
+    model: ChemoOrders
+    rows:
+      id: id
+      order_id: id
+      drug_name: drug_name
+      dose_type: {field: dose_type, default: 'BSA'}
+      dose_source: {field: dose_source, default: 'calculated'}
+      calculated_dose: {field: calculated_dose, default: 0}
+      dose_reduction_pct: {field: dose_reduction_pct, default: 0}
+      dose: {field: dose, default: ''}
+      dose_unit: {field: dose_unit, default: 'mg'}
+      route: {field: route, default: ''}
+      day_number: {field: day_number, default: 1}
+      day_schedule: {field: day_schedule, default: ''}
+      start_date: {field: start_date, format: date}
+      end_date: {field: end_date, format: date}
+      max_dose_applied: {field: max_dose_applied, default: 0}
+      status: status
+      administered_at: {field: administered_at, format: datetime}
+    filters:
+      - {param: cycle_id, field: cycle_id, op: eq}
+    order: [{field: day_number}, {field: drug_name}]
+    paginate: false
+    limit: 50
+
+  onco.cycle_order:
+    permission: view_dashboard
+    single:
+      model: ChemoOrders
+      lookup: {param: order_id, field: id}
+    rows:
+      order_id: id
+      cycle_id: cycle_id
+      patient_id: patient_id
+      drug_name: drug_name
+      dose_source: {field: dose_source, default: 'calculated'}
+      calculated_dose: {field: calculated_dose, default: 0}
+      dose_reduction_pct: {field: dose_reduction_pct, default: 0}
+      dose: {field: dose, default: ''}
+      dose_unit: {field: dose_unit, default: 'mg'}
+      start_date: {field: start_date, format: date}
+      end_date: {field: end_date, format: date}
+      status: {field: status, default: 'ordered'}
+      signing_user: {expr: "user_name(context['actor'].id) if context.get('actor') else 'System'"}
+      allergy_note: {expr: "('ALLERGY: ' + allergy.get('allergy')) if allergy else 'No known allergies'"}
+      notes: {field: notes, default: ''}
+    lookups:
+      allergy:
+        model: PatientProfileEntries
+        match: {patient_id: patient_id}
+        where: [{field: category, op: eq, value: allergy}, {field: status, op: eq, value: active}]
+        fields: {allergy: name}
+
+  onco.protocol:
+    permission: view_dashboard
+    single:
+      model: ChemoProtocols
+      lookup: {param: protocol_id, field: id}
+    rows:
+      protocol_id: id
+      code: code
+      name: name
+      cancer_type: {field: cancer_type, default: ''}
+      intent: {field: intent, default: ''}
+      cycles_planned: {field: cycles_planned, default: ''}
+      drugs_summary: {field: drugs_summary, default: ''}
+      is_active: {field: is_active, format: bool}
+
+  onco.protocol_drug:
+    permission: view_dashboard
+    single:
+      model: ChemoProtocolDrugs
+      lookup: {param: protocol_drug_id, field: id}
+    rows:
+      protocol_drug_id: id
+      protocol_id: protocol_id
+      drug_name: drug_name
+      dose_type: {field: dose_type, default: 'BSA'}
+      dose_mg_m2: {field: dose_mg_m2, default: 0}
+      dose_mg_kg: {field: dose_mg_kg, default: 0}
+      fixed_dose: {field: fixed_dose, default: 0}
+      max_dose: {field: max_dose, default: 0}
+      step_id: {field: step_id, default: ''}
+      dose_unit: {field: dose_unit, default: 'mg'}
+      route: {field: route, default: 'IV'}
+      day_number: {field: day_number, default: 1}
+      day_schedule: {field: day_schedule, default: ''}
+      frequency: {field: frequency, default: 'q3w'}
+      notes: {field: notes, default: ''}
+
+  onco.pharmacy_queue:
+    permission: view_dashboard
+    model: ChemoOrders
+    rows: &worklist_rows
+      id: id
+      order_id: id
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      protocol_name: {expr: "record.cycle.protocol.name if record.cycle and record.cycle.protocol else ''"}
+      cycle_number: {expr: "record.cycle.cycle_number if record.cycle else ''"}
+      drug_name: drug_name
+      dose: {field: dose, default: ''}
+      dose_unit: {field: dose_unit, default: 'mg'}
+      day_schedule: {field: day_schedule, default: ''}
+      start_date: {field: start_date, format: date}
+      end_date: {field: end_date, format: date}
+      status: status
+      ordered_at: {field: ordered_at, format: datetime}
+      verified_by: {field: verified_by, default: ''}
+      verified_at: {field: verified_at, format: datetime}
+      prepared_by: {field: prepared_by, default: ''}
+      prepared_at: {field: prepared_at, format: datetime}
+      lot_no: {field: lot_no, default: ''}
+      dispensed_by: {field: dispensed_by, default: ''}
+      dispensed_at: {field: dispensed_at, format: datetime}
+      administered_by: {field: administered_by, default: ''}
+      administered_at: {field: administered_at, format: datetime}
+      witness_name: {field: witness_name, default: ''}
+      signed_by: {field: signed_by, default: ''}
+    filters:
+      - {field: status, op: eq, value: ordered}
+    order: [{field: ordered_at, dir: asc}]
+    paginate: false
+    limit: 200
+
+  onco.pharmacy_prep:
+    permission: view_dashboard
+    model: ChemoOrders
+    rows: *worklist_rows
+    filters:
+      - {field: status, op: eq, value: verified}
+    order: [{field: verified_at, dir: asc}]
+    paginate: false
+    limit: 200
+
+  onco.pharmacy_dispense:
+    permission: view_dashboard
+    model: ChemoOrders
+    rows: *worklist_rows
+    filters:
+      - {field: status, op: eq, value: prepared}
+    order: [{field: prepared_at, dir: asc}]
+    paginate: false
+    limit: 200
+
+  onco.nurse_queue:
+    permission: view_dashboard
+    model: ChemoOrders
+    rows: *worklist_rows
+    filters:
+      - {field: status, op: eq, value: dispensed}
+    order: [{field: dispensed_at, dir: asc}]
+    paginate: false
+    limit: 200
+
+  onco.admin_history:
+    permission: view_dashboard
+    model: ChemoOrders
+    rows: *worklist_rows
+    filters:
+      - {field: status, op: in, value: [given, skipped]}
+    order: [{field: administered_at, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.cycle_order_groups:
+    permission: view_dashboard
+    model: ChemoOrders
+    rows:
+      id: id
+      order_id: id
+      cycle_id: {field: cycle_id}
+      patient_id: patient_id
+      protocol_id: {expr: "record.cycle.protocol_id if record.cycle else ''"}
+      cycle_label: {expr: "(record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) + ' · Cycle ' + str(record.cycle.cycle_number) + (' · ' + record.cycle.protocol.name if record.cycle and record.cycle.protocol else '')) if record.patient and record.cycle else 'Unassigned'"}
+      protocol_name: {expr: "record.cycle.protocol.name if record.cycle and record.cycle.protocol else ''"}
+      drug_name: drug_name
+      dose: {field: dose, default: ''}
+      dose_unit: {field: dose_unit, default: 'mg'}
+      day_schedule: {field: day_schedule, default: ''}
+      start_date: {field: start_date, format: date}
+      end_date: {field: end_date, format: date}
+      status: status
+      administered_at: {field: administered_at, format: datetime}
+    order: [{field: cycle_id}, {field: day_number}, {field: drug_name}]
+    paginate: false
+    limit: 500
+
+  onco.patient_last_vitals:
+    permission: view_dashboard
+    model: Vitals
+    rows:
+      height_cm: {field: height_cm, default: ''}
+      weight_kg: {field: weight_kg, default: ''}
+      bsa: {field: bsa, default: ''}
+      measured_at: {field: measured_at, format: datetime}
+    filters:
+      - {param: patient_id, field: patient_id, op: eq}
+    order: [{field: measured_at, dir: desc}]
+    paginate: false
+    limit: 1
+
+  onco.patient_vitals_series:
+    permission: view_dashboard
+    series:
+      model: Vitals
+      filters:
+        - {context: patient_id, field: patient_id, op: eq}
+        - {param: period, field: measured_at, op: within, default: 7d, skip: [all]}
+      order: [{field: measured_at, dir: asc}]
+      x: measured_at
+      limit: 2000
+      metrics:
+        - {key: pulse, label: Pulse, unit: bpm, color: '#dc3545', fields: [pulse]}
+        - {key: systolic, label: Systolic, unit: mmHg, color: '#0d6efd', fields: [systolic]}
+        - {key: diastolic, label: Diastolic, unit: mmHg, color: '#6ea8fe', fields: [diastolic]}
+        - {key: temperature, label: Temperature, unit: °C, color: '#fd7e14', fields: [temperature]}
+        - {key: spo2, label: SpO2, unit: '%', color: '#0dcaf0', fields: [spo2]}
+        - {key: weight_kg, label: Weight, unit: kg, color: '#6f42c1', fields: [weight_kg]}
+        - {key: pain_score, label: Pain, unit: /10, color: '#d63384', fields: [pain_score]}
+
+  onco.patient_profile:
+    permission: view_dashboard
+    model: PatientProfileEntries
+    rows:
+      id: id
+      profile_id: id
+      category: {field: category, format: title}
+      name: name
+      severity: {field: severity, default: ''}
+      status: status
+      notes: {field: notes, default: ''}
+      created_at: {field: created_at, format: date}
+    filters:
+      - {param: patient_id, field: patient_id, op: eq}
+      - {param: category, field: category, op: eq, default: all, skip: [all]}
+    order: [{field: category}, {field: name}]
+    paginate: false
+    limit: 200
+
+  onco.patient_events:
+    permission: view_dashboard
+    model: PatientEvents
+    rows:
+      id: id
+      at: {field: at, format: datetime}
+      event: {field: event, format: title}
+      actor: {field: actor, default: ''}
+      details: {field: details, default: ''}
+    filters:
+      - {param: patient_id, field: patient_id, op: eq}
+    order: [{field: at, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.protocol_regimen:
+    permission: view_dashboard
+    model: ChemoProtocolDrugs
+    rows:
+      id: id
+      drug_name: drug_name
+      dose_type: {field: dose_type, default: 'BSA'}
+      dose_mg_m2: {field: dose_mg_m2, default: 0}
+      dose_mg_kg: {field: dose_mg_kg, default: 0}
+      fixed_dose: {field: fixed_dose, default: 0}
+      max_dose: {field: max_dose, default: 0}
+      day_schedule: {field: day_schedule, default: ''}
+      dose_unit: {field: dose_unit, default: 'mg'}
+      route: {field: route, default: 'IV'}
+    filters:
+      - {param: protocol_id, field: protocol_id, op: eq}
+    order: [{field: day_number}, {field: drug_name}]
+    paginate: false
+    limit: 100
+
+  # ---------------------------------------------------------------- billing
+  onco.invoices:
+    permission: view_dashboard
+    model: Invoices
+    rows:
+      id: id
+      invoice_id: id
+      invoice_number: invoice_number
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      invoice_date: {field: invoice_date, format: date}
+      total_amount: {field: total_amount, format: money}
+      paid_amount: {field: paid_amount, format: money}
+      outstanding: {expr: "round(float(record.total_amount or 0) - float(record.paid_amount or 0), 2)", format: money}
+      status: status
+    filters:
+      - {param: status, field: status, op: eq, default: all, skip: [all, '']}
+    search: [invoice_number]
+    order: [{field: invoice_date, dir: desc}]
+    paginate: false
+    limit: 300
+
+  onco.invoice:
+    permission: view_dashboard
+    single:
+      model: Invoices
+      lookup: {param: invoice_id, field: id}
+    rows:
+      invoice_id: id
+      patient_id: patient_id
+      invoice_number: invoice_number
+      invoice_date: {field: invoice_date, format: date}
+      total_amount: total_amount
+      paid_amount: paid_amount
+      status: status
+      notes: {field: notes, default: ''}
+
+  onco.invoice_lines:
+    permission: view_dashboard
+    model: InvoiceLines
+    rows:
+      id: id
+      service_name: {expr: "record.service.name if record.service else ''"}
+      description: {field: description, default: ''}
+      quantity: {field: quantity, default: 1}
+      unit_price: {field: unit_price, format: money}
+      line_total: {field: line_total, format: money}
+    filters:
+      - {param: invoice_id, field: invoice_id, op: eq}
+    order: [{field: id}]
+    paginate: false
+    limit: 200
+
+  onco.invoice_payments:
+    permission: view_dashboard
+    model: Payments
+    rows:
+      id: id
+      paid_at: {field: paid_at, format: datetime}
+      amount: {field: amount, format: money}
+      method: {field: method, default: ''}
+      reference: {field: reference, default: ''}
+    filters:
+      - {param: invoice_id, field: invoice_id, op: eq}
+    order: [{field: paid_at, dir: desc}]
+    paginate: false
+    limit: 100
+
+  onco.invoice_options:
+    permission: view_dashboard
+    model: Invoices
+    rows: {id: id, name: {expr: "record.invoice_number + ' · ' + str(record.total_amount or 0)"}}
+    order: [{field: invoice_number, dir: desc}]
+    paginate: false
+    limit: 300
+
+  onco.services:
+    permission: view_dashboard
+    model: Services
+    rows:
+      id: id
+      code: code
+      name: name
+      category: {field: category, default: ''}
+      price: {field: price, format: money}
+      active: {field: is_active, format: bool}
+    search: [code, name, category]
+    order: [{field: name}]
+    paginate: false
+
+  onco.service_options:
+    permission: view_dashboard
+    model: Services
+    rows: {id: id, name: {expr: "record.code + ' — ' + record.name"}}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  onco.payments:
+    permission: view_dashboard
+    model: Payments
+    rows:
+      id: id
+      paid_at: {field: paid_at, format: datetime}
+      invoice_number: {expr: "record.invoice.invoice_number if record.invoice else ''"}
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      amount: {field: amount, format: money}
+      method: {field: method, default: ''}
+      reference: {field: reference, default: ''}
+    order: [{field: paid_at, dir: desc}]
+    paginate: false
+    limit: 300
+
+  # ---------------------------------------------------------------- inventory
+  onco.drugs:
+    permission: view_dashboard
+    model: Drugs
+    rows:
+      id: id
+      code: code
+      name: name
+      form: {field: form, default: ''}
+      strength: {field: strength, default: ''}
+      category: {field: category, default: ''}
+      chemo: {field: is_chemo, format: bool}
+      unit_cost: {field: unit_cost, format: money}
+      sale_price: {field: sale_price, format: money}
+      active: {field: is_active, format: bool}
+    search: [code, name, category]
+    order: [{field: name}]
+    paginate: false
+    limit: 500
+
+  onco.drug_options:
+    permission: view_dashboard
+    model: Drugs
+    rows: {id: id, name: {expr: "record.name + ' · ' + record.strength"}}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+    limit: 500
+
+  onco.stock:
+    permission: view_dashboard
+    model: StockLevels
+    rows:
+      id: id
+      drug_name: {expr: "record.drug.name if record.drug else ''"}
+      drug_code: {expr: "record.drug.code if record.drug else ''"}
+      location: location
+      quantity: quantity
+      reserved_quantity: reserved_quantity
+      updated_at: {field: updated_at, format: datetime}
+    order: [{field: updated_at, dir: desc}]
+    paginate: false
+    limit: 300
+
+  onco.movements:
+    permission: view_dashboard
+    model: StockMovements
+    rows:
+      id: id
+      created_at: {field: created_at, format: datetime}
+      drug_name: {expr: "record.drug.name if record.drug else ''"}
+      movement_type: {field: movement_type, format: title}
+      quantity: quantity
+      reference: {field: reference, default: ''}
+      notes: {field: notes, default: ''}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+    limit: 300
+
+  # ---------------------------------------------------------------- masters
+  onco.clinics:
+    permission: view_dashboard
+    model: Clinics
+    rows: {id: id, code: code, name: name, specialty: {field: specialty, default: ''}, location: {field: location, default: ''}, active: {field: is_active, format: bool}}
+    search: [code, name, specialty]
+    order: [{field: name}]
+    paginate: false
+
+  onco.doctors:
+    permission: view_dashboard
+    model: Doctors
+    rows:
+      id: id
+      code: code
+      name: {expr: "join_with(' ', [record.first_name, record.last_name])"}
+      specialty: {field: specialty, default: ''}
+      clinic_name: {expr: "record.clinic.name if record.clinic else ''"}
+      phone: {field: phone, default: ''}
+      active: {field: is_active, format: bool}
+    search: [code, first_name, last_name, specialty]
+    order: [{field: last_name}]
+    paginate: false
+
+  onco.payers:
+    permission: view_dashboard
+    model: InsurancePayers
+    rows: {id: id, code: code, name: name, phone: {field: phone, default: ''}, active: {field: is_active, format: bool}}
+    search: [code, name]
+    order: [{field: name}]
+    paginate: false
+
+  onco.payer_options:
+    permission: view_dashboard
+    model: InsurancePayers
+    rows: {id: id, name: name}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  onco.plans:
+    permission: view_dashboard
+    model: InsurancePlans
+    rows:
+      id: id
+      code: code
+      name: name
+      payer_name: {expr: "record.payer.name if record.payer else ''"}
+      active: {field: is_active, format: bool}
+    search: [code, name]
+    order: [{field: name}]
+    paginate: false
+
+  onco.price_lists:
+    permission: view_dashboard
+    model: PriceLists
+    rows: {id: id, code: code, name: name, discount_pct: discount_pct, active: {field: is_active, format: bool}}
+    search: [code, name]
+    order: [{field: name}]
+    paginate: false
+
+  onco.price_list_options:
+    permission: view_dashboard
+    model: PriceLists
+    rows: {id: id, name: name}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  onco.price_list_items:
+    permission: view_dashboard
+    model: PriceListItems
+    rows:
+      id: id
+      price_item_id: id
+      price_list_name: {expr: "record.price_list.name if record.price_list else ''"}
+      service_code: {expr: "record.service.code if record.service else ''"}
+      service_name: {expr: "record.service.name if record.service else ''"}
+      price: {field: price, format: money}
+      discount_pct: {field: discount_pct, default: 0}
+      final_price: {expr: "round(float(record.price or 0) * (1 - float(record.discount_pct or 0) / 100), 2)", format: money}
+      active: {field: is_active, format: bool}
+    filters:
+      - {param: price_list_id, field: price_list_id, op: eq, skip: ['', 0]}
+    order: [{field: price_list_id}, {field: service_id}]
+    paginate: false
+    limit: 300
+
+  onco.price_list_item:
+    permission: view_dashboard
+    single:
+      model: PriceListItems
+      lookup: {param: price_item_id, field: id}
+    rows:
+      price_item_id: id
+      price_list_id: price_list_id
+      service_id: service_id
+      price: price
+      discount_pct: {field: discount_pct, default: 0}
+      is_active: {field: is_active, format: bool}
+
+  onco.patient_vitals:
+    permission: view_dashboard
+    model: Vitals
+    rows:
+      id: id
+      measured_at: {field: measured_at, format: datetime}
+      blood_pressure: {expr: "(str(record.systolic) + '/' + str(record.diastolic)) if record.systolic and record.diastolic else ''"}
+      pulse: {field: pulse, default: ''}
+      temperature: {field: temperature, default: ''}
+      weight_kg: {field: weight_kg, default: ''}
+      height_cm: {field: height_cm, default: ''}
+      bsa: {field: bsa, default: ''}
+      spo2: {field: spo2, default: ''}
+      pain_score: {field: pain_score, default: ''}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: measured_at, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.patient_insurances:
+    permission: view_dashboard
+    model: PatientInsurances
+    rows:
+      id: id
+      payer_name: {expr: "record.payer.name if record.payer else ''"}
+      plan_name: {expr: "record.plan.name if record.plan else ''"}
+      insured_id: {field: insured_id, default: ''}
+      group_no: {field: group_no, default: ''}
+      relationship: {field: relationship, default: ''}
+      active: {field: is_active, format: bool}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  onco.patient_diagnoses:
+    permission: view_dashboard
+    model: EncounterDiagnoses
+    rows:
+      id: id
+      name: name
+      code: {field: code, default: ''}
+      stage: {field: stage, default: ''}
+      grade: {field: grade, default: ''}
+      status: {field: status, format: title}
+      notes: {field: notes, default: ''}
+      created_at: {field: created_at, format: date}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    search: [name, code]
+    order: [{field: created_at, dir: desc}]
+    paginate: false
+
+  onco.plan_options:
+    permission: view_dashboard
+    model: InsurancePlans
+    rows: {id: id, name: {expr: "record.name + (' · ' + record.payer.name if record.payer else '')"}}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  onco.encounter_options:
+    permission: view_dashboard
+    model: Encounters
+    rows:
+      id: id
+      name: {expr: "(record.encounter_date.strftime('%Y-%m-%d') if record.encounter_date else '') + ' · ' + (record.encounter_type or 'encounter')"}
+    filters:
+      - {context: patient_id, field: patient_id, op: eq}
+    order: [{field: encounter_date, dir: desc}]
+    paginate: false
+    limit: 100
+
+  onco.price_list_options:
+    permission: view_dashboard
+    model: PriceLists
+    rows: {id: id, name: name}
+    filters: [{field: is_active, op: eq, value: true}]
+    order: [{field: name}]
+    paginate: false
+
+  onco.whiteboard:
+    permission: view_dashboard
+    board:
+      model: Appointments
+      group_by: status
+      lanes:
+        - {value: scheduled, label: Scheduled, color: secondary, empty: No appointments}
+        - {value: checked_in, label: Checked in, color: info, empty: No patients}
+        - {value: in_consultation, label: In consultation, color: primary, empty: No patients}
+        - {value: completed, label: Completed, color: success, empty: None today}
+        - {value: cancelled, label: Cancelled, color: danger, empty: None}
+        - {value: no_show, label: No show, color: warning, empty: None}
+      item:
+        id: id
+        title:
+          expr: "(record.patient.first_name + ' ' + record.patient.last_name) if record.patient else 'Unknown'"
+        subtitle: {expr: "record.patient.patient_number if record.patient else ''"}
+        meta: {field: reason, default: ''}
+        badge: {expr: "record.appointment_date.strftime('%H:%M') if record.appointment_date else ''"}
+        badge_color: {expr: "'secondary' if record.status == 'scheduled' else 'info'"}
+      stats:
+        total: {model: Appointments}
+        scheduled:
+          model: Appointments
+          filters: [{field: status, op: eq, value: scheduled}]
+        checked_in:
+          model: Appointments
+          filters: [{field: status, op: eq, value: checked_in}]
+
+  # ---------------------------------------------------------------- reports
+  onco.reports:
+    permission: view_dashboard
+    summary:
+      patients: {model: Patients}
+      appointments: {model: Appointments}
+      encounters: {model: Encounters}
+      chemo_orders: {model: ChemoOrders}
+      lab_tests: {model: LabTests}
+      invoices: {model: Invoices}
+      payments: {model: Payments, sum: amount}
+
+  onco.report_activity:
+    permission: view_dashboard
+    model: Encounters
+    rows:
+      id: id
+      date: {field: encounter_date, format: date}
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      type: {field: encounter_type, format: title}
+      status: {field: status, format: title}
+      doctor_name: {expr: "join_with(' ', [record.doctor.first_name, record.doctor.last_name]) if record.doctor else ''"}
+    order: [{field: encounter_date, dir: desc}]
+    paginate: false
+    limit: 200
+
+  onco.report_revenue:
+    permission: view_dashboard
+    model: Invoices
+    rows:
+      id: id
+      invoice_number: invoice_number
+      patient_name: {expr: "record.patient.patient_number + ' — ' + join_with(' ', [record.patient.first_name, record.patient.last_name]) if record.patient else ''"}
+      invoice_date: {field: invoice_date, format: date}
+      total_amount: {field: total_amount, format: money}
+      paid_amount: {field: paid_amount, format: money}
+      outstanding: {expr: "round(float(record.total_amount or 0) - float(record.paid_amount or 0), 2)", format: money}
+      status: status
+    order: [{field: invoice_date, dir: desc}]
+    paginate: false
+    limit: 200
+
+commands:
+
+  # ---------------------------------------------------------------- patients
+  onco.patient.create:
+    model: Patients
+    permission: manage_data
+    required: [patient_number, first_name, last_name]
+    fields:
+      patient_number: {field: patient_number, transform: strip}
+      file_number: {field: file_number, transform: strip}
+      first_name: {field: first_name, transform: strip}
+      middle_name: {field: middle_name, transform: strip}
+      last_name: {field: last_name, transform: strip}
+      national_id: {field: national_id, transform: strip}
+      date_of_birth: {field: date_of_birth, transform: date}
+      gender: {field: gender}
+      nationality: {field: nationality}
+      language: {field: language}
+      marital_status: {field: marital_status}
+      phone_home: {field: phone_home}
+      phone_mobile: {field: phone_mobile}
+      phone_office: {field: phone_office}
+      email: {field: email}
+      address_line1: {field: address_line1}
+      address_line2: {field: address_line2}
+      city: {field: city}
+      postcode: {field: postcode}
+      country: {field: country}
+      occupation: {field: occupation}
+      employer: {field: employer}
+      referred_by: {field: referred_by}
+      know_about: {field: know_about}
+      emergency_name: {field: emergency_name}
+      emergency_relationship: {field: emergency_relationship}
+      emergency_phone: {field: emergency_phone}
+      preferred_comm: {field: preferred_comm}
+      price_list_id: {field: price_list_id, transform: int_or_none}
+      notes: {field: notes}
+      is_active: {field: is_active, transform: bool}
+    result: {patient_id: row.id}
+
+  onco.patient.update:
+    model: Patients
+    operation: update
+    lookup: {param: patient_id, field: id}
+    permission: manage_data
+    required: [patient_number, first_name, last_name]
+    fields:
+      patient_number: {field: patient_number, transform: strip}
+      file_number: {field: file_number, transform: strip}
+      first_name: {field: first_name, transform: strip}
+      middle_name: {field: middle_name, transform: strip}
+      last_name: {field: last_name, transform: strip}
+      national_id: {field: national_id, transform: strip}
+      date_of_birth: {field: date_of_birth, transform: date}
+      gender: {field: gender}
+      nationality: {field: nationality}
+      language: {field: language}
+      marital_status: {field: marital_status}
+      phone_home: {field: phone_home}
+      phone_mobile: {field: phone_mobile}
+      phone_office: {field: phone_office}
+      email: {field: email}
+      address_line1: {field: address_line1}
+      address_line2: {field: address_line2}
+      city: {field: city}
+      postcode: {field: postcode}
+      country: {field: country}
+      occupation: {field: occupation}
+      employer: {field: employer}
+      referred_by: {field: referred_by}
+      know_about: {field: know_about}
+      emergency_name: {field: emergency_name}
+      emergency_relationship: {field: emergency_relationship}
+      emergency_phone: {field: emergency_phone}
+      preferred_comm: {field: preferred_comm}
+      price_list_id: {field: price_list_id, transform: int_or_none}
+      notes: {field: notes}
+      is_active: {field: is_active, transform: bool}
+
+  onco.profile.create:
+    model: PatientProfileEntries
+    permission: manage_data
+    required: [patient_id, name]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      category: {field: category}
+      name: {field: name, transform: strip}
+      severity: {field: severity}
+      status: {value: active}
+      notes: {field: notes}
+    result: {profile_id: row.id}
+
+  onco.profile.resolve:
+    model: PatientProfileEntries
+    operation: update
+    lookup: {param: profile_id, field: id}
+    permission: manage_data
+    required: [profile_id]
+    fields:
+      status: {value: resolved}
+
+  onco.patient.view:
+    model: PatientEvents
+    permission: view_dashboard
+    required: [patient_id]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      event: {value: viewed}
+      actor: {expr: "user_name(context['actor'].id) if context.get('actor') else 'System'"}
+      details: {value: Chart opened}
+
+  onco.patient.set_context:
+    operation: session
+    permission: view_dashboard
+    required: [patient_id]
+    session:
+      set:
+        patient_context_id: {expr: "int(data.get('patient_id'))"}
+
+  onco.patient.clear_context:
+    operation: session
+    permission: view_dashboard
+    session:
+      clear: [patient_context_id]
+
+  # ---------------------------------------------------------------- appointments
+  onco.appointment.create:
+    model: Appointments
+    permission: manage_data
+    required: [patient_id, appointment_date]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      clinic_id: {field: clinic_id, transform: int_or_none}
+      doctor_id: {field: doctor_id, transform: int_or_none}
+      appointment_date: {expr: "to_datetime(data.get('appointment_date'))"}
+      duration_min: {expr: "int(data.get('duration_min') or 30)"}
+      appointment_type: {field: appointment_type, transform: strip}
+      status: {field: status}
+      reason: {field: reason}
+      notes: {field: notes}
+    result: {appointment_id: row.id}
+
+  onco.appointment.update:
+    model: Appointments
+    operation: update
+    lookup: {param: appointment_id, field: id}
+    permission: manage_data
+    required: [appointment_id]
+    fields:
+      status: {field: status}
+      appointment_date: {expr: "to_datetime(data.get('appointment_date'))"}
+      notes: {field: notes}
+
+  onco.appointment.status:
+    model: Appointments
+    operation: update
+    lookup: {param: appointment_id, field: id}
+    permission: manage_data
+    required: [appointment_id, status]
+    fields:
+      status: {field: status}
+
+  # ---------------------------------------------------------------- encounters
+  onco.encounter.create:
+    model: Encounters
+    permission: manage_data
+    required: [patient_id]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      appointment_id: {field: appointment_id, transform: int_or_none}
+      doctor_id: {field: doctor_id, transform: int_or_none}
+      clinic_id: {field: clinic_id, transform: int_or_none}
+      encounter_date: {expr: "to_datetime(data.get('encounter_date'))"}
+      encounter_type: {field: encounter_type}
+      chief_complaint: {field: chief_complaint}
+      present_history: {field: present_history}
+      past_history: {field: past_history}
+      family_history: {field: family_history}
+      examination_general: {field: examination_general}
+      examination_local: {field: examination_local}
+      introduction_case: {field: introduction_case}
+      history_date: {field: history_date, transform: date}
+      exam_date: {field: exam_date, transform: date}
+      smoking: {field: smoking}
+      alcohol: {field: alcohol}
+      caffeine: {field: caffeine}
+      diet: {field: diet}
+      drugs: {field: drugs}
+      other_habits: {field: other_habits}
+      menopausal_status: {field: menopausal_status}
+      specialist_visit: {field: specialist_visit}
+      assessment: {field: assessment}
+      plan: {field: plan}
+      status: {field: status}
+    result: {encounter_id: row.id}
+
+  onco.encounter.update:
+    model: Encounters
+    operation: update
+    lookup: {param: encounter_id, field: id}
+    permission: manage_data
+    required: [encounter_id]
+    fields:
+      encounter_date: {expr: "to_datetime(data.get('encounter_date'))"}
+      encounter_type: {field: encounter_type}
+      chief_complaint: {field: chief_complaint}
+      present_history: {field: present_history}
+      past_history: {field: past_history}
+      family_history: {field: family_history}
+      examination_general: {field: examination_general}
+      examination_local: {field: examination_local}
+      introduction_case: {field: introduction_case}
+      history_date: {field: history_date, transform: date}
+      exam_date: {field: exam_date, transform: date}
+      smoking: {field: smoking}
+      alcohol: {field: alcohol}
+      caffeine: {field: caffeine}
+      diet: {field: diet}
+      drugs: {field: drugs}
+      other_habits: {field: other_habits}
+      menopausal_status: {field: menopausal_status}
+      specialist_visit: {field: specialist_visit}
+      assessment: {field: assessment}
+      plan: {field: plan}
+      status: {field: status}
+
+  onco.diagnosis.create:
+    model: EncounterDiagnoses
+    permission: manage_data
+    required: [encounter_id, patient_id, name]
+    fields:
+      encounter_id: {field: encounter_id, transform: int}
+      patient_id: {field: patient_id, transform: int}
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      stage: {field: stage}
+      grade: {field: grade}
+      status: {field: status}
+      notes: {field: notes}
+
+  # ---------------------------------------------------------------- chemotherapy
+  onco.step.create:
+    model: TreatmentSteps
+    permission: manage_chemo
+    required: [code, name]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      kind: {field: kind}
+      value: {expr: "float(data.get('value') or 0)"}
+      sort_order: {field: sort_order, transform: int}
+      is_active: {field: is_active, transform: bool}
+
+  onco.protocol.create:
+    model: ChemoProtocols
+    permission: manage_chemo
+    required: [code, name]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      cancer_type: {field: cancer_type}
+      intent: {field: intent}
+      cycles_planned: {field: cycles_planned, transform: int}
+      drugs_summary: {field: drugs_summary}
+      is_active: {field: is_active, transform: bool}
+    result: {protocol_id: row.id}
+
+  onco.protocol.update:
+    model: ChemoProtocols
+    operation: update
+    lookup: {param: protocol_id, field: id}
+    permission: manage_chemo
+    required: [protocol_id]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      cancer_type: {field: cancer_type}
+      intent: {field: intent}
+      cycles_planned: {field: cycles_planned, transform: int}
+      drugs_summary: {field: drugs_summary}
+      is_active: {field: is_active, transform: bool}
+
+  onco.protocol_drug.create:
+    model: ChemoProtocolDrugs
+    permission: manage_chemo
+    required: [protocol_id, drug_name]
+    fields:
+      protocol_id: {field: protocol_id, transform: int}
+      drug_id: {field: drug_id, transform: int_or_none}
+      drug_name: {field: drug_name, transform: strip}
+      dose_mg_m2: {expr: "float(data.get('dose_mg_m2') or 0)"}
+      dose_mg_kg: {expr: "float(data.get('dose_mg_kg') or 0)"}
+      fixed_dose: {expr: "float(data.get('fixed_dose') or 0)"}
+      dose_type: {field: dose_type, default: 'BSA'}
+      max_dose: {expr: "float(data.get('max_dose') or 0)"}
+      step_id: {field: step_id, transform: int_or_none}
+      dose_unit: {field: dose_unit}
+      route: {field: route}
+      day_number: {expr: "int(parse_days(data.get('day_schedule') or 'D1')[0])"}
+      day_schedule: {field: day_schedule}
+      frequency: {field: frequency}
+      notes: {field: notes}
+    result: {protocol_drug_id: row.id}
+
+  onco.protocol_drug.update:
+    model: ChemoProtocolDrugs
+    operation: update
+    lookup: {param: protocol_drug_id, field: id}
+    permission: manage_chemo
+    required: [protocol_drug_id]
+    fields:
+      drug_name: {field: drug_name, transform: strip}
+      dose_type: {field: dose_type}
+      dose_mg_m2: {expr: "float(data.get('dose_mg_m2') or 0)"}
+      dose_mg_kg: {expr: "float(data.get('dose_mg_kg') or 0)"}
+      fixed_dose: {expr: "float(data.get('fixed_dose') or 0)"}
+      max_dose: {expr: "float(data.get('max_dose') or 0)"}
+      step_id: {field: step_id, transform: int_or_none}
+      dose_unit: {field: dose_unit}
+      route: {field: route}
+      day_number: {expr: "int(parse_days(data.get('day_schedule') or 'D1')[0])"}
+      day_schedule: {field: day_schedule}
+      frequency: {field: frequency}
+      notes: {field: notes}
+
+  onco.cycle.plan:
+    model: ChemoOrders
+    permission: manage_chemo
+    repeat:
+      from:
+        model: ChemoProtocolDrugs
+        filters: [{param: protocol_id, field: protocol_id, op: eq}]
+        rows:
+          id: id
+          drug_name: drug_name
+          dose_type: {field: dose_type, default: 'BSA'}
+          dose_mg_m2: dose_mg_m2
+          dose_mg_kg: dose_mg_kg
+          fixed_dose: fixed_dose
+          max_dose: {field: max_dose, default: 0}
+          step_id: {field: step_id, default: ''}
+          dose_unit: dose_unit
+          route: route
+          day_number: day_number
+          day_schedule: {field: day_schedule, default: ''}
+          frequency: frequency
+        paginate: false
+      as: line
+      parent_key: cycle_id
+      parent:
+        model: ChemoCycles
+        permission: manage_data
+        required: [patient_id, protocol_id, cycle_number]
+        fields:
+          patient_id: {field: patient_id, transform: int}
+          protocol_id: {field: protocol_id, transform: int}
+          cycle_number: {field: cycle_number, transform: int}
+          planned_date: {field: planned_date, transform: date}
+          height_cm: {expr: "float(data.get('height_cm') or 0) or None"}
+          weight_kg: {expr: "float(data.get('weight_kg') or 0) or None"}
+          bsa: {expr: "round(((float(data.get('height_cm') or 0) * float(data.get('weight_kg') or 0) / 3600) ** 0.5), 2) if (data.get('height_cm') and data.get('weight_kg')) else float(data.get('bsa') or 0)"}
+          dose_reduction_pct: {expr: "float(data.get('dose_reduction_pct') or 0)"}
+          dose_level_id: {field: dose_level_id, transform: int_or_none}
+          status: {value: planned}
+          notes: {field: notes}
+        result: {cycle_id: row.id}
+    required: [patient_id, protocol_id, cycle_number]
+    fields:
+      cycle_id: {field: cycle_id, transform: int}
+      patient_id: {field: patient_id, transform: int}
+      drug_name: {expr: "data['line'].get('drug_name')"}
+      dose_type: {expr: "data['line'].get('dose_type') or 'BSA'"}
+      calculated_dose:
+        expr: "round((float(data['line'].get('dose_mg_m2') or 0) * min((((float(data.get('height_cm') or 0) * float(data.get('weight_kg') or 0) / 3600) ** 0.5) if (data.get('height_cm') and data.get('weight_kg')) else float(data.get('bsa') or 0)), 2.0) if data['line'].get('dose_type') == 'BSA' else (float(data['line'].get('dose_mg_kg') or 0) * float(data.get('weight_kg') or 0) if data['line'].get('dose_type') == 'WEIGHT' else (float(data['line'].get('fixed_dose') or data.get('auc_target') or 0) * (float(data.get('crcl') or 0) + 25) if data['line'].get('dose_type') == 'AUC' else float(data['line'].get('fixed_dose') or 0)))), 2)"
+      max_dose_applied:
+        expr: "round((float(data['line'].get('dose_mg_m2') or 0) * min((((float(data.get('height_cm') or 0) * float(data.get('weight_kg') or 0) / 3600) ** 0.5) if (data.get('height_cm') and data.get('weight_kg')) else float(data.get('bsa') or 0)), 2.0) if data['line'].get('dose_type') == 'BSA' else (float(data['line'].get('dose_mg_kg') or 0) * float(data.get('weight_kg') or 0) if data['line'].get('dose_type') == 'WEIGHT' else (float(data['line'].get('fixed_dose') or data.get('auc_target') or 0) * (float(data.get('crcl') or 0) + 25) if data['line'].get('dose_type') == 'AUC' else float(data['line'].get('fixed_dose') or 0)))), 2) if (float(data['line'].get('max_dose') or 0) > 0 and (float(data['line'].get('dose_mg_m2') or 0) * min((((float(data.get('height_cm') or 0) * float(data.get('weight_kg') or 0) / 3600) ** 0.5) if (data.get('height_cm') and data.get('weight_kg')) else float(data.get('bsa') or 0)), 2.0) if data['line'].get('dose_type') == 'BSA' else (float(data['line'].get('dose_mg_kg') or 0) * float(data.get('weight_kg') or 0) if data['line'].get('dose_type') == 'WEIGHT' else (float(data['line'].get('fixed_dose') or data.get('auc_target') or 0) * (float(data.get('crcl') or 0) + 25) if data['line'].get('dose_type') == 'AUC' else float(data['line'].get('fixed_dose') or 0)))) > float(data['line'].get('max_dose') or 0)) else 0"
+      dose:
+        expr: "str(round(float(data.get('md_' + str(data['line'].get('id')))), 2)) if data.get('md_' + str(data['line'].get('id'))) not in (None, '') else str(round((min((float(data['line'].get('dose_mg_m2') or 0) * min((((float(data.get('height_cm') or 0) * float(data.get('weight_kg') or 0) / 3600) ** 0.5) if (data.get('height_cm') and data.get('weight_kg')) else float(data.get('bsa') or 0)), 2.0) if data['line'].get('dose_type') == 'BSA' else (float(data['line'].get('dose_mg_kg') or 0) * float(data.get('weight_kg') or 0) if data['line'].get('dose_type') == 'WEIGHT' else (float(data['line'].get('fixed_dose') or data.get('auc_target') or 0) * (float(data.get('crcl') or 0) + 25) if data['line'].get('dose_type') == 'AUC' else float(data['line'].get('fixed_dose') or 0)))), float(data['line'].get('max_dose') or 0)) if float(data['line'].get('max_dose') or 0) > 0 else (float(data['line'].get('dose_mg_m2') or 0) * min((((float(data.get('height_cm') or 0) * float(data.get('weight_kg') or 0) / 3600) ** 0.5) if (data.get('height_cm') and data.get('weight_kg')) else float(data.get('bsa') or 0)), 2.0) if data['line'].get('dose_type') == 'BSA' else (float(data['line'].get('dose_mg_kg') or 0) * float(data.get('weight_kg') or 0) if data['line'].get('dose_type') == 'WEIGHT' else (float(data['line'].get('fixed_dose') or data.get('auc_target') or 0) * (float(data.get('crcl') or 0) + 25) if data['line'].get('dose_type') == 'AUC' else float(data['line'].get('fixed_dose') or 0))))) * (1 - float(data.get('dose_reduction_pct') or 0) / 100), 2))"
+      dose_reduction_pct: {expr: "float(data.get('dose_reduction_pct') or 0)"}
+      dose_source: {expr: "'MD' if data.get('md_' + str(data['line'].get('id'))) not in (None, '') else 'calculated'"}
+      manual_dose: {expr: "True if data.get('md_' + str(data['line'].get('id'))) not in (None, '') else False"}
+      dose_edited_by: {expr: "user_name(context['actor'].id) if context.get('actor') and data.get('md_' + str(data['line'].get('id'))) not in (None, '') else None"}
+      dose_edited_at: {expr: "now() if data.get('md_' + str(data['line'].get('id'))) not in (None, '') else None"}
+      dose_unit: {expr: "data['line'].get('dose_unit') or 'mg'"}
+      route: {expr: "data['line'].get('route') or 'IV'"}
+      frequency: {expr: "data['line'].get('frequency') or 'q3w'"}
+      day_number: {expr: "int(parse_days(data['line'].get('day_schedule') or ('D' + str(data['line'].get('day_number') or 1)))[0])"}
+      day_schedule: {expr: "data['line'].get('day_schedule') or ('D' + str(data['line'].get('day_number') or 1))"}
+      start_date: {expr: "(date(data.get('planned_date')) + timedelta(days=int(parse_days(data['line'].get('day_schedule') or ('D' + str(data['line'].get('day_number') or 1)))[0]) - 1)) if data.get('planned_date') else None"}
+      end_date: {expr: "(date(data.get('planned_date')) + timedelta(days=int(parse_days(data['line'].get('day_schedule') or ('D' + str(data['line'].get('day_number') or 1)))[-1]) - 1)) if data.get('planned_date') else None"}
+      status: {value: ordered}
+      notes: {expr: "'Calculated from regimen (BSA capped at 2.0, max dose applied)'"}
+    result: {order_id: row.id}
+
+  onco.cycle.issue:
+    model: ChemoOrders
+    permission: manage_chemo
+    required: [cycle_id]
+    bulk:
+      from:
+        model: ChemoOrders
+        filters: [{param: cycle_id, field: cycle_id, op: eq}]
+        rows: {id: id, calculated_dose: calculated_dose}
+        paginate: false
+      as: item
+      fields:
+        dose: {expr: "str(round(float(data['item'].get('calculated_dose') or 0) * (1 - float(data.get('dose_reduction_pct') or 0) / 100), 2))"}
+        dose_reduction_pct: {expr: "float(data.get('dose_reduction_pct') or 0)"}
+        status: {value: ordered}
+      header:
+        model: ChemoCycles
+        param: cycle_id
+        fields:
+          dose_reduction_pct: {expr: "float(data.get('dose_reduction_pct') or 0)"}
+          status: {value: active}
+
+  onco.order.update:
+    model: ChemoOrders
+    operation: update
+    lookup: {param: order_id, field: id}
+    permission: manage_chemo
+    required: [order_id]
+    fields:
+      dose: {expr: "str(data.get('dose') or '')"}
+      dose_reduction_pct: {expr: "float(data.get('dose_reduction_pct') or 0)"}
+      dose_source: {value: MD}
+      manual_dose: {value: true}
+      dose_edited_by: {expr: "user_name(context['actor'].id) if context.get('actor') else 'System'"}
+      dose_edited_at: {expr: "now()"}
+      status: {field: status}
+      notes: {field: notes}
+
+  onco.cycle.create:
+    model: ChemoCycles
+    permission: manage_data
+    required: [patient_id, cycle_number]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      protocol_id: {field: protocol_id, transform: int_or_none}
+      cycle_number: {field: cycle_number, transform: int}
+      planned_date: {field: planned_date, transform: date}
+      status: {field: status}
+      notes: {field: notes}
+    result: {cycle_id: row.id}
+
+  onco.cycle.update:
+    model: ChemoCycles
+    operation: update
+    lookup: {param: cycle_id, field: id}
+    permission: manage_chemo
+    required: [cycle_id]
+    fields:
+      status: {field: status}
+      planned_date: {field: planned_date, transform: date}
+      height_cm: {expr: "float(data.get('height_cm') or 0) or None"}
+      weight_kg: {expr: "float(data.get('weight_kg') or 0) or None"}
+      bsa: {expr: "round(((float(data.get('height_cm') or 0) * float(data.get('weight_kg') or 0) / 3600) ** 0.5), 2) if (data.get('height_cm') and data.get('weight_kg')) else None"}
+      dose_reduction_pct: {expr: "float(data.get('dose_reduction_pct') or 0)"}
+      dose_level_id: {field: dose_level_id, transform: int_or_none}
+      notes: {field: notes}
+
+  onco.order.create:
+    model: ChemoOrders
+    permission: manage_data
+    required: [cycle_id, patient_id, drug_name]
+    fields:
+      cycle_id: {field: cycle_id, transform: int}
+      patient_id: {field: patient_id, transform: int}
+      drug_name: {field: drug_name, transform: strip}
+      dose: {field: dose}
+      dose_unit: {field: dose_unit}
+      route: {field: route}
+      frequency: {field: frequency}
+      day_number: {field: day_number, transform: int_or_none}
+      status: {field: status}
+      notes: {field: notes}
+    result: {order_id: row.id}
+
+  onco.order.verify:
+    model: ChemoOrders
+    operation: update
+    lookup: {param: order_id, field: id}
+    permission: verify_dose
+    required: [order_id]
+    fields:
+      status: {value: verified}
+      verified_by: {expr: "user_name(context['actor'].id) if context.get('actor') else 'System'"}
+      verified_at: {expr: "now()"}
+
+  onco.order.prepare:
+    model: ChemoOrders
+    operation: update
+    lookup: {param: order_id, field: id}
+    permission: prepare_dose
+    required: [order_id]
+    fields:
+      status: {value: prepared}
+      prepared_by: {expr: "user_name(context['actor'].id) if context.get('actor') else 'System'"}
+      prepared_at: {expr: "now()"}
+      lot_no: {field: lot_no}
+      expiry_date: {field: expiry_date, transform: date}
+      notes: {field: notes}
+
+  onco.order.dispense:
+    model: ChemoOrders
+    operation: update
+    lookup: {param: order_id, field: id}
+    permission: dispense_dose
+    required: [order_id]
+    fields:
+      status: {value: dispensed}
+      dispensed_by: {expr: "user_name(context['actor'].id) if context.get('actor') else 'System'"}
+      dispensed_at: {expr: "now()"}
+      notes: {field: notes}
+
+  onco.order.administer:
+    model: ChemoOrders
+    operation: update
+    lookup: {param: order_id, field: id}
+    permission: administer_dose
+    required: [order_id]
+    fields:
+      status: {value: given}
+      administered_by: {expr: "user_name(context['actor'].id) if context.get('actor') else 'System'"}
+      administered_at: {expr: "now()"}
+      signed_by: {expr: "user_name(context['actor'].id) if context.get('actor') else 'System'"}
+      witness_name: {field: witness_name}
+      notes: {field: notes}
+
+  onco.order.skip:
+    model: ChemoOrders
+    operation: update
+    lookup: {param: order_id, field: id}
+    permission: administer_dose
+    required: [order_id, skip_reason]
+    fields:
+      status: {value: skipped}
+      skip_reason: {field: skip_reason}
+      notes: {field: notes}
+
+  # ---------------------------------------------------------------- labs
+  onco.lab.create:
+    model: LabTests
+    permission: manage_data
+    required: [patient_id, test_name]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      encounter_id: {field: encounter_id, transform: int_or_none}
+      ordered_by_id: {field: ordered_by_id, transform: int_or_none}
+      test_name: {field: test_name, transform: strip}
+      panel: {field: panel, transform: strip}
+      unit: {field: unit, transform: strip}
+      reference_range: {field: reference_range, transform: strip}
+      priority: {field: priority}
+      status: {field: status}
+      notes: {field: notes}
+    result: {lab_id: row.id}
+
+  onco.lab_order.create:
+    model: LabTests
+    permission: manage_data
+    repeat:
+      param: test_ids
+      as: test_id
+      parent_key: order_id
+      parent:
+        model: LabOrders
+        permission: manage_data
+        required: [patient_id]
+        fields:
+          order_number: {expr: "'LAB-' + now().strftime('%Y%m%d%H%M%S%f')"}
+          patient_id: {field: patient_id, transform: int}
+          encounter_id: {field: encounter_id, transform: int_or_none}
+          ordered_by_id: {field: ordered_by_id, transform: int_or_none}
+          priority: {field: priority}
+          status: {field: status}
+          notes: {field: notes}
+        result: {order_id: row.id}
+    required: [patient_id, test_id]
+    fields:
+      order_id: {field: order_id, transform: int_or_none}
+      patient_id: {field: patient_id, transform: int}
+      encounter_id: {field: encounter_id, transform: int_or_none}
+      ordered_by_id: {field: ordered_by_id, transform: int_or_none}
+      test_name: {source: {model: LabCatalog, match: {id: test_id}, field: name}}
+      panel: {source: {model: LabCatalog, match: {id: test_id}, field: panel}}
+      unit: {source: {model: LabCatalog, match: {id: test_id}, field: unit}}
+      reference_range: {source: {model: LabCatalog, match: {id: test_id}, field: reference_range}}
+      priority: {field: priority}
+      status: {field: status}
+      notes: {field: notes}
+    result: {lab_id: row.id}
+
+  onco.lab_catalog.create:
+    model: LabCatalog
+    permission: manage_data
+    required: [code, name]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      panel: {field: panel, transform: strip}
+      specimen: {field: specimen, transform: strip}
+      unit: {field: unit, transform: strip}
+      reference_range: {field: reference_range, transform: strip}
+      is_active: {field: is_active, transform: bool}
+
+  onco.lab.result:
+    model: LabTests
+    operation: update
+    lookup: {param: lab_id, field: id}
+    permission: manage_data
+    required: [lab_id]
+    fields:
+      status: {field: status}
+      result_value: {field: result_value}
+      unit: {field: unit}
+      reference_range: {field: reference_range}
+      resulted_at: {expr: "now()"}
+      notes: {field: notes}
+    result: {lab_id: row.id, order_id: row.order_id}
+
+  # ---------------------------------------------------------------- billing
+  onco.invoice.create:
+    model: Invoices
+    permission: manage_data
+    required: [patient_id, invoice_number]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      invoice_number: {field: invoice_number, transform: strip}
+      invoice_date: {expr: "date(data.get('invoice_date'))"}
+      total_amount: {expr: "float(data.get('total_amount') or 0)"}
+      paid_amount: {expr: "float(data.get('paid_amount') or 0)"}
+      status: {field: status}
+      notes: {field: notes}
+    result: {invoice_id: row.id}
+
+  onco.invoice_line.create:
+    model: InvoiceLines
+    permission: manage_data
+    required: [invoice_id]
+    fields:
+      invoice_id: {field: invoice_id, transform: int}
+      service_id: {field: service_id, transform: int_or_none}
+      description: {field: description, transform: strip}
+      quantity: {expr: "float(data.get('quantity') or 1)"}
+      unit_price: {expr: "float(data.get('unit_price') or 0)"}
+      line_total: {expr: "float(data.get('quantity') or 1) * float(data.get('unit_price') or 0)"}
+    result: {invoice_line_id: row.id}
+
+  onco.service.create:
+    model: Services
+    permission: manage_data
+    required: [code, name]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      category: {field: category}
+      price: {expr: "float(data.get('price') or 0)"}
+      is_active: {field: is_active, transform: bool}
+
+  onco.payment.create:
+    model: Payments
+    permission: manage_data
+    required: [invoice_id, amount]
+    fields:
+      invoice_id: {field: invoice_id, transform: int}
+      patient_id: {field: patient_id, transform: int_or_none}
+      amount: {expr: "float(data.get('amount') or 0)"}
+      method: {field: method}
+      reference: {field: reference}
+      notes: {field: notes}
+    result: {payment_id: row.id}
+
+  # ---------------------------------------------------------------- inventory
+  onco.drug.create:
+    model: Drugs
+    permission: manage_data
+    required: [code, name]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      form: {field: form}
+      strength: {field: strength}
+      unit: {field: unit}
+      category: {field: category}
+      is_chemo: {field: is_chemo, transform: bool}
+      reorder_level: {expr: "float(data.get('reorder_level') or 0)"}
+      unit_cost: {expr: "float(data.get('unit_cost') or 0)"}
+      sale_price: {expr: "float(data.get('sale_price') or 0)"}
+      is_active: {field: is_active, transform: bool}
+
+  onco.stock.adjust:
+    model: StockLevels
+    permission: manage_data
+    operation: create
+    upsert: true
+    upsert_key: [drug_id, location]
+    required: [drug_id, quantity]
+    fields:
+      drug_id: {field: drug_id, transform: int}
+      location: {field: location, transform: strip}
+      quantity: {expr: "float(data.get('quantity') or 0)"}
+    children:
+      - model: StockMovements
+        fields:
+          drug_id: {field: drug_id, transform: int}
+          movement_type: {field: movement_type}
+          quantity: {expr: "float(data.get('quantity') or 0)"}
+          reference: {field: reference}
+          notes: {field: notes}
+    result: {stock_id: row.id}
+
+  # ---------------------------------------------------------------- chart entries
+  onco.vitals.create:
+    model: Vitals
+    permission: manage_data
+    required: [patient_id]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      encounter_id: {field: encounter_id, transform: int_or_none}
+      measured_at: {expr: "now()"}
+      height_cm: {expr: "float(data.get('height_cm') or 0) or None"}
+      weight_kg: {expr: "float(data.get('weight_kg') or 0) or None"}
+      bsa: {expr: "float(data.get('bsa') or 0) or None"}
+      temperature: {expr: "float(data.get('temperature') or 0) or None"}
+      pulse: {field: pulse, transform: int_or_none}
+      respiratory_rate: {field: respiratory_rate, transform: int_or_none}
+      systolic: {field: systolic, transform: int_or_none}
+      diastolic: {field: diastolic, transform: int_or_none}
+      spo2: {field: spo2, transform: int_or_none}
+      pain_score: {field: pain_score, transform: int_or_none}
+      notes: {field: notes}
+    result: {vital_id: row.id}
+
+  onco.patient_insurance.create:
+    model: PatientInsurances
+    permission: manage_data
+    required: [patient_id]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      payer_id: {field: payer_id, transform: int_or_none}
+      plan_id: {field: plan_id, transform: int_or_none}
+      insured_id: {field: insured_id, transform: strip}
+      group_no: {field: group_no, transform: strip}
+      relationship: {field: relationship}
+      letter_required: {field: letter_required, transform: bool}
+      valid_from: {field: valid_from, transform: date}
+      valid_to: {field: valid_to, transform: date}
+      is_active: {field: is_active, transform: bool}
+    result: {insurance_id: row.id}
+
+  onco.document.create:
+    model: PatientDocuments
+    permission: manage_data
+    required: [patient_id, title]
+    fields:
+      patient_id: {field: patient_id, transform: int}
+      title: {field: title, transform: strip}
+      category: {field: category}
+      file_name: {field: file_name}
+      file_path: {field: file_path}
+      uploaded_at: {expr: "now()"}
+      notes: {field: notes}
+    result: {document_id: row.id}
+
+  # ---------------------------------------------------------------- masters
+  onco.clinic.create:
+    model: Clinics
+    permission: manage_data
+    required: [code, name]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      specialty: {field: specialty}
+      location: {field: location}
+      is_active: {field: is_active, transform: bool}
+
+  onco.doctor.create:
+    model: Doctors
+    permission: manage_data
+    required: [code, first_name, last_name]
+    fields:
+      code: {field: code, transform: strip}
+      first_name: {field: first_name, transform: strip}
+      last_name: {field: last_name, transform: strip}
+      specialty: {field: specialty}
+      clinic_id: {field: clinic_id, transform: int_or_none}
+      phone: {field: phone}
+      email: {field: email}
+      is_active: {field: is_active, transform: bool}
+
+  onco.payer.create:
+    model: InsurancePayers
+    permission: manage_data
+    required: [code, name]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      phone: {field: phone}
+      address: {field: address}
+      is_active: {field: is_active, transform: bool}
+
+  onco.plan.create:
+    model: InsurancePlans
+    permission: manage_data
+    required: [payer_id, code, name]
+    fields:
+      payer_id: {field: payer_id, transform: int}
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      is_active: {field: is_active, transform: bool}
+
+  onco.price_list.create:
+    model: PriceLists
+    permission: manage_data
+    required: [code, name]
+    fields:
+      code: {field: code, transform: strip}
+      name: {field: name, transform: strip}
+      discount_pct: {expr: "float(data.get('discount_pct') or 0)"}
+      is_active: {field: is_active, transform: bool}
+
+  onco.price_list_item.create:
+    model: PriceListItems
+    permission: manage_data
+    upsert: true
+    upsert_key: [price_list_id, service_id]
+    required: [price_list_id, service_id, price]
+    fields:
+      price_list_id: {field: price_list_id, transform: int}
+      service_id: {field: service_id, transform: int}
+      price: {expr: "float(data.get('price') or 0)"}
+      discount_pct: {expr: "float(data.get('discount_pct') or 0)"}
+      is_active: {field: is_active, transform: bool}
+    result: {price_item_id: row.id}
+
+  onco.price_list_item.update:
+    model: PriceListItems
+    operation: update
+    lookup: {param: price_item_id, field: id}
+    permission: manage_data
+    required: [price_item_id]
+    fields:
+      price: {expr: "float(data.get('price') or 0)"}
+      discount_pct: {expr: "float(data.get('discount_pct') or 0)"}
+      is_active: {field: is_active, transform: bool}

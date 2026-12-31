@@ -1,0 +1,22 @@
+key: home.dashboard
+version: 1
+status: published
+name: OncoEngine dashboard
+description: Oncology EMR overview — patients, encounters, chemotherapy and billing.
+page:
+  title: OncoEngine
+  actions:
+    - {type: link, label: New patient, icon: 'fas fa-user-plus', page: oncology.patients, tab: new, variant: primary, permission: manage_data}
+    - {type: link, label: Patients, icon: 'fas fa-users', page: oncology.patients, variant: outline-primary}
+    - {type: link, label: Appointments, icon: 'fas fa-calendar-check', page: oncology.appointments, variant: outline-primary}
+    - {type: link, label: Encounters, icon: 'fas fa-stethoscope', page: oncology.encounters, variant: outline-secondary}
+  tabs:
+    - key: overview
+      label: Overview
+      view: home.overview
+      permission: view_dashboard
+      default: true
+views:
+  home.overview:
+    type: dashboard
+    query: onco.dashboard_summary

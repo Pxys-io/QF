@@ -1,0 +1,15 @@
+version: 1
+name: oncoengine
+description: Oncology EMR (OncoEngine clone) — QF-only vertical project
+paths:
+  tables: tables
+  relations: relations
+  migrations: migrations
+  permissions: permissions
+packs:
+  core:
+    tables: [core.yaml]
+    relations: []
+  oncology:
+    tables: [oncology.yaml]
+    relations: [oncology.yaml]

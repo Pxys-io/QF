@@ -1,0 +1,92 @@
+key: oncology.appointment
+version: 1
+status: published
+name: Appointment
+description: Appointment visit workspace — the visit, its encounter(s), and the note.
+page:
+  title: Appointment
+  actions:
+    - {type: link, label: Start encounter, icon: 'fas fa-stethoscope', page: oncology.appointment, tab: encounter-new, params: {appointment_id: '$appointment_id', patient_id: '$patient_id', doctor_id: '$doctor_id', clinic_id: '$clinic_id'}, variant: primary, when: [appointment_id], permission: manage_data}
+    - {type: link, label: Edit appointment, icon: 'fas fa-calendar-pen', page: oncology.appointments, tab: edit, params: {appointment_id: '$appointment_id'}, variant: outline-secondary}
+    - {type: link, label: Patient chart, icon: 'fas fa-user', page: oncology.patient, params: {patient_id: '$patient_id'}, variant: outline-primary, when: [patient_id]}
+    - {type: command, label: Check in, icon: 'fas fa-right-to-bracket', action: onco.appointment.checkin, params: {appointment_id: '$appointment_id', status: checked_in}, variant: outline-success, when: [appointment_id], permission: manage_data}
+    - {type: command, label: Complete, icon: 'fas fa-circle-check', action: onco.appointment.complete, params: {appointment_id: '$appointment_id', status: completed}, variant: outline-secondary, when: [appointment_id], permission: manage_data}
+  tabs:
+    - key: overview
+      label: Overview
+      icon: fas fa-calendar-check
+      view: appointment.overview
+      permission: view_dashboard
+      default: true
+    - key: encounters
+      label: Encounters
+      icon: fas fa-stethoscope
+      view: appointment.encounters
+      permission: view_dashboard
+    - key: encounter-new
+      label: New encounter
+      view: appointment.encounter_new
+      permission: manage_data
+      hidden: true
+views:
+  appointment.overview:
+    type: detail
+    query: onco.appointment
+    sections:
+      - {title: Appointment, icon: 'fas fa-calendar-check', col: 6, keys: [date, type, status, clinic_name, doctor_name, duration_min]}
+      - {title: Patient, icon: 'fas fa-user-injured', col: 6, keys: [patient_name]}
+      - {title: Reason, icon: 'fas fa-note-sticky', col: 12, keys: [reason, notes]}
+  appointment.encounters:
+    type: list
+    query: onco.appointment_encounters
+    columns:
+      - {key: date, label: Date}
+      - {key: type, label: Type}
+      - {key: status, label: Status}
+      - {key: doctor_name, label: Clinician}
+      - {key: complaint, label: Complaint}
+      - {key: assessment, label: Assessment}
+    row_page: oncology.encounters
+    row_tab: edit
+    row_param: encounter_id
+    row_key: id
+    row_extra: {patient_id: patient_id}
+    row_label: Open note
+    empty: No encounter recorded for this appointment yet.
+  appointment.encounter_new:
+    type: form
+    query: onco.encounter_form
+    action: onco.encounter.create
+    submit: Create encounter
+    cancel_page: oncology.appointment
+    hidden: {appointment_id: appointment_id}
+    fields:
+      - {key: patient_id, label: Patient, type: select, required: true, col: 6, section: Visit, icon: 'fas fa-user-injured', options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: encounter_date, label: Date and time, type: datetime-local, col: 3, section: Visit, icon: 'fas fa-calendar'}
+      - {key: encounter_type, label: Type, type: select, col: 3, value: outpatient, section: Visit, options: [{value: outpatient, label: Outpatient}, {value: inpatient, label: Inpatient}, {value: chemo, label: Chemotherapy}, {value: follow_up, label: Follow-up}]}
+      - {key: doctor_id, label: Clinician, type: select, col: 6, section: Visit, icon: 'fas fa-user-doctor', options_query: onco.doctor_options, options_value: id, options_label: name}
+      - {key: clinic_id, label: Clinic, type: select, col: 6, section: Visit, icon: 'fas fa-hospital', options_query: onco.clinic_options, options_value: id, options_label: name}
+      - {key: chief_complaint, label: Chief complaint, type: textarea, rows: 2, col: 12, section: History, icon: 'fas fa-comment-medical'}
+      - {key: present_history, label: Present history, type: textarea, rows: 3, col: 12, section: History}
+      - {key: past_history, label: Past history, type: textarea, rows: 3, col: 6, section: History}
+      - {key: family_history, label: Family history, type: textarea, rows: 3, col: 6, section: History}
+      - {key: examination_general, label: General examination, type: textarea, rows: 3, col: 6, section: Examination}
+      - {key: examination_local, label: Local examination, type: textarea, rows: 3, col: 6, section: Examination}
+      - {key: assessment, label: Assessment, type: textarea, rows: 3, col: 6, section: Plan}
+      - {key: plan, label: Plan, type: textarea, rows: 3, col: 6, section: Plan}
+      - {key: status, label: Status, type: select, col: 3, value: draft, section: Plan, options: [{value: draft, label: Draft}, {value: signed, label: Signed}]}
+actions:
+  onco.encounter.create:
+    command: onco.encounter.create
+    permission: manage_data
+    redirect: {page: oncology.encounters, tab: edit, params: {encounter_id: '$encounter_id'}}
+  onco.appointment.checkin:
+    command: onco.appointment.status
+    permission: manage_data
+    required: [appointment_id, status]
+    redirect: {page: oncology.appointment, params: {appointment_id: '$appointment_id'}}
+  onco.appointment.complete:
+    command: onco.appointment.status
+    permission: manage_data
+    required: [appointment_id, status]
+    redirect: {page: oncology.appointment, params: {appointment_id: '$appointment_id'}}

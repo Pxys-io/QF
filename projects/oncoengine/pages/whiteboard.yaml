@@ -1,0 +1,24 @@
+key: oncology.whiteboard
+version: 1
+status: published
+name: Whiteboard
+description: Clinic whiteboard — today's appointments grouped by status.
+page:
+  title: Whiteboard
+  actions:
+    - {type: link, label: New appointment, icon: 'fas fa-calendar-plus', page: oncology.appointments, tab: new, variant: primary, permission: manage_data}
+    - {type: link, label: Appointments, icon: 'fas fa-list', page: oncology.appointments, variant: outline-primary}
+  tabs:
+    - key: board
+      label: Whiteboard
+      icon: fas fa-table-columns
+      view: whiteboard.board
+      permission: view_dashboard
+      default: true
+views:
+  whiteboard.board:
+    type: board
+    query: onco.whiteboard
+    item_page: oncology.appointments
+    item_param: appointment_id
+    item_label: Open appointment

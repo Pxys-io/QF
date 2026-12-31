@@ -1,0 +1,129 @@
+key: oncology.patients
+version: 1
+status: published
+name: Patients
+description: Patient registry — search, register and edit oncology patients.
+page:
+  title: Patients
+  actions:
+    - {type: link, label: New patient, icon: 'fas fa-user-plus', page: oncology.patients, tab: new, variant: primary, permission: manage_data}
+  tabs:
+    - key: list
+      label: Patients
+      view: patients.list
+      permission: view_dashboard
+      default: true
+    - key: new
+      label: New patient
+      view: patients.new
+      permission: manage_data
+      hidden: true
+    - key: edit
+      label: Edit patient
+      view: patients.edit
+      permission: manage_data
+      hidden: true
+views:
+  patients.list:
+    type: list
+    query: onco.patients
+    search: {param: q, placeholder: Search name, number, phone or national ID}
+    columns:
+      - {key: patient_number, label: Number}
+      - {key: name, label: Patient}
+      - {key: gender, label: Sex}
+      - {key: age, label: Age}
+      - {key: phone_mobile, label: Mobile}
+      - {key: city, label: City}
+      - {key: active, label: Active}
+    row_page: oncology.patient
+    row_param: patient_id
+    row_key: id
+    row_label: Open chart
+    empty: No patients registered yet.
+  patients.new:
+    type: form
+    action: onco.patient.create
+    submit: Register patient
+    cancel_page: oncology.patients
+    fields:
+      - {key: patient_number, label: Patient number, type: text, required: true, col: 4, section: Identity, icon: 'fas fa-hashtag'}
+      - {key: file_number, label: File number, type: text, col: 4, section: Identity, icon: 'fas fa-folder'}
+      - {key: national_id, label: National ID, type: text, col: 4, section: Identity, icon: 'fas fa-id-card'}
+      - {key: first_name, label: First name, type: text, required: true, col: 4, section: Identity, icon: 'fas fa-user'}
+      - {key: middle_name, label: Middle name, type: text, col: 4, section: Identity}
+      - {key: last_name, label: Last name, type: text, required: true, col: 4, section: Identity}
+      - {key: date_of_birth, label: Date of birth, type: date, col: 4, section: Identity, icon: 'fas fa-cake-candles'}
+      - {key: gender, label: Sex, type: select, col: 4, section: Identity, options: [{value: female, label: Female}, {value: male, label: Male}]}
+      - {key: marital_status, label: Marital status, type: select, col: 4, section: Identity, options: [{value: single, label: Single}, {value: married, label: Married}, {value: divorced, label: Divorced}, {value: widowed, label: Widowed}]}
+      - {key: nationality, label: Nationality, type: text, col: 4, section: Identity}
+      - {key: language, label: Language, type: text, col: 4, section: Identity}
+      - {key: phone_mobile, label: Mobile, type: text, col: 4, section: Contact, icon: 'fas fa-mobile-screen'}
+      - {key: phone_home, label: Home phone, type: text, col: 4, section: Contact, icon: 'fas fa-phone'}
+      - {key: phone_office, label: Office phone, type: text, col: 4, section: Contact, icon: 'fas fa-phone-office'}
+      - {key: email, label: Email, type: text, col: 5, section: Contact, icon: 'fas fa-envelope'}
+      - {key: address_line1, label: Address line 1, type: text, col: 7, section: Contact, icon: 'fas fa-location-dot'}
+      - {key: address_line2, label: Address line 2, type: text, col: 5, section: Contact}
+      - {key: city, label: City, type: text, col: 3, section: Contact}
+      - {key: postcode, label: Postcode, type: text, col: 2, section: Contact}
+      - {key: country, label: Country, type: text, col: 2, section: Contact}
+      - {key: emergency_name, label: Emergency contact, type: text, col: 4, section: Contact, icon: 'fas fa-user-shield'}
+      - {key: emergency_relationship, label: Relationship, type: text, col: 2, section: Contact}
+      - {key: emergency_phone, label: Emergency phone, type: text, col: 3, section: Contact, icon: 'fas fa-phone-volume'}
+      - {key: preferred_comm, label: Preferred contact, type: select, col: 3, section: Contact, options: [{value: mobile, label: Mobile}, {value: home, label: Home}, {value: email, label: Email}, {value: whatsapp, label: WhatsApp}]}
+      - {key: price_list_id, label: Price list, type: select, col: 4, section: Other, options_query: onco.price_list_options, options_value: id, options_label: name}
+      - {key: occupation, label: Occupation, type: text, col: 4, section: Other}
+      - {key: employer, label: Employer, type: text, col: 4, section: Other}
+      - {key: referred_by, label: Referred by, type: text, col: 4, section: Other}
+      - {key: know_about, label: Heard about us via, type: text, col: 4, section: Other}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 8, section: Other, icon: 'fas fa-note-sticky'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Other, icon: 'fas fa-circle-check'}
+  patients.edit:
+    type: form
+    query: onco.patient
+    action: onco.patient.update
+    submit: Save patient
+    cancel_page: oncology.patient
+    hidden: {patient_id: patient_id}
+    fields:
+      - {key: patient_number, label: Patient number, type: text, required: true, col: 4, section: Identity}
+      - {key: file_number, label: File number, type: text, col: 4, section: Identity}
+      - {key: national_id, label: National ID, type: text, col: 4, section: Identity}
+      - {key: first_name, label: First name, type: text, required: true, col: 4, section: Identity}
+      - {key: middle_name, label: Middle name, type: text, col: 4, section: Identity}
+      - {key: last_name, label: Last name, type: text, required: true, col: 4, section: Identity}
+      - {key: date_of_birth, label: Date of birth, type: date, col: 4, section: Identity}
+      - {key: gender, label: Sex, type: select, col: 4, section: Identity, options: [{value: female, label: Female}, {value: male, label: Male}]}
+      - {key: marital_status, label: Marital status, type: select, col: 4, section: Identity, options: [{value: single, label: Single}, {value: married, label: Married}, {value: divorced, label: Divorced}, {value: widowed, label: Widowed}]}
+      - {key: nationality, label: Nationality, type: text, col: 4, section: Identity}
+      - {key: language, label: Language, type: text, col: 4, section: Identity}
+      - {key: phone_mobile, label: Mobile, type: text, col: 4, section: Contact}
+      - {key: phone_home, label: Home phone, type: text, col: 4, section: Contact}
+      - {key: phone_office, label: Office phone, type: text, col: 4, section: Contact}
+      - {key: email, label: Email, type: text, col: 5, section: Contact}
+      - {key: address_line1, label: Address line 1, type: text, col: 7, section: Contact}
+      - {key: address_line2, label: Address line 2, type: text, col: 5, section: Contact}
+      - {key: city, label: City, type: text, col: 3, section: Contact}
+      - {key: postcode, label: Postcode, type: text, col: 2, section: Contact}
+      - {key: country, label: Country, type: text, col: 2, section: Contact}
+      - {key: emergency_name, label: Emergency contact, type: text, col: 4, section: Contact, icon: 'fas fa-user-shield'}
+      - {key: emergency_relationship, label: Relationship, type: text, col: 2, section: Contact}
+      - {key: emergency_phone, label: Emergency phone, type: text, col: 3, section: Contact, icon: 'fas fa-phone-volume'}
+      - {key: preferred_comm, label: Preferred contact, type: select, col: 3, section: Contact, options: [{value: mobile, label: Mobile}, {value: home, label: Home}, {value: email, label: Email}, {value: whatsapp, label: WhatsApp}]}
+      - {key: price_list_id, label: Price list, type: select, col: 4, section: Other, options_query: onco.price_list_options, options_value: id, options_label: name}
+      - {key: occupation, label: Occupation, type: text, col: 4, section: Other}
+      - {key: employer, label: Employer, type: text, col: 4, section: Other}
+      - {key: referred_by, label: Referred by, type: text, col: 4, section: Other}
+      - {key: know_about, label: Heard about us via, type: text, col: 4, section: Other}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 8, section: Other}
+      - {key: is_active, label: Active, type: checkbox, section: Other}
+actions:
+  onco.patient.create:
+    command: onco.patient.create
+    permission: manage_data
+    redirect: {page: oncology.patients}
+  onco.patient.update:
+    command: onco.patient.update
+    permission: manage_data
+    required: [patient_id]
+    redirect: {page: oncology.patient, params: {patient_id: '$patient_id'}}

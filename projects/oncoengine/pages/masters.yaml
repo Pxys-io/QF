@@ -1,0 +1,271 @@
+key: oncology.masters
+version: 1
+status: published
+name: Masters
+description: Clinics, clinicians, insurers, plans and price lists.
+page:
+  title: Masters
+  actions:
+    - {type: link, label: New clinic, icon: 'fas fa-plus', page: oncology.masters, tab: clinic-new, variant: primary, permission: manage_data}
+    - {type: link, label: New clinician, icon: 'fas fa-user-doctor', page: oncology.masters, tab: doctor-new, variant: outline-primary, permission: manage_data}
+    - {type: link, label: New payer, icon: 'fas fa-building-columns', page: oncology.masters, tab: payer-new, variant: outline-secondary, permission: manage_data}
+    - {type: link, label: Add price, icon: 'fas fa-coins', page: oncology.masters, tab: priced-new, variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: clinics
+      label: Clinics
+      view: masters.clinics
+      permission: view_dashboard
+      default: true
+    - key: doctors
+      label: Clinicians
+      view: masters.doctors
+      permission: view_dashboard
+    - key: payers
+      label: Insurers
+      view: masters.payers
+      permission: view_dashboard
+    - key: plans
+      label: Plans
+      view: masters.plans
+      permission: view_dashboard
+    - key: prices
+      label: Price lists
+      view: masters.prices
+      permission: view_dashboard
+    - key: priced
+      label: Priced services
+      view: masters.priced
+      permission: view_dashboard
+    - key: priced-new
+      label: Add price
+      view: masters.priced_new
+      permission: manage_data
+      hidden: true
+    - key: priced-edit
+      label: Edit price
+      view: masters.priced_edit
+      permission: manage_data
+      hidden: true
+    - key: clinic-new
+      label: New clinic
+      view: masters.clinic_new
+      permission: manage_data
+      hidden: true
+    - key: doctor-new
+      label: New clinician
+      view: masters.doctor_new
+      permission: manage_data
+      hidden: true
+    - key: payer-new
+      label: New insurer
+      view: masters.payer_new
+      permission: manage_data
+      hidden: true
+    - key: plan-new
+      label: New plan
+      view: masters.plan_new
+      permission: manage_data
+      hidden: true
+    - key: price-new
+      label: New price list
+      view: masters.price_new
+      permission: manage_data
+      hidden: true
+views:
+  masters.clinics:
+    type: list
+    query: onco.clinics
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Clinic}
+      - {key: specialty, label: Specialty}
+      - {key: location, label: Location}
+      - {key: active, label: Active}
+    empty: No clinics.
+  masters.doctors:
+    type: list
+    query: onco.doctors
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Clinician}
+      - {key: specialty, label: Specialty}
+      - {key: clinic_name, label: Clinic}
+      - {key: phone, label: Phone}
+      - {key: active, label: Active}
+    empty: No clinicians.
+  masters.payers:
+    type: list
+    query: onco.payers
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Insurer}
+      - {key: phone, label: Phone}
+      - {key: active, label: Active}
+    empty: No insurers.
+  masters.plans:
+    type: list
+    query: onco.plans
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Plan}
+      - {key: payer_name, label: Insurer}
+      - {key: active, label: Active}
+    empty: No insurance plans.
+  masters.prices:
+    type: list
+    query: onco.price_lists
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Price list}
+      - {key: discount_pct, label: 'Discount %'}
+      - {key: active, label: Active}
+    details:
+      summary:
+        - {label: Code, field: code}
+        - {label: Price list, field: name}
+        - {label: Discount, field: discount_pct}
+        - {label: Active, field: active}
+      tables:
+        - title: Priced services
+          query: onco.price_list_items
+          params: {price_list_id: id}
+          columns:
+            - {key: service_code, label: Code}
+            - {key: service_name, label: Service}
+            - {key: price, label: Price, format: money}
+            - {key: discount_pct, label: 'Discount %'}
+            - {key: final_price, label: Net, format: money}
+    row_page: oncology.masters
+    row_tab: priced
+    row_param: price_list_id
+    row_key: id
+    row_label: View prices
+    empty: No price lists.
+  masters.priced:
+    type: list
+    query: onco.price_list_items
+    columns:
+      - {key: price_list_name, label: Price list}
+      - {key: service_code, label: Code}
+      - {key: service_name, label: Service}
+      - {key: price, label: Price}
+      - {key: discount_pct, label: 'Discount %'}
+      - {key: final_price, label: Net}
+      - {key: active, label: Active}
+    row_page: oncology.masters
+    row_tab: price-edit
+    row_param: price_item_id
+    row_key: id
+    row_label: Edit
+    empty: No priced services yet.
+  masters.priced_new:
+    type: form
+    action: onco.price_list_item.create
+    submit: Save price
+    cancel_page: oncology.masters
+    fields:
+      - {key: price_list_id, label: Price list, type: select, required: true, col: 6, section: Price, icon: 'fas fa-tags', options_query: onco.price_list_options, options_value: id, options_label: name}
+      - {key: service_id, label: Service, type: select, required: true, col: 6, section: Price, icon: 'fas fa-hand-holding-dollar', options_query: onco.service_options, options_value: id, options_label: name}
+      - {key: price, label: Price, type: number, required: true, col: 3, value: 0, section: Price, icon: 'fas fa-coins'}
+      - {key: discount_pct, label: 'Discount %', type: number, col: 3, value: 0, section: Price}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Price}
+  masters.priced_edit:
+    type: form
+    query: onco.price_list_item
+    action: onco.price_list_item.update
+    submit: Save price
+    cancel_page: oncology.masters
+    hidden: {price_item_id: price_item_id}
+    fields:
+      - {key: price_list_id, label: Price list, type: select, col: 6, section: Price, options_query: onco.price_list_options, options_value: id, options_label: name}
+      - {key: service_id, label: Service, type: select, col: 6, section: Price, options_query: onco.service_options, options_value: id, options_label: name}
+      - {key: price, label: Price, type: number, col: 3, section: Price}
+      - {key: discount_pct, label: 'Discount %', type: number, col: 3, section: Price}
+      - {key: is_active, label: Active, type: checkbox, section: Price}
+  masters.clinic_new:
+    type: form
+    action: onco.clinic.create
+    submit: Save clinic
+    cancel_page: oncology.masters
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Clinic, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Clinic, icon: 'fas fa-hospital'}
+      - {key: specialty, label: Specialty, type: text, col: 4, section: Clinic, placeholder: 'Medical oncology'}
+      - {key: location, label: Location, type: text, col: 6, section: Clinic}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Clinic}
+  masters.doctor_new:
+    type: form
+    action: onco.doctor.create
+    submit: Save clinician
+    cancel_page: oncology.masters
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Clinician, icon: 'fas fa-barcode'}
+      - {key: first_name, label: First name, type: text, required: true, col: 4, section: Clinician}
+      - {key: last_name, label: Last name, type: text, required: true, col: 5, section: Clinician}
+      - {key: specialty, label: Specialty, type: text, col: 6, section: Clinician, placeholder: 'Medical oncology'}
+      - {key: clinic_id, label: Clinic, type: select, col: 6, section: Clinician, options_query: onco.clinic_options, options_value: id, options_label: name}
+      - {key: phone, label: Phone, type: text, col: 4, section: Clinician}
+      - {key: email, label: Email, type: text, col: 4, section: Clinician}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Clinician}
+  masters.payer_new:
+    type: form
+    action: onco.payer.create
+    submit: Save insurer
+    cancel_page: oncology.masters
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Insurer, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Insurer, icon: 'fas fa-building-columns'}
+      - {key: phone, label: Phone, type: text, col: 4, section: Insurer}
+      - {key: address, label: Address, type: textarea, rows: 2, col: 12, section: Insurer}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Insurer}
+  masters.plan_new:
+    type: form
+    action: onco.plan.create
+    submit: Save plan
+    cancel_page: oncology.masters
+    fields:
+      - {key: payer_id, label: Insurer, type: select, required: true, col: 6, section: Plan, options_query: onco.payer_options, options_value: id, options_label: name}
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Plan}
+      - {key: name, label: Name, type: text, required: true, col: 3, section: Plan}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Plan}
+  masters.price_new:
+    type: form
+    action: onco.price_list.create
+    submit: Save price list
+    cancel_page: oncology.masters
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Price list}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Price list}
+      - {key: discount_pct, label: Discount %, type: number, col: 4, value: 0, section: Price list}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Price list}
+actions:
+  onco.clinic.create:
+    command: onco.clinic.create
+    permission: manage_data
+    redirect: {page: oncology.masters, tab: clinics}
+  onco.doctor.create:
+    command: onco.doctor.create
+    permission: manage_data
+    redirect: {page: oncology.masters, tab: doctors}
+  onco.payer.create:
+    command: onco.payer.create
+    permission: manage_data
+    redirect: {page: oncology.masters, tab: payers}
+  onco.plan.create:
+    command: onco.plan.create
+    permission: manage_data
+    redirect: {page: oncology.masters, tab: plans}
+  onco.price_list.create:
+    command: onco.price_list.create
+    permission: manage_data
+    redirect: {page: oncology.masters, tab: prices}
+  onco.price_list_item.create:
+    command: onco.price_list_item.create
+    permission: manage_data
+    required: [price_list_id, service_id, price]
+    redirect: {page: oncology.masters, tab: priced}
+  onco.price_list_item.update:
+    command: onco.price_list_item.update
+    permission: manage_data
+    required: [price_item_id]
+    redirect: {page: oncology.masters, tab: priced}

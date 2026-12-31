@@ -1,0 +1,8 @@
+# Platform access control (record scope, sharing, org hierarchy, delegation).
+id: 0008-platform-access
+description: Org units, memberships, record shares and permission delegations
+operations:
+  - {type: create_table, table: org_units}
+  - {type: create_table, table: org_memberships}
+  - {type: create_table, table: record_shares}
+  - {type: create_table, table: permission_delegations}

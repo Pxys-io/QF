@@ -1,0 +1,172 @@
+key: oncology.billing
+version: 1
+status: published
+name: Billing
+description: Patient invoices, payments and service pricing.
+page:
+  title: Billing
+  actions:
+    - {type: link, label: New invoice, icon: 'fas fa-file-invoice-dollar', page: oncology.billing, tab: invoice-new, variant: primary, permission: manage_data}
+    - {type: link, label: Record payment, icon: 'fas fa-money-bill-wave', page: oncology.billing, tab: payment-new, variant: outline-primary, permission: manage_data}
+    - {type: link, label: New service, icon: 'fas fa-tags', page: oncology.billing, tab: service-new, variant: outline-secondary, permission: manage_data}
+    - {type: link, label: Add invoice line, icon: 'fas fa-plus', page: oncology.billing, tab: line-new, variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: invoices
+      label: Invoices
+      view: billing.invoices
+      permission: view_dashboard
+      default: true
+    - key: payments
+      label: Payments
+      view: billing.payments
+      permission: view_dashboard
+    - key: services
+      label: Services
+      view: billing.services
+      permission: view_dashboard
+    - key: invoice-new
+      label: New invoice
+      view: billing.invoice_new
+      permission: manage_data
+      hidden: true
+    - key: payment-new
+      label: Record payment
+      view: billing.payment_new
+      permission: manage_data
+      hidden: true
+    - key: service-new
+      label: New service
+      view: billing.service_new
+      permission: manage_data
+      hidden: true
+    - key: line-new
+      label: Add line
+      view: billing.line_new
+      permission: manage_data
+      hidden: true
+views:
+  billing.invoices:
+    type: list
+    query: onco.invoices
+    columns:
+      - {key: invoice_number, label: Invoice}
+      - {key: patient_name, label: Patient}
+      - {key: invoice_date, label: Date}
+      - {key: total_amount, label: Total}
+      - {key: paid_amount, label: Paid}
+      - {key: outstanding, label: Outstanding}
+      - {key: status, label: Status}
+    details:
+      summary:
+        - {label: Invoice, field: invoice_number}
+        - {label: Patient, field: patient_name}
+        - {label: Date, field: invoice_date}
+        - {label: Total, field: total_amount}
+        - {label: Paid, field: paid_amount}
+        - {label: Outstanding, field: outstanding}
+        - {label: Status, field: status}
+      tables:
+        - title: Invoice lines
+          query: onco.invoice_lines
+          params: {invoice_id: id}
+          columns:
+            - {key: description, label: Description}
+            - {key: service_name, label: Service}
+            - {key: quantity, label: Qty}
+            - {key: unit_price, label: Unit price, format: money}
+            - {key: line_total, label: Amount, format: money}
+        - title: Payments
+          query: onco.invoice_payments
+          params: {invoice_id: id}
+          columns:
+            - {key: paid_at, label: Paid at}
+            - {key: amount, label: Amount, format: money}
+            - {key: method, label: Method}
+            - {key: reference, label: Reference}
+    empty: No invoices.
+  billing.payments:
+    type: list
+    query: onco.payments
+    columns:
+      - {key: paid_at, label: Paid}
+      - {key: invoice_number, label: Invoice}
+      - {key: patient_name, label: Patient}
+      - {key: amount, label: Amount}
+      - {key: method, label: Method}
+      - {key: reference, label: Reference}
+    empty: No payments recorded.
+  billing.services:
+    type: list
+    query: onco.services
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Service}
+      - {key: category, label: Category}
+      - {key: price, label: Price}
+      - {key: active, label: Active}
+    empty: No services defined.
+  billing.invoice_new:
+    type: form
+    action: onco.invoice.create
+    submit: Create invoice
+    cancel_page: oncology.billing
+    fields:
+      - {key: patient_id, label: Patient, type: select, required: true, col: 6, section: Invoice, icon: 'fas fa-user-injured', options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: invoice_number, label: Invoice number, type: text, required: true, col: 3, section: Invoice, icon: 'fas fa-hashtag'}
+      - {key: invoice_date, label: Invoice date, type: date, col: 3, section: Invoice, icon: 'fas fa-calendar'}
+      - {key: total_amount, label: Total, type: number, col: 3, value: 0, section: Amount, icon: 'fas fa-coins'}
+      - {key: paid_amount, label: Paid, type: number, col: 3, value: 0, section: Amount, icon: 'fas fa-money-bill'}
+      - {key: status, label: Status, type: select, col: 3, value: pending, section: Amount, options: [{value: pending, label: Pending}, {value: partial, label: Partial}, {value: paid, label: Paid}, {value: cancelled, label: Cancelled}]}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Amount}
+  billing.payment_new:
+    type: form
+    action: onco.payment.create
+    submit: Save payment
+    cancel_page: oncology.billing
+    fields:
+      - {key: invoice_id, label: Invoice, type: select, required: true, col: 6, section: Payment, icon: 'fas fa-file-invoice', options_query: onco.invoice_options, options_value: id, options_label: name}
+      - {key: patient_id, label: Patient, type: select, col: 6, section: Payment, icon: 'fas fa-user-injured', options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: amount, label: Amount, type: number, required: true, col: 3, section: Payment, icon: 'fas fa-coins'}
+      - {key: method, label: Method, type: select, col: 3, section: Payment, options: [{value: cash, label: Cash}, {value: card, label: Card}, {value: transfer, label: Transfer}, {value: insurance, label: Insurance}]}
+      - {key: reference, label: Reference, type: text, col: 6, section: Payment}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Payment}
+  billing.service_new:
+    type: form
+    action: onco.service.create
+    submit: Save service
+    cancel_page: oncology.billing
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Service, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Service, icon: 'fas fa-tags'}
+      - {key: category, label: Category, type: text, col: 4, section: Service}
+      - {key: price, label: Price, type: number, col: 3, value: 0, section: Service, icon: 'fas fa-coins'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Service}
+  billing.line_new:
+    type: form
+    action: onco.invoice_line.create
+    submit: Add line
+    cancel_page: oncology.billing
+    fields:
+      - {key: invoice_id, label: Invoice, type: select, required: true, col: 6, section: Line, icon: 'fas fa-file-invoice', options_query: onco.invoice_options, options_value: id, options_label: name}
+      - {key: service_id, label: Service, type: select, col: 6, section: Line, icon: 'fas fa-hand-holding-dollar', options_query: onco.service_options, options_value: id, options_label: name}
+      - {key: description, label: Description, type: text, col: 8, section: Line}
+      - {key: quantity, label: Qty, type: number, col: 2, value: 1, section: Line}
+      - {key: unit_price, label: Unit price, type: number, col: 2, value: 0, section: Line}
+actions:
+  onco.invoice_line.create:
+    command: onco.invoice_line.create
+    permission: manage_data
+    required: [invoice_id]
+    redirect: {page: oncology.billing}
+  onco.invoice.create:
+    command: onco.invoice.create
+    permission: manage_data
+    redirect: {page: oncology.billing}
+  onco.payment.create:
+    command: onco.payment.create
+    permission: manage_data
+    redirect: {page: oncology.billing, tab: payments}
+  onco.service.create:
+    command: onco.service.create
+    permission: manage_data
+    redirect: {page: oncology.billing, tab: services}

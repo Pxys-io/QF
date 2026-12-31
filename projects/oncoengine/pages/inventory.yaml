@@ -1,0 +1,109 @@
+key: oncology.inventory
+version: 1
+status: published
+name: Pharmacy stock
+description: Drug catalogue, stock on hand and stock movements.
+page:
+  title: Pharmacy stock
+  actions:
+    - {type: link, label: New drug, icon: 'fas fa-plus', page: oncology.inventory, tab: drug-new, variant: primary, permission: manage_data}
+    - {type: link, label: Adjust stock, icon: 'fas fa-sliders', page: oncology.inventory, tab: adjust, variant: outline-primary, permission: manage_data}
+  tabs:
+    - key: drugs
+      label: Drugs
+      view: inventory.drugs
+      permission: view_dashboard
+      default: true
+    - key: stock
+      label: Stock on hand
+      view: inventory.stock
+      permission: view_dashboard
+    - key: movements
+      label: Movements
+      view: inventory.movements
+      permission: view_dashboard
+    - key: drug-new
+      label: New drug
+      view: inventory.drug_new
+      permission: manage_data
+      hidden: true
+    - key: adjust
+      label: Adjust stock
+      view: inventory.adjust
+      permission: manage_data
+      hidden: true
+views:
+  inventory.drugs:
+    type: list
+    query: onco.drugs
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Drug}
+      - {key: form, label: Form}
+      - {key: strength, label: Strength}
+      - {key: category, label: Category}
+      - {key: chemo, label: Chemo}
+      - {key: unit_cost, label: Cost}
+      - {key: sale_price, label: Price}
+      - {key: active, label: Active}
+    empty: No drugs in the catalogue.
+  inventory.stock:
+    type: list
+    query: onco.stock
+    columns:
+      - {key: drug_code, label: Code}
+      - {key: drug_name, label: Drug}
+      - {key: location, label: Location}
+      - {key: quantity, label: Quantity}
+      - {key: reserved_quantity, label: Reserved}
+      - {key: updated_at, label: Updated}
+    empty: No stock levels recorded.
+  inventory.movements:
+    type: list
+    query: onco.movements
+    columns:
+      - {key: created_at, label: When}
+      - {key: drug_name, label: Drug}
+      - {key: movement_type, label: Type}
+      - {key: quantity, label: Quantity}
+      - {key: reference, label: Reference}
+      - {key: notes, label: Notes}
+    empty: No stock movements.
+  inventory.drug_new:
+    type: form
+    action: onco.drug.create
+    submit: Save drug
+    cancel_page: oncology.inventory
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Drug, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Drug, icon: 'fas fa-pills'}
+      - {key: form, label: Form, type: select, col: 4, section: Drug, options: [{value: vial, label: Vial}, {value: tablet, label: Tablet}, {value: capsule, label: Capsule}, {value: injection, label: Injection}, {value: infusion, label: Infusion}]}
+      - {key: strength, label: Strength, type: text, col: 3, section: Drug, placeholder: '50 mg'}
+      - {key: unit, label: Unit, type: text, col: 3, section: Drug, placeholder: mg}
+      - {key: category, label: Category, type: text, col: 6, section: Drug, placeholder: 'Alkylating, antimetabolite…'}
+      - {key: is_chemo, label: Chemotherapy drug, type: checkbox, value: '1', section: Drug}
+      - {key: unit_cost, label: Unit cost, type: number, col: 4, value: 0, section: Pricing, icon: 'fas fa-tag'}
+      - {key: sale_price, label: Sale price, type: number, col: 4, value: 0, section: Pricing, icon: 'fas fa-tag'}
+      - {key: reorder_level, label: Reorder level, type: number, col: 4, value: 0, section: Pricing, icon: 'fas fa-triangle-exclamation'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Drug}
+  inventory.adjust:
+    type: form
+    action: onco.stock.adjust
+    submit: Save stock
+    cancel_page: oncology.inventory
+    fields:
+      - {key: drug_id, label: Drug, type: select, required: true, col: 6, section: Stock, icon: 'fas fa-pills', options_query: onco.drug_options, options_value: id, options_label: name}
+      - {key: location, label: Location, type: text, col: 6, value: main, section: Stock, icon: 'fas fa-location-dot'}
+      - {key: quantity, label: Quantity, type: number, required: true, col: 3, section: Stock, icon: 'fas fa-layer-group'}
+      - {key: movement_type, label: Movement, type: select, col: 3, value: adjustment, section: Stock, options: [{value: receipt, label: Receipt}, {value: issue, label: Issue}, {value: adjustment, label: Adjustment}]}
+      - {key: reference, label: Reference, type: text, col: 6, section: Stock, icon: 'fas fa-hashtag'}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Stock}
+actions:
+  onco.drug.create:
+    command: onco.drug.create
+    permission: manage_data
+    redirect: {page: oncology.inventory}
+  onco.stock.adjust:
+    command: onco.stock.adjust
+    permission: manage_data
+    redirect: {page: oncology.inventory, tab: stock}

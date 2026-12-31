@@ -1,0 +1,284 @@
+key: oncology.chemo
+version: 1
+status: published
+name: Chemotherapy
+description: Chemotherapy protocols, patient cycles and drug orders.
+page:
+  title: Chemotherapy
+  actions:
+    - {type: link, label: New cycle, icon: 'fas fa-syringe', page: oncology.chemo, tab: cycle-new, variant: primary, permission: manage_chemo}
+    - {type: link, label: New order, icon: 'fas fa-prescription', page: oncology.chemo, tab: order-new, variant: outline-primary, permission: manage_chemo}
+    - {type: link, label: New protocol, icon: 'fas fa-book-medical', page: oncology.chemo, tab: protocol-new, variant: outline-secondary, permission: manage_chemo}
+    - {type: link, label: Add regimen drug, icon: 'fas fa-prescription-bottle-medical', page: oncology.chemo, tab: regimen-new, variant: outline-secondary, permission: manage_chemo}
+    - {type: link, label: New step, icon: 'fas fa-layer-group', page: oncology.chemo, tab: step-new, variant: outline-secondary, permission: manage_chemo}
+  tabs:
+    - key: cycles
+      label: Cycles
+      view: chemo.cycles
+      permission: view_dashboard
+      default: true
+    - key: orders
+      label: Drug orders
+      view: chemo.orders
+      permission: view_dashboard
+    - key: protocols
+      label: Protocols
+      view: chemo.protocols
+      permission: view_dashboard
+    - key: cycle-new
+      label: New cycle
+      view: chemo.cycle_new
+      permission: view_dashboard
+      hidden: true
+    - key: cycle-edit
+      label: Cycle
+      view: chemo.cycle_edit
+      permission: view_dashboard
+      hidden: true
+    - key: order-new
+      label: New order
+      view: chemo.order_new
+      permission: view_dashboard
+      hidden: true
+    - key: protocol-new
+      label: New protocol
+      view: chemo.protocol_new
+      permission: view_dashboard
+      hidden: true
+    - key: regimen-new
+      label: Regimen drug
+      view: chemo.regimen_new
+      permission: view_dashboard
+      hidden: true
+    - key: steps
+      label: Steps
+      view: chemo.steps
+      permission: view_dashboard
+    - key: step-new
+      label: New step
+      view: chemo.step_new
+      permission: view_dashboard
+      hidden: true
+views:
+  chemo.cycles:
+    type: grouped
+    query: onco.chemo_cycles
+    group_by: protocol_name
+    count_label: cycles
+    expanded: true
+    columns:
+      - {key: patient_name, label: Patient}
+      - {key: cycle_number, label: Cycle}
+      - {key: planned_date, label: Planned}
+      - {key: bsa, label: BSA}
+      - {key: dose_reduction_pct, label: 'Reduction %'}
+      - {key: status, label: Status}
+    row_page: oncology.cycle
+    row_param: cycle_id
+    row_key: cycle_id
+    row_extra: {patient_id: patient_id, protocol_id: protocol_id}
+    row_label: Open cycle
+    empty: No cycles.
+    empty: No chemotherapy cycles.
+  chemo.orders:
+    type: grouped
+    query: onco.cycle_order_groups
+    group_by: cycle_label
+    count_label: drugs
+    expanded: true
+    columns:
+      - {key: drug_name, label: Drug}
+      - {key: dose, label: Dose}
+      - {key: dose_unit, label: Unit}
+      - {key: day_schedule, label: Days}
+      - {key: status, label: Status}
+      - {key: administered_at, label: Given}
+    row_page: oncology.cycle
+    row_param: cycle_id
+    row_key: cycle_id
+    row_extra: {patient_id: patient_id, protocol_id: protocol_id}
+    row_label: Open cycle
+    row_actions:
+      - {label: Mark given, action: onco.order.administer, params: {order_id: id}, variant: outline-success}
+    empty: No chemotherapy orders.
+  chemo.protocols:
+    type: list
+    query: onco.chemo_protocols
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Protocol}
+      - {key: cancer_type, label: Cancer type}
+      - {key: intent, label: Intent}
+      - {key: cycles_planned, label: Cycles}
+      - {key: active, label: Active}
+    details:
+      summary:
+        - {label: Code, field: code}
+        - {label: Protocol, field: name}
+        - {label: Cancer type, field: cancer_type}
+        - {label: Intent, field: intent}
+        - {label: Cycles planned, field: cycles_planned}
+      tables:
+        - title: Regimen drugs (dose basis)
+          query: onco.protocol_drugs
+          params: {protocol_id: id}
+          columns:
+            - {key: day_schedule, label: Days}
+            - {key: drug_name, label: Drug}
+            - {key: dose_mg_m2, label: 'mg/m²'}
+            - {key: dose_mg_kg, label: 'mg/kg'}
+            - {key: fixed_dose, label: Fixed}
+            - {key: dose_unit, label: Unit}
+            - {key: route, label: Route}
+    row_page: oncology.protocol
+    row_param: protocol_id
+    row_key: id
+    row_label: Open protocol
+    empty: No protocols defined.
+  chemo.cycle_new:
+    type: form
+    action: onco.cycle.plan
+    submit: Plan cycle
+    cancel_page: oncology.chemo
+    preview:
+      title: Calculated doses (preview)
+      query: onco.protocol_regimen
+      protocol_field: protocol_id
+      height_field: height_cm
+      weight_field: weight_kg
+      crcl_field: crcl
+      auc_field: auc_target
+    defaults_from:
+      patient_field: patient_id
+      query: onco.patient_last_vitals
+      map: {height_cm: height_cm, weight_kg: weight_kg}
+    fields:
+      - {key: patient_id, label: Patient, type: select, required: true, col: 6, section: Cycle, icon: 'fas fa-user-injured', options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: protocol_id, label: Regimen, type: select, required: true, col: 6, section: Cycle, icon: 'fas fa-book-medical', options_query: onco.protocol_options, options_value: id, options_label: name}
+      - {key: cycle_number, label: Cycle number, type: number, required: true, col: 3, section: Cycle, icon: 'fas fa-hashtag'}
+      - {key: planned_date, label: Planned date, type: date, col: 3, section: Cycle, icon: 'fas fa-calendar'}
+      - {key: height_cm, label: Height (cm), type: number, col: 3, section: Dosing, icon: 'fas fa-ruler-vertical', help: Used to calculate BSA and mg/m² doses}
+      - {key: weight_kg, label: Weight (kg), type: number, col: 3, section: Dosing, icon: 'fas fa-weight-scale', help: Used to calculate BSA and mg/kg doses}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Cycle, icon: 'fas fa-note-sticky'}
+  chemo.regimen_new:
+    type: form
+    action: onco.protocol_drug.create
+    submit: Add regimen drug
+    cancel_page: oncology.chemo
+    fields:
+      - {key: protocol_id, label: Regimen, type: select, required: true, col: 6, section: Drug, options_query: onco.protocol_options, options_value: id, options_label: name}
+      - {key: drug_name, label: Drug name, type: text, required: true, col: 6, section: Drug, icon: 'fas fa-pills'}
+      - {key: dose_mg_m2, label: 'Dose (mg/m²)', type: number, col: 2, value: 0, section: Dose, icon: 'fas fa-calculator'}
+      - {key: dose_mg_kg, label: 'Dose (mg/kg)', type: number, col: 2, value: 0, section: Dose}
+      - {key: fixed_dose, label: 'Fixed dose', type: number, col: 2, value: 0, section: Dose}
+      - {key: dose_unit, label: Unit, type: text, col: 2, value: mg, section: Dose}
+      - {key: route, label: Route, type: select, col: 2, value: IV, section: Dose, options: [{value: IV, label: IV}, {value: oral, label: Oral}, {value: SC, label: SC}]}
+      - {key: day_schedule, label: Day schedule, type: text, col: 4, value: D1, section: Dose, placeholder: 'D1-D5 or D1,D8 or W1,W2'}
+      - {key: frequency, label: Frequency, type: text, col: 3, value: q3w, section: Dose}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Dose}
+  chemo.cycle_edit:
+    type: form
+    query: onco.cycle
+    action: onco.cycle.update
+    submit: Save cycle
+    cancel_page: oncology.chemo
+    hidden: {cycle_id: cycle_id}
+    fields:
+      - {key: cycle_number, label: Cycle number, type: number, readonly: true, col: 3, section: Cycle}
+      - {key: planned_date, label: Planned date, type: date, col: 3, section: Cycle}
+      - {key: status, label: Status, type: select, col: 3, section: Cycle, options: [{value: planned, label: Planned}, {value: active, label: Active}, {value: completed, label: Completed}, {value: delayed, label: Delayed}, {value: cancelled, label: Cancelled}]}
+      - {key: notes, label: Notes, type: textarea, rows: 3, col: 12, section: Cycle}
+  chemo.order_new:
+    type: form
+    action: onco.order.create
+    submit: Save order
+    cancel_page: oncology.chemo
+    fields:
+      - {key: patient_id, label: Patient, type: select, required: true, col: 6, section: Order, icon: 'fas fa-user-injured', options_query: onco.patient_options, options_value: id, options_label: name}
+      - {key: cycle_id, label: Cycle, type: select, required: true, col: 6, section: Order, icon: 'fas fa-syringe', options_query: onco.cycle_options, options_value: id, options_label: name}
+      - {key: drug_name, label: Drug, type: text, required: true, col: 6, section: Order, icon: 'fas fa-pills'}
+      - {key: dose, label: Dose, type: text, col: 2, section: Order, icon: 'fas fa-prescription-bottle-medical'}
+      - {key: dose_unit, label: Unit, type: text, col: 2, section: Order, placeholder: mg/m²}
+      - {key: route, label: Route, type: select, col: 2, section: Order, options: [{value: IV, label: IV}, {value: oral, label: Oral}, {value: SC, label: SC}, {value: IM, label: IM}]}
+      - {key: frequency, label: Frequency, type: text, col: 3, section: Order, placeholder: Day 1, q3w}
+      - {key: day_number, label: Day, type: number, col: 1, section: Order}
+      - {key: status, label: Status, type: select, col: 3, value: ordered, section: Order, options: [{value: ordered, label: Ordered}, {value: prepared, label: Prepared}, {value: given, label: Given}, {value: cancelled, label: Cancelled}]}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Order}
+  chemo.protocol_new:
+    type: form
+    action: onco.protocol.create
+    submit: Save protocol
+    cancel_page: oncology.chemo
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Protocol, icon: 'fas fa-barcode'}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Protocol, icon: 'fas fa-book-medical'}
+      - {key: cancer_type, label: Cancer type, type: text, col: 4, section: Protocol}
+      - {key: intent, label: Intent, type: select, col: 3, section: Protocol, options: [{value: curative, label: Curative}, {value: adjuvant, label: Adjuvant}, {value: neoadjuvant, label: Neoadjuvant}, {value: palliative, label: Palliative}]}
+      - {key: cycles_planned, label: Cycles planned, type: number, col: 2, section: Protocol}
+      - {key: drugs_summary, label: Regimen summary (optional), type: textarea, rows: 2, col: 12, section: Protocol, icon: 'fas fa-note-sticky', help: 'Free-text summary. Add the actual drugs on the next screen.'}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Protocol}
+  chemo.steps:
+    type: list
+    query: onco.steps
+    expandable: false
+    columns:
+      - {key: code, label: Code}
+      - {key: name, label: Step}
+      - {key: kind, label: Kind}
+      - {key: value, label: Value}
+      - {key: sort_order, label: Order}
+      - {key: active, label: Active}
+    empty: No steps defined.
+  chemo.step_new:
+    type: form
+    action: onco.step.create
+    submit: Save step
+    cancel_page: oncology.chemo
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Step}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Step}
+      - {key: kind, label: Kind, type: select, col: 4, section: Step, options: [{value: day, label: Regimen day}, {value: dose_level, label: Dose level}, {value: degree, label: Doctor degree}]}
+      - {key: value, label: Value, type: number, col: 3, value: 0, section: Step, help: 'Dose level % or numeric value'}
+      - {key: sort_order, label: Order, type: number, col: 3, value: 0, section: Step}
+      - {key: is_active, label: Active, type: checkbox, value: '1', section: Step}
+actions:
+  onco.step.create:
+    command: onco.step.create
+    permission: manage_chemo
+    redirect: {page: oncology.chemo, tab: steps}
+  onco.cycle.plan:
+    command: onco.cycle.plan
+    permission: manage_chemo
+    required: [patient_id, protocol_id, cycle_number]
+    message: Cycle planned with calculated doses.
+    redirect: {page: oncology.chemo, tab: cycles}
+  onco.protocol_drug.create:
+    command: onco.protocol_drug.create
+    permission: manage_chemo
+    required: [protocol_id, drug_name]
+    redirect: {page: oncology.chemo, tab: protocols}
+  onco.cycle.create:
+    command: onco.cycle.create
+    permission: manage_chemo
+    redirect: {page: oncology.chemo}
+  onco.cycle.update:
+    command: onco.cycle.update
+    permission: manage_chemo
+    required: [cycle_id]
+    redirect: {page: oncology.chemo}
+  onco.order.create:
+    command: onco.order.create
+    permission: manage_chemo
+    redirect: {page: oncology.chemo, tab: orders}
+  onco.order.administer:
+    command: onco.order.administer
+    permission: manage_chemo
+    required: [order_id]
+    message: Order marked as given.
+    redirect: {page: oncology.chemo, tab: orders}
+  onco.protocol.create:
+    command: onco.protocol.create
+    permission: manage_chemo
+    required: [code, name]
+    message: Protocol created. Add its drugs below.
+    redirect: {page: oncology.protocol, tab: regimen, params: {protocol_id: '$protocol_id'}}

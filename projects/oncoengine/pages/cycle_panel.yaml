@@ -1,0 +1,235 @@
+key: oncology.cycle
+version: 1
+status: published
+name: Chemotherapy cycle
+description: Cycle panel — calculated drugs, dose reduction, protocol and regimen editing.
+page:
+  title: Chemotherapy cycle
+  actions:
+    - {type: link, label: Issue cycle, icon: 'fas fa-syringe', page: oncology.cycle, tab: issue, params: {cycle_id: '$cycle_id', protocol_id: '$protocol_id', patient_id: '$patient_id'}, variant: primary, when: [cycle_id], permission: manage_chemo}
+    - {type: link, label: Edit protocol, icon: 'fas fa-book-medical', page: oncology.cycle, tab: protocol, params: {protocol_id: '$protocol_id'}, variant: outline-secondary, when: [protocol_id], permission: manage_chemo}
+    - {type: link, label: Add regimen drug, icon: 'fas fa-plus', page: oncology.cycle, tab: regimen-add, params: {protocol_id: '$protocol_id'}, variant: outline-secondary, when: [protocol_id], permission: manage_chemo}
+    - {type: link, label: Patient chart, icon: 'fas fa-user', page: oncology.patient, params: {patient_id: '$patient_id'}, variant: outline-primary, when: [patient_id]}
+  tabs:
+    - key: drugs
+      label: Drugs
+      view: cycle.drugs
+      permission: view_dashboard
+      default: true
+    - key: summary
+      label: Summary
+      view: cycle.summary
+      permission: view_dashboard
+    - key: edit
+      label: Edit cycle
+      view: cycle.edit
+      permission: view_dashboard
+      hidden: true
+    - key: issue
+      label: Issue cycle
+      view: cycle.issue
+      permission: view_dashboard
+      hidden: true
+    - key: protocol
+      label: Protocol
+      view: cycle.protocol
+      permission: view_dashboard
+      hidden: true
+    - key: regimen
+      label: Regimen
+      view: cycle.regimen
+      permission: view_dashboard
+      hidden: true
+    - key: regimen-add
+      label: Add regimen drug
+      view: cycle.regimen_add
+      permission: view_dashboard
+      hidden: true
+    - key: regimen-edit
+      label: Regimen drug
+      view: cycle.regimen_edit
+      permission: view_dashboard
+      hidden: true
+    - key: drug-edit
+      label: Edit drug dose
+      view: cycle.drug_edit
+      permission: view_dashboard
+      hidden: true
+views:
+  cycle.summary:
+    type: detail
+    query: onco.cycle
+    sections:
+      - {title: Cycle, icon: 'fas fa-syringe', col: 6, keys: [protocol_name, cycle_number, planned_date, status]}
+      - {title: Dosing, icon: 'fas fa-calculator', col: 6, keys: [height_cm, weight_kg, bsa, dose_reduction_pct, dose_level_name]}
+      - {title: Notes, icon: 'fas fa-note-sticky', col: 12, keys: [notes]}
+  cycle.drugs:
+    type: list
+    query: onco.cycle_orders
+    columns:
+      - {key: drug_name, label: Drug}
+      - {key: dose_type, label: Basis}
+      - {key: dose_source, label: Source}
+      - {key: calculated_dose, label: Calculated}
+      - {key: dose_reduction_pct, label: 'Reduction %'}
+      - {key: dose, label: Actual}
+      - {key: dose_unit, label: Unit}
+      - {key: max_dose_applied, label: 'Max applied'}
+      - {key: status, label: Status}
+    row_page: oncology.cycle
+    row_tab: drug-edit
+    row_param: order_id
+    row_key: id
+    row_extra: {cycle_id: cycle_id, patient_id: patient_id}
+    row_label: Edit dose
+    empty: No drugs in this cycle.
+  cycle.edit:
+    type: form
+    query: onco.cycle
+    action: onco.cycle.update
+    submit: Save cycle
+    cancel_page: oncology.cycle
+    hidden: {cycle_id: cycle_id}
+    fields:
+      - {key: cycle_number, label: Cycle number, type: number, readonly: true, col: 3, section: Cycle}
+      - {key: planned_date, label: Planned date, type: date, col: 3, section: Cycle}
+      - {key: status, label: Status, type: select, col: 3, section: Cycle, options: [{value: planned, label: Planned}, {value: active, label: Active}, {value: completed, label: Completed}, {value: delayed, label: Delayed}, {value: cancelled, label: Cancelled}]}
+      - {key: height_cm, label: Height (cm), type: number, col: 3, section: Dosing}
+      - {key: weight_kg, label: Weight (kg), type: number, col: 3, section: Dosing}
+      - {key: dose_reduction_pct, label: 'Default reduction %', type: number, col: 3, section: Dosing, help: Applied to all drugs at issue; override per drug afterwards.}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Cycle}
+  cycle.issue:
+    type: form
+    action: onco.cycle.issue
+    submit: Issue cycle
+    cancel_page: oncology.cycle
+    hidden: {cycle_id: cycle_id}
+    description: Applies the general reduction to every drug, then marks the cycle active. You can override any single drug afterwards.
+    fields:
+      - {key: dose_reduction_pct, label: 'General dose reduction %', type: number, col: 4, value: 0, section: Issue, icon: 'fas fa-percent'}
+      - {key: auc_target, label: AUC target, type: number, col: 4, section: Issue, help: Used for AUC (Calvert) drugs}
+      - {key: crcl, label: Creatinine clearance, type: number, col: 4, section: Issue, help: mL/min for Calvert}
+  cycle.protocol:
+    type: form
+    query: onco.protocol
+    action: onco.protocol.update
+    submit: Save protocol
+    cancel_page: oncology.cycle
+    hidden: {protocol_id: protocol_id}
+    fields:
+      - {key: code, label: Code, type: text, required: true, col: 3, section: Protocol}
+      - {key: name, label: Name, type: text, required: true, col: 5, section: Protocol}
+      - {key: cancer_type, label: Cancer type, type: text, col: 4, section: Protocol}
+      - {key: intent, label: Intent, type: select, col: 3, section: Protocol, options: [{value: curative, label: Curative}, {value: adjuvant, label: Adjuvant}, {value: neoadjuvant, label: Neoadjuvant}, {value: palliative, label: Palliative}]}
+      - {key: cycles_planned, label: Cycles planned, type: number, col: 3, section: Protocol}
+      - {key: drugs_summary, label: Summary, type: textarea, rows: 2, col: 6, section: Protocol}
+      - {key: is_active, label: Active, type: checkbox, section: Protocol}
+  cycle.regimen:
+    type: list
+    query: onco.protocol_drugs
+    columns:
+      - {key: day_schedule, label: Days}
+      - {key: start_date, label: Starts}
+      - {key: end_date, label: Ends}
+      - {key: start_date, label: Starts}
+      - {key: end_date, label: Ends}
+      - {key: drug_name, label: Drug}
+      - {key: dose_type, label: Basis}
+      - {key: dose_mg_m2, label: 'mg/m²'}
+      - {key: dose_mg_kg, label: 'mg/kg'}
+      - {key: fixed_dose, label: Fixed}
+      - {key: max_dose, label: Max}
+      - {key: route, label: Route}
+    row_page: oncology.cycle
+    row_tab: regimen-edit
+    row_param: protocol_drug_id
+    row_key: id
+    row_extra: {protocol_id: protocol_id, cycle_id: cycle_id}
+    row_label: Edit
+    empty: No regimen drugs.
+  cycle.regimen_add:
+    type: form
+    action: onco.protocol_drug.create
+    submit: Add drug
+    cancel_page: oncology.cycle
+    hidden: {protocol_id: protocol_id}
+    fields:
+      - {key: drug_name, label: Drug, type: text, required: true, col: 6, section: Drug}
+      - {key: dose_type, label: Basis, type: select, col: 3, value: BSA, section: Dose, options: [{value: BSA, label: mg/m² (BSA)}, {value: WEIGHT, label: mg/kg}, {value: FLAT, label: Fixed}, {value: AUC, label: AUC (Calvert)}]}
+      - {key: day_schedule, label: Day schedule, type: text, col: 4, value: D1, section: Dose, placeholder: 'D1-D5 or D1,D8 or W1,W2'}
+      - {key: dose_mg_m2, label: 'mg/m²', type: number, col: 3, value: 0, section: Dose}
+      - {key: dose_mg_kg, label: 'mg/kg', type: number, col: 3, value: 0, section: Dose}
+      - {key: fixed_dose, label: Fixed / AUC target, type: number, col: 3, value: 0, section: Dose}
+      - {key: max_dose, label: Max dose, type: number, col: 3, value: 0, section: Dose}
+      - {key: step_id, label: Step, type: select, col: 3, section: Dose, options_query: onco.step_options, options_value: id, options_label: name, placeholder: None}
+      - {key: dose_unit, label: Unit, type: text, col: 3, value: mg, section: Dose}
+      - {key: route, label: Route, type: select, col: 3, value: IV, section: Dose, options: [{value: IV, label: IV}, {value: oral, label: Oral}, {value: SC, label: SC}]}
+      - {key: frequency, label: Frequency, type: text, col: 3, value: q3w, section: Dose}
+  cycle.regimen_edit:
+    type: form
+    query: onco.protocol_drug
+    action: onco.protocol_drug.update
+    submit: Save drug
+    cancel_page: oncology.cycle
+    hidden: {protocol_drug_id: protocol_drug_id}
+    fields:
+      - {key: drug_name, label: Drug, type: text, required: true, col: 6, section: Drug}
+      - {key: dose_type, label: Basis, type: select, col: 3, section: Dose, options: [{value: BSA, label: mg/m² (BSA)}, {value: WEIGHT, label: mg/kg}, {value: FLAT, label: Fixed}, {value: AUC, label: AUC (Calvert)}]}
+      - {key: day_schedule, label: Day schedule, type: text, col: 4, section: Dose, placeholder: 'D1-D5 or D1,D8 or W1,W2'}
+      - {key: dose_mg_m2, label: 'mg/m²', type: number, col: 3, section: Dose}
+      - {key: dose_mg_kg, label: 'mg/kg', type: number, col: 3, section: Dose}
+      - {key: fixed_dose, label: Fixed / AUC target, type: number, col: 3, section: Dose}
+      - {key: max_dose, label: Max dose, type: number, col: 3, section: Dose}
+      - {key: step_id, label: Step, type: select, col: 3, section: Dose, options_query: onco.step_options, options_value: id, options_label: name, placeholder: None}
+      - {key: dose_unit, label: Unit, type: text, col: 3, section: Dose}
+      - {key: route, label: Route, type: select, col: 3, section: Dose, options: [{value: IV, label: IV}, {value: oral, label: Oral}, {value: SC, label: SC}]}
+      - {key: frequency, label: Frequency, type: text, col: 3, section: Dose}
+  cycle.drug_edit:
+    type: form
+    query: onco.cycle_order
+    action: onco.order.update
+    submit: Save dose
+    cancel_page: oncology.cycle
+    hidden: {order_id: order_id}
+    description: Editing the dose marks it MD (manual override). The calculated dose is kept on the order for audit.
+    fields:
+      - {key: drug_name, label: Drug, type: text, readonly: true, col: 6, section: Dose}
+      - {key: dose_source, label: Source, type: text, readonly: true, col: 3, section: Dose, help: calculated or MD}
+      - {key: calculated_dose, label: Calculated dose, type: number, readonly: true, col: 3, section: Dose}
+      - {key: dose_reduction_pct, label: 'Reduction %', type: number, col: 3, section: Dose}
+      - {key: dose, label: Actual dose, type: number, col: 4, section: Dose}
+      - {key: dose_unit, label: Unit, type: text, col: 2, section: Dose}
+      - {key: status, label: Status, type: select, col: 3, section: Dose, options: [{value: ordered, label: Ordered}, {value: prepared, label: Prepared}, {value: given, label: Given}, {value: skipped, label: Skipped}]}
+      - {key: notes, label: Notes, type: textarea, rows: 2, col: 12, section: Dose}
+actions:
+  onco.cycle.issue:
+    command: onco.cycle.issue
+    permission: manage_chemo
+    required: [cycle_id]
+    message: Cycle issued with the general reduction applied.
+    redirect: {page: oncology.cycle, tab: drugs, params: {cycle_id: '$cycle_id'}}
+  onco.cycle.update:
+    command: onco.cycle.update
+    permission: manage_chemo
+    required: [cycle_id]
+    redirect: {page: oncology.cycle, params: {cycle_id: '$cycle_id'}}
+  onco.protocol.update:
+    command: onco.protocol.update
+    permission: manage_chemo
+    required: [protocol_id]
+    redirect: {page: oncology.cycle, tab: protocol, params: {protocol_id: '$protocol_id'}}
+  onco.protocol_drug.create:
+    command: onco.protocol_drug.create
+    permission: manage_chemo
+    required: [protocol_id, drug_name]
+    redirect: {page: oncology.cycle, tab: regimen, params: {protocol_id: '$protocol_id'}}
+  onco.protocol_drug.update:
+    command: onco.protocol_drug.update
+    permission: manage_chemo
+    required: [protocol_drug_id]
+    redirect: {page: oncology.cycle, tab: regimen, params: {protocol_id: '$protocol_id'}}
+  onco.order.update:
+    command: onco.order.update
+    permission: manage_chemo
+    required: [order_id]
+    redirect: {page: oncology.cycle, tab: drugs, params: {cycle_id: '$cycle_id'}}
