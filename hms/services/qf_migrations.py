@@ -28,6 +28,7 @@ an inline ``spec``), ``add_column``, ``create_index`` and ``rebuild_table``.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -42,6 +43,7 @@ from sqlalchemy import (
     MetaData,
     Table,
     Text,
+    and_,
     func,
     select,
 )
@@ -79,8 +81,11 @@ OPERATION_KEYS = {
     'add_column': {'type', 'table', 'column', 'definition'},
     'create_index': {'type', 'table', 'index'},
     'rebuild_table': {'type', 'table', 'reason', 'spec', 'columns'},
+    'backfill': {'type', 'table', 'set', 'where', 'batch_size'},
 }
 DESTRUCTIVE_OPS = frozenset({'rebuild_table'})
+DATA_OPS = frozenset({'backfill'})
+BACKFILL_OPS = frozenset({'eq', 'ne', 'in', 'gte', 'lte', 'gt', 'lt'})
 
 
 @dataclass
@@ -92,6 +97,7 @@ class Migration:
     description: str
     operations: list[dict[str, Any]] = field(default_factory=list)
     source: str = ''
+    checksum: str = ''
 
     @property
     def destructive(self) -> bool:
@@ -134,6 +140,7 @@ def _record(engine: Engine, migration: Migration, changes: list[dict],
         'id': migration.id,
         'number': migration.number,
         'description': migration.description,
+        'checksum': migration.checksum,
     }] + changes
     with engine.begin() as connection:
         connection.execute(_LEDGER.insert().values(
@@ -166,6 +173,7 @@ def _read_ledger(engine: Engine) -> list[dict]:
         entries.append({
             'row_id': row.id,
             'migration_id': marker.get('id') if marker else None,
+            'checksum': marker.get('checksum') if marker else None,
             'version': row.version,
             'applied_at': row.applied_at,
             'changes': changes,
@@ -293,6 +301,37 @@ def _validate_operations(operations: Any, source: str) -> list[dict]:
                     _parse_table(table, spec, source, 1)
                 except QFSchemaError as exc:
                     raise QFMigrationError(str(exc)) from exc
+        elif op_type == 'backfill':
+            mapping = op.get('set')
+            if not isinstance(mapping, dict) or not mapping:
+                raise QFMigrationError(
+                    f'{where}: backfill {table!r} needs a non-empty set mapping')
+            for column, value in mapping.items():
+                _validate_identifier(column, where, 'backfill column')
+                if isinstance(value, dict):
+                    if set(value) != {'expr'} or not isinstance(value.get('expr'), str):
+                        raise QFMigrationError(
+                            f"{where}: backfill set {column!r} mapping must be "
+                            f"{{expr: '<expression>'}} or a literal value")
+            where_filters = op.get('where') or []
+            if not isinstance(where_filters, list):
+                raise QFMigrationError(
+                    f'{where}: backfill where must be a list of filter maps')
+            for condition in where_filters:
+                if not isinstance(condition, dict) or not condition.get('field'):
+                    raise QFMigrationError(
+                        f'{where}: backfill where item needs a field')
+                if condition.get('op', 'eq') not in BACKFILL_OPS:
+                    raise QFMigrationError(
+                        f'{where}: unsupported backfill where op '
+                        f'{condition.get("op")!r}')
+                _validate_identifier(condition['field'], where,
+                                     'backfill where field')
+            if 'batch_size' in op:
+                size = op['batch_size']
+                if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+                    raise QFMigrationError(
+                        f'{where}: backfill batch_size must be a positive integer')
         validated.append(op)
     return validated
 
@@ -354,6 +393,7 @@ def load_migrations(directory: str | Path | None = None) -> list[Migration]:
             description=description,
             operations=operations,
             source=path.name,
+            checksum=hashlib.sha256(path.read_bytes()).hexdigest(),
         ))
 
     migrations.sort(key=lambda migration: migration.number)
@@ -488,6 +528,11 @@ def target_schema(schema: dict, migration: Migration,
                 result[table] = _resolve_create_table(
                     op, schema, registry, migration.source)
                 copied.discard(table)
+        elif op_type == 'backfill':
+            # Data-only operation: table existence is checked against the
+            # live database when the backfill executes.
+            if table not in result and table in registry:
+                result[table] = copy.deepcopy(registry[table])
         else:  # pragma: no cover - guarded by _validate_operations
             raise QFMigrationError(
                 f'{migration.source}: unknown operation type {op_type!r}')
@@ -501,8 +546,121 @@ def _operation_summaries(migration: Migration) -> list[dict]:
         for key in ('table', 'column', 'index', 'reason'):
             if key in op:
                 summary[key] = op[key]
+        if op['type'] == 'backfill':
+            summary['set'] = sorted((op.get('set') or {}).keys())
+            summary['where'] = op.get('where') or []
         summaries.append(summary)
     return summaries
+
+
+# ---------------------------------------------------------------------------
+# Data backfill operations
+# ---------------------------------------------------------------------------
+
+def _sql_condition(column, condition: dict):
+    value = condition.get('value')
+    op = condition.get('op', 'eq')
+    if op == 'ne':
+        return column != value
+    if op == 'in':
+        return column.in_(value if isinstance(value, list) else [value])
+    if op == 'gte':
+        return column >= value
+    if op == 'lte':
+        return column <= value
+    if op == 'gt':
+        return column > value
+    if op == 'lt':
+        return column < value
+    return column == value
+
+
+def _run_backfill(engine: Engine, migration: Migration, op: dict,
+                  dry_run: bool = False) -> dict:
+    from hms.services.qf_language import safe_eval
+
+    table_name = op['table']
+    metadata = MetaData()
+    try:
+        table = Table(table_name, metadata, autoload_with=engine)
+    except SQLAlchemyError as exc:
+        raise QFMigrationError(
+            f'{migration.source}: backfill table {table_name!r} could not be '
+            f'mapped: {exc}') from exc
+    columns = set(table.columns.keys())
+    for column in (op.get('set') or {}):
+        if column not in columns:
+            raise QFMigrationError(
+                f'{migration.source}: backfill references unknown column '
+                f'{table_name}.{column}')
+    conditions = []
+    for condition in op.get('where') or []:
+        field = condition.get('field')
+        if field not in columns:
+            raise QFMigrationError(
+                f'{migration.source}: backfill where references unknown column '
+                f'{table_name}.{field}')
+        conditions.append(_sql_condition(table.c[field], condition))
+    pk_name = 'id' if 'id' in columns else next(iter(table.primary_key.columns.keys()), None)
+    if pk_name is None:
+        raise QFMigrationError(
+            f'{migration.source}: backfill table {table_name!r} needs a '
+            f'primary key column')
+    query = select(table)
+    if conditions:
+        query = query.where(and_(*conditions))
+    query = query.order_by(table.c[pk_name])
+    batch_size = int(op.get('batch_size') or 500)
+    matched = updated = 0
+    sample: list[dict] = []
+    with engine.begin() as connection:
+        offset = 0
+        while True:
+            rows = connection.execute(
+                query.limit(batch_size).offset(offset)).mappings().all()
+            if not rows:
+                break
+            for row in rows:
+                matched += 1
+                record = dict(row)
+                scope = {'record': record, 'row': record, 'old': record}
+                changes = {}
+                for column, spec in (op.get('set') or {}).items():
+                    if isinstance(spec, dict) and 'expr' in spec:
+                        value = safe_eval(spec['expr'], scope)
+                    else:
+                        value = spec
+                    if record.get(column) != value:
+                        changes[column] = value
+                if not changes:
+                    continue
+                if len(sample) < 5:
+                    sample.append({'pk': record.get(pk_name),
+                                   'before': {k: record.get(k) for k in changes},
+                                   'after': changes})
+                if not dry_run:
+                    connection.execute(
+                        table.update()
+                        .where(table.c[pk_name] == record[pk_name])
+                        .values(**changes))
+                updated += 1
+            if dry_run:
+                offset += len(rows)
+            else:
+                # Updated rows remain in the same result window otherwise.
+                offset += len(rows)
+    return {'table': table_name, 'matched': matched, 'updated': 0 if dry_run else updated,
+            'would_update': updated, 'sample': sample, 'dry_run': dry_run}
+
+
+def _apply_data_ops(engine: Engine, migration: Migration,
+                    dry_run: bool = False) -> list[dict]:
+    results = []
+    for op in migration.operations:
+        if op.get('type') in DATA_OPS:
+            results.append(_run_backfill(engine, migration, op,
+                                         dry_run=dry_run))
+    return results
 
 
 # ---------------------------------------------------------------------------
@@ -519,14 +677,16 @@ def pending(engine: Engine,
 
 def apply(engine: Engine, allow_destructive: bool = False,
           schema: dict | None = None,
-          directory: str | Path | None = None) -> dict:
+          directory: str | Path | None = None,
+          dry_run: bool = False) -> dict:
     """Apply pending migrations in id order and record each change set.
 
     Returns ``{'applied': [...], 'skipped': [...], 'failed': [...],
     'changes': [...]}``. A destructive migration is skipped (and left pending)
     unless *allow_destructive* is true. A failed migration is recorded with
     ``success: false`` and stops the run so later ids are never applied out of
-    order.
+    order. ``dry_run=True`` computes the plan without mutating the database or
+    recording ledger entries.
     """
     migrations = load_migrations(directory)
     registry = load_table_specs()
@@ -541,6 +701,8 @@ def apply(engine: Engine, allow_destructive: bool = False,
         'tables_created': [],
         'columns_added': {},
         'tables_rebuilt': [],
+        'data_changes': [],
+        'dry_run': bool(dry_run),
     }
 
     for migration in migrations:
@@ -557,19 +719,49 @@ def apply(engine: Engine, allow_destructive: bool = False,
 
         try:
             candidate = target_schema(working, migration, registry)
+            if dry_run:
+                from hms.services.qf_schema import diff_schema
+                diff = diff_schema(engine, candidate)
+                planned = {
+                    'missing_tables': diff.get('missing_tables', []),
+                    'missing_columns': diff.get('missing_columns', {}),
+                    'missing_indexes': diff.get('missing_indexes', []),
+                    'type_mismatches': diff.get('type_mismatches', {}),
+                    'nullability_mismatches': diff.get('nullability_mismatches', {}),
+                }
+                data = _apply_data_ops(engine, migration, dry_run=True)
+                result['changes'].append({
+                    'id': migration.id,
+                    'planned': planned,
+                    'data': data,
+                })
+                result['data_changes'].extend(data)
+                working = candidate
+                result['applied'].append(migration.id)
+                continue
             ensured = ensure_schema(engine, candidate)
             migrated = auto_migrate(engine, candidate,
                                     allow_destructive=allow_destructive)
+            data_results = _apply_data_ops(engine, migration, dry_run=False)
         except (QFMigrationError, QFSchemaError) as exc:
-            _record(engine, migration, _operation_summaries(migration), False)
+            if not dry_run:
+                _record(engine, migration, _operation_summaries(migration), False)
             result['failed'].append({'id': migration.id, 'error': str(exc)})
             break
         except SQLAlchemyError as exc:  # pragma: no cover - defensive
-            _record(engine, migration, _operation_summaries(migration), False)
+            if not dry_run:
+                _record(engine, migration, _operation_summaries(migration), False)
             result['failed'].append({'id': migration.id, 'error': str(exc)})
             break
 
         changes = _operation_summaries(migration) + migrated['changes']
+        for data_change in data_results:
+            changes.append({
+                'type': 'backfill',
+                'table': data_change['table'],
+                'matched': data_change['matched'],
+                'updated': data_change['updated'],
+            })
         try:
             _record(engine, migration, changes, True)
         except SQLAlchemyError as exc:  # pragma: no cover - defensive
@@ -583,6 +775,7 @@ def apply(engine: Engine, allow_destructive: bool = False,
         already.add(migration.id)
         result['applied'].append(migration.id)
         result['changes'].extend(changes)
+        result['data_changes'].extend(data_results)
         result['tables_created'].extend(ensured['tables_created'])
         for table, columns in migrated['columns_added'].items():
             result['columns_added'].setdefault(table, []).extend(columns)
@@ -610,24 +803,35 @@ def status(engine: Engine,
     applied: list[str] = []
     pending_ids: list[str] = []
     failed_ids: list[str] = []
+    checksum_mismatches: list[str] = []
     for migration in migrations:
         if migration.id in success:
             state = 'applied'
             applied.append(migration.id)
             entry = success[migration.id]
+            recorded = entry.get('checksum')
+            checksum_ok = (recorded is None or not recorded
+                           or recorded == migration.checksum)
+            if not checksum_ok:
+                checksum_mismatches.append(migration.id)
         elif migration.id in failed:
             state = 'failed'
             failed_ids.append(migration.id)
             entry = failed[migration.id]
+            checksum_ok = True
         else:
             state = 'pending'
             pending_ids.append(migration.id)
             entry = None
+            checksum_ok = True
         rows.append({
             'id': migration.id,
             'description': migration.description,
             'state': state,
             'destructive': migration.destructive,
+            'checksum': migration.checksum,
+            'recorded_checksum': entry.get('checksum') if entry else None,
+            'checksum_ok': checksum_ok,
             'applied_at': entry['applied_at'] if entry else None,
             'changes': entry['changes'] if entry else [],
         })
@@ -637,6 +841,75 @@ def status(engine: Engine,
         'applied': applied,
         'pending': pending_ids,
         'failed': failed_ids,
+        'checksum_mismatches': checksum_mismatches,
         'total': len(rows),
-        'in_sync': not pending_ids and not failed_ids,
+        'in_sync': (not pending_ids and not failed_ids
+                    and not checksum_mismatches),
     }
+
+
+def db_version(engine: Engine,
+               directory: str | Path | None = None) -> dict:
+    """Return the database schema version summary for *engine*.
+
+    ``current`` is the highest applied migration in registry order (or None on
+    an empty/unmigrated database); ``head`` is the newest declared migration.
+    Checksum mismatches mean an applied migration file changed after it was
+    recorded (drift) and keep ``in_sync`` false.
+    """
+    report = status(engine, directory)
+    migrations = load_migrations(directory)
+    applied_ids_set = set(report['applied'])
+    current = None
+    current_number = 0
+    for migration in migrations:
+        if migration.id in applied_ids_set:
+            current = migration.id
+            current_number = migration.number
+    head = migrations[-1]
+    return {
+        'current': current,
+        'current_number': current_number,
+        'head': head.id,
+        'head_number': head.number,
+        'outdated': bool(report['pending']),
+        'pending': report['pending'],
+        'failed': report['failed'],
+        'checksum_mismatches': report['checksum_mismatches'],
+        'in_sync': report['in_sync'],
+        'total': report['total'],
+        'applied_count': len(report['applied']),
+    }
+
+
+def create_migration(slug: str, description: str | None = None,
+                     directory: str | Path | None = None) -> Path:
+    """Create the next numbered migration spec without overwriting anything.
+
+    The returned file contains an empty ``operations`` list; fill it and run
+    ``manage.py schema-migrate`` (or ``--dry-run`` first).
+    """
+    clean = re.sub(r'[^a-z0-9]+', '-', (slug or '').strip().lower()).strip('-')
+    if not clean:
+        raise QFMigrationError('migration slug is required (lowercase letters, numbers, hyphens)')
+    base = Path(directory) if directory is not None else DEFAULT_MIGRATIONS_DIR
+    base.mkdir(parents=True, exist_ok=True)
+    existing = sorted(base.glob('*.yaml'))
+    numbers = []
+    for path in existing:
+        match = MIGRATION_ID_RE.match(path.stem)
+        if match:
+            numbers.append(int(match.group('number')))
+    number = (max(numbers) + 1) if numbers else 1
+    migration_id = f'{number:04d}-{clean}'
+    target = base / f'{migration_id}.yaml'
+    if target.exists():
+        raise QFMigrationError(f'migration {migration_id!r} already exists')
+    desc = (description or clean.replace('-', ' ')).strip()
+    target.write_text(
+        f'id: {migration_id}\n'
+        f'description: {desc}\n'
+        f'operations: []\n',
+        encoding='utf-8',
+    )
+    return target

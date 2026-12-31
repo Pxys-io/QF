@@ -137,6 +137,16 @@ def _auto_migrate(app):
     if result['applied']:
         app.logger.info('QF schema auto-migration applied %s change(s): %s',
                         result['applied'], result['changes'])
+    if os.environ.get('QF_DB_VERSION_STRICT', '0') == '1':
+        from hms.services.qf_migrations import db_version, QFMigrationError
+        info = db_version(db.engine)
+        if not info['in_sync']:
+            raise QFMigrationError(
+                'Database is not at QF migration head: '
+                f"current={info['current']} head={info['head']} "
+                f"pending={info['pending']} failed={info['failed']} "
+                f"checksum_mismatches={info['checksum_mismatches']}; "
+                'run manage.py schema-migrate first.')
 
 
 def _register_filters(app):

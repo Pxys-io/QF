@@ -360,6 +360,13 @@ def init_db(reset=False):
         result = ensure_schema(db.engine)
         print(f"QF schema: {len(result['tables_created'])} table(s) created, "
               f"{len(result['indexes_created'])} index(es) created")
+        from hms.services.qf_migrations import apply as apply_migrations
+        migration_result = apply_migrations(db.engine)
+        print(f"Migration version: {len(migration_result['applied'])} "
+              f"migration(s) recorded")
+        if migration_result['failed']:
+            print("Migration failures:", migration_result['failed'])
+            return 1
 
         print("Seeding baseline data...")
         seed_all()
@@ -413,16 +420,33 @@ def schema_sync(destructive=False):
         return 0
 
 
-def schema_migrate(destructive=False):
+def schema_migrate(destructive=False, dry_run=False):
     """Apply pending declarative migrations through the QF engine."""
     with create_app(auto_migrate=False).app_context():
         from hms.services.qf_migrations import apply
 
-        result = apply(db.engine, allow_destructive=destructive)
+        result = apply(db.engine, allow_destructive=destructive, dry_run=dry_run)
         print(f'  database: {db.engine.url}')
+        if dry_run:
+            print('  DRY RUN — no changes applied')
+            print(f'  would apply: {len(result["applied"])} migration(s)')
+            for migration_id in result['applied']:
+                print(f'    ~ {migration_id}')
+            for change in result['changes']:
+                print(f'      plan {change["id"]}: {change.get("planned")}')
+                if change.get('data'):
+                    for row in change['data']:
+                        print(f'      backfill {row["table"]}: '
+                              f'matched={row["matched"]} '
+                              f'would_update={row["would_update"]}')
+            return 0 if not result['failed'] else 1
         print(f'  applied: {len(result["applied"])} migration(s)')
         for migration_id in result['applied']:
             print(f'    + {migration_id}')
+        for data_change in result.get('data_changes') or []:
+            print(f'    ~ backfill {data_change["table"]}: '
+                  f'matched={data_change["matched"]} '
+                  f'updated={data_change["updated"]}')
         for skipped in result['skipped']:
             print(f'    ~ skipped {skipped["id"]}: {skipped["reason"]}')
         for failed in result['failed']:
@@ -435,6 +459,46 @@ def schema_migrate(destructive=False):
             print('Pending destructive migration not applied; pass '
                   '--destructive to rebuild affected tables.')
         return 0
+
+
+def db_version_cmd():
+    """Print the database schema/migration version summary."""
+    with create_app(auto_migrate=False).app_context():
+        from hms.services.qf_migrations import db_version
+
+        info = db_version(db.engine)
+        print(f'  database: {db.engine.url}')
+        print(f'  current:  {info["current"] or "(empty)"}')
+        print(f'  head:     {info["head"]}')
+        print(f'  applied:  {info["applied_count"]}/{info["total"]}')
+        if info['pending']:
+            print(f'  pending:  {", ".join(info["pending"])}')
+        if info['failed']:
+            print(f'  failed:   {", ".join(info["failed"])}')
+        if info['checksum_mismatches']:
+            print('  checksum mismatches (applied migration files changed): '
+                  + ', '.join(info['checksum_mismatches']))
+        if info['in_sync']:
+            print('  database is at migration head and checksums match.')
+            return 0
+        print('  database is NOT in sync; run `manage.py schema-migrate`'
+              ' (inspect with `--dry-run`).')
+        return 1
+
+
+def schema_migration_new_cmd(slug: str, description: str | None = None):
+    """Create the next numbered migration spec file."""
+    from hms.services.qf_migrations import create_migration
+
+    try:
+        path = create_migration(slug, description=description)
+    except Exception as exc:
+        print(f'  error: {exc}')
+        return 1
+    print(f'  created: {path}')
+    print('  add operations to the file, then validate with '
+          '`schema-migrate --dry-run` and apply with `schema-migrate`.')
+    return 0
 
 
 def schema_migration_status():
@@ -453,6 +517,9 @@ def schema_migration_status():
         print(f'  total: {report["total"]}, applied: {len(report["applied"])}, '
               f'pending: {len(report["pending"])}, failed: '
               f'{len(report["failed"])}')
+        for row in report['migrations']:
+            if not row.get('checksum_ok', True):
+                print(f'  checksum mismatch: {row["id"]} (applied file changed)')
         if report['in_sync']:
             print('Migration registry is in sync.')
             return 0
@@ -465,7 +532,8 @@ def main():
     parser = argparse.ArgumentParser(description='HealthOS development commands')
     parser.add_argument('command', choices=[
         'init-db', 'reset-db', 'seed', 'schema-check', 'schema-sync',
-        'schema-migrate', 'schema-migration-status',
+        'schema-migrate', 'schema-migration-status', 'schema-migration-new',
+        'db-version', 'schema-version',
         'search-reindex', 'search-status',
         'create-admin', 'shell',
         'pack-validate', 'pack-install', 'pack-upgrade', 'pack-uninstall',
@@ -475,6 +543,10 @@ def main():
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='schema-migrate: report planned changes without applying')
+    parser.add_argument('--slug', help='schema-migration-new: migration slug (lowercase-hyphens)')
+    parser.add_argument('--description', help='schema-migration-new: migration description')
     parser.add_argument('--source', help='Pack source (path/URL/name) for pack commands')
     parser.add_argument('--name', help='Pack name for pack commands')
     parser.add_argument('--root', help='Project root (defaults to CWD / QF_PROJECT_ROOT)')
@@ -503,9 +575,13 @@ def main():
     elif args.command == 'schema-sync':
         return schema_sync(destructive=args.destructive)
     elif args.command == 'schema-migrate':
-        return schema_migrate(destructive=args.destructive)
+        return schema_migrate(destructive=args.destructive, dry_run=args.dry_run)
     elif args.command == 'schema-migration-status':
         return schema_migration_status()
+    elif args.command in ('db-version', 'schema-version'):
+        return db_version_cmd()
+    elif args.command == 'schema-migration-new':
+        return schema_migration_new_cmd(args.slug or '', args.description)
     elif args.command == 'search-reindex':
         with create_app(auto_migrate=False).app_context():
             from hms.services.pages import register_page_runtime

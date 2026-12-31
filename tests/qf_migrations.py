@@ -17,6 +17,7 @@ Proves, on ``/tmp/qf-migrations.db`` only:
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -116,10 +117,8 @@ print('OK manage.py schema-migration-status / schema-migrate work')
 with tempfile.TemporaryDirectory(dir='/tmp/opencode') as directory:
     directory = Path(directory)
     # 0001 is already applied, so only 0002 is pending; keep ids contiguous.
-    (directory / '0001-baseline.yaml').write_text(
-        'id: 0001-baseline\ndescription: Initial 72-table schema\n'
-        'operations:\n  - {type: create_table, table: patients}\n',
-        encoding='utf-8')
+    shutil.copyfile(ROOT / 'qf' / 'db' / 'migrations' / '0001-baseline.yaml',
+                    directory / '0001-baseline.yaml')
     (directory / '0002-add-qf-probe.yaml').write_text(
         'id: 0002-add-qf-probe\n'
         'description: Add a probe column to patients\n'
@@ -158,10 +157,8 @@ assert 'patients' in diff_schema(engine, drifted)['type_mismatches']
 
 with tempfile.TemporaryDirectory(dir='/tmp/opencode') as directory:
     directory = Path(directory)
-    (directory / '0001-baseline.yaml').write_text(
-        'id: 0001-baseline\ndescription: Initial 72-table schema\n'
-        'operations:\n  - {type: create_table, table: patients}\n',
-        encoding='utf-8')
+    shutil.copyfile(ROOT / 'qf' / 'db' / 'migrations' / '0001-baseline.yaml',
+                    directory / '0001-baseline.yaml')
     (directory / '0002-rebuild-phone.yaml').write_text(
         'id: 0002-rebuild-phone\n'
         'description: Change patients.phone to text\n'
