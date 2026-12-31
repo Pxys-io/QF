@@ -65,7 +65,7 @@ def main() -> int:
 
     # --- Registry coverage --------------------------------------------------
     check(f'expected 92 registry tables, found {len(registry)}',
-          len(registry) == 92)
+          len(registry) == 102)
     check('rule tables must match the registry',
           set(table_rules) == set(registry))
     for table in sorted(registry):

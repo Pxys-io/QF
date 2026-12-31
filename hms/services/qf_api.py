@@ -178,7 +178,23 @@ def issue_token(user) -> str:
     return _serializer().dumps({'uid': user.id})
 
 
+def _set_bearer_context(token=None, principal=None, error=None):
+    try:
+        from flask import g
+        g.api_bearer_token = token
+        g.api_bearer_principal = principal
+        g.api_bearer_error = error
+    except Exception:
+        pass
+
+
+def _clear_bearer_context():
+    _set_bearer_context(None, None, None)
+
+
 def resolve_actor():
+    _clear_bearer_context()
+    # Session auth takes precedence for browser requests.
     try:
         from flask_login import current_user
         if getattr(current_user, 'is_authenticated', False):
@@ -193,6 +209,32 @@ def resolve_actor():
     if token is None:
         token = request.headers.get('X-API-Key')
     if token:
+        # DB-backed personal access / service-account tokens (qfpat_...).
+        if token.startswith('qfpat_'):
+            # Reuse principal stashed by the global scope-enforcement hook.
+            try:
+                from flask import g
+                stashed = getattr(g, 'api_bearer_principal', None)
+                stashed_token = getattr(g, 'api_bearer_token', None)
+                stashed_err = getattr(g, 'api_bearer_error', None)
+            except Exception:
+                stashed = stashed_token = stashed_err = None
+            if stashed is not None and stashed_token is not None:
+                return stashed
+            if stashed_err:
+                return None
+            try:
+                from hms.services.qf_auth import authenticate_bearer_token
+                principal, db_token = authenticate_bearer_token(token)
+            except Exception:
+                principal, db_token = None, None
+            if principal is None or db_token is None:
+                _set_bearer_context(error='invalid_token')
+                return None
+            _set_bearer_context(token=db_token, principal=principal, error=None)
+            return principal
+
+        # Legacy itsdangerous sessionless token.
         try:
             data = _serializer().loads(token, max_age=60 * 60 * 24 * 30)
             uid = data.get('uid')

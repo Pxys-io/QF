@@ -118,6 +118,7 @@ def register_page_runtime() -> list[dict]:
     """
     try:
         import hms.services.qf_access  # noqa: F401  register platform queries
+        import hms.services.qf_auth  # noqa: F401  register auth commands/queries
     except Exception:
         pass
     library = _merged_library()

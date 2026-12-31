@@ -11,7 +11,7 @@ paths:
 
 packs:
   core:
-    tables: [core.yaml]
+    tables: [core.yaml, auth.yaml]
     relations: [core.yaml]
   platform:
     tables: [platform.yaml]

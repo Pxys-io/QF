@@ -35,6 +35,20 @@ def create_app(config_name=None, auto_migrate=True):
 
     app.secret_key = app.config.get('SECRET_KEY') or 'dev-only-secret'
 
+    # Session hardening (issue #6 / P0.2)
+    app.config.setdefault('SESSION_COOKIE_HTTPONLY', True)
+    app.config.setdefault('SESSION_COOKIE_SAMESITE', 'Lax')
+    # Secure cookies by default in production; allow explicit override for dev.
+    if os.environ.get('SESSION_COOKIE_SECURE'):
+        app.config['SESSION_COOKIE_SECURE'] = os.environ.get('SESSION_COOKIE_SECURE', '').lower() in ('1','true','yes')
+    else:
+        app.config.setdefault('SESSION_COOKIE_SECURE', not app.debug)
+    # Idle/absolute timeout (minutes)
+    app.config.setdefault('SESSION_IDLE_TIMEOUT_MINUTES', int(os.environ.get('SESSION_IDLE_TIMEOUT_MINUTES', '30')))
+    app.config.setdefault('SESSION_ABSOLUTE_TIMEOUT_HOURS', int(os.environ.get('SESSION_ABSOLUTE_TIMEOUT_HOURS', '12')))
+    from datetime import timedelta
+    app.permanent_session_lifetime = timedelta(hours=int(app.config.get('SESSION_ABSOLUTE_TIMEOUT_HOURS', 12)))
+
     logging.basicConfig(level=logging.INFO)
     app.logger.setLevel(logging.INFO)
 
@@ -60,6 +74,92 @@ def create_app(config_name=None, auto_migrate=True):
             set_locale(current_locale(), session_store=False)
         except Exception:
             pass
+
+    @app.before_request
+    def _qf_session_timeout():
+        # Enforce idle/absolute session timeout for browser sessions.
+        try:
+            from flask import session
+            from flask_login import current_user, logout_user
+            if not getattr(current_user, 'is_authenticated', False):
+                return None
+            now = __import__('datetime').datetime.utcnow()
+            login_at = session.get('login_at')
+            last_seen = session.get('last_seen_at')
+            idle_minutes = int(app.config.get('SESSION_IDLE_TIMEOUT_MINUTES', 30))
+            abs_hours = int(app.config.get('SESSION_ABSOLUTE_TIMEOUT_HOURS', 12))
+            def _parse(ts):
+                if not ts:
+                    return None
+                try:
+                    return __import__('datetime').datetime.fromisoformat(ts)
+                except Exception:
+                    return None
+            login_dt = _parse(login_at)
+            seen_dt = _parse(last_seen)
+            expired = False
+            if login_dt and (now - login_dt).total_seconds() > abs_hours * 3600:
+                expired = True
+            if seen_dt and (now - seen_dt).total_seconds() > idle_minutes * 60:
+                expired = True
+            if expired:
+                try:
+                    from hms.services.qf_auth import audit_auth
+                    audit_auth('SESSION_EXPIRED', user_id=getattr(current_user, 'id', None), actor_id=getattr(current_user, 'id', None))
+                except Exception:
+                    pass
+                logout_user()
+                session.clear()
+                if request.path.startswith(('/api/', '/q/api/')):
+                    from flask import jsonify
+                    return jsonify(error='Session expired.'), 401
+                from flask import redirect, url_for, flash
+                flash('Your session expired. Please sign in again.', 'info')
+                return redirect(url_for('auth.login'))
+            session['last_seen_at'] = now.isoformat()
+        except Exception:
+            return None
+        return None
+
+    @app.before_request
+    def _qf_enforce_bearer_token_scope():
+        """Fail-closed scope enforcement for DB-backed API tokens.
+
+        A qfpat_ bearer token may only be used on API routes and only when its
+        scopes allow the requested path/method. Revoked/expired/invalid tokens
+        return 401. Missing scope returns 403.
+        """
+        auth = request.headers.get('Authorization', '')
+        if not auth.lower().startswith('bearer '):
+            return None
+        raw = auth.split(' ', 1)[1].strip()
+        if not raw.startswith('qfpat_'):
+            return None
+        # Only API surfaces are allowed for personal access tokens.
+        path = request.path or '/'
+        if not (path.startswith('/api/') or path.startswith('/q/api/')):
+            from flask import jsonify
+            return jsonify(error='API token is not valid for this endpoint.'), 403
+        try:
+            from hms.services.qf_auth import authenticate_bearer_token, enforce_bearer_scope
+            principal, token = authenticate_bearer_token(raw)
+        except Exception:
+            principal, token = None, None
+        if principal is None or token is None:
+            from flask import jsonify
+            return jsonify(error='Invalid, expired, or revoked API token.'), 401
+        if not enforce_bearer_scope(token, path, request.method):
+            from flask import jsonify
+            return jsonify(error='API token scope does not allow this request.'), 403
+        # Stash for downstream resolve_actor() to avoid double DB lookup.
+        try:
+            from flask import g
+            g.api_bearer_token = token
+            g.api_bearer_principal = principal
+            g.api_bearer_error = None
+        except Exception:
+            pass
+        return None
 
     @app.context_processor
     def inject_locale():

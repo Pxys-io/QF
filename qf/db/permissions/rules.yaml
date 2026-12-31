@@ -513,6 +513,37 @@ rules:
     update: "actor.has('manage_system')"
     delete: "False"
 
+  auth_providers:
+    read: "actor.has('manage_system') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  auth_identities:
+    read: "actor.has('manage_system') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  service_accounts:
+    read: "actor.has('manage_system') or actor.role == 'Admin'"
+    create: "actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  api_tokens:
+    read: "actor.has('manage_system') or actor.has('manage_users') or actor.role == 'Admin' or actor.id == resource.user_id"
+    create: "actor.has('manage_system') or actor.has('manage_users') or actor.role == 'Admin'"
+    update: "actor.has('manage_system') or actor.has('manage_users') or actor.role == 'Admin' or actor.id == resource.user_id"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  user_2fa:
+    read: "actor.id == resource.user_id or actor.has('manage_system') or actor.role == 'Admin'"
+    create: "actor.id == resource.user_id or actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.id == resource.user_id or actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+  user_recovery_codes:
+    read: "actor.has('manage_system') or actor.role == 'Admin'"
+    create: "actor.id == resource.user_id or actor.has('manage_system') or actor.role == 'Admin'"
+    update: "actor.id == resource.user_id or actor.has('manage_system') or actor.role == 'Admin'"
+    delete: "actor.has('manage_system') or actor.role == 'Admin'"
+
 fields:
   # Identity and patient safety
   patients.codeword:
@@ -603,6 +634,7 @@ fields:
     write: "actor.has('manage_authorizations')"
 
   # Role matrix and account status
+
   users.role_id:
     read: "actor.has('view_staff') or actor.has('manage_roles')"
     write: "actor.has('manage_roles')"
