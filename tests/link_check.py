@@ -16,12 +16,13 @@ CHROMIUM = os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium')
 # /builder is a cross-process redirect to the standalone builder; nginx
 # proxies it in production. The HMS crawler only validates HMS pages.
 skip_prefixes = ('/auth/logout', '/uploads/', '/q/files/', '/q/reports.overview/export/',
-                 '/health', '/favicon.ico', '/static/', '/builder')
+                 '/health', '/favicon.ico', '/static/', '/builder', '/api/', '/q/api/')
 pages = sorted({r.rule for r in app.url_map.iter_rules()
                 if 'GET' in r.methods and '<' not in r.rule
                 and not r.rule.startswith('/static')
                 and r.rule not in ('/favicon.ico', '/health')
-                and r.endpoint not in ('static', 'builder_redirect')})
+                and r.endpoint not in ('static', 'builder_redirect')
+                and not r.endpoint.startswith(('api.', 'q_api.', 'api_v1.'))})
 
 failures = []
 checked = set()

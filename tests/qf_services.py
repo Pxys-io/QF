@@ -90,10 +90,10 @@ shutil.rmtree(os.environ['QF_PROJECTS_DIR'], ignore_errors=True)
 imported = qf_builder.import_qf_app(ROOT, name='HealthOS QF', slug='healthos',
                                    overwrite=True)
 assert imported['validation']['ok'], imported['validation']
-assert imported['summary']['services'] == 114, imported['summary']
+assert imported['summary']['services'] == 118, imported['summary']
 lock = qf_builder.build_services('healthos')
 assert not lock['errors'], lock['errors']
-assert lock['declarative'] == 112 and lock['connector'] == 2, lock
+assert lock['declarative'] == 112 and lock['connector'] == 6, lock
 assert lock['internal_connectors'] == 0, lock
 assert lock.get('bend_validated_commands', 0) >= 80, lock
 assert lock.get('bend_laws'), lock
@@ -106,8 +106,8 @@ client.post('/builder/auth/login',
             data={'username': 'admin', 'password': 'admin123'})
 services_html = client.get('/builder/healthos/services').get_data(as_text=True)
 assert 'financial.deposit_balance' in services_html
-assert '114 services' in services_html
+assert '118 services' in services_html
 assert client.get('/builder/healthos/services/financial.deposit_balance'
                   ).status_code == 200
-print('OK builder lists, edits and builds 114 project services')
+print('OK builder lists, edits and builds 118 project services')
 print('QF SERVICES TEST PASSED')
