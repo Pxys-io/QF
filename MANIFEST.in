@@ -1,0 +1,13 @@
+include README.md
+include requirements.txt
+include pyproject.toml
+include setup.py
+include config.toml
+recursive-include hms *.py *.yaml *.yml *.json *.html *.css *.js
+recursive-include qf_builder_app *.py *.yaml *.yml *.json *.html *.css *.js
+recursive-include qf *.yaml *.yml *.json *.md
+recursive-include templates *.html *.jinja *.j2 *.txt *.css *.js
+recursive-include static *.css *.js *.png *.jpg *.jpeg *.gif *.svg *.ico *.woff *.woff2 *.map
+recursive-include examples *.yaml *.yml *.json *.md *.sh *.py *.txt
+recursive-include packs *.yaml *.yml *.json *.md *.py
+recursive-include docs *.md *.yaml *.yml

@@ -1,10 +1,15 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "healthos"
-version = "1.0.0"
-description = "Modular, customisable hospital information system (HMS) built with Flask and SQLite"
+name = "qf"
+version = "1.1.0"
+description = "Qrokflow (QF) — declarative low-code application platform and CLI"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "email-validator",
+    "email-validator>=2.2.0",
     "flask>=3.1.1",
     "flask-sqlalchemy>=3.1.1",
     "flask-wtf>=1.2.2",
@@ -17,8 +22,31 @@ dependencies = [
     "sqlalchemy>=2.0.41",
     "pillow>=10.0.0",
     "python-dotenv>=1.0.0",
+    "pyyaml>=6.0",
     "boto3",
     "botocore",
+    "openpyxl>=3.1.0",
+    "reportlab>=4.0.0",
 ]
 
-# Optional PostgreSQL support: add psycopg2-binary and set DATABASE_URL.
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-flask>=1.2.0",
+]
+postgres = [
+    "psycopg2-binary>=2.9.10",
+]
+
+[project.scripts]
+qf = "hms.cli:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["hms*", "qf_builder_app*"]
+
+[tool.setuptools.package-data]
+hms = ["**/*.yaml", "**/*.yml", "**/*.json", "**/*.html", "**/*.css", "**/*.js"]
+qf_builder_app = ["**/*.yaml", "**/*.yml", "**/*.json", "**/*.html", "**/*.css", "**/*.js"]

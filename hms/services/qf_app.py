@@ -8,6 +8,7 @@ rendered from this data, never from hardcoded hospital links.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import yaml
@@ -36,7 +37,18 @@ def qf_dir() -> Path:
         return Path(os.environ['QF_APP_DIR']).resolve()
     if os.environ.get('QF_DB_DIR'):
         return Path(os.environ['QF_DB_DIR']).resolve().parent
-    return ROOT / 'qf'
+    # Source checkout / editable: repo root has qf/
+    candidate = ROOT / 'qf'
+    if candidate.is_dir():
+        return candidate
+    # Non-editable install: data files may live under sys.prefix/share/qf/qf
+    for prefix in (getattr(sys, 'prefix', None), getattr(sys, 'base_prefix', None)):
+        if not prefix:
+            continue
+        p = Path(prefix) / 'share' / 'qf' / 'qf'
+        if p.is_dir():
+            return p
+    return candidate
 
 
 def _read(path: Path) -> dict:

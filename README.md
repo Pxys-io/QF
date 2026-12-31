@@ -4,6 +4,28 @@ Declarative, metadata-driven low-code application DSL/platform. This repo includ
 
 > **Platform backlog:** see [`docs/PLATFORM_GAPS.md`](docs/PLATFORM_GAPS.md) for the 65-issue FOCUS gap index, milestones, suggested execution waves and isolated-agent rules.
 
+## QF CLI
+
+Install the package and use the `qf` command to scaffold and work with QF projects:
+
+```bash
+pip install -e .
+qf --help
+```
+
+Create and validate a starter project (uses an isolated SQLite DB configured by the project):
+
+```bash
+qf new demo
+cd demo
+qf validate
+qf test
+```
+
+Available commands include `qf new/init`, `qf validate`, `qf test`, `qf dev`, `qf db reset|migrate|status`, `qf doctor`, `qf lint/fmt`, `qf build/export`, `qf pack install|list`, and `qf deploy`. Commands support `--json` where applicable and exit non-zero on failure.
+
+Starter templates: `starter` (default) and `warehouse_erp`.
+
 ## Reference application — HealthOS HMS
 
 A modular, customisable hospital information system. This is the clean rewrite of

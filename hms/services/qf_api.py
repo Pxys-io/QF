@@ -111,7 +111,8 @@ def register_api_runtime() -> None:
                 continue
             path = os.path.join(directory, name)
             try:
-                doc = yaml.safe_load(open(path, encoding='utf-8')) or {}
+                with open(path, encoding='utf-8') as fh:
+                    doc = yaml.safe_load(fh) or {}
             except Exception:
                 continue
             for qname, spec in (doc.get('queries') or {}).items():
