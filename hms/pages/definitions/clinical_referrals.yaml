@@ -1,5 +1,6 @@
 key: clinical.referrals
 version: 1
+spec_version: "1.1"
 status: published
 name: Referrals
 description: WF-05/06/07 referral in, referral out and referral feedback.

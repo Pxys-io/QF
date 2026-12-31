@@ -1,5 +1,6 @@
 key: clinical.vitals
 version: 1
+spec_version: "1.1"
 status: published
 name: Vital signs
 description: Observation worklist, collection and recent measurements with range validation.

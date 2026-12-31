@@ -1,5 +1,6 @@
 key: admin.qf_pages
 version: 1
+spec_version: "1.1"
 status: published
 name: QF pages
 description: Every published Qrokflow page plus the standalone QF Builder.

@@ -1,5 +1,6 @@
 key: reports.overview
 version: 1
+spec_version: "1.1"
 status: published
 name: Reports
 description: Qrokflow reporting dashboard, financial, activity, appointment and audit reports with CSV exports.

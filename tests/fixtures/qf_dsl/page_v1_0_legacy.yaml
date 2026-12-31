@@ -1,0 +1,30 @@
+key: demo.items
+version: 1
+status: published
+name: Items
+page:
+  title: Items
+  tabs:
+    - key: list
+      label: Items
+      view: items.list
+      default: true
+    - key: new
+      label: New item
+      view: items.new
+      hidden: true
+views:
+  items.list:
+    type: list
+    query: items.list
+    columns:
+      - {key: name, label: Name}
+  items.new:
+    type: form
+    action: items.save
+    fields:
+      - {key: name, label: Name, type: text}
+actions:
+  items.save:
+    command: items.save
+    redirect: {page: demo.items, tab: list}
