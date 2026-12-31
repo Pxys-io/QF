@@ -24,16 +24,90 @@ from hms.services import qf_metering  # noqa: F401  (registers domain handlers)
 from hms.extensions import db
 from hms.utils import has_permission
 
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _DEFAULT_PAGE_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'pages',
     'definitions',
 )
-PAGE_DIRS = [
-    part for part in os.environ.get('QF_PAGES_DIR', '').replace(
-        os.pathsep, ',').split(',') if part.strip()
-] or [_DEFAULT_PAGE_DIR]
-PAGE_DIR = PAGE_DIRS[0]
+_PACKS_ROOT = os.path.join(_ROOT, 'packs')
+
+
+def _configured_packs():
+    """Enabled packs (env QF_PACKS / lockfile / default). Local import avoids cycles."""
+    try:
+        from hms.services.qf_connectors import configured_packs
+        return configured_packs()
+    except Exception:
+        raw = os.environ.get('QF_PACKS', 'core_platform,healthcare')
+        return [name.strip() for name in raw.split(',') if name.strip()]
+
+
+def _pack_page_dirs(packs=None):
+    """Page directories contributed by enabled packs, in pack order.
+
+    Convention: ``packs/<name>/pages``. A pack manifest may also declare
+    ``pages_dir`` (relative to the pack root) for non-standard layouts.
+    Only existing directories are returned.
+    """
+    dirs = []
+    seen = set()
+    for name in (packs if packs is not None else _configured_packs()):
+        if not name:
+            continue
+        candidates = []
+        manifest = os.path.join(_PACKS_ROOT, name, 'qf', 'pack.yaml')
+        if os.path.isfile(manifest):
+            try:
+                manifest_data = yaml.load(open(manifest, encoding='utf-8'),
+                                          Loader=_YAML_LOADER) or {}
+            except Exception:
+                manifest_data = {}
+            pages_dir = manifest_data.get('pages_dir')
+            if isinstance(pages_dir, str) and pages_dir.strip():
+                candidates.append(os.path.normpath(
+                    os.path.join(_PACKS_ROOT, name, pages_dir.strip())))
+            # Manifest may list explicit page files/dirs.
+            for entry in (manifest_data.get('page_dirs') or []):
+                if isinstance(entry, str) and entry.strip():
+                    candidate = entry.strip()
+                    if not os.path.isabs(candidate):
+                        candidate = os.path.join(_PACKS_ROOT, name, candidate)
+                    candidates.append(os.path.normpath(candidate))
+        candidates.append(os.path.join(_PACKS_ROOT, name, 'pages'))
+        for candidate in candidates:
+            if os.path.isdir(candidate):
+                real = os.path.realpath(candidate)
+                if real not in seen:
+                    seen.add(real)
+                    dirs.append(candidate)
+                break
+    return dirs
+
+
+def _default_page_dirs():
+    # Explicit override wins (used by isolated projects / warehouse_erp).
+    env = [part for part in os.environ.get('QF_PAGES_DIR', '').replace(
+        os.pathsep, ',').split(',') if part.strip()]
+    if env:
+        return env
+    pack_dirs = _pack_page_dirs()
+    if pack_dirs:
+        return pack_dirs
+    # Legacy single-dir fallback.
+    return [_DEFAULT_PAGE_DIR]
+
+
+PAGE_DIRS = _default_page_dirs()
+# Backward-compat: first directory. Prefer a dir that actually contains page
+# YAMLs so legacy ``os.path.join(PAGE_DIR, name)`` callers keep working.
+PAGE_DIR = PAGE_DIRS[0] if PAGE_DIRS else _DEFAULT_PAGE_DIR
+for _d in PAGE_DIRS:
+    if os.path.isdir(_d) and any(
+            n.endswith(('.yaml', '.yml')) and not n.startswith('_')
+            for n in os.listdir(_d)):
+        PAGE_DIR = _d
+        break
 
 
 def _merged_library() -> LibraryDefinitions:

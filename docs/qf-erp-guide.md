@@ -378,3 +378,10 @@ configured fields into SQLite FTS5 and keeps it in sync on QF command
 create/update/delete. Rebuild/inspect: `python manage.py search-reindex`,
 `python manage.py search-status`. Global search is a QF query (`qf.search`) via
 `/api/query/<name>`. Use the `search` widget type and `facets:` on list queries.
+
+## Pack-owned pages and navigation
+
+- HMS page YAMLs are pack-owned: `packs/core_platform/pages/` (generic/admin) and `packs/healthcare/pages/` (healthcare).
+- Loader precedence: explicit `QF_PAGES_DIR` (comma/OS-pathsep list) wins; otherwise enabled packs from `QF_PACKS` (default `core_platform,healthcare`) contribute `packs/<name>/pages/` in pack order; legacy `hms/pages/definitions/` is fallback only when no pack page dirs exist.
+- Navigation fragments are pack-owned at `packs/<name>/qf/navigation.yaml` and merged by label/item (deduped) in default HMS mode. Isolated projects (`QF_APP_DIR`/`QF_DB_DIR` or `QF_NAVIGATION`) own their navigation file.
+- Core-only boot (`QF_PACKS=core_platform`) serves only core_platform pages/navigation; adding `healthcare` restores healthcare pages/navigation.

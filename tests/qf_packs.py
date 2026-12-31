@@ -456,4 +456,64 @@ with tempfile.TemporaryDirectory(prefix='qfpack-') as td:
     ok('enable_pack restores pack')
 
 
+# ---------------------------------------------------------------------------
+# 10) Pack-aware page loading (issue #1)
+# ---------------------------------------------------------------------------
+import os as _os, subprocess as _subprocess, sys as _sys
+_REPO = Path(__file__).resolve().parents[1]
+_code = r'''
+import os, sys
+os.environ.pop("QF_PAGES_DIR", None)
+os.environ["QF_PACKS"] = "core_platform"
+for m in list(sys.modules):
+    if m.startswith("hms.services.pages") or m.startswith("hms.services.qf_connectors"):
+        del sys.modules[m]
+from hms.services.pages import page_files, PAGE_DIRS
+files = [os.path.basename(p) for p in page_files()]
+assert any("core_platform/pages" in d.replace(chr(92),"/") for d in PAGE_DIRS)
+assert "admin_qf_pages.yaml" in files
+assert "settings_catalogs.yaml" in files
+assert "patient_list.yaml" not in files
+assert "clinical_labs.yaml" not in files
+assert "home_dashboard.yaml" not in files
+print("CORE_ONLY_OK", len(files))
+
+for m in list(sys.modules):
+    if m.startswith("hms.services.pages") or m.startswith("hms.services.qf_connectors"):
+        del sys.modules[m]
+os.environ["QF_PACKS"] = "core_platform,healthcare"
+from hms.services.pages import page_files as pf2, PAGE_DIRS as pd2
+files2 = [os.path.basename(p) for p in pf2()]
+assert "patient_list.yaml" in files2
+assert "clinical_labs.yaml" in files2
+assert "admin_qf_pages.yaml" in files2
+assert len(files2) >= 44
+assert len(files2) == len(set(files2))
+print("BOTH_OK", len(files2))
+
+# QF_PAGES_DIR override wins
+import tempfile, pathlib
+with tempfile.TemporaryDirectory() as td:
+    p = pathlib.Path(td) / "only.yaml"
+    p.write_text("key: x.test\nname: X\n")
+    for m in list(sys.modules):
+        if m.startswith("hms.services.pages") or m.startswith("hms.services.qf_connectors"):
+            del sys.modules[m]
+    os.environ["QF_PAGES_DIR"] = td
+    os.environ["QF_PACKS"] = "core_platform,healthcare"
+    from hms.services.pages import page_files as pf3, PAGE_DIRS as pd3
+    files3 = [os.path.basename(x) for x in pf3()]
+    assert files3 == ["only.yaml"]
+    assert pd3 == [td]
+    print("OVERRIDE_OK")
+'''
+_res = _subprocess.run([_sys.executable, '-c', _code], cwd=str(_REPO),
+                       capture_output=True, text=True)
+print(_res.stdout + _res.stderr)
+assert _res.returncode == 0, _res.stdout + _res.stderr
+assert 'CORE_ONLY_OK' in _res.stdout
+assert 'BOTH_OK' in _res.stdout
+assert 'OVERRIDE_OK' in _res.stdout
+ok('pack-aware page loader: core-only excludes healthcare, both restores all, QF_PAGES_DIR override wins')
+
 print('QF PACKS PASSED')

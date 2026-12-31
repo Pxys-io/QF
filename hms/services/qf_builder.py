@@ -305,9 +305,21 @@ def import_qf_app(source_root: str | Path, name: str | None = None,
     qf_source = source / 'qf'
     page_candidates = [source / 'pages', source / 'hms' / 'pages' / 'definitions']
     pages_source = next((path for path in page_candidates if path.is_dir()), None)
+    # Pack-aware page discovery: when the legacy dir is missing/empty, collect
+    # page YAMLs from enabled/available pack page directories.
+    pack_page_dirs = []
+    packs_root = source / 'packs'
+    if packs_root.is_dir():
+        for pack_dir in sorted(packs_root.iterdir()):
+            pdir = pack_dir / 'pages'
+            if pdir.is_dir():
+                pack_page_dirs.append(pdir)
+    has_legacy_pages = pages_source is not None and any(pages_source.glob('*.yaml'))
+    if not has_legacy_pages and pack_page_dirs:
+        pages_source = None  # will copy from pack_page_dirs
     if not (qf_source / 'db').is_dir():
         raise QFBuilderError(f'{source}: qf/db is missing')
-    if pages_source is None:
+    if pages_source is None and not pack_page_dirs:
         raise QFBuilderError(f'{source}: no pages directory found')
     runtime = runtime_capabilities()
     app_data = _read_yaml(qf_source / 'app.yaml', {}) or {}
@@ -332,9 +344,57 @@ def import_qf_app(source_root: str | Path, name: str | None = None,
     for filename in ('app.yaml', 'navigation.yaml'):
         if (qf_source / filename).is_file():
             shutil.copyfile(qf_source / filename, target / 'qf' / filename)
+    # If the source app uses pack-owned navigation fragments, compose a concrete
+    # navigation.yaml for the imported project (projects own a single nav file).
+    nav_path = target / 'qf' / 'navigation.yaml'
+    nav_data = _read_yaml(nav_path, {}) or {}
+    nav_groups = (nav_data.get('navigation') or nav_data or {}).get('groups') or []
+    if not nav_groups:
+        packs_root = source / 'packs'
+        merged_groups = []
+        index = {}
+        if packs_root.is_dir():
+            for pack_dir in sorted(packs_root.iterdir()):
+                frag = _read_yaml(pack_dir / 'qf' / 'navigation.yaml', {}) or {}
+                frag_nav = frag.get('navigation') or frag
+                for group in (frag_nav.get('groups') or []) if isinstance(frag_nav, dict) else []:
+                    if not isinstance(group, dict):
+                        continue
+                    label = str(group.get('label') or '')
+                    if label not in index:
+                        entry = {'label': label, 'icon': group.get('icon', ''), 'items': []}
+                        index[label] = entry
+                        merged_groups.append(entry)
+                    target_group = index[label]
+                    seen = {(str(i.get('page') or ''), str(i.get('url') or ''), str(i.get('label') or ''))
+                            for i in target_group.get('items', []) if isinstance(i, dict)}
+                    for item in group.get('items') or []:
+                        if not isinstance(item, dict):
+                            continue
+                        ident = (str(item.get('page') or ''), str(item.get('url') or ''), str(item.get('label') or ''))
+                        if ident in seen:
+                            continue
+                        seen.add(ident)
+                        target_group['items'].append(item)
+        if merged_groups:
+            _write_yaml(nav_path, {'navigation': {'groups': merged_groups}})
+
     (target / 'pages').mkdir(parents=True, exist_ok=True)
-    for path in sorted(pages_source.glob('*.yaml')):
-        shutil.copyfile(path, target / 'pages' / path.name)
+    page_names_seen = set()
+    page_sources = []
+    if pages_source is not None and any(pages_source.glob('*.yaml')):
+        page_sources.append(pages_source)
+    else:
+        page_sources.extend(pack_page_dirs)
+        # also include legacy dir if it somehow has files
+        if pages_source is not None and pages_source.is_dir():
+            page_sources.append(pages_source)
+    for pdir in page_sources:
+        for path in sorted(pdir.glob('*.yaml')):
+            if path.name in page_names_seen:
+                continue
+            page_names_seen.add(path.name)
+            shutil.copyfile(path, target / 'pages' / path.name)
     (target / 'qf' / 'services').mkdir(parents=True, exist_ok=True)
     if (qf_source / 'services').is_dir():
         for path in sorted((qf_source / 'services').glob('*.yaml')):

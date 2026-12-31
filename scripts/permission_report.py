@@ -7,6 +7,7 @@ readable companion to ``tests/permission_coverage.py``.
 from __future__ import annotations
 
 import ast
+import os
 import sys
 from pathlib import Path
 
@@ -21,7 +22,22 @@ from hms.services.qf_permission_catalog import (  # noqa: E402
 from hms.services.qf_connectors import load_packs
 load_packs()
 
-PAGE_DIR = ROOT / 'hms' / 'pages' / 'definitions'
+def _page_dirs():
+    env = [p for p in os.environ.get('QF_PAGES_DIR', '').replace(os.pathsep, ',').split(',') if p.strip()]
+    if env:
+        return [Path(p) for p in env]
+    dirs = []
+    for name in [n.strip() for n in os.environ.get('QF_PACKS', 'core_platform,healthcare').split(',') if n.strip()]:
+        d = ROOT / 'packs' / name / 'pages'
+        if d.is_dir():
+            dirs.append(d)
+    legacy = ROOT / 'hms' / 'pages' / 'definitions'
+    if not dirs and legacy.is_dir():
+        dirs.append(legacy)
+    return dirs or [legacy]
+
+PAGE_DIRS = _page_dirs()
+PAGE_DIR = PAGE_DIRS[0]  # backward compat
 CAPABILITY_DIR = ROOT / 'hms' / 'capabilities'
 
 GUARD_KEYS = (
@@ -44,7 +60,15 @@ GROUP_SHORT = {
 
 
 def page_files() -> list[Path]:
-    return sorted(PAGE_DIR.glob('*.yaml'))
+    files = []
+    for d in PAGE_DIRS:
+        if d.is_dir():
+            files.extend(d.glob('*.yaml'))
+    # dedupe by name, keep first
+    seen = {}
+    for p in files:
+        seen.setdefault(p.name, p)
+    return sorted(seen.values(), key=lambda p: p.name)
 
 
 def load_pages() -> list[tuple[Path, dict]]:
@@ -158,8 +182,10 @@ def service_connectors() -> tuple[set[str], set[str]]:
     sources: list[dict] = []
     for path, data in load_pages():
         sources.append(data)
-    if PAGE_DIR.exists():
-        for path in sorted(PAGE_DIR.glob('_*.yaml')):
+    for _page_dir in PAGE_DIRS:
+        if not _page_dir.is_dir():
+            continue
+        for path in sorted(_page_dir.glob('_*.yaml')):
             sources.append(yaml.safe_load(path.read_text(encoding='utf-8')) or {})
     for data in sources:
         for name, spec in (data.get('queries') or {}).items():

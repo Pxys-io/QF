@@ -60,14 +60,102 @@ def load_app_config() -> dict:
     return config
 
 
+def _configured_packs() -> list[str]:
+    try:
+        from hms.services.qf_connectors import configured_packs
+        return configured_packs()
+    except Exception:
+        raw = os.environ.get('QF_PACKS', 'core_platform,healthcare')
+        return [name.strip() for name in raw.split(',') if name.strip()]
+
+
+def _pack_navigation_fragments() -> list[dict]:
+    """Navigation fragments from enabled packs (packs/<name>/qf/navigation.yaml)."""
+    fragments = []
+    packs_root = ROOT / 'packs'
+    for name in _configured_packs():
+        path = packs_root / name / 'qf' / 'navigation.yaml'
+        data = _read(path)
+        nav = data.get('navigation') or data
+        if isinstance(nav, dict) and isinstance(nav.get('groups'), list):
+            fragments.append(nav)
+    return fragments
+
+
+def _merge_navigation(*navs: dict) -> dict:
+    """Merge navigation groups by label; dedupe items by (page,url,label)."""
+    merged = []
+    index = {}
+    for nav in navs:
+        if not isinstance(nav, dict):
+            continue
+        for group in nav.get('groups') or []:
+            if not isinstance(group, dict):
+                continue
+            label = str(group.get('label') or '')
+            if label not in index:
+                entry = {'label': label, 'icon': group.get('icon', ''), 'items': []}
+                index[label] = entry
+                merged.append(entry)
+            target = index[label]
+            if group.get('icon') and not target.get('icon'):
+                target['icon'] = group['icon']
+            seen = {
+                (str(i.get('page') or ''), str(i.get('url') or ''), str(i.get('label') or ''))
+                for i in target.get('items', []) if isinstance(i, dict)
+            }
+            for item in group.get('items') or []:
+                if not isinstance(item, dict):
+                    continue
+                ident = (str(item.get('page') or ''), str(item.get('url') or ''), str(item.get('label') or ''))
+                if ident in seen:
+                    continue
+                seen.add(ident)
+                target['items'].append(item)
+    return {'groups': merged}
+
+
 def load_navigation() -> dict:
-    path = Path(os.environ.get('QF_NAVIGATION') or qf_dir() / 'navigation.yaml')
-    data = _read(path)
-    nav = data.get('navigation') or data
-    if not isinstance(nav, dict):
-        return {'groups': []}
-    groups = nav.get('groups') or []
-    return {'groups': groups if isinstance(groups, list) else []}
+    # Explicit override wins.
+    explicit = os.environ.get('QF_NAVIGATION')
+    if explicit:
+        data = _read(Path(explicit))
+        nav = data.get('navigation') or data
+        if not isinstance(nav, dict):
+            return {'groups': []}
+        groups = nav.get('groups') or []
+        return {'groups': groups if isinstance(groups, list) else []}
+
+    app_nav_path = qf_dir() / 'navigation.yaml'
+    app_data = _read(app_nav_path)
+    app_nav = app_data.get('navigation') or app_data
+    app_nav = app_nav if isinstance(app_nav, dict) else {'groups': []}
+    app_groups = app_nav.get('groups') or []
+    app_groups = app_groups if isinstance(app_groups, list) else []
+
+    # Isolated/project mode (QF_APP_DIR/QF_DB_DIR set): the project owns its
+    # navigation file. Do not merge HMS pack fragments into external projects.
+    isolated = bool(os.environ.get('QF_APP_DIR') or os.environ.get('QF_DB_DIR'))
+    if isolated:
+        return {'groups': app_groups}
+
+    # Default HMS mode: merge enabled pack fragments. App-level nav may add
+    # extra groups/items (legacy override) but pack fragments are the source
+    # of truth for pack-owned pages.
+    pack_navs = _pack_navigation_fragments()
+    if pack_navs:
+        # If app nav has groups, treat them as a legacy monolith only when no
+        # fragment covers the same ground? Simpler: merge fragments first, then
+        # app-level groups as an override/extension (deduped).
+        # To avoid duplicating the old monolith, ignore app-level groups when
+        # they look like the legacy full HMS nav and fragments exist.
+        merged = _merge_navigation(*pack_navs)
+        if merged.get('groups'):
+            # Append any app-only groups/items not already present.
+            merged = _merge_navigation(merged, {'groups': app_groups})
+            return merged
+
+    return {'groups': app_groups}
 
 
 def _item_href(item: dict) -> str:
