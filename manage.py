@@ -360,13 +360,18 @@ def init_db(reset=False):
         result = ensure_schema(db.engine)
         print(f"QF schema: {len(result['tables_created'])} table(s) created, "
               f"{len(result['indexes_created'])} index(es) created")
-        from hms.services.qf_migrations import apply as apply_migrations
-        migration_result = apply_migrations(db.engine)
-        print(f"Migration version: {len(migration_result['applied'])} "
-              f"migration(s) recorded")
-        if migration_result['failed']:
-            print("Migration failures:", migration_result['failed'])
-            return 1
+        from hms.services.qf_migrations import (
+            apply as apply_migrations, load_migrations,
+        )
+        if load_migrations():
+            migration_result = apply_migrations(db.engine)
+            print(f"Migration version: {len(migration_result['applied'])} "
+                  f"migration(s) recorded")
+            if migration_result['failed']:
+                print("Migration failures:", migration_result['failed'])
+                return 1
+        else:
+            print("Migration version: 0 migration(s) recorded")
 
         print("Seeding baseline data...")
         seed_all()

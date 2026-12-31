@@ -30,6 +30,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,10 +67,40 @@ class QFMigrationError(Exception):
     """Raised for an invalid registry or an unapplicable migration."""
 
 
-DEFAULT_MIGRATIONS_DIR = (
-    Path(__file__).resolve().parents[2] / 'qf' / 'db' / 'migrations'
-)
-DEFAULT_TABLES_DIR = Path(__file__).resolve().parents[2] / 'qf' / 'db' / 'tables'
+REPO_DB_DIR = Path(__file__).resolve().parents[2] / 'qf' / 'db'
+DEFAULT_MIGRATIONS_DIR = REPO_DB_DIR / 'migrations'
+DEFAULT_TABLES_DIR = REPO_DB_DIR / 'tables'
+
+
+def effective_db_dir() -> Path:
+    """The active project's ``qf/db`` directory (env-aware, repo default)."""
+    if os.environ.get('QF_DB_DIR'):
+        return Path(os.environ['QF_DB_DIR'])
+    if os.environ.get('QF_DB_MANIFEST'):
+        return Path(os.environ['QF_DB_MANIFEST']).parent
+    return REPO_DB_DIR
+
+
+def default_migrations_dir() -> Path:
+    return effective_db_dir() / 'migrations'
+
+
+def default_tables_dir() -> Path:
+    return effective_db_dir() / 'tables'
+
+
+def effective_schema(directory: str | Path | None = None):
+    """Load the active project's schema from its manifest when available."""
+    if directory is not None:
+        return load_schema(directory)
+    manifest_env = os.environ.get('QF_DB_MANIFEST')
+    if manifest_env and Path(manifest_env).is_file():
+        return load_schema(manifest_env)
+    db_dir = effective_db_dir()
+    manifest = db_dir / 'manifest.yaml'
+    if manifest.is_file():
+        return load_schema(manifest)
+    return load_schema()
 
 MIGRATION_ID_RE = re.compile(r'^(?P<number>\d{4})-(?P<slug>[a-z0-9][a-z0-9-]*)$')
 NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
@@ -342,11 +373,15 @@ def load_migrations(directory: str | Path | None = None) -> list[Migration]:
     Raises ``QFMigrationError`` for a non-YAML id, a file/id mismatch, a
     duplicate id, a gap in the id sequence, or a malformed operation.
     """
-    base = Path(directory) if directory is not None else DEFAULT_MIGRATIONS_DIR
+    base = Path(directory) if directory is not None else default_migrations_dir()
     if not base.is_dir():
+        if directory is None:
+            return []
         raise QFMigrationError(f'migration directory not found: {base}')
     files = sorted(base.glob('*.yaml'))
     if not files:
+        if directory is None:
+            return []
         raise QFMigrationError(f'no migration specs found in {base}')
 
     migrations: list[Migration] = []
@@ -426,10 +461,13 @@ def load_table_specs(definitions_dir: str | Path | None = None,
     tables folder never makes the migration registry unusable.
     """
     try:
-        specs = load_schema(definitions_dir)
+        if definitions_dir is not None:
+            specs = load_schema(definitions_dir)
+        else:
+            specs = effective_schema()
     except QFSchemaError as exc:
         raise QFMigrationError(f'table registry unavailable: {exc}') from exc
-    qf_dir = Path(tables_dir) if tables_dir is not None else DEFAULT_TABLES_DIR
+    qf_dir = Path(tables_dir) if tables_dir is not None else default_tables_dir()
     if qf_dir.is_dir() and any(qf_dir.glob('*.yaml')):
         try:
             specs.update(load_schema(qf_dir))
@@ -690,7 +728,7 @@ def apply(engine: Engine, allow_destructive: bool = False,
     """
     migrations = load_migrations(directory)
     registry = load_table_specs()
-    working = copy.deepcopy(schema) if schema is not None else load_schema()
+    working = copy.deepcopy(schema) if schema is not None else effective_schema()
     already = set(applied_ids(engine))
 
     result: dict[str, Any] = {
@@ -866,12 +904,12 @@ def db_version(engine: Engine,
         if migration.id in applied_ids_set:
             current = migration.id
             current_number = migration.number
-    head = migrations[-1]
+    head = migrations[-1] if migrations else None
     return {
         'current': current,
         'current_number': current_number,
-        'head': head.id,
-        'head_number': head.number,
+        'head': head.id if head else None,
+        'head_number': head.number if head else 0,
         'outdated': bool(report['pending']),
         'pending': report['pending'],
         'failed': report['failed'],
@@ -892,7 +930,7 @@ def create_migration(slug: str, description: str | None = None,
     clean = re.sub(r'[^a-z0-9]+', '-', (slug or '').strip().lower()).strip('-')
     if not clean:
         raise QFMigrationError('migration slug is required (lowercase letters, numbers, hyphens)')
-    base = Path(directory) if directory is not None else DEFAULT_MIGRATIONS_DIR
+    base = Path(directory) if directory is not None else default_migrations_dir()
     base.mkdir(parents=True, exist_ok=True)
     existing = sorted(base.glob('*.yaml'))
     numbers = []
