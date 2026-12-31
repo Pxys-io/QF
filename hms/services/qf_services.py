@@ -105,7 +105,11 @@ def resolve(name: str, kind: str | None = None) -> dict | None:
     return entry
 
 
-EXTERNAL_SERVICES = {'clinical.codes', 'clinical.code_systems'}
+EXTERNAL_SERVICES = {
+    'clinical.codes', 'clinical.code_systems',
+    'metering.summary_rows', 'metering.export_rows', 'metering.billing.generate',
+    'access.simulator',
+}
 
 
 def is_external(name: str, entry: dict) -> bool:

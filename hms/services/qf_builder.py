@@ -882,6 +882,7 @@ def runtime_capabilities() -> dict:
     from hms.services.qf_connectors import load_packs
     from hms.capabilities.registry import PYTHON_COMMANDS
     from hms.services.qf_queries import PYTHON_QUERIES
+    import hms.services.qf_access  # noqa: F401  (register access simulator)
     load_packs()
     return {'queries': sorted(PYTHON_QUERIES),
             'commands': sorted(PYTHON_COMMANDS)}
