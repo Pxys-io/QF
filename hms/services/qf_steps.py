@@ -166,10 +166,68 @@ def _filter(model, query, item, scope):
     raise StepError(f'unknown filter operator {op!r}')
 
 
+def _tenant_id_for_scope(scope):
+    ctx = scope.get('context') or {}
+    tid = ctx.get('tenant_id')
+    if tid not in (None, '', 0, '0'):
+        return int(tid)
+    try:
+        from hms.services.qf_tenancy import resolve_tenant_context
+        t = resolve_tenant_context(ctx.get('actor'))
+        return t.tenant_id
+    except Exception:
+        return None
+
+
+def _scope_query(model, query, scope, operation='read'):
+    try:
+        from hms.services.qf_tenancy import tenant_owned
+    except Exception:
+        return query
+    if not tenant_owned(model):
+        return query
+    tid = _tenant_id_for_scope(scope)
+    if tid in (None, '', 0, '0'):
+        return query.filter(getattr(model, 'tenant_id') == -1)
+    return query.filter(getattr(model, 'tenant_id') == int(tid))
+
+
+def _assert_record_tenant(record, scope, operation='read'):
+    if record is None:
+        return
+    try:
+        from hms.services.qf_tenancy import tenant_owned
+    except Exception:
+        return
+    if not tenant_owned(record.__class__):
+        return
+    tid = _tenant_id_for_scope(scope)
+    if tid in (None, '', 0, '0'):
+        raise StepError(f'Tenant context is required to {operation} this record.')
+    rec_tid = getattr(record, 'tenant_id', None)
+    if rec_tid in (None, '', 0, '0') or int(rec_tid) != int(tid):
+        raise StepError('Record not found.')
+
+
+def _stamp_tenant(model, values, scope):
+    try:
+        from hms.services.qf_tenancy import tenant_owned
+    except Exception:
+        return values
+    if not tenant_owned(model):
+        return values
+    tid = _tenant_id_for_scope(scope)
+    if tid in (None, '', 0, '0'):
+        raise StepError('Tenant context is required to create this record.')
+    values['tenant_id'] = int(tid)
+    return values
+
+
 def _build_query(model_name, config, scope):
     from sqlalchemy import or_
     model = _model(model_name)
     query = db.session.query(model)
+    query = _scope_query(model, query, scope, 'read')
     for item in config.get('where') or config.get('filters') or []:
         query = _filter(model, query, item, scope)
     fields = config.get('search') or []
@@ -617,15 +675,16 @@ def _primitive(name, args, scope):
             return generate_patient_number()
         today = datetime.now().strftime('%Y%m%d')
         base = f'{prefix}-{today}-'
-        last = (db.session.query(model)
-                .filter(getattr(model, field).like(base + '%'))
-                .order_by(model.id.desc()).first())
+        q = db.session.query(model).filter(getattr(model, field).like(base + '%'))
+        q = _scope_query(model, q, scope, 'read')
+        last = q.order_by(model.id.desc()).first()
         sequence = 1
         if last:
             try:
                 sequence = int(getattr(last, field).rsplit('-', 1)[-1]) + 1
             except (ValueError, IndexError):
-                sequence = db.session.query(model).count() + 1
+                count_q = _scope_query(model, db.session.query(model), scope, 'read')
+                sequence = count_q.count() + 1
         return f'{base}{sequence:04d}'
 
     if name == 'auto_charge':
@@ -2453,6 +2512,11 @@ def _run_step(step, scope):
         _record_payload(record, config.get('fields'), scope)
         for key, source in (config.get('set') or {}).items():
             setattr(record, key, resolve(source, scope))
+        # Enforce tenant ownership.
+        values = {}
+        _stamp_tenant(model, values, scope)
+        if 'tenant_id' in values:
+            setattr(record, 'tenant_id', values['tenant_id'])
         db.session.add(record)
         db.session.flush()
         try:
@@ -2478,6 +2542,8 @@ def _run_step(step, scope):
                 record_id = data.get(lookup['param'])
             if record_id not in (None, ''):
                 record = db.session.get(model, int(record_id))
+                if record is not None:
+                    _assert_record_tenant(record, scope, 'write')
         if record is None and config.get('where'):
             _, query = _build_query(config['model'], config, scope)
             record = query.first()
@@ -2485,15 +2551,22 @@ def _run_step(step, scope):
             match = {key: _value(source, scope)
                      for key, source in (config.get('match') or {}).items()}
             if match:
-                record = model.query.filter_by(**match).first()
+                q = model.query.filter_by(**match)
+                q = _scope_query(model, q, scope, 'read')
+                record = q.first()
         if record is None and kind == 'upsert':
             record = model()
             _record_payload(record, config.get('match'), scope)
+            values = {}
+            _stamp_tenant(model, values, scope)
+            if 'tenant_id' in values:
+                setattr(record, 'tenant_id', values['tenant_id'])
             db.session.add(record)
         if record is None and config.get('many') and kind in ('delete', 'soft_delete'):
             _, bulk_query = _build_query(config['model'], config, scope)
             records = bulk_query.all()
             for item in records:
+                _assert_record_tenant(item, scope, 'write')
                 if kind == 'soft_delete':
                     setattr(item, config.get('active_field', 'is_active'), False)
                 else:
@@ -2507,6 +2580,7 @@ def _run_step(step, scope):
             if config.get('optional'):
                 return None
             raise StepError(config.get('not_found') or 'Record not found.')
+        _assert_record_tenant(record, scope, 'write')
         if kind in ('delete', 'soft_delete'):
             if kind == 'soft_delete':
                 setattr(record, config.get('active_field', 'is_active'), False)
@@ -2663,8 +2737,20 @@ def _run_step(step, scope):
 
 
 def run_steps(spec: dict, context: dict, data: dict, scope: dict | None = None):
+    ctx = dict(context or {})
+    try:
+        from hms.services.qf_tenancy import resolve_tenant_context
+        t = resolve_tenant_context(ctx.get('actor'))
+        ctx['tenant_id'] = t.tenant_id
+        ctx['tenant_slug'] = t.tenant_slug
+        ctx['org_id'] = t.org_id
+        ctx['facility_id'] = t.facility_id
+        ctx['tenant'] = t.as_dict()
+    except Exception:
+        ctx['tenant_id'] = None
+    context = ctx
     scope = scope or {}
-    scope.setdefault('context', context)
+    scope['context'] = context
     scope.setdefault('data', data or {})
     scope.setdefault('params', data or {})
     scope.setdefault('steps', {})

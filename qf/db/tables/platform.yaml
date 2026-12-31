@@ -8,6 +8,7 @@ tables:
   org_units:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       name: {type: "string(200)", nullable: false}
       code: {type: "string(80)"}
       unit_type: {type: "string(40)", nullable: false, default: "team"}
@@ -26,6 +27,7 @@ tables:
   org_memberships:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       user_id: {type: "integer", nullable: false}
       org_unit_id: {type: "integer", nullable: false}
       role_in_unit: {type: "string(40)", default: "member"}
@@ -39,14 +41,15 @@ tables:
       - {name: "ix_org_memberships_org_unit_id", columns: ["org_unit_id"]}
       - {name: "ix_org_memberships_active", columns: ["is_active"]}
     unique_constraints:
-      - {name: "uq_org_membership_user_unit", columns: ["user_id", "org_unit_id"]}
+      - {name: "uq_t_org_membership_user_unit", columns: ["tenant_id", "user_id", "org_unit_id"]}
     foreign_keys:
-      - {columns: ["user_id"], target: "users.id"}
-      - {columns: ["org_unit_id"], target: "org_units.id", ondelete: "CASCADE"}
+      - {columns: ["tenant_id", "user_id"], target: "users.id"}
+      - {columns: ["tenant_id", "org_unit_id"], target: "org_units.id", ondelete: "CASCADE"}
 
   record_shares:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       table_name: {type: "string(120)", nullable: false}
       record_id: {type: "integer", nullable: false}
       subject_type: {type: "string(30)", nullable: false}
@@ -73,6 +76,7 @@ tables:
   permission_delegations:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       delegator_id: {type: "integer", nullable: false}
       delegate_id: {type: "integer", nullable: false}
       permission: {type: "string(120)", nullable: false}
@@ -102,6 +106,7 @@ tables:
   usage_events:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       tenant_key: {type: "string(120)", nullable: false, default: "default"}
       metric: {type: "string(80)", nullable: false}
       quantity: {type: "numeric(18,4)", nullable: false, default: 1}
@@ -126,6 +131,7 @@ tables:
   usage_counters:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       tenant_key: {type: "string(120)", nullable: false, default: "default"}
       metric: {type: "string(80)", nullable: false}
       period: {type: "string(10)", nullable: false}
@@ -136,11 +142,12 @@ tables:
       - {name: "ix_usage_counters_tenant_metric", columns: ["tenant_key", "metric"]}
       - {name: "ix_usage_counters_bucket", columns: ["period", "bucket_start"]}
     unique_constraints:
-      - {name: "uq_usage_counter_bucket", columns: ["tenant_key", "metric", "period", "bucket_start"]}
+      - {name: "uq_t_usage_counter_bucket", columns: ["tenant_id", "tenant_key", "metric", "period", "bucket_start"]}
 
   usage_plan_assignments:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       tenant_key: {type: "string(120)", nullable: false, default: "default"}
       plan_key: {type: "string(80)", nullable: false, default: "free"}
       status: {type: "string(30)", default: "active"}
@@ -154,11 +161,12 @@ tables:
       - {name: "ix_usage_plan_assignments_tenant", columns: ["tenant_key"]}
       - {name: "ix_usage_plan_assignments_status", columns: ["status"]}
     unique_constraints:
-      - {name: "uq_usage_plan_assignment_tenant", columns: ["tenant_key"]}
+      - {name: "uq_t_usage_plan_assignment_tenant", columns: ["tenant_id", "tenant_key"]}
 
   billing_records:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       tenant_key: {type: "string(120)", nullable: false, default: "default"}
       plan_key: {type: "string(80)"}
       period_month: {type: "string(7)"}

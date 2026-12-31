@@ -9,6 +9,7 @@ tables:
   housekeeping_tasks:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       area_type: {type: "string(30)", default: "room"}
       location: {type: "string(120)"}
       bed_id: {type: "integer"}

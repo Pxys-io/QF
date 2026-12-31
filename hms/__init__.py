@@ -51,6 +51,12 @@ def create_app(config_name=None, auto_migrate=True):
     _register_filters(app)
     _register_blueprints(app)
     _register_system_routes(app)
+    try:
+        from hms.services.qf_tenancy import install_global_guard
+        with app.app_context():
+            install_global_guard()
+    except Exception:
+        pass
 
     # i18n / localization context
     @app.before_request

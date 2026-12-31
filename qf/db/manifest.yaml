@@ -11,8 +11,8 @@ paths:
 
 packs:
   core:
-    tables: [core.yaml]
-    relations: [core.yaml]
+    tables: [core.yaml, tenancy.yaml]
+    relations: [core.yaml, tenancy.yaml]
   platform:
     tables: [platform.yaml]
     relations: [platform.yaml]

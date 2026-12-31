@@ -12,6 +12,7 @@ tables:
   radiology_reports:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       radiology_order_id: {type: "integer", nullable: false}
       version: {type: "integer", default: 1}
       report: {type: "text", nullable: false}
@@ -24,7 +25,7 @@ tables:
       - {name: "ix_radiology_reports_order_id", columns: ["radiology_order_id"]}
       - {name: "ix_radiology_reports_signed_at", columns: ["signed_at"]}
     unique_constraints:
-      - {name: "uq_radiology_report_version", columns: ["radiology_order_id", "version"]}
+      - {name: "uq_t_radiology_report_version", columns: ["tenant_id", "radiology_order_id", "version"]}
     foreign_keys:
-      - {columns: ["radiology_order_id"], target: "radiology_orders.id"}
-      - {columns: ["author_id"], target: "users.id"}
+      - {columns: ["tenant_id", "radiology_order_id"], target: "radiology_orders.id"}
+      - {columns: ["tenant_id", "author_id"], target: "users.id"}

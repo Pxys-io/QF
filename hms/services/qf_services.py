@@ -225,10 +225,32 @@ def command_override(spec: dict, context: dict,
     return True, _apply_result(entry.get('result'), result, context, data)
 
 
+def _bind_tenant(context: dict) -> dict:
+    ctx = dict(context or {})
+    try:
+        from hms.services.qf_tenancy import resolve_tenant_context
+        t = resolve_tenant_context(ctx.get('actor'))
+        # Authoritative: never trust caller-supplied tenant_id.
+        ctx['tenant_id'] = t.tenant_id
+        ctx['tenant_slug'] = t.tenant_slug
+        ctx['org_id'] = t.org_id
+        ctx['facility_id'] = t.facility_id
+        ctx['tenant'] = t.as_dict()
+    except Exception:
+        # Fail closed: clear any spoofed tenant context.
+        ctx['tenant_id'] = None
+        ctx['tenant_slug'] = None
+        ctx['org_id'] = None
+        ctx['facility_id'] = None
+        ctx['tenant'] = None
+    return ctx
+
+
 def run_query(name: str, context: dict, params: dict | None = None):
     entry = resolve(name, 'query')
     if entry is None:
         raise QFServiceError(f'unknown query service {name!r}')
+    context = _bind_tenant(context)
     params = dict(params or {})
     session = (context or {}).get('session') or {}
     if params.get('patient_id') in (None, '') and session.get('patient_context_id'):
@@ -248,6 +270,7 @@ def run_command(name: str, context: dict, data: dict | None = None):
     entry = resolve(name, 'command')
     if entry is None:
         raise QFServiceError(f'unknown command service {name!r}')
+    context = _bind_tenant(context)
     data = data or {}
     from hms.capabilities.registry import WorkflowError
     from hms.services.qf_bend import BendError, validate_command

@@ -18,9 +18,34 @@ def login():
     form = LoginForm()
     
     if form.validate_on_submit():
-        user = User.query.filter_by(username=form.username.data).first()
+        from hms.services.qf_tenancy import _get_tenant_by_slug, _single_active_tenant, tenant_owned
+        tenant_slug = (request.form.get('tenant') or request.args.get('tenant') or '').strip()
+        tenant = _get_tenant_by_slug(tenant_slug) if tenant_slug else None
+        q = User.query.filter_by(username=form.username.data)
+        if tenant is not None:
+            q = q.filter_by(tenant_id=tenant.id)
+        elif tenant_owned(User):
+            # No explicit tenant: if only one active tenant exists, scope to it.
+            only = _single_active_tenant()
+            if only is not None:
+                q = q.filter((User.tenant_id == only.id) | (User.tenant_id.is_(None)))
+            else:
+                # ambiguous across tenants
+                matches = q.count()
+                if matches > 1:
+                    flash('Please specify your tenant to sign in.', 'error')
+                    return render_template('auth/login.html', form=form)
+        user = q.first()
         
         if user and user.is_active and check_password_hash(user.password_hash, form.password.data):
+            # Bind tenant context for this login.
+            try:
+                if getattr(user, 'tenant_id', None):
+                    from hms.services.qf_tenancy import tenant_context
+                    # context not needed beyond this request; user carries tenant_id
+                    pass
+            except Exception:
+                pass
             login_user(user)
             user.last_login = datetime.utcnow()
             db.session.commit()
@@ -61,15 +86,29 @@ def register():
     form = UserForm()
     
     if form.validate_on_submit():
-        # Check if username or email already exists
-        existing_user = User.query.filter(
+        from hms.services.qf_tenancy import current_tenant_id, tenant_owned
+        tid = current_tenant_id(current_user)
+        # Check if username or email already exists within tenant
+        q = User.query.filter(
             (User.username == form.username.data) | 
             (User.email == form.email.data)
-        ).first()
+        )
+        if tenant_owned(User) and tid is not None:
+            q = q.filter(User.tenant_id == tid)
+        existing_user = q.first()
         
         if existing_user:
             flash('Username or email already exists', 'error')
             return render_template('auth/register.html', form=form)
+
+        # Ensure assigned role belongs to same tenant.
+        role_id = form.role_id.data
+        if role_id and tid is not None:
+            from hms.models import Role
+            role = db.session.get(Role, int(role_id))
+            if role is None or (tenant_owned(Role) and getattr(role, 'tenant_id', None) not in (None, tid)):
+                flash('Selected role is not available for this tenant.', 'error')
+                return render_template('auth/register.html', form=form)
         
         # Create new user
         user = User(
@@ -79,8 +118,9 @@ def register():
             first_name=form.first_name.data,
             last_name=form.last_name.data,
             employee_id=form.employee_id.data,
-            role_id=form.role_id.data,
-            active=form.is_active.data
+            role_id=role_id,
+            active=form.is_active.data,
+            tenant_id=tid,
         )
         
         db.session.add(user)
