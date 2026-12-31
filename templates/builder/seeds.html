@@ -1,0 +1,118 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card p-3 h-100"><div class="small text-muted">Profiles</div><div class="h4 mb-0">{{ profiles|length }}</div></div></div>
+  <div class="col-md-4"><div class="card p-3 h-100"><div class="small text-muted">Seed validation</div><div class="h4 mb-0 {{ 'text-success' if validation.ok else 'text-danger' }}">{{ 'OK' if validation.ok else 'Invalid' }}</div></div></div>
+  <div class="col-md-4"><div class="card p-3 h-100"><div class="small text-muted">Isolated database</div><div class="small text-muted"><code>app.db</code> · ledger-scoped reset</div></div></div>
+</div>
+
+{% if validation.errors %}
+<div class="alert alert-danger py-2"><div class="fw-semibold">Seed validation errors</div><ul class="mb-0 small">{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Declarative seed profiles</div>
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>Profile</th><th>Description</th><th>Records</th><th>Extends</th><th>Policy</th><th>Source</th></tr></thead>
+    <tbody>
+    {% for p in profiles %}
+    <tr>
+      <td><code>{{ p.name }}</code></td>
+      <td>{{ p.description }}</td>
+      <td>{{ p.records }}</td>
+      <td>{{ p.extends if p.extends else '—' }}</td>
+      <td>{% if p.dev_only %}<span class="badge bg-warning text-dark">dev-only</span>{% else %}<span class="badge bg-secondary">safe</span>{% endif %}</td>
+      <td class="small text-muted">{{ p.source }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="text-muted p-3">No seed profiles in <code>qf/seeds/</code> yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Run a seed profile</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.seed_run', slug=project.slug) }}" class="row g-2 align-items-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-md-5">
+            <label class="form-label small">Profile</label>
+            <select class="form-select" name="profile" required>
+              {% for p in profiles %}<option value="{{ p.name }}">{{ p.name }} — {{ p.records }} records</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small">Seed override</label>
+            <input class="form-control" type="number" name="seed" placeholder="profile default">
+          </div>
+          <div class="col-md-2">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="dry_run" value="1" id="seed-dry-run">
+              <label class="form-check-label small" for="seed-dry-run">Dry run</label>
+            </div>
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100"><i class="fas fa-seedling me-1"></i>Run</button>
+          </div>
+        </form>
+        <p class="small text-muted mt-2 mb-0">Runs against the project's isolated <code>app.db</code> after validating fields, refs, expressions and permissions. Dry run validates and reports counts without writing.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header fw-semibold">Reset project seed rows</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('builder.seed_reset', slug=project.slug) }}" class="row g-2 align-items-end"
+              onsubmit="return confirm('Remove only rows tracked in this project seed ledger? Tables are kept.')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-md-5">
+            <label class="form-label small">Profile scope</label>
+            <select class="form-select" name="profile">
+              <option value="">All project seeded rows</option>
+              {% for p in profiles %}<option value="{{ p.name }}">{{ p.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="dry_run" value="1" id="reset-dry-run">
+              <label class="form-check-label small" for="reset-dry-run">Dry run</label>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-outline-danger w-100"><i class="fas fa-rotate-left me-1"></i>Reset seed rows</button>
+          </div>
+        </form>
+        <p class="small text-muted mt-2 mb-0">Deletes only rows recorded in <code>qf_seed_ledger</code> for this project and tenant. Never drops tables or removes unrelated data.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Download fixture CSV</div>
+  <div class="card-body">
+    <form method="get" action="{{ url_for('builder.seed_fixture_csv', slug=project.slug) }}" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small">Profile</label>
+        <select class="form-select" name="profile" required>
+          {% for p in profiles %}<option value="{{ p.name }}">{{ p.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small">Table</label>
+        <select class="form-select" name="table" required>
+          {% for t in tables %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <button class="btn btn-outline-secondary w-100"><i class="fas fa-file-csv me-1"></i>Download CSV</button>
+      </div>
+    </form>
+    <p class="small text-muted mt-2 mb-0">Renders seeded rows in an isolated in-memory preview; nothing is written to the project database.</p>
+  </div>
+</div>
+{% endblock %}

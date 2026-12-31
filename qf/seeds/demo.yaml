@@ -1,0 +1,226 @@
+# Built-in deterministic demo profile (healthcare schema).
+# Extends base and adds a small but complete clinic dataset.
+version: 1
+profile: demo
+description: Demo clinic with staff, patients and appointments
+seed: 42
+extends: base
+
+records:
+  - model: roles
+    alias: role_doctor
+    key: {name: Doctor}
+    fields:
+      name: Doctor
+      description: Physician with clinical access
+      is_system_role: true
+      is_db_admin: false
+      permissions:
+        view_dashboard: true
+        view_staff: true
+        view_patients: true
+        create_patient: true
+        edit_patient: true
+        view_appointments: true
+        create_appointment: true
+        edit_appointment: true
+        view_medical_records: true
+        create_medical_record: true
+        edit_medical_record: true
+        view_lab_tests: true
+        view_lab_results: true
+        create_lab_test: true
+        enter_lab_results: true
+        view_medication: true
+        prescribe_medication: true
+        view_billing: true
+        view_reports: true
+        create_reports: true
+        export_data: true
+        manage_data: true
+        view_workflows: true
+        start_workflow: true
+        complete_workflow_task: true
+        submit_forms: true
+
+  - model: roles
+    alias: role_receptionist
+    key: {name: Receptionist}
+    fields:
+      name: Receptionist
+      description: Front-desk staff handling registration and payments
+      is_system_role: true
+      is_db_admin: false
+      permissions:
+        view_dashboard: true
+        view_patients: true
+        create_patient: true
+        edit_patient: true
+        deactivate_patient: true
+        view_appointments: true
+        create_appointment: true
+        edit_appointment: true
+        view_billing: true
+        create_bill: true
+        edit_bill: true
+        process_payment: true
+        manage_data: true
+        view_workflows: true
+        start_workflow: true
+        complete_workflow_task: true
+        submit_forms: true
+
+  - model: clinics
+    alias: clinic_general
+    key: {name: general_medicine}
+    fields:
+      name: general_medicine
+      display_name: General Medicine
+      description: General outpatient clinic
+      open_time: "09:00"
+      close_time: "17:00"
+      slot_minutes: 30
+      working_days: "0,1,2,3,4"
+      is_active: true
+
+  - model: clinics
+    alias: clinic_pediatrics
+    key: {name: pediatrics}
+    fields:
+      name: pediatrics
+      display_name: Pediatrics
+      open_time: "09:00"
+      close_time: "16:00"
+      slot_minutes: 30
+      working_days: "0,1,2,3,4"
+      is_active: true
+
+  - model: users
+    alias: demo_doctor
+    key: {username: doctor}
+    fields:
+      username: doctor
+      email: doctor@healthos.local
+      password: {password: "doctor123"}
+      first_name: Demo
+      last_name: Doctor
+      employee_id: EMP-0002
+      role: {ref: role_doctor}
+      department_id: {ref: clinic_general}
+      doctor_level: consultant
+      active: true
+
+  - model: users
+    alias: demo_receptionist
+    key: {username: reception}
+    fields:
+      username: reception
+      email: reception@healthos.local
+      password: {password: "reception123"}
+      first_name: Demo
+      last_name: Receptionist
+      employee_id: EMP-0003
+      role: {ref: role_receptionist}
+      active: true
+
+  - model: catalogs
+    alias: catalog_gender
+    key: {key: genders}
+    fields:
+      key: genders
+      name: Gender
+      description: Patient gender choices
+      scope: clinical
+      sort_order: 1
+      is_active: true
+
+  - model: catalog_items
+    key: {catalog_id: {ref: catalog_gender}, name: Male}
+    fields:
+      catalog: {ref: catalog_gender}
+      name: Male
+      code: male
+      sort_order: 1
+      is_active: true
+
+  - model: catalog_items
+    key: {catalog_id: {ref: catalog_gender}, name: Female}
+    fields:
+      catalog: {ref: catalog_gender}
+      name: Female
+      code: female
+      sort_order: 2
+      is_active: true
+
+  - model: patients
+    alias: patient_amina
+    key: {patient_number: DEMO-0001}
+    fields:
+      patient_number: DEMO-0001
+      first_name: Amina
+      last_name: Tesfaye
+      date_of_birth: {date: '-32y'}
+      gender: female
+      phone: "+251911000001"
+      email: amina.tesfaye@example.test
+      medical_record_number: MRN-DEMO-0001
+      registration_date: {today: '-5d'}
+      is_active: true
+      created_by: {ref: admin}
+
+  - model: patients
+    alias: patient_dawit
+    key: {patient_number: DEMO-0002}
+    fields:
+      patient_number: DEMO-0002
+      first_name: Dawit
+      last_name: Bekele
+      date_of_birth: {date: '-45y'}
+      gender: male
+      phone: "+251911000002"
+      email: dawit.bekele@example.test
+      medical_record_number: MRN-DEMO-0002
+      registration_date: {today: '-2d'}
+      is_active: true
+      created_by: {ref: admin}
+
+  - model: patients
+    alias: patient_hana
+    key: {patient_number: DEMO-0003}
+    fields:
+      patient_number: DEMO-0003
+      first_name: Hana
+      last_name: Girma
+      date_of_birth: {date: '-8y'}
+      gender: female
+      phone: "+251911000003"
+      medical_record_number: MRN-DEMO-0003
+      registration_date: {today: -1}
+      is_active: true
+      created_by: {ref: admin}
+
+  - model: appointments
+    key: {patient_id: {ref: patient_amina}, doctor_id: {ref: demo_doctor}, appointment_date: {today: '+3d'}}
+    fields:
+      patient: {ref: patient_amina}
+      doctor: {ref: demo_doctor}
+      department_id: {ref: clinic_general}
+      appointment_date: {today: '+3d'}
+      duration_minutes: 30
+      appointment_type: consultation
+      status: scheduled
+      notes: Demo follow-up visit
+      created_by: {ref: admin}
+
+  - model: appointments
+    key: {patient_id: {ref: patient_hana}, doctor_id: {ref: demo_doctor}, appointment_date: {today: '+1d'}}
+    fields:
+      patient: {ref: patient_hana}
+      doctor: {ref: demo_doctor}
+      department_id: {ref: clinic_pediatrics}
+      appointment_date: {today: '+1d'}
+      duration_minutes: 20
+      appointment_type: review
+      status: scheduled
+      notes: Pediatric review
+      created_by: {ref: demo_receptionist}

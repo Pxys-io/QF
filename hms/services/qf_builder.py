@@ -156,6 +156,10 @@ def _migrations_dir(slug: str) -> Path:
     return _db_dir(slug) / 'migrations'
 
 
+def _seeds_dir(slug: str) -> Path:
+    return _project_path(slug) / 'qf' / 'seeds'
+
+
 # ---------------------------------------------------------------------------
 # Project listing / lifecycle
 # ---------------------------------------------------------------------------
@@ -418,6 +422,7 @@ def load_project(slug: str) -> dict:
         'services': list_services(slug),
         'pages': list_pages(slug),
         'migrations': list_migrations(slug),
+        'seeds': list_seed_profiles(slug),
         'summary': project_summary(slug),
     }
 
@@ -1731,6 +1736,7 @@ def _validate_page_definition_uncached(slug: str, filename: str) -> dict:
 def validate_project(slug: str) -> dict:
     signature = (_dir_signature(_pages_dir(slug)),
                  _files_signature((_db_dir(slug)).rglob('*.yaml')),
+                 _dir_signature(_seeds_dir(slug)),
                  _files_signature([_project_path(slug) / 'app.yaml',
                                    _project_path(slug) / 'navigation.yaml',
                                    _project_path(slug) / 'qf' / 'runtime.yaml']))
@@ -1801,12 +1807,19 @@ def _validate_project_uncached(slug: str) -> dict:
         load_migrations(_migrations_dir(slug))
     except Exception as exc:
         errors.append(f'migrations: {exc}')
+    try:
+        seed_validation = validate_project_seeds(slug)
+        if not seed_validation.get('ok'):
+            errors.extend(f'seed: {error}' for error in seed_validation.get('errors') or [])
+    except Exception as exc:
+        errors.append(f'seeds: {exc}')
     return {
         'ok': not errors,
         'errors': errors,
         'warnings': warnings,
         'counts': {'tables': len(tables), 'pages': len(pages),
-                   'relations': len(load_relations(slug))},
+                   'relations': len(load_relations(slug)),
+                   'seeds': len(list_seed_profiles(slug))},
     }
 
 
@@ -1840,6 +1853,145 @@ def apply_schema(slug: str, allow_destructive: bool = False) -> dict:
 def migration_status(slug: str) -> dict:
     from hms.services import qf_migrations
     return qf_migrations.status(_engine(slug), directory=_migrations_dir(slug))
+
+
+# ---------------------------------------------------------------------------
+# Declarative seed profiles / fixtures
+# ---------------------------------------------------------------------------
+
+def list_seed_profiles(slug: str) -> list[dict]:
+    """List declarative seed profiles declared by a builder project."""
+    from hms.services import qf_seeds
+    _project_path(slug)
+    try:
+        return qf_seeds.list_profiles(_seeds_dir(slug))
+    except qf_seeds.QFSeedError as exc:
+        return [{'name': '(invalid)', 'description': str(exc), 'records': 0,
+                 'extends': None, 'dev_only': False, 'ok': False,
+                 'source': str(_seeds_dir(slug))}]
+
+
+def validate_project_seeds(slug: str) -> dict:
+    from hms.services import qf_schema, qf_seeds
+    manifest = _manifest(slug)
+    if not manifest.is_file():
+        return {'ok': False, 'errors': [f'project {slug!r} has no schema manifest'],
+                'profiles': {}}
+    schema = qf_schema.load_schema(manifest)
+    return qf_seeds.validate_all(
+        _seeds_dir(slug), schema=schema, manifest=manifest)
+
+
+def preview_project_seed(slug: str, profile: str, *, seed: int | None = None,
+                         tenant_key: str | None = None,
+                         params: dict | None = None,
+                         allow_dev_users: bool | None = None,
+                         today=None) -> dict:
+    """Run a profile in an isolated in-memory database (no project writes)."""
+    from hms.services import qf_schema, qf_seeds
+    manifest = _manifest(slug)
+    schema = qf_schema.load_schema(manifest)
+    return qf_seeds.preview_profile(
+        profile, directory=_seeds_dir(slug), schema=schema,
+        manifest=manifest, seed=seed, tenant_key=tenant_key,
+        params=params, allow_dev_users=allow_dev_users, today=today)
+
+
+def seed_project(slug: str, profile: str | None = None, *,
+                 seed: int | None = None, dry_run: bool = False,
+                 reset: bool = False, allow_dev_users: bool | None = None,
+                 tenant_key: str | None = None,
+                 params: dict | None = None, today=None) -> dict:
+    """Seed (or reset) a builder project's isolated database.
+
+    ``dry_run=True`` validates/reports only: it never creates/modifies the
+    SQLite database, schema, tables or seed ledger.  ``reset=True`` removes
+    only rows tracked in the project seed ledger (optionally for one source
+    profile) and never drops tables or touches unrelated rows.
+    """
+    from hms.services import qf_seeds
+    project_path = _project_path(slug)
+    db_path = project_path / 'app.db'
+    project_key = f'builder:{slug}'
+    if reset:
+        return reset_project_seeds(
+            slug, profile=profile, dry_run=dry_run, tenant_key=tenant_key)
+    if not profile:
+        return {'ok': False, 'profile': None,
+                'errors': ['a seed profile name is required']}
+    try:
+        if not dry_run:
+            manifest = _manifest(slug)
+            from hms.services import qf_schema
+            schema = qf_schema.load_schema(manifest)
+            validation = qf_seeds.validate_profile(
+                profile, directory=_seeds_dir(slug), schema=schema,
+                manifest=manifest, today=today)
+            if not validation.get('ok'):
+                return {'ok': False, 'profile': profile,
+                        'errors': validation.get('errors') or [],
+                        'warnings': validation.get('warnings') or []}
+            engine = _engine(slug)
+            qf_schema.ensure_schema(engine, schema)
+        else:
+            engine = _engine(slug) if db_path.is_file() else None
+        report = qf_seeds.run_profile(
+            profile, engine=engine, directory=_seeds_dir(slug),
+            seed=seed, dry_run=dry_run, project_key=project_key,
+            tenant_key=tenant_key, allow_dev_users=allow_dev_users,
+            params=params, today=today)
+        engine_obj = locals().get('engine')
+        if engine_obj is not None and not dry_run:
+            engine_obj.dispose()
+        return report
+    except qf_seeds.QFSeedError as exc:
+        return {'ok': False, 'profile': profile, 'errors': [str(exc)],
+                'warnings': [], 'created': 0, 'updated': 0, 'skipped': 0,
+                'tables': {}, 'records': []}
+
+
+def project_fixture_csv(slug: str, profile: str, table: str, *,
+                        seed: int | None = None, tenant_key: str | None = None,
+                        params: dict | None = None, today=None) -> str:
+    """Render one seeded table as CSV using the isolated preview database."""
+    from hms.services import qf_schema, qf_seeds
+    manifest = _manifest(slug)
+    schema = qf_schema.load_schema(manifest)
+    return qf_seeds.fixture_csv(
+        profile, table, directory=_seeds_dir(slug), schema=schema,
+        manifest=manifest, seed=seed, tenant_key=tenant_key, params=params,
+        today=today)
+
+
+def reset_project_seeds(slug: str, profile: str | None = None, *,
+                        dry_run: bool = False,
+                        tenant_key: str | None = None) -> dict:
+    """Reset only project rows tracked in the builder project's seed ledger."""
+    from hms.services import qf_schema, qf_seeds
+    project_path = _project_path(slug)
+    db_path = project_path / 'app.db'
+    project_key = f'builder:{slug}'
+    manifest = _manifest(slug)
+    schema = qf_schema.load_schema(manifest) if manifest.is_file() else None
+    if dry_run and not db_path.is_file():
+        return {'ok': True, 'dry_run': True, 'project_key': project_key,
+                'tenant_key': qf_seeds._tenant_key(tenant_key),
+                'profile': profile, 'deleted': 0, 'by_table': {},
+                'ledger_rows': 0, 'stale_ledger_rows': 0}
+    engine = _engine(slug) if (dry_run is False or db_path.is_file()) else None
+    try:
+        report = qf_seeds.reset_project(
+            engine=engine, schema=schema, manifest=manifest,
+            directory=_seeds_dir(slug), profile=profile, dry_run=dry_run,
+            project_key=project_key, tenant_key=tenant_key)
+    except qf_seeds.QFSeedError as exc:
+        return {'ok': False, 'profile': profile, 'errors': [str(exc)],
+                'deleted': 0, 'by_table': {}, 'ledger_rows': 0,
+                'stale_ledger_rows': 0}
+    finally:
+        if engine is not None:
+            engine.dispose()
+    return report
 
 
 # ---------------------------------------------------------------------------

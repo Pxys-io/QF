@@ -17,8 +17,8 @@ from pathlib import Path
 import yaml
 
 _YAML_LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
-from flask import (Blueprint, abort, flash, jsonify, redirect, render_template,
-                   request, send_file, url_for)
+from flask import (Blueprint, Response, abort, flash, jsonify, redirect,
+                   render_template, request, send_file, url_for)
 from flask_login import current_user, login_required
 from io import BytesIO
 
@@ -1834,6 +1834,81 @@ def pack_enable(slug, name):
     except Exception as exc:
         flash(str(exc), 'error')
     return redirect(url_for('builder.packs', slug=slug))
+
+
+@builder_bp.route('/<slug>/seeds')
+def seeds(slug):
+    project = _project(slug)
+    profiles = qf_builder.list_seed_profiles(slug)
+    validation = qf_builder.validate_project_seeds(slug)
+    return render_template('builder/seeds.html', project=project,
+                           profiles=profiles, validation=validation,
+                           tables=qf_builder.table_names(slug))
+
+
+@builder_bp.route('/<slug>/seeds/run', methods=['POST'])
+def seed_run(slug):
+    profile = (request.form.get('profile') or '').strip()
+    raw_seed = (request.form.get('seed') or '').strip()
+    dry_run = bool(request.form.get('dry_run'))
+    seed = None
+    if raw_seed:
+        try:
+            seed = int(raw_seed)
+        except ValueError:
+            flash('Seed override must be an integer.', 'error')
+            return redirect(url_for('builder.seeds', slug=slug))
+    report = qf_builder.seed_project(slug, profile or None, seed=seed,
+                                     dry_run=dry_run)
+    if report.get('ok'):
+        if dry_run:
+            flash(
+                f"Dry run for '{profile}': would create {report.get('created', 0)}, "
+                f"update {report.get('updated', 0)}, skip {report.get('skipped', 0)} "
+                'record(s). Nothing was written.', 'success')
+        else:
+            flash(
+                f"Seeded '{profile}': created {report.get('created', 0)}, "
+                f"updated {report.get('updated', 0)}, skipped {report.get('skipped', 0)} "
+                'record(s).', 'success')
+    else:
+        errors = report.get('errors') or ['Seed run failed.']
+        flash('; '.join(str(error) for error in errors), 'error')
+    return redirect(url_for('builder.seeds', slug=slug))
+
+
+@builder_bp.route('/<slug>/seeds/reset', methods=['POST'])
+def seed_reset(slug):
+    profile = (request.form.get('profile') or '').strip() or None
+    dry_run = bool(request.form.get('dry_run'))
+    report = qf_builder.reset_project_seeds(slug, profile=profile,
+                                            dry_run=dry_run)
+    if report.get('ok'):
+        verb = 'Would remove' if dry_run else 'Removed'
+        scope = f" profile '{profile}'" if profile else ' project seed rows'
+        flash(f"{verb} {report.get('deleted', 0)} tracked {scope} "
+              f"(ledger entries: {report.get('ledger_rows', 0)}).", 'success')
+    else:
+        errors = report.get('errors') or ['Seed reset failed.']
+        flash('; '.join(str(error) for error in errors), 'error')
+    return redirect(url_for('builder.seeds', slug=slug))
+
+
+@builder_bp.route('/<slug>/seeds/fixture.csv')
+def seed_fixture_csv(slug):
+    profile = (request.form.get('profile') or request.args.get('profile') or '').strip()
+    table = (request.form.get('table') or request.args.get('table') or '').strip()
+    if not profile or not table:
+        flash('Choose a seed profile and table to export CSV.', 'error')
+        return redirect(url_for('builder.seeds', slug=slug))
+    try:
+        body = qf_builder.project_fixture_csv(slug, profile, table)
+    except Exception as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('builder.seeds', slug=slug))
+    return Response(body, mimetype='text/csv',
+                    headers={'Content-Disposition':
+                             f'attachment; filename="{profile}-{table}.csv"'})
 
 
 @builder_bp.route('/<slug>/packs/<name>/export')

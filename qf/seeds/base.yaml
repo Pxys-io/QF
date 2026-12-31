@@ -1,0 +1,127 @@
+# Built-in core seed profile.
+#
+# Seeds login, roles, modules, navigation and quick actions through the generic
+# declarative seed engine.  It only touches core tables so it is safe for every
+# vertical; demo/test profiles extend it with vertical records.
+version: 1
+profile: base
+description: Core roles, admin login, modules, navigation and quick actions
+seed: 1000
+
+records:
+  # --- Roles and the baseline admin login -------------------------------
+  - model: roles
+    alias: role_admin
+    key: {name: Admin}
+    fields:
+      name: Admin
+      description: System Administrator with full access
+      is_system_role: true
+      is_db_admin: true
+      table_permissions: {}
+      module_permissions: {}
+      permissions:
+        view_dashboard: true
+        manage_system: true
+        manage_data: true
+        manage_users: true
+        manage_roles: true
+        manage_user_status: true
+        reset_password: true
+        create_user: true
+        edit_user: true
+        view_staff: true
+        view_reports: true
+        create_reports: true
+        export_data: true
+        manage_forms: true
+        view_submissions: true
+        approve_submissions: true
+        submit_forms: true
+        view_workflows: true
+        start_workflow: true
+        complete_workflow_task: true
+        manage_workflows: true
+
+  - model: roles
+    alias: role_user
+    key: {name: User}
+    fields:
+      name: User
+      description: Standard user with read-only access
+      is_system_role: true
+      is_db_admin: false
+      table_permissions: {}
+      module_permissions: {}
+      permissions:
+        view_dashboard: true
+        submit_forms: true
+
+  - model: users
+    alias: admin
+    key: {username: admin}
+    fields:
+      username: admin
+      email: admin@healthos.local
+      password: {password: "admin123"}
+      first_name: System
+      last_name: Administrator
+      employee_id: EMP-0001
+      role: {ref: role_admin}
+      active: true
+
+  # --- Core modules -----------------------------------------------------
+  - {model: modules, key: {name: core}, fields: {name: core, display_name: Core, description: "Dynamic tables, metadata and system administration", icon: "fas fa-database", color: "#0d6efd", sort_order: 0, is_active: true}}
+  - {model: modules, key: {name: patient_management}, fields: {name: patient_management, display_name: Patient Management, description: "Patient registration and records", icon: "fas fa-users", color: "#198754", sort_order: 1, is_active: true}}
+  - {model: modules, key: {name: clinical_operations}, fields: {name: clinical_operations, display_name: Clinical Operations, description: "Appointments, medical records and labs", icon: "fas fa-stethoscope", color: "#dc3545", sort_order: 2, is_active: true}}
+  - {model: modules, key: {name: staff_management}, fields: {name: staff_management, display_name: Staff Management, description: "Users, roles and permissions", icon: "fas fa-user-md", color: "#6f42c1", sort_order: 3, is_active: true}}
+  - {model: modules, key: {name: financial_management}, fields: {name: financial_management, display_name: Financial Management, description: "Billing, payments and invoices", icon: "fas fa-dollar-sign", color: "#fd7e14", sort_order: 4, is_active: true}}
+  - {model: modules, key: {name: reporting}, fields: {name: reporting, display_name: Reporting, description: "Operational and financial reports", icon: "fas fa-chart-bar", color: "#20c997", sort_order: 5, is_active: true}}
+  - {model: modules, key: {name: forms}, fields: {name: forms, display_name: Forms, description: "Dynamic form builder and submissions", icon: "fas fa-file-alt", color: "#0dcaf0", sort_order: 6, is_active: true}}
+  - {model: modules, key: {name: system_management}, fields: {name: system_management, display_name: System Management, description: "Modules, menus and quick actions", icon: "fas fa-cog", color: "#6c757d", sort_order: 7, is_active: true}}
+
+  # --- Navigation (parents then children with alias references) ---------
+  - {model: menu_items, alias: menu_dashboard, key: {name: dashboard}, fields: {name: dashboard, display_name: Dashboard, icon: "fas fa-tachometer-alt", menu_type: link, action_type: route, action_target: dashboard, sort_order: 0, is_active: true}}
+
+  - {model: menu_items, alias: menu_patients, key: {name: patients}, fields: {name: patients, display_name: Patients, icon: "fas fa-users", menu_type: dropdown, sort_order: 1, is_active: true}}
+  - {model: menu_items, alias: menu_patient_list, key: {name: patient_list}, fields: {name: patient_list, display_name: Patient List, icon: "fas fa-list", menu_type: link, action_type: route, action_target: patients.list_patients, parent: {ref: menu_patients}, sort_order: 0, is_active: true}}
+  - {model: menu_items, alias: menu_new_patient, key: {name: new_patient}, fields: {name: new_patient, display_name: New Patient, icon: "fas fa-plus", menu_type: link, action_type: route, action_target: patients.create_patient, parent: {ref: menu_patients}, sort_order: 1, is_active: true}}
+
+  - {model: menu_items, alias: menu_clinical, key: {name: clinical}, fields: {name: clinical, display_name: Clinical, icon: "fas fa-stethoscope", menu_type: dropdown, sort_order: 2, is_active: true}}
+  - {model: menu_items, alias: menu_appointments, key: {name: appointments}, fields: {name: appointments, display_name: Appointments, icon: "fas fa-calendar-alt", menu_type: link, action_type: route, action_target: clinical.appointments, parent: {ref: menu_clinical}, sort_order: 0, is_active: true}}
+  - {model: menu_items, alias: menu_medical_records, key: {name: medical_records}, fields: {name: medical_records, display_name: Medical Records, icon: "fas fa-file-medical", menu_type: link, action_type: route, action_target: clinical.medical_records, parent: {ref: menu_clinical}, sort_order: 1, is_active: true}}
+  - {model: menu_items, alias: menu_lab_tests, key: {name: lab_tests}, fields: {name: lab_tests, display_name: Lab Tests, icon: "fas fa-vial", menu_type: link, action_type: route, action_target: clinical.lab_tests, parent: {ref: menu_clinical}, sort_order: 2, is_active: true}}
+
+  - {model: menu_items, alias: menu_staff, key: {name: staff}, fields: {name: staff, display_name: Staff, icon: "fas fa-user-md", menu_type: dropdown, sort_order: 3, is_active: true}}
+  - {model: menu_items, alias: menu_staff_list, key: {name: staff_list}, fields: {name: staff_list, display_name: Staff List, icon: "fas fa-users", menu_type: link, action_type: route, action_target: staff.list_users, parent: {ref: menu_staff}, sort_order: 0, is_active: true}}
+  - {model: menu_items, alias: menu_roles, key: {name: roles}, fields: {name: roles, display_name: "Roles & Permissions", icon: "fas fa-user-tag", menu_type: link, action_type: route, action_target: staff.list_roles, parent: {ref: menu_staff}, sort_order: 1, is_active: true}}
+
+  - {model: menu_items, alias: menu_financial, key: {name: financial}, fields: {name: financial, display_name: Financial, icon: "fas fa-dollar-sign", menu_type: dropdown, sort_order: 4, is_active: true}}
+  - {model: menu_items, alias: menu_billing, key: {name: billing}, fields: {name: billing, display_name: Billing, icon: "fas fa-file-invoice-dollar", menu_type: link, action_type: route, action_target: financial.billing, parent: {ref: menu_financial}, sort_order: 0, is_active: true}}
+
+  - {model: menu_items, alias: menu_reports, key: {name: reports}, fields: {name: reports, display_name: Reports, icon: "fas fa-chart-bar", menu_type: dropdown, sort_order: 5, is_active: true}}
+  - {model: menu_items, alias: menu_all_reports, key: {name: all_reports}, fields: {name: all_reports, display_name: All Reports, icon: "fas fa-chart-bar", menu_type: link, action_type: route, action_target: reporting.reports, parent: {ref: menu_reports}, sort_order: 0, is_active: true}}
+  - {model: menu_items, alias: menu_financial_report, key: {name: financial_report}, fields: {name: financial_report, display_name: Financial Report, icon: "fas fa-chart-line", menu_type: link, action_type: route, action_target: reporting.financial_report, parent: {ref: menu_reports}, sort_order: 1, is_active: true}}
+  - {model: menu_items, alias: menu_patient_activity, key: {name: patient_activity}, fields: {name: patient_activity, display_name: Patient Reports, icon: "fas fa-users", menu_type: link, action_type: route, action_target: reporting.patient_activity, parent: {ref: menu_reports}, sort_order: 2, is_active: true}}
+
+  - {model: menu_items, alias: menu_forms, key: {name: forms}, fields: {name: forms, display_name: Forms, icon: "fas fa-file-alt", menu_type: dropdown, sort_order: 6, is_active: true}}
+  - {model: menu_items, alias: menu_all_forms, key: {name: all_forms}, fields: {name: all_forms, display_name: All Forms, icon: "fas fa-list", menu_type: link, action_type: route, action_target: forms.forms_list, parent: {ref: menu_forms}, sort_order: 0, is_active: true}}
+  - {model: menu_items, alias: menu_create_form, key: {name: create_form}, fields: {name: create_form, display_name: Create Form, icon: "fas fa-plus", menu_type: link, action_type: route, action_target: forms.create_form, parent: {ref: menu_forms}, sort_order: 1, is_active: true}}
+
+  - {model: menu_items, alias: menu_administration, key: {name: administration}, fields: {name: administration, display_name: Administration, icon: "fas fa-cog", menu_type: dropdown, sort_order: 7, is_active: true}}
+  - {model: menu_items, alias: menu_table_builder, key: {name: table_builder}, fields: {name: table_builder, display_name: Table Builder, icon: "fas fa-magic", menu_type: link, action_type: route, action_target: core.table_builder, parent: {ref: menu_administration}, sort_order: 0, is_active: true}}
+  - {model: menu_items, alias: menu_dynamic_tables, key: {name: dynamic_tables}, fields: {name: dynamic_tables, display_name: Dynamic Tables, icon: "fas fa-table", menu_type: link, action_type: route, action_target: core.meta_tables, parent: {ref: menu_administration}, sort_order: 1, is_active: true}}
+  - {model: menu_items, alias: menu_user_roles, key: {name: user_roles}, fields: {name: user_roles, display_name: User Roles, icon: "fas fa-user-shield", menu_type: link, action_type: route, action_target: staff.list_roles, parent: {ref: menu_administration}, sort_order: 2, is_active: true}}
+  - {model: menu_items, alias: menu_module_management, key: {name: module_management}, fields: {name: module_management, display_name: Module Management, icon: "fas fa-cubes", menu_type: link, action_type: route, action_target: system.list_modules, parent: {ref: menu_administration}, sort_order: 3, is_active: true}}
+  - {model: menu_items, alias: menu_quick_actions, key: {name: quick_actions}, fields: {name: quick_actions, display_name: Quick Actions, icon: "fas fa-bolt", menu_type: link, action_type: route, action_target: system.manage_quick_actions, parent: {ref: menu_administration}, sort_order: 4, is_active: true}}
+  - {model: menu_items, alias: menu_menu_management, key: {name: menu_management}, fields: {name: menu_management, display_name: Menu Management, icon: "fas fa-bars", menu_type: link, action_type: route, action_target: system.manage_menu_items, parent: {ref: menu_administration}, sort_order: 5, is_active: true}}
+
+  # --- Quick actions ----------------------------------------------------
+  - {model: quick_actions, key: {name: new_patient}, fields: {name: new_patient, display_name: New Patient, icon: "fas fa-user-plus", color: primary, action_type: route, action_target: patients.create_patient, sort_order: 0, is_active: true}}
+  - {model: quick_actions, key: {name: new_appointment}, fields: {name: new_appointment, display_name: New Appointment, icon: "fas fa-calendar-plus", color: success, action_type: route, action_target: clinical.create_appointment, sort_order: 1, is_active: true}}
+  - {model: quick_actions, key: {name: new_bill}, fields: {name: new_bill, display_name: New Bill, icon: "fas fa-file-invoice-dollar", color: warning, action_type: route, action_target: financial.create_bill, sort_order: 2, is_active: true}}
+  - {model: quick_actions, key: {name: create_form}, fields: {name: create_form, display_name: Create Form, icon: "fas fa-file-alt", color: info, action_type: route, action_target: forms.create_form, sort_order: 3, is_active: true}}
+
+  # --- Baseline settings ------------------------------------------------
+  - {model: system_settings, key: {key: org_name}, fields: {key: org_name, value: "HealthOS"}}
+  - {model: system_settings, key: {key: currency}, fields: {key: currency, value: "ETB"}}

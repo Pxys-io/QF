@@ -131,6 +131,7 @@ If a migration needs a new QF primitive:
 | Global search index | Delivered | `search_indexes:` in YAML declares searchable models (`model`, `fields`, `title`, `subtitle`, `page`, `params`, `permission`, `tenant_scope`); engine builds SQLite FTS5 index, syncs on QF command create/update/delete, rebuilds via CLI |
 | Global search query | Delivered | `global_search: true|suggest|status` in a query spec returns permission-filtered grouped results with snippets/deep links; exposed via generic `/api/query/<name>` |
 | Faceted list queries | Delivered | `facets: [{field, label, catalog}]` on a list query returns facet counts alongside rows; list view renders facet links; filter params apply normally |
+| Declarative seed profiles | Delivered | `qf/seeds/<profile>.yaml` or manifest `seeds:` mapping; ordered records with alias refs (`{ref}`, `$ref.`, `@`, mapping), UTC relative dates (`{today/date/days/now}`, `today+3d`), deterministic `{rand}`/seed, upsert keys (`create_only`, `update`, `when`), `extends` chains with cycle detection, role permission validation, dev-only password policy and tenant-aware rows. `manage.py seed --list/--profile/--seed/--dry-run/--reset-project/--var`; `qf_seed_ledger`-scoped reset never drops tables; `qf_seeds` preview/fixture/CSV helpers; builder Seeds tab + `qf_builder` seed/reset/preview APIs; warehouse example profiles. Evidence: `tests/qf_seeds.py`, `tests/run_all.sh`. Docs: `docs/qf-seeds.md`, `docs/qf-erp-guide.md` |
 
 ## 6. Primitive requests
 
