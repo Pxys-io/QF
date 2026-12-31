@@ -72,6 +72,21 @@ ALLOWED_CORE = {
     'hms/widgets/__init__.py': ('engine', 'generic widget renderer'),
     'hms/services/qf_jobs.py': ('engine', 'report job queue and status'),
     'hms/services/qf_reporting.py': ('engine', 'reporting platform primitives'),
+    'hms/i18n/__init__.py': ('engine', 'localization providers'),
+    'hms/services/i18n.py': ('engine', 'localization service compat alias'),
+    'hms/services/locale.py': ('engine', 'locale compat alias'),
+    'hms/services/localization.py': ('engine', 'localization compat alias'),
+    'hms/services/qf_i18n.py': ('engine', 'i18n/translation runtime'),
+    'hms/services/qf_locale.py': ('engine', 'locale helpers'),
+    'hms/services/qf_localization.py': ('engine', 'localization helpers'),
+    'hms/services/qf_translation.py': ('engine', 'translation catalog service'),
+    'hms/services/translation.py': ('engine', 'translation compat alias'),
+    'hms/services/qf_search.py': ('engine', 'global FTS search index service'),
+    'hms/services/qf_api.py': ('api', 'generated entity REST/GraphQL API'),
+    'hms/views/api.py': ('api', 'API blueprint transport'),
+    'hms/services/qf_packs.py': ('engine', 'pack metadata/discovery service'),
+    'hms/services/qf_metering.py': ('engine', 'tenant usage metering service'),
+    'hms/services/qf_access.py': ('engine', 'record scope/ACL access engine'),
 }
 
 

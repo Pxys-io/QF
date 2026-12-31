@@ -85,11 +85,15 @@ def route_stats() -> dict:
             continue
         rules.append((str(rule), rule.endpoint))
     qf = [r for r in rules if r[1] in QF_ENDPOINTS]
-    framework = [r for r in rules if r[1] in FRAMEWORK_ENDPOINTS]
+    api_prefixes = ('api.', 'q_api.', 'api_v1.')
+    framework = [r for r in rules
+                 if r[1] in FRAMEWORK_ENDPOINTS
+                 or r[1].startswith(api_prefixes)]
     builder = [r for r in rules if r[1] in BUILDER_ENDPOINTS]
     legacy = [r for r in rules
               if r[1] not in QF_ENDPOINTS and r[1] not in FRAMEWORK_ENDPOINTS
-              and r[1] not in BUILDER_ENDPOINTS]
+              and r[1] not in BUILDER_ENDPOINTS
+              and not r[1].startswith(api_prefixes)]
     return {
         'total': len(rules),
         'qf': qf,
