@@ -2528,7 +2528,7 @@ def _run_step(step, scope):
         entry = qf_services.resolve(name)
         if entry is None:
             raise StepError(f'unknown service {name!r}')
-        if entry.get('provider') != 'qf':
+        if entry.get('provider') not in ('qf', 'plugin'):
             raise StepError(
                 f'service {name!r} is still a connector; migrate it to qf first')
         params = resolve(config.get('params') or {}, scope)

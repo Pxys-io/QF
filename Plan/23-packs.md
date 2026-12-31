@@ -148,3 +148,33 @@ The remaining core modules are classified as:
 `hms/models.py` re-exports the core_platform models for compatibility with the
 QF engine and existing imports; the model classes themselves are not defined in
 the core.
+
+## 9. Connector/capability plugins (P1.22, issue #58)
+
+Plugins are versioned capability packages (`packs/<name>/qf-plugin.yaml` +
+entrypoint) loaded by the generic runtime in `hms/services/qf_plugins.py`.
+The public author surface is `hms/services/qf_plugin_sdk.py` (no Flask/DB
+imports): `Plugin`, stable `PluginError` taxonomy, typed schema validator,
+`FixtureAdapter` and `PluginTestHarness`.
+
+- Discovery/load/enable/disable/pin/dependencies/atomic rollback live in the
+  generic runtime; `create_app()` and `create_builder_app()` call
+  `load_plugins(strict=False)` so a broken optional plugin is logged and never
+  blocks core boot.
+- Manifests declare QF/API compatibility, permissions, typed query/command
+  request/response contracts, config schema/secrets, services, connectors,
+  seeders and models. Registration must match the manifest exactly; duplicate
+  names, capability conflicts, missing entrypoints, path traversal and symlink
+  escapes are rejected clearly.
+- Page services bind through `provider: plugin` (`plugin` + `capability`) with
+  service-level and capability-level fail-closed permissions, schema validation
+  and stable error mapping. Plugin commands do not pass through Bend laws;
+  QF-engine commands still do.
+- Models register through `qf_models.register_model` (re-exported by
+  `hms.models`) and roll back with the plugin. Runtime config resolves nested
+  `env:`/`secret:` references before schema validation.
+- Reference plugin: `packs/plugin_example` (local fixtures, no network).
+  Tests: `tests/qf_plugins.py`,
+  `packs/plugin_example/tests/test_plugin_example.py`. Docs: `docs/plugins.md`.
+- Builder support: `provider: plugin` in the Services editor/list and lock
+  summary (`plugin` count beside `declarative` and `connector`).

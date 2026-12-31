@@ -1,0 +1,96 @@
+name: plugin_example
+version: 1.0.0
+api_version: 1
+qf: ">=1.1,<2.0"
+description: Minimal external-surface-free example plugin and fixture adapter.
+entrypoint: plugin.py:ExamplePlugin
+enabled: true
+permissions:
+  plugin_example.view: View example plugin data
+  plugin_example.manage: Run example plugin commands
+config_schema:
+  type: object
+  additionalProperties: false
+  properties:
+    greeting:
+      type: string
+      default: Hello from plugin_example
+    token:
+      type: string
+      default: ""
+queries:
+  example.ping:
+    description: Health probe that echoes a greeting.
+    permission: plugin_example.view
+    input:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+    output:
+      type: object
+      required: [message, plugin, version]
+      properties:
+        message:
+          type: string
+        plugin:
+          type: string
+        version:
+          type: string
+  example.catalog:
+    description: List local fixture records.
+    permission: plugin_example.view
+    input:
+      type: object
+      additionalProperties: false
+    output:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [key]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+commands:
+  example.touch:
+    description: Touch a local fixture-backed record.
+    permission: plugin_example.manage
+    input:
+      type: object
+      additionalProperties: false
+      required: [item]
+      properties:
+        item:
+          type: string
+          minLength: 1
+          maxLength: 128
+        count:
+          type: integer
+          minimum: 1
+          maximum: 100
+    output:
+      type: object
+      required: [item, count, touched]
+      properties:
+        item:
+          type: string
+        count:
+          type: integer
+        touched:
+          type: boolean
+services:
+  - example.health
+connectors:
+  - example.local
+config:
+  greeting: Hello from plugin_example
+  token: ""

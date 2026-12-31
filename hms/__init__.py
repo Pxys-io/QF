@@ -109,6 +109,15 @@ def create_app(config_name=None, auto_migrate=True):
 
     with app.app_context():
         ensure_upload_directories(app)
+        # Connector/capability plugins (P1.22) load before schema migration
+        # and page-runtime validation so their models, queries and commands
+        # are available to definitions. A broken optional plugin is logged
+        # and never prevents the core from booting.
+        try:
+            from hms.services.qf_plugins import load_plugins
+            load_plugins(strict=False)
+        except Exception:
+            app.logger.exception('Optional QF plugin loading failed')
         # QF schema owns table creation and auto-migration (Plan 21). Safe,
         # idempotent and create-only: it never drops application data.
         if auto_migrate:

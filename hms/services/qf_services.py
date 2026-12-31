@@ -29,7 +29,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 KINDS = ('query', 'command')
-PROVIDERS = ('qf', 'connector')
+PROVIDERS = ('qf', 'connector', 'plugin')
 _CACHE: dict[str, tuple[tuple, dict]] = {}
 
 
@@ -96,6 +96,8 @@ def resolve(name: str, kind: str | None = None) -> dict | None:
     if entry_kind == 'both':
         if kind not in ('query', 'command'):
             return entry
+        if entry.get('provider') == 'plugin':
+            return {**entry, 'kind': kind}
         spec_key = 'command_spec' if kind == 'command' else 'spec'
         if not entry.get(spec_key):
             return None
@@ -128,7 +130,7 @@ def validate_definition(name: str, entry: dict) -> list[str]:
         errors.append(f'{name}: kind must be query, command or both')
     provider = entry.get('provider', 'qf')
     if provider not in PROVIDERS:
-        errors.append(f'{name}: provider must be qf or connector')
+        errors.append(f'{name}: provider must be qf, connector or plugin')
     if provider == 'qf':
         if kind == 'both':
             for key in ('spec', 'command_spec'):
@@ -136,6 +138,13 @@ def validate_definition(name: str, entry: dict) -> list[str]:
                     errors.append(f'{name}: provider qf both needs {key} mapping')
         elif not isinstance(entry.get('spec'), dict) or not entry['spec']:
             errors.append(f'{name}: provider qf needs a spec mapping')
+    elif provider == 'plugin':
+        if not entry.get('plugin') and not entry.get('service'):
+            errors.append(f'{name}: plugin needs a plugin name')
+        for key in ('plugin', 'service', 'capability', 'service_name'):
+            if key in entry and (not isinstance(entry[key], str)
+                                 or not entry[key].strip()):
+                errors.append(f'{name}: {key} must be a non-empty string')
     else:
         if not entry.get('service'):
             errors.append(f'{name}: connector needs a service/domain')
@@ -192,6 +201,37 @@ def _connector_spec(name: str, entry: dict) -> dict:
     return spec
 
 
+def _apply_plugin_command_contract(spec: dict, context: dict,
+                                   data: dict) -> dict:
+    if not any(key in spec for key in ('defaults', 'required', 'validate')):
+        return data
+    from hms.services.qf_language import (
+        QFLanguageError, _command_value, expression_scope, safe_eval)
+    params = dict(data)
+    for key, source in (spec.get('defaults') or {}).items():
+        if data.get(key) in (None, ''):
+            data[key] = _command_value(source, data, params, context, {})
+    missing = [name for name in (spec.get('required') or [])
+               if data.get(name) in (None, '')]
+    if missing:
+        raise QFLanguageError(
+            'Missing required fields: ' + ', '.join(missing) + '.')
+    scope = expression_scope(data=data, params=params, context=context)
+    for rule in spec.get('validate') or []:
+        if not safe_eval(rule.get('expr'), scope):
+            raise QFLanguageError(rule.get('message', 'Validation failed.'))
+    return data
+
+
+def _call_plugin_service(kind: str, service_name: str, entry: dict,
+                         context: dict, payload: dict,
+                         outer_permission: dict | None = None) -> Any:
+    from hms.services import qf_plugins
+    return qf_plugins.call_plugin_service(
+        kind, service_name, entry, context or {}, payload or {},
+        outer_permission=outer_permission)
+
+
 def query_override(spec: dict, context: dict,
                    params: dict) -> tuple[bool, Any]:
     """Return a declarative result when this query names a qf service."""
@@ -199,13 +239,20 @@ def query_override(spec: dict, context: dict,
     if not name:
         return False, None
     entry = resolve(name, 'query')
-    if entry is None or entry.get('provider') != 'qf':
+    if entry is None:
         return False, None
-    from hms.services.qf_language import run_query_spec
+    provider = entry.get('provider', 'qf')
     params = dict(params or {})
     session = (context or {}).get('session') or {}
     if params.get('patient_id') in (None, '') and session.get('patient_context_id'):
         params['patient_id'] = session['patient_context_id']
+    if provider == 'plugin':
+        result = _call_plugin_service(
+            'query', name, entry, context, params, outer_permission=spec)
+        return True, _apply_result(entry.get('result'), result, context, params)
+    if provider != 'qf':
+        return False, None
+    from hms.services.qf_language import run_query_spec
     result = run_query_spec(_service_spec(entry), context, params,
                                 _skip_service=True)
     return True, _apply_result(entry.get('result'), result, context, params)
@@ -217,7 +264,15 @@ def command_override(spec: dict, context: dict,
     if not name:
         return False, None
     entry = resolve(name, 'command')
-    if entry is None or entry.get('provider') != 'qf':
+    if entry is None:
+        return False, None
+    provider = entry.get('provider', 'qf')
+    if provider == 'plugin':
+        data = _apply_plugin_command_contract(spec, context, data)
+        result = _call_plugin_service(
+            'command', name, entry, context, data, outer_permission=spec)
+        return True, _apply_result(entry.get('result'), result, context, data)
+    if provider != 'qf':
         return False, None
     from hms.services.qf_language import run_command_spec
     result = run_command_spec(_service_spec(entry), context, data,
@@ -225,7 +280,8 @@ def command_override(spec: dict, context: dict,
     return True, _apply_result(entry.get('result'), result, context, data)
 
 
-def run_query(name: str, context: dict, params: dict | None = None):
+def run_query(name: str, context: dict, params: dict | None = None, *,
+              outer_permission: dict | None = None):
     entry = resolve(name, 'query')
     if entry is None:
         raise QFServiceError(f'unknown query service {name!r}')
@@ -233,34 +289,45 @@ def run_query(name: str, context: dict, params: dict | None = None):
     session = (context or {}).get('session') or {}
     if params.get('patient_id') in (None, '') and session.get('patient_context_id'):
         params['patient_id'] = session['patient_context_id']
-    if entry.get('provider') == 'connector':
+    if entry.get('provider') == 'plugin':
+        result = _call_plugin_service(
+            'query', name, entry, context, params,
+            outer_permission=outer_permission)
+    elif entry.get('provider') == 'connector':
         from hms.services.qf_language import run_query_spec
         result = run_query_spec(_connector_spec(name, entry), context, params,
                                 _skip_service=True)
     else:
         from hms.services.qf_language import run_query_spec
-        result = run_query_spec(entry['spec'], context, params,
+        result = run_query_spec(_service_spec(entry), context, params,
                                 _skip_service=True)
     return _apply_result(entry.get('result'), result, context, params)
 
 
-def run_command(name: str, context: dict, data: dict | None = None):
+def run_command(name: str, context: dict, data: dict | None = None, *,
+                outer_permission: dict | None = None):
     entry = resolve(name, 'command')
     if entry is None:
         raise QFServiceError(f'unknown command service {name!r}')
     data = data or {}
-    from hms.capabilities.registry import WorkflowError
-    from hms.services.qf_bend import BendError, validate_command
-    try:
-        validate_command(name, data)
-    except BendError as exc:
-        raise WorkflowError(str(exc)) from exc
-    if entry.get('provider') == 'connector':
-        from hms.services.qf_language import run_command_spec
-        result = run_command_spec(_connector_spec(name, entry), context, data,
-                                  _skip_service=True)
+    provider = entry.get('provider', 'qf')
+    if provider == 'plugin':
+        result = _call_plugin_service(
+            'command', name, entry, context, data,
+            outer_permission=outer_permission)
     else:
-        from hms.services.qf_language import run_command_spec
-        result = run_command_spec(_service_spec(entry), context, data,
-                                  _skip_service=True)
+        from hms.capabilities.registry import WorkflowError
+        from hms.services.qf_bend import BendError, validate_command
+        try:
+            validate_command(name, data)
+        except BendError as exc:
+            raise WorkflowError(str(exc)) from exc
+        if provider == 'connector':
+            from hms.services.qf_language import run_command_spec
+            result = run_command_spec(_connector_spec(name, entry), context,
+                                      data, _skip_service=True)
+        else:
+            from hms.services.qf_language import run_command_spec
+            result = run_command_spec(_service_spec(entry), context, data,
+                                      _skip_service=True)
     return _apply_result(entry.get('result'), result, context, data)

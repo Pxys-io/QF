@@ -131,6 +131,7 @@ If a migration needs a new QF primitive:
 | Global search index | Delivered | `search_indexes:` in YAML declares searchable models (`model`, `fields`, `title`, `subtitle`, `page`, `params`, `permission`, `tenant_scope`); engine builds SQLite FTS5 index, syncs on QF command create/update/delete, rebuilds via CLI |
 | Global search query | Delivered | `global_search: true|suggest|status` in a query spec returns permission-filtered grouped results with snippets/deep links; exposed via generic `/api/query/<name>` |
 | Faceted list queries | Delivered | `facets: [{field, label, catalog}]` on a list query returns facet counts alongside rows; list view renders facet links; filter params apply normally |
+| Plugin service bridge | Delivered | `provider: plugin` services (`plugin` + `capability`) and `service:`/`service_name:` specs call versioned QF plugin query/command capabilities with typed schema validation, service+capability fail-closed permissions, timeouts and stable `PluginError` codes; plugin wrappers register in `QUERIES`/`COMMANDS` only (not `PYTHON_*`), and plugin commands skip Bend laws while `provider: qf` commands remain Bend-validated. See `docs/plugins.md` and `tests/qf_plugins.py`. |
 
 ## 6. Primitive requests
 

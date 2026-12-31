@@ -9,6 +9,7 @@
       <span class="badge text-bg-light border">{{ laws|length }} Bend-validated commands</span>
       <span class="badge text-bg-success">{{ services.values()|selectattr('provider', 'equalto', 'qf')|list|length }} declarative</span>
       <span class="badge text-bg-warning text-dark">{{ services.values()|selectattr('provider', 'equalto', 'connector')|list|length }} connector</span>
+      <span class="badge text-bg-primary">{{ services.values()|selectattr('provider', 'equalto', 'plugin')|list|length }} plugin</span>
       {% set internal = lock.get('internal_connectors', 0) if lock else 0 %}
       {% if internal %}<span class="badge text-bg-danger">{{ internal }} internal services still in Python</span>{% endif %}
     </div>
@@ -36,7 +37,8 @@
     {{ lock.get('query_services', 0) }} queries ·
     {{ lock.get('command_services', 0) }} commands ·
     {{ lock.get('declarative', 0) }} declarative ·
-    {{ lock.get('connector', 0) }} connector
+    {{ lock.get('connector', 0) }} connector ·
+    {{ lock.get('plugin', 0) }} plugin
     {% if lock.get('errors') %}<div class="text-danger mt-1">{{ lock.errors|length }} error(s): {{ lock.errors[:3]|join('; ') }}</div>{% else %}<span class="text-success ms-2">clean</span>{% endif %}
   </div>
 </div>
@@ -54,6 +56,9 @@
         <td>
           {% if entry.get('provider', 'qf') == 'qf' %}
           <span class="badge text-bg-success">qf</span>
+          {% elif entry.get('provider') == 'plugin' %}
+          <span class="badge text-bg-primary">plugin</span>
+          <div class="small text-muted"><code>{{ entry.get('plugin') or entry.get('service', '') }}</code>{{ ' · ' ~ (entry.get('capability') or entry.get('service_name', '')) if entry.get('capability') or entry.get('service_name') }}</div>
           {% else %}
           <span class="badge text-bg-warning text-dark">connector</span>
           {% endif %}
