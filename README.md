@@ -2,7 +2,35 @@
 
 Declarative, metadata-driven low-code application DSL/platform. This repo includes the HealthOS reference application; the language and runtime live in `hms/services/qf_*.py`, `qf/`, `packs/` and `templates/pages/`.
 
-> **Platform backlog:** see [`docs/PLATFORM_GAPS.md`](docs/PLATFORM_GAPS.md) for the 65-issue FOCUS gap index, milestones, suggested execution waves and isolated-agent rules.
+**Open source:** [MIT License](LICENSE) · **Docs:** [docs/README.md](docs/README.md) · **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) · **Security:** [SECURITY.md](SECURITY.md)
+
+> **Documentation index:** [docs/README.md](docs/README.md) — getting started, architecture, language reference (pages/views/fields, widgets, queries/expressions, commands/services, database/migrations/versioning, permissions/access, platform features), builder, operations, CLI and glossary.
+>
+> **Platform backlog:** see [`docs/PLATFORM_GAPS.md`](docs/PLATFORM_GAPS.md) for the FOCUS gap index, milestones, suggested execution waves and isolated-agent rules.
+
+## Quick start
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python manage.py reset-db          # schema + migration ledger + seed
+python app.py                      # http://127.0.0.1:5000 (admin / admin123)
+```
+
+- **Visual builder:** `DATABASE_URL=sqlite:///instance/hms.db BUILDER_PORT=5001 python app_builder.py` → http://127.0.0.1:5001/builder
+- **Tests:** `TZ=UTC bash tests/run_all.sh`
+- **Database versioning:** `python manage.py db-version` / `schema-migrate --dry-run` / `schema-migrate`
+
+## Documentation map
+
+| Area | Docs |
+|---|---|
+| Start here | [Getting started](docs/getting-started.md) · [Architecture](docs/architecture.md) |
+| Language | [Overview](docs/language/overview.md) · [Pages/views/fields](docs/language/pages-views-fields.md) · [Widgets](docs/language/widgets.md) · [Queries/expressions](docs/language/queries-expressions.md) · [Commands/services](docs/language/commands-services.md) |
+| Data & security | [Database/migrations/versioning](docs/language/database-migrations.md) · [Permissions/access](docs/language/permissions-access.md) · [Platform features](docs/language/platform-features.md) |
+| Building & running | [Builder](docs/builder.md) · [Operations](docs/operations.md) · [CLI reference](docs/reference/cli.md) · [Glossary](docs/reference/glossary.md) |
+| Guides | [Build an ERP module](docs/qf-erp-guide.md) · [Metering reference](docs/reference/metering.md) |
 
 ## Reference application — HealthOS HMS
 
