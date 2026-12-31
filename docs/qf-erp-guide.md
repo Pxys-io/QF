@@ -378,3 +378,23 @@ configured fields into SQLite FTS5 and keeps it in sync on QF command
 create/update/delete. Rebuild/inspect: `python manage.py search-reindex`,
 `python manage.py search-status`. Global search is a QF query (`qf.search`) via
 `/api/query/<name>`. Use the `search` widget type and `facets:` on list queries.
+
+## Generated DSL reference
+
+The authoritative QF DSL/schema reference is generated from runtime registries
+and checked in for offline use (no CDN, no hosted service):
+
+```bash
+.venv/bin/python manage.py docs-build   # regenerate docs/qf-reference.{json,md} + docs/qf-reference/index.html
+.venv/bin/python manage.py docs-check   # fail on drift / stale generated files
+```
+
+- Source of truth: `hms/services/qf_language.py`, `hms/services/qf_builder.py`,
+  `hms/services/qf_schema.py`, `qf/db/manifest.yaml`, page/example YAML.
+- Output: `docs/qf-reference.json` (machine-readable), `docs/qf-reference.md`,
+  and `docs/qf-reference/index.html` (offline searchable static catalog).
+- Drift check fails when runtime vocabulary gains an undocumented key/op/function,
+  when curated docs reference unknown runtime items, when schema key vocab drifts,
+  or when checked-in generated files are stale.
+- The reference includes HMS page catalog and `examples/warehouse_erp` catalog;
+  doc snippets are validated by `tests/qf_docs.py`.

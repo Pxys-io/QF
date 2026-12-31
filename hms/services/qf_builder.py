@@ -689,11 +689,12 @@ QUERY_MODES = (
 )
 FILTER_OPS = (
     'eq', 'ne', 'like', 'in', 'gte', 'lte', 'gt', 'lt', 'period',
-    'in_query', 'exists', 'empty',
+    'in_query', 'exists', 'empty', 'within', 'date', 'date_eq',
+    'column_lte', 'column_gte',
 )
 COMMAND_OPERATIONS = (
     'create', 'update', 'upsert', 'delete', 'soft_delete', 'settings',
-    'service',
+    'session', 'service',
 )
 PAGE_STATUSES = ('draft', 'published', 'archived')
 ACTION_TYPES = ('command', 'link', 'route', 'endpoint', 'menu', 'modal')
