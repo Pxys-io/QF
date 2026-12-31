@@ -17,6 +17,9 @@ from hms.services.qf_language import (
     _lookup, apply_catalog_options, build_details, load_library_definitions,
     resolve_document, run_command_spec, run_query_spec, safe_eval,
 )
+from hms.services.qf_dsl_upgrade import (
+    collect_diagnostics, has_errors, validate_spec,
+)
 from hms.services.qf_permissions import (
     enforce_payload, filter_view, item_permitted,
 )
@@ -838,7 +841,20 @@ def resolve_widgets(page_def: dict, widget_refs, actor, context: dict,
 
 
 def validate_page(data: dict, extra_queries=None,
-                  extra_commands=None) -> None:
+                  extra_commands=None, *, strict: bool = False,
+                  source: str = '') -> list:
+    """Validate a page definition.
+
+    Returns a list of DSL diagnostics (warnings/errors). Raises PageError for
+    structural/semantic problems. In strict mode, deprecation diagnostics are
+    errors.
+    """
+    diagnostics = collect_diagnostics(data, source=source, strict=strict,
+                                      spec_kind='page')
+    if has_errors(diagnostics):
+        first = next(d for d in diagnostics if d.level == 'error')
+        raise PageError(first.format())
+
     for field in ('key', 'name', 'version', 'page', 'views'):
         if field not in data:
             raise PageError(f'Page definition is missing {field!r}.')
@@ -863,12 +879,12 @@ def validate_page(data: dict, extra_queries=None,
     for widget_name, widget_def in widgets.items():
         if not isinstance(widget_name, str) or not widget_name:
             raise PageError('Widget names must be non-empty strings.')
-        _validate_widget_mapping(f'Widget {widget_name!r}', widget_def,
+        _validate_widget_mapping(f"Widget {widget_name!r}", widget_def,
                                  known_queries)
     for key, action in actions.items():
         command = action.get('command')
         if command and command not in known_commands and not action.get('command_spec'):
-            raise PageError(f'Action {key!r} references unknown command {command!r}.')
+            raise PageError(f"Action {key!r} references unknown command {command!r}.")
         if action.get('command_spec') and not action.get('command'):
             action['command'] = f'@{key}'
     exports = data.get('exports') or {}
@@ -877,7 +893,7 @@ def validate_page(data: dict, extra_queries=None,
     for key, export in exports.items():
         query_name = export.get('query')
         if not query_name or query_name not in known_queries:
-            raise PageError(f'Export {key!r} references unknown query {query_name!r}.')
+            raise PageError(f"Export {key!r} references unknown query {query_name!r}.")
     tab_keys = set()
     for tab in page['tabs']:
         key = tab.get('key')
@@ -885,36 +901,39 @@ def validate_page(data: dict, extra_queries=None,
             raise PageError('Every tab needs a unique key.')
         tab_keys.add(key)
         if tab.get('view') not in views:
-            raise PageError(f'Tab {key!r} references an unknown view.')
+            raise PageError(f"Tab {key!r} references an unknown view.")
         for sub in tab.get('subtabs') or []:
             if sub.get('view') not in views:
-                raise PageError(f'Subtab {sub.get("key")!r} references an unknown view.')
+                raise PageError(f"Subtab {sub.get('key')!r} references an unknown view.")
+    # Deprecated alias accepted in non-strict mode for compatibility.
+    _COMPAT_VIEW_TYPES = set(VIEW_TYPES) | {'table'}
     for key, view in views.items():
         view_type = view.get('type', 'detail')
-        if view_type not in VIEW_TYPES:
-            raise PageError(f'View {key!r} has unsupported type {view_type!r}.')
+        allowed = VIEW_TYPES if strict else _COMPAT_VIEW_TYPES
+        if view_type not in allowed:
+            raise PageError(f"View {key!r} has unsupported type {view_type!r}.")
         query_name = view.get('query')
         if query_name and query_name not in known_queries:
-            raise PageError(f'View {key!r} references unknown query {query_name!r}.')
+            raise PageError(f"View {key!r} references unknown query {query_name!r}.")
         action_name = view.get('action')
         if action_name and action_name not in actions:
-            raise PageError(f'View {key!r} references unknown action {action_name!r}.')
+            raise PageError(f"View {key!r} references unknown action {action_name!r}.")
         start_action = view.get('start_action')
         if start_action and start_action not in actions:
-            raise PageError(f'View {key!r} references unknown action {start_action!r}.')
+            raise PageError(f"View {key!r} references unknown action {start_action!r}.")
         if view_type == 'form' and not action_name:
-            raise PageError(f'Form view {key!r} needs an action.')
+            raise PageError(f"Form view {key!r} needs an action.")
         view_widgets = view.get('widgets')
         if view_widgets is not None:
             if not isinstance(view_widgets, list):
-                raise PageError(f'View {key!r} widgets must be a list.')
+                raise PageError(f"View {key!r} widgets must be a list.")
             for widget_index, widget_ref in enumerate(view_widgets):
                 _validate_widget_ref(
                     widget_ref,
-                    f'View {key!r} widget {widget_index + 1}',
+                    f"View {key!r} widget {widget_index + 1}",
                     widgets, known_queries)
         if view.get('widget') is not None:
-            _validate_widget_ref(view.get('widget'), f'View {key!r} widget',
+            _validate_widget_ref(view.get('widget'), f"View {key!r} widget",
                                  widgets, known_queries)
     header_refs = (page.get('header_widgets')
                    if page.get('header_widgets') is not None
@@ -928,6 +947,7 @@ def validate_page(data: dict, extra_queries=None,
         else:
             _validate_widget_ref(header_refs, 'Page header widget',
                                  widgets, known_queries)
+    return diagnostics
 
 
 def sync_pages(actor_id: int | None = None):

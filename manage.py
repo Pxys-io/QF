@@ -539,12 +539,13 @@ def main():
         'pack-validate', 'pack-install', 'pack-upgrade', 'pack-uninstall',
         'pack-disable', 'pack-enable', 'pack-list', 'pack-lock',
         'pack-export', 'pack-plan',
+        'qf-validate', 'qf-upgrade',
     ])
     parser.add_argument('--destructive', action='store_true',
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
     parser.add_argument('--dry-run', action='store_true',
-                        help='schema-migrate: report planned changes without applying')
+                        help='schema-migrate/qf-upgrade: report planned changes without applying')
     parser.add_argument('--slug', help='schema-migration-new: migration slug (lowercase-hyphens)')
     parser.add_argument('--description', help='schema-migration-new: migration description')
     parser.add_argument('--source', help='Pack source (path/URL/name) for pack commands')
@@ -556,6 +557,15 @@ def main():
     parser.add_argument('--keep-data', action='store_true', help='Keep owned data/tables on uninstall/disable')
     parser.add_argument('--drop-data', action='store_true', help='Drop owned tables on uninstall when safe')
     parser.add_argument('--refresh', action='store_true', help='Rebuild lockfile from disk')
+    parser.add_argument('--path', help='qf-validate/qf-upgrade: file or directory to scan')
+    parser.add_argument('--strict', action='store_true',
+                        help='qf-validate: fail on deprecated DSL syntax')
+    parser.add_argument('--spec-kind', default='page',
+                        help='qf-validate/qf-upgrade: spec kind (default: page)')
+    parser.add_argument('--no-backup', action='store_true',
+                        help='qf-upgrade: do not write .bak backup files')
+    parser.add_argument('--format', dest='output_format', default='text',
+                        help='qf-validate/qf-upgrade: text or json')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -613,6 +623,25 @@ def main():
         import code
         with create_app(auto_migrate=False).app_context():
             code.interact(local={'app': create_app(auto_migrate=False), 'db': db})
+    elif args.command == 'qf-validate':
+        from hms.services.qf_dsl_upgrade import format_validation_report, validate_path
+        target = args.path or os.path.join(os.path.dirname(__file__), 'hms', 'pages', 'definitions')
+        report = validate_path(target, spec_kind=args.spec_kind, strict=args.strict)
+        if args.output_format == 'json':
+            print(json.dumps(report, indent=2, default=str))
+        else:
+            print(format_validation_report(report))
+        return 0 if report['ok'] else 1
+    elif args.command == 'qf-upgrade':
+        from hms.services.qf_dsl_upgrade import format_upgrade_report, upgrade_path
+        target = args.path or os.path.join(os.path.dirname(__file__), 'hms', 'pages', 'definitions')
+        report = upgrade_path(target, spec_kind=args.spec_kind,
+                              dry_run=args.dry_run, backup=not args.no_backup)
+        if args.output_format == 'json':
+            print(json.dumps(report, indent=2, default=str))
+        else:
+            print(format_upgrade_report(report))
+        return 1 if report.get('errors') else 0
     elif args.command.startswith('pack-'):
         from pathlib import Path
         from hms.services import qf_packs

@@ -1,0 +1,24 @@
+key: demo.legacy
+specVersion: "1.0"
+version: 1
+status: published
+name: Legacy items
+x_custom_meta:
+  owner: ops
+page:
+  title: Legacy items
+  tabs:
+    - key: list
+      label: Items
+      view: items.list
+      default: true
+views:
+  items.list:
+    type: table
+    query_name: items.list
+    x_widget_hint: keep-me
+    columns:
+      - {key: name, label: Name}
+actions:
+  items.save:
+    command_name: items.save

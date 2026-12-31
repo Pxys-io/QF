@@ -1716,15 +1716,19 @@ def _validate_page_definition_uncached(slug: str, filename: str) -> dict:
         library = load_library_definitions(str(_pages_dir(slug)))
         resolved = resolve_document(data, library)
         queries, commands = _project_page_runtime(slug)
-        validate_page(resolved,
-                      extra_queries={**queries, **(data.get('queries') or {})},
-                      extra_commands={**commands,
-                                      **(data.get('commands') or {})})
-        return {'ok': True, 'errors': [], 'warnings': [],
+        diags = validate_page(
+            resolved,
+            extra_queries={**queries, **(data.get('queries') or {})},
+            extra_commands={**commands, **(data.get('commands') or {})},
+            source=str(_pages_dir(slug) / filename))
+        warnings = [d.format() if hasattr(d, 'format') else str(d) for d in (diags or [])]
+        return {'ok': True, 'errors': [], 'warnings': warnings,
+                'diagnostics': [d.to_dict() for d in (diags or []) if hasattr(d, 'to_dict')],
                 'counts': {'tables': len(table_names(slug)),
                            'pages': 1, 'relations': len(load_relations(slug))}}
     except Exception as exc:
         return {'ok': False, 'errors': [str(exc)], 'warnings': [],
+                'diagnostics': [],
                 'counts': {'tables': len(table_names(slug)), 'pages': 1,
                            'relations': len(load_relations(slug))}}
 
@@ -1770,15 +1774,20 @@ def _validate_project_uncached(slug: str) -> dict:
         errors.append(f'rules: {exc}')
     library = load_library_definitions(str(_pages_dir(slug)))
     global_queries, global_commands = _project_page_runtime(slug)
+    diagnostics = []
     for item in list_pages(slug):
         try:
             resolved = resolve_document(item['data'], library)
-            validate_page(
+            diags = validate_page(
                 resolved,
                 extra_queries={**global_queries,
                                **(resolved.get('queries') or {})},
                 extra_commands={**global_commands,
-                                **(resolved.get('commands') or {})})
+                                **(resolved.get('commands') or {})},
+                source=str(_pages_dir(slug) / item['filename']))
+            for d in (diags or []):
+                diagnostics.append(d.to_dict() if hasattr(d, 'to_dict') else str(d))
+                warnings.append(d.format() if hasattr(d, 'format') else str(d))
             pages.append(item['key'])
         except Exception as exc:
             errors.append(f"page {item['filename']}: {exc}")
@@ -1806,6 +1815,7 @@ def _validate_project_uncached(slug: str) -> dict:
         'ok': not errors,
         'errors': errors,
         'warnings': warnings,
+        'diagnostics': diagnostics,
         'counts': {'tables': len(tables), 'pages': len(pages),
                    'relations': len(load_relations(slug))},
     }

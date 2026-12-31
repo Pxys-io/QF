@@ -1,5 +1,6 @@
 key: care.worklists
 version: 1
+spec_version: "1.1"
 status: published
 name: Worklists
 description: Action-first operational queues for the hospital day - waiting room, medications, procedures, appointments, results, referrals, billing and inpatients.

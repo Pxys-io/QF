@@ -37,7 +37,8 @@ regenerate ORM models, then sync/validate the pages.
 
 ## 2. Page YAML skeleton
 
-Every page document is a YAML map:
+Every page document is a YAML map (include `spec_version: "1.1"`; see
+[`docs/qf-dsl-versioning.md`](qf-dsl-versioning.md) for compatibility/upgrades):
 
 ```yaml
 key: warehouse.items

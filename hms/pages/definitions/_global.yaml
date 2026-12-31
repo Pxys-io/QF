@@ -6,6 +6,7 @@
 # are declarative. Domain/connector reads keep their Python implementation and
 # expose it through ``service:``; the QF permission/contract still runs first.
 version: 1
+spec_version: "1.1"
 queries:
 
   # -------------------------------------------------------------------------
