@@ -5,7 +5,7 @@ Run with the project virtualenv::
     DATABASE_URL=sqlite:////tmp/qf-schema.db .venv/bin/python tests/qf_schema.py
 
 Proves:
-* ``manage.py reset-db`` creates every table from YAML (96/96).
+* ``manage.py reset-db`` creates every table from YAML (98/98).
 * ``diff_schema`` is empty immediately after creation.
 * ``ensure_schema`` / ``auto_migrate`` are idempotent.
 * A simulated add-column change is detected and applied exactly once.
@@ -51,8 +51,8 @@ with app.app_context():
     model_tables = set(db.metadata.tables)
     qf_tables = set(schema)
 
-    # --- 96/96 table and column coverage ------------------------------------
-    assert len(schema) == 96, len(schema)
+    # --- 98/98 table and column coverage ------------------------------------
+    assert len(schema) == 98, len(schema)
     assert qf_tables == model_tables, (
         f'QF-only: {sorted(qf_tables - model_tables)}; '
         f'model-only: {sorted(model_tables - qf_tables)}')
@@ -62,7 +62,7 @@ with app.app_context():
         model_indexes = {index.name for index in table.indexes}
         qf_indexes = {index.name for index in _expected_indexes(schema[name])}
         assert qf_indexes == model_indexes, (name, qf_indexes ^ model_indexes)
-    print('OK 96/96 model tables and all model columns/indexes are in QF YAML')
+    print('OK 98/98 model tables and all model columns/indexes are in QF YAML')
 
     # --- reset-db created every table from YAML -----------------------------
     live = set(inspect(engine).get_table_names())

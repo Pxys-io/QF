@@ -2,7 +2,7 @@
 
 Imports the repository's real QF application (qf/ + all 42 pages), validates it,
 renders every Page Studio screen and every element editor, applies the full
-88-table schema to the project database, and verifies the schema diff is clean.
+98-table schema to the project database, and verifies the schema diff is clean.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ result = qf_builder.import_qf_app(ROOT, name='HealthOS QF', slug='healthos',
 summary = result['summary']
 validation = result['validation']
 assert validation['ok'], validation
-assert summary['tables'] == 96, summary
+assert summary['tables'] == 98, summary
 assert summary['relations'] == 241, summary
 assert summary['pages'] == 45, summary
 assert summary['services'] == 118, summary
@@ -121,14 +121,14 @@ print('OK rendered every service editor')
 # The imported app can be materialised into its own database.
 applied = qf_builder.apply_schema('healthos')
 assert applied['ok'], applied
-assert len(applied['schema']['tables_created']) == 96
+assert len(applied['schema']['tables_created']) == 98
 rows = qf_builder.list_rows('healthos', 'users')
 assert rows['columns'] and rows['total'] == 0
 diff = qf_builder.schema_diff('healthos')
 assert not diff['missing_tables'] and not diff['extra_tables'], diff
 assert not diff['missing_columns'] and not diff['extra_columns'], diff
 assert not diff['missing_indexes'] and not diff['missing_unique_constraints'], diff
-print('OK applied 88 tables and schema diff is clean')
+print('OK applied 98 tables and schema diff is clean')
 
 patient_id = qf_builder.insert_row('healthos', 'patients', {
     'first_name': 'Representation', 'last_name': 'Service',

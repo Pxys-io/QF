@@ -917,6 +917,24 @@ tables:
     update:
     - Admin
     delete: []
+  qf_sequence_allocations:
+    read:
+    - Admin
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
+  qf_sequence_counters:
+    read:
+    - Admin
+    create:
+    - Admin
+    update:
+    - Admin
+    delete:
+    - Admin
   qrokflow_pages:
     read:
     - Admin

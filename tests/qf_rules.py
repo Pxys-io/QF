@@ -64,8 +64,8 @@ def main() -> int:
     field_rules = rules.get('fields') or {}
 
     # --- Registry coverage --------------------------------------------------
-    check(f'expected 96 registry tables, found {len(registry)}',
-          len(registry) == 96)
+    check(f'expected 98 registry tables, found {len(registry)}',
+          len(registry) == 98)
     check('rule tables must match the registry',
           set(table_rules) == set(registry))
     for table in sorted(registry):

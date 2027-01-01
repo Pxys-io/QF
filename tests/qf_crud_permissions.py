@@ -5,7 +5,7 @@ Run with the project virtualenv::
     .venv/bin/python tests/qf_crud_permissions.py
 
 Proves:
-* ``qf/db/permissions/crud.yaml`` covers all 88 tables x 4 operations and 8 roles.
+* ``qf/db/permissions/crud.yaml`` covers all 98 tables x 4 operations and 8 roles.
 * Each role has allowed and denied sample reads and writes.
 * Unknown tables, operations and roles fail closed with ``QFCrudError``.
 * Admin breaks the glass for reads/writes; delete stays explicit.
@@ -49,7 +49,7 @@ def expect_error(func, fragment):
 tables = load_crud()
 
 # --- shape and coverage ----------------------------------------------------
-assert len(tables) == 96, len(tables)
+assert len(tables) == 98, len(tables)
 assert len(ROLES) == 8, ROLES
 assert OPERATIONS == ('read', 'create', 'update', 'delete')
 assert list(tables) == sorted(tables), 'crud.yaml tables must be sorted'
@@ -65,9 +65,9 @@ assert errors == [], errors
 print(f'OK {len(tables)} tables x {len(OPERATIONS)} operations x {len(ROLES)} roles')
 
 cov = coverage()
-assert cov['tables'] == 96, cov
+assert cov['tables'] == 98, cov
 assert cov['roles'] == 8 and cov['operations'] == 4, cov
-assert cov['tables_with_operation']['read'] == 96, cov
+assert cov['tables_with_operation']['read'] == 98, cov
 assert all(cov['tables_with_operation'][op] > 0 for op in OPERATIONS), cov
 assert cov['unguarded_tables'] == ['audit_logs', 'usage_counters', 'usage_events'], cov['unguarded_tables']
 assert cov['allow_pairs'] >= 600, cov

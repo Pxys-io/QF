@@ -1,0 +1,6 @@
+# Offline idempotent configurable sequence/ID generator state.
+id: 0009-platform-sequences
+description: Sequence counters and idempotent allocation ledger
+operations:
+  - {type: create_table, table: qf_sequence_counters}
+  - {type: create_table, table: qf_sequence_allocations}

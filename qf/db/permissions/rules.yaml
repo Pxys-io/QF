@@ -492,6 +492,16 @@ rules:
     create: "actor.id == data.get('delegator_id') or actor.has('manage_system') or actor.has('manage_roles')"
     update: "actor.id == resource.delegator_id or actor.has('manage_system') or actor.has('manage_roles')"
     delete: "actor.has('manage_system') or actor.has('manage_roles')"
+  qf_sequence_counters:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
+  qf_sequence_allocations:
+    read: "actor.has('manage_system')"
+    create: "actor.has('manage_system')"
+    update: "actor.has('manage_system')"
+    delete: "actor.has('manage_system')"
   usage_events:
     read: "actor.has('manage_system')"
     create: "actor.has('manage_system')"
