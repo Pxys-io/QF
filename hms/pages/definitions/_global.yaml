@@ -532,3 +532,12 @@ search_indexes:
     page: financial.billing
     params: {bill_id: id}
     permission: view_billing
+
+sequences:
+  lab_accession:
+    format: "LAB-####-####-####"
+    description: Offline lab accession (replay-safe random digits with idempotency key)
+  food_order:
+    format: "ORD-YYYY-MM-DD-{seq:04}"
+    reset: daily
+    description: Daily food-order sequence

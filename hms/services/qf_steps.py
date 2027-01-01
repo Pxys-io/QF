@@ -608,6 +608,29 @@ def _primitive(name, args, scope):
         entry.__dict__['created'] = True
         return entry
 
+    if name == 'sequence':
+        from hms.services.qf_sequences import allocate_sequence
+        sequence_key = resolve(args.get('key') or args.get('sequence'), scope)
+        if not sequence_key:
+            raise StepError('sequence primitive needs a key')
+        idem_raw = args.get('idempotency_key', args.get('idempotency'))
+        if idem_raw is None:
+            idem = (data.get('idempotency_key') or data.get('request_id')
+                    if isinstance(data, dict) else None)
+        else:
+            idem = resolve(idem_raw, scope)
+        scope_value = (resolve(args.get('scope'), scope)
+                       if args.get('scope') is not None else None)
+        device_value = (resolve(args.get('device'), scope)
+                        if args.get('device') is not None else None)
+        result = allocate_sequence(
+            str(sequence_key), context=context, data=data,
+            params=scope.get('params') or data,
+            idempotency_key=idem, scope=scope_value, device=device_value)
+        if args.get('meta'):
+            return result
+        return result['value']
+
     if name == 'next_number':
         from hms.utils import generate_patient_number
         prefix = resolve(args.get('prefix'), scope)

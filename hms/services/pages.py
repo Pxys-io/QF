@@ -57,12 +57,14 @@ class PageError(Exception):
 
 
 def _register_document_runtime(data: dict) -> None:
-    """Register QF-native queries/commands and search indexes declared by a page."""
+    """Register QF-native queries/commands, search indexes and sequences."""
     try:
         from hms.services.qf_search import register_search_indexes
         register_search_indexes(data)
     except Exception:
         pass
+    from hms.services.qf_sequences import register_sequences
+    register_sequences(data)
     for name, spec in (data.get('queries') or {}).items():
         def _query(context, params, _spec=spec, _name=name):
             if isinstance(_spec, dict) and 'key' not in _spec:
@@ -120,13 +122,16 @@ def register_page_runtime() -> list[dict]:
         import hms.services.qf_access  # noqa: F401  register platform queries
     except Exception:
         pass
+    from hms.services.qf_sequences import load_project_sequences
+    load_project_sequences()
     library = _merged_library()
     # Global queries/commands live in shared ``_*.yaml`` files. Register them
     # first so a page can reuse a global spec without declaring it twice.
     for path in global_runtime_files():
         with open(path, encoding='utf-8') as handle:
             shared = yaml.load(handle, Loader=_YAML_LOADER) or {}
-        if shared.get('queries') or shared.get('commands') or shared.get('search_indexes'):
+        if (shared.get('queries') or shared.get('commands')
+                or shared.get('search_indexes') or shared.get('sequences')):
             _register_document_runtime(shared)
     documents = []
     for path in page_files():
@@ -842,6 +847,11 @@ def validate_page(data: dict, extra_queries=None,
     for field in ('key', 'name', 'version', 'page', 'views'):
         if field not in data:
             raise PageError(f'Page definition is missing {field!r}.')
+    from hms.services.qf_sequences import validate_sequences_document, QFSequenceError
+    try:
+        validate_sequences_document(data)
+    except QFSequenceError as exc:
+        raise PageError(str(exc)) from exc
     page = data['page']
     if not isinstance(page, dict) or not isinstance(page.get('tabs'), list):
         raise PageError('Page definition needs a page.tabs list.')

@@ -703,6 +703,23 @@ def generate_openapi():
                      'responses': {'200': {'description': 'OK'}}},
         }
 
+    paths['/api/sequences/{name}'] = {
+        'post': {
+            'summary': 'Allocate a declarative sequence/ID (offline-idempotent)',
+            'tags': ['sequences'],
+            'security': [{'bearerAuth': []}, {'apiKeyAuth': []}],
+            'parameters': [
+                {'name': 'name', 'in': 'path', 'required': True,
+                 'schema': {'type': 'string'}},
+                {'name': 'Idempotency-Key', 'in': 'header', 'required': False,
+                 'schema': {'type': 'string'}},
+            ],
+            'requestBody': {'required': False, 'content': {
+                'application/json': {'schema': {'type': 'object'}}}},
+            'responses': {'200': {'description': 'OK'},
+                          '409': {'description': 'Idempotency conflict'}},
+        },
+    }
     paths['/api/graphql'] = {
         'post': {'summary': 'GraphQL endpoint', 'tags': ['graphql'],
                  'security': [{'bearerAuth': []}, {'apiKeyAuth': []}],

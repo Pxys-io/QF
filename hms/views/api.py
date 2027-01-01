@@ -53,6 +53,8 @@ def _handle_exception(exc):
         status = 403
     elif 'unknown field' in low or 'invalid' in low or 'missing' in low:
         status = 400
+    elif 'idempotency' in low or 'conflict' in low:
+        status = 409
     return jsonify(error=msg, message=msg, request_id=_rid()), status
 
 
@@ -181,6 +183,34 @@ def command_execute(name):
     try:
         result = run_named_command(name, _json_body(), actor)
     except Exception as exc:
+        return _handle_exception(exc)
+    return jsonify({'data': result, 'request_id': _rid()})
+
+
+@api_bp.route('/sequences/<name>', methods=['POST'])
+def sequence_allocate(name):
+    actor, err = _actor_or_401()
+    if err:
+        return err
+    body = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if body is None:
+        body = {}
+    if not isinstance(body, dict):
+        return jsonify(error='Sequence body must be a JSON object.',
+                       request_id=_rid()), 400
+    payload = dict(body)
+    idem = (request.headers.get('Idempotency-Key')
+            or payload.pop('idempotency_key', None))
+    scope = payload.pop('scope', None)
+    device = payload.pop('device', None)
+    try:
+        from hms.services.qf_sequences import allocate_sequence
+        result = allocate_sequence(
+            name, context={'actor': actor}, data=payload, params=payload,
+            idempotency_key=idem, scope=scope, device=device)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
         return _handle_exception(exc)
     return jsonify({'data': result, 'request_id': _rid()})
 

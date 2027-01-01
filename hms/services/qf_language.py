@@ -461,6 +461,12 @@ def _expand_format(template, values: dict):
         return str(template)
 
 
+def _sequence_id(sequence_key, idempotency_key=None, scope=None):
+    from hms.services.qf_sequences import sequence_expression
+    return sequence_expression(sequence_key, idempotency_key=idempotency_key,
+                               scope=scope)
+
+
 def _number_series(prefix, model_name=None, field='number', width=4):
     moment = datetime.now()
     base = f'{prefix}-{moment:%Y%m%d}'
@@ -631,6 +637,7 @@ EXPRESSION_FUNCTIONS = {
     'max': max, 'medication_summary': _medication_summary,
     'min': min, 'minutes_since': _minutes_since,
     'money': _money, 'now': datetime.now, 'number_series': _number_series,
+    'sequence': _sequence_id,
     'round': round,
     'isinstance': isinstance, 'sorted': sorted, 'timedelta': timedelta,
     'any': any, 'all': all,
@@ -2465,6 +2472,41 @@ def _command_value(source, data: dict, params: dict, context: dict,
             return source[1:]
         return data.get(source)
     if isinstance(source, dict):
+        if 'sequence' in source:
+            from hms.services.qf_sequences import generate_sequence
+            seq_key = source.get('sequence')
+            if isinstance(seq_key, dict):
+                seq_key = _command_value(seq_key, data, params, context, extra)
+            idem_source = source.get('idempotency_key',
+                                     source.get('idempotency'))
+            if idem_source is None:
+                idem = data.get('idempotency_key') or data.get('request_id')
+            elif idem_source in (None, ''):
+                idem = None
+            elif isinstance(idem_source, str) and not idem_source.startswith(('$', '=')):
+                idem = idem_source
+            else:
+                idem = _command_value(idem_source, data, params, context, extra)
+            scope_source = source.get('scope')
+            if isinstance(scope_source, str) and not scope_source.startswith(('$', '=')):
+                scope_value = scope_source
+            elif scope_source is None:
+                scope_value = None
+            else:
+                scope_value = _command_value(scope_source, data, params,
+                                             context, extra)
+            device_source = source.get('device')
+            if isinstance(device_source, str) and not device_source.startswith(('$', '=')):
+                device_value = device_source
+            elif device_source is None:
+                device_value = None
+            else:
+                device_value = _command_value(device_source, data, params,
+                                              context, extra)
+            return generate_sequence(
+                str(seq_key), context=context, data=data, params=params,
+                idempotency_key=idem, scope=scope_value,
+                device=device_value)
         if 'expr' in source:
             scope = expression_scope(data=data, params=params, context=context)
             scope.update(extra or {})
