@@ -985,6 +985,22 @@ def _query_mode(spec: dict) -> str:
     return 'service' if spec.get('service') else 'rows'
 
 
+def _build_sequence(form):
+    spec = {}
+    fmt = (form.get('format') or '').strip()
+    if not fmt:
+        raise QFBuilderError('sequence needs a format')
+    spec['format'] = fmt
+    reset = (form.get('reset') or 'never').strip()
+    if reset and reset != 'never':
+        spec['reset'] = reset
+    for name in ('description', 'permission'):
+        _set_if(spec, form, name, (form.get(name) or '').strip())
+    for name in ('scope', 'device'):
+        _set_if(spec, form, name, (form.get(name) or '').strip())
+    return spec
+
+
 def _build_widget(form):
     kind = (form.get('type') or 'metric').strip()
     spec = {'type': kind}
@@ -1037,6 +1053,8 @@ def _designer_element(page: dict, section: str, edit_key: str,
         return (page.get('field_sets') or {}).get(edit_key) if edit_key else None
     if section == 'widgets':
         return (page.get('widgets') or {}).get(edit_key) if edit_key else None
+    if section == 'sequences':
+        return (page.get('sequences') or {}).get(edit_key) if edit_key else None
     return None
 
 
@@ -1249,6 +1267,17 @@ def page_designer_save(slug, filename, section):
                 raise QFBuilderError('field set needs a list of fields')
             qf_builder.save_field_set(slug, filename, key, fields, original)
             target = ('field_sets', key)
+        elif section == 'sequence':
+            key = (form.get('key') or original or '').strip()
+            if not key:
+                raise QFBuilderError('sequence needs a key')
+            existing = (qf_builder.load_page(slug, filename).get('sequences')
+                        or {}).get(original or key, {})
+            spec = _preserve_unknown(
+                existing, _element(form, lambda: _build_sequence(form)),
+                qf_builder.SEQUENCE_KEYS)
+            qf_builder.save_sequence(slug, filename, key, spec, original)
+            target = ('sequences', key)
         elif section == 'widget':
             key = (form.get('key') or original or '').strip()
             if not key:
@@ -1272,7 +1301,9 @@ def page_designer_save(slug, filename, section):
                                 edit=flash_value))
     except (QFBuilderError, yaml.YAMLError) as exc:
         flash(str(exc), 'error')
-        error_section = 'widgets' if section == 'widget' else section
+        error_section = ('widgets' if section == 'widget'
+                         else 'sequences' if section == 'sequence'
+                         else section)
         return redirect(url_for('builder.page_designer', slug=slug,
                                 filename=filename, section=error_section,
                                 edit=original or ''))
@@ -1306,6 +1337,8 @@ def page_designer_delete(slug, filename, section):
             qf_builder.delete_export(slug, filename, key)
         elif section == 'field_set':
             qf_builder.delete_field_set(slug, filename, key)
+        elif section == 'sequence':
+            qf_builder.delete_sequence(slug, filename, key)
         elif section == 'widget':
             qf_builder.delete_widget(slug, filename, key)
         else:
@@ -1316,6 +1349,8 @@ def page_designer_delete(slug, filename, section):
     redirect_section = 'views' if section == 'view_field' else section
     if section == 'widget':
         redirect_section = 'widgets'
+    elif section == 'sequence':
+        redirect_section = 'sequences'
     return redirect(url_for('builder.page_designer', slug=slug,
                             filename=filename, section=redirect_section,
                             edit=view_key if section == 'view_field' else ''))

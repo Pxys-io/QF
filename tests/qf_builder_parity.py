@@ -486,7 +486,7 @@ assert set(field_types) <= set(manifest['field_types'])
 print('OK project validation and language parity manifest')
 
 screens = ['overview', 'tabs', 'page_actions', 'views', 'actions', 'queries',
-           'commands', 'exports', 'field_sets', 'widgets']
+           'commands', 'exports', 'field_sets', 'widgets', 'sequences']
 for section in screens:
     assert render(f'section={section}') is not None
 asked = {

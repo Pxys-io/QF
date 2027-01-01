@@ -329,9 +329,11 @@ def import_qf_app(source_root: str | Path, name: str | None = None,
         shutil.move(saved_db, target / 'app.db')
     (target / 'qf').mkdir(parents=True, exist_ok=True)
     shutil.copytree(qf_source / 'db', target / 'qf' / 'db')
-    for filename in ('app.yaml', 'navigation.yaml'):
+    for filename in ('app.yaml', 'navigation.yaml', 'sequences.yaml', 'sequences.yml'):
         if (qf_source / filename).is_file():
             shutil.copyfile(qf_source / filename, target / 'qf' / filename)
+    if (qf_source / 'sequences').is_dir():
+        shutil.copytree(qf_source / 'sequences', target / 'qf' / 'sequences')
     (target / 'pages').mkdir(parents=True, exist_ok=True)
     for path in sorted(pages_source.glob('*.yaml')):
         shutil.copyfile(path, target / 'pages' / path.name)
@@ -657,6 +659,7 @@ def _list_pages_uncached(folder: Path) -> list[dict]:
             'queries': len(data.get('queries') or {}),
             'commands': len(data.get('commands') or {}),
             'exports': len(data.get('exports') or {}),
+            'sequences': len(data.get('sequences') or {}),
             'status': data.get('status', 'draft'),
             'data': data,
         })
@@ -812,6 +815,13 @@ PAGE_ACTION_MANAGED_KEYS = (
 
 EXPORT_KEYS = ('query', 'format', 'filename', 'permission', 'title', 'columns')
 EXPORT_MANAGED_KEYS = EXPORT_KEYS
+SEQUENCE_KEYS = ('format', 'description', 'reset', 'scope', 'device',
+                 'permission')
+SEQUENCE_RESETS = ('never', 'daily', 'monthly', 'yearly')
+SEQUENCE_TOKENS = (
+    'YYYY', 'YY', 'MM', 'DD', 'HH', 'mm', 'ss', '####', '{seq:04}',
+    '{rand:4}', '{hex:8}', '{uuid}', '{ulid}', '{device}',
+)
 FIELD_KEYS = (
     'key', 'label', 'type', 'required', 'col', 'section', 'icon', 'help',
     'value', 'placeholder', 'rows', 'options', 'options_query',
@@ -1296,6 +1306,35 @@ def delete_widget(slug: str, filename: str, key: str) -> dict:
     return _save_page_doc(slug, filename, data)
 
 
+def save_sequence(slug: str, filename: str, key: str, sequence: dict,
+                  original: str | None = None) -> dict:
+    """Save a reusable ID/sequence rule under top-level ``sequences``."""
+    from hms.services.qf_sequences import validate_sequence_spec
+    if not isinstance(sequence, dict):
+        raise QFBuilderError('sequence must be a mapping')
+    try:
+        validate_sequence_spec(key, sequence)
+    except Exception as exc:
+        raise QFBuilderError(str(exc)) from exc
+    data = _page_doc(slug, filename)
+    sequences = data.setdefault('sequences', {})
+    if not isinstance(sequences, dict):
+        raise QFBuilderError('page.sequences must be a mapping')
+    if original and original != key:
+        sequences.pop(original, None)
+    sequences[key] = sequence
+    return _save_page_doc(slug, filename, data)
+
+
+def delete_sequence(slug: str, filename: str, key: str) -> dict:
+    data = _page_doc(slug, filename)
+    sequences = data.setdefault('sequences', {})
+    if not isinstance(sequences, dict):
+        raise QFBuilderError('page.sequences must be a mapping')
+    sequences.pop(key, None)
+    return _save_page_doc(slug, filename, data)
+
+
 def delete_field_set(slug: str, filename: str, key: str) -> dict:
     data = _page_doc(slug, filename)
     data.setdefault('field_sets', {}).pop(key, None)
@@ -1326,6 +1365,7 @@ def _list_fragments_uncached(folder: Path) -> list[dict]:
             'queries': len(data.get('queries') or {}),
             'commands': len(data.get('commands') or {}),
             'widgets': len(data.get('widgets') or {}),
+            'sequences': len(data.get('sequences') or {}),
             'data': data,
         })
     return fragments
@@ -1348,9 +1388,14 @@ def save_fragment(slug: str, filename: str, data: dict) -> dict:
         raise QFBuilderError('invalid fragment filename')
     if not isinstance(data, dict):
         raise QFBuilderError('fragment must be a mapping')
-    for key in ('definitions', 'queries', 'commands', 'widgets'):
+    for key in ('definitions', 'queries', 'commands', 'widgets', 'sequences'):
         if key in data and not isinstance(data[key], dict):
             raise QFBuilderError(f'fragment {key} must be a mapping')
+    from hms.services.qf_sequences import QFSequenceError, validate_sequences_document
+    try:
+        validate_sequences_document(data)
+    except QFSequenceError as exc:
+        raise QFBuilderError(str(exc)) from exc
     _write_yaml(_pages_dir(slug) / filename, data)
     return data
 
@@ -1410,6 +1455,9 @@ def language_manifest() -> dict:
         'command_keys': list(COMMAND_KEYS),
         'action_keys': list(ACTION_KEYS),
         'export_keys': list(EXPORT_KEYS),
+        'sequence_keys': list(SEQUENCE_KEYS),
+        'sequence_resets': list(SEQUENCE_RESETS),
+        'sequence_tokens': list(SEQUENCE_TOKENS),
         'field_keys': list(FIELD_KEYS),
         'column_keys': sorted(COLUMN_KEYS),
         'parity_errors': parity,
@@ -1423,6 +1471,7 @@ def language_manifest() -> dict:
             {'language': 'Queries (all 14 modes)', 'builder': 'Pages → Queries'},
             {'language': 'Commands (all 7 operations)', 'builder': 'Pages → Commands'},
             {'language': 'Exports', 'builder': 'Pages → Exports'},
+            {'language': 'Sequences / ID formats', 'builder': 'Page Studio → Sequences'},
             {'language': 'Reusable field sets', 'builder': 'Pages → Field sets'},
             {'language': 'Page widgets', 'builder': 'Page Studio → Widgets'},
             {'language': 'Services (qf or connector)', 'builder': 'Services'},
@@ -1730,8 +1779,14 @@ def _validate_page_definition_uncached(slug: str, filename: str) -> dict:
 
 
 def validate_project(slug: str) -> dict:
+    qf_root = _project_path(slug) / 'qf'
+    sequence_files = [path for path in (
+        qf_root / 'sequences.yaml', qf_root / 'sequences.yml') if path.is_file()]
+    if (qf_root / 'sequences').is_dir():
+        sequence_files.extend(sorted((qf_root / 'sequences').glob('*.yaml')))
     signature = (_dir_signature(_pages_dir(slug)),
                  _files_signature((_db_dir(slug)).rglob('*.yaml')),
+                 _files_signature(sequence_files),
                  _files_signature([_project_path(slug) / 'app.yaml',
                                    _project_path(slug) / 'navigation.yaml',
                                    _project_path(slug) / 'qf' / 'runtime.yaml']))
@@ -1768,6 +1823,27 @@ def _validate_project_uncached(slug: str) -> dict:
                                         db_dir=db_dir))
     except Exception as exc:
         errors.append(f'rules: {exc}')
+    from hms.services.qf_sequences import validate_sequences_document
+    qf_root = _project_path(slug) / 'qf'
+    seq_files = [path for path in (qf_root / 'sequences.yaml',
+                                   qf_root / 'sequences.yml') if path.is_file()]
+    if (qf_root / 'sequences').is_dir():
+        seq_files.extend(sorted((qf_root / 'sequences').glob('*.yaml')))
+    for path in seq_files:
+        try:
+            data = _read_yaml(path, {}) or {}
+            document = (data if isinstance(data.get('sequences'), dict)
+                        else {'sequences': data})
+            validate_sequences_document(document)
+        except Exception as exc:
+            errors.append(f'sequences {path.name}: {exc}')
+    fragment_dir = _pages_dir(slug)
+    if fragment_dir.is_dir():
+        for path in sorted(fragment_dir.glob('_*.yaml')):
+            try:
+                validate_sequences_document(_read_yaml(path, {}) or {})
+            except Exception as exc:
+                errors.append(f'fragment {path.name}: {exc}')
     library = load_library_definitions(str(_pages_dir(slug)))
     global_queries, global_commands = _project_page_runtime(slug)
     for item in list_pages(slug):

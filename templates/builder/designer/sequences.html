@@ -1,0 +1,82 @@
+{% import 'builder/designer/_macros.html' as ui %}
+{% set studio = url_for('builder.page_designer', slug=project.slug, filename=filename, section='sequences') %}
+{% set c = current or {} %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="text-muted small">Sequences/ID rules live in the page's top-level <code>sequences:</code> map (or shared fragments / <code>qf/sequences/*.yaml</code>). Use them from fields with <code>{sequence: key, idempotency_key: '$request_id'}</code>, steps with the <code>sequence</code> primitive, expressions with <code>sequence('key', 'request-id')</code>, or <code>POST /api/sequences/&lt;key&gt;</code>.</div>
+  <a class="btn btn-primary text-nowrap" href="{{ studio }}&new=1"><i class="fas fa-plus me-1"></i>New sequence</a>
+</div>
+<div class="card mb-4">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Key</th><th>Format</th><th>Reset</th><th>Scope / device</th><th>Permission</th><th></th></tr></thead>
+      <tbody>
+      {% for key, seq in sequences.items() %}
+      <tr>
+        <td><code>{{ key }}</code>{% if seq.get('description') %}<div class="small text-muted">{{ seq.get('description') }}</div>{% endif %}</td>
+        <td><code>{{ seq.get('format', '') }}</code></td>
+        <td><span class="badge text-bg-light border">{{ seq.get('reset', 'never') }}</span></td>
+        <td class="small">{% if seq.get('scope') %}<code>{{ seq.get('scope') }}</code>{% endif %}{% if seq.get('device') %} · <code>{{ seq.get('device') }}</code>{% endif %}{% if not seq.get('scope') and not seq.get('device') %}—{% endif %}</td>
+        <td>{% if seq.get('permission') %}<span class="badge text-bg-warning-subtle text-warning-emphasis">{{ seq.permission }}</span>{% else %}—{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ studio }}&edit={{ key|urlencode }}">Edit</a>
+          {{ ui.delete_form(url_for('builder.page_designer_delete', slug=project.slug, filename=filename, section='sequence'), {'key': key}) }}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="text-muted p-3">No sequences yet. Add a format such as <code>LAB-####-####-####</code> or <code>ORD-YYYY-MM-DD-{seq:04}</code> with <code>reset: daily</code>.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if edit_key or request.args.get('new') %}
+<div class="card">
+  <div class="card-header fw-semibold">{{ 'Edit sequence' if edit_key else 'New sequence' }}</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.page_designer_save', slug=project.slug, filename=filename, section='sequence') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="original" value="{{ edit_key }}">
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label">Key</label>
+          <input class="form-control font-monospace" name="key" value="{{ edit_key }}" required placeholder="food_order">
+          <div class="form-text">Used by commands, steps, expressions and the API.</div>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label">Format</label>
+          <input class="form-control font-monospace" name="format" value="{{ c.get('format', '') }}" required placeholder="ORD-YYYY-MM-DD-{seq:04}">
+          <div class="form-text">
+            Tokens: {% for token in manifest.sequence_tokens %}<code class="me-1">{{ token }}</code>{% endfor %}
+            — <code>####</code> is random digits; <code>{seq:04}</code> is a sequential counter; <code>{ulid}</code>/<code>{uuid}</code> are IDs; <code>{device}</code> is <code>QF_DEVICE_ID</code>.
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Reset</label>
+          <select class="form-select" name="reset">{% for item in manifest.sequence_resets %}<option value="{{ item }}" {{ 'selected' if (c.get('reset') or 'never') == item }}>{{ item }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Scope</label>
+          <input class="form-control font-monospace" name="scope" value="{{ c.get('scope', '') if c.get('scope') is string else '' }}" placeholder="global or $branch_id">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Device expression</label>
+          <input class="form-control font-monospace" name="device" value="{{ c.get('device', '') if c.get('device') is string else '' }}" placeholder="QF_DEVICE_ID fallback">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Permission</label>
+          <input class="form-control" name="permission" value="{{ c.get('permission', '') or '' }}" placeholder="create_patient">
+        </div>
+        <div class="col-md-12">
+          <label class="form-label">Description</label>
+          <input class="form-control" name="description" value="{{ c.get('description', '') or '' }}">
+        </div>
+      </div>
+      <div class="alert alert-light border small mt-3 mb-1">
+        <span class="fw-semibold">Replay-safe / offline:</span> allocation is stored in the local DB. Pass the same idempotency key from your field, step or API header to return the original value after retries or offline reconnect; a different payload with that key is rejected.
+      </div>
+      {{ ui.yaml_mode(current_yaml, 12) }}
+      {{ ui.extra_yaml('Additional sequence keys (advanced YAML)') }}
+      {{ ui.save_cancel(studio) }}
+    </form>
+  </div>
+</div>
+{% endif %}

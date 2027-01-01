@@ -8,6 +8,7 @@
 {% set exports = page.get('exports') or {} %}
 {% set field_sets = page.get('field_sets') or {} %}
 {% set widgets = page.get('widgets') or {} %}
+{% set sequences = page.get('sequences') or {} %}
 {% block title %}{{ page.name }} · Page Studio{% endblock %}
 {% block builder %}
 <div class="row g-4">
@@ -34,6 +35,7 @@
       <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'exports' }}" href="{{ studio }}?section=exports"><span><i class="fas fa-file-export me-2"></i>Exports</span><span class="badge rounded-pill text-bg-light border">{{ exports|length }}</span></a>
       <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'field_sets' }}" href="{{ studio }}?section=field_sets"><span><i class="fas fa-layer-group me-2"></i>Field sets</span><span class="badge rounded-pill text-bg-light border">{{ field_sets|length }}</span></a>
       <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'widgets' }}" href="{{ studio }}?section=widgets"><span><i class="fas fa-th-large me-2"></i>Widgets</span><span class="badge rounded-pill text-bg-light border">{{ widgets|length }}</span></a>
+      <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ 'active' if section == 'sequences' }}" href="{{ studio }}?section=sequences"><span><i class="fas fa-hashtag me-2"></i>Sequences</span><span class="badge rounded-pill text-bg-light border">{{ sequences|length }}</span></a>
     </div>
     <div class="d-grid gap-2">
       <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.page_edit', slug=project.slug, filename=filename) }}"><i class="fas fa-code me-1"></i>Raw YAML</a>
