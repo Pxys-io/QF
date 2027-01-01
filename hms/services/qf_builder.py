@@ -679,12 +679,21 @@ VIEW_TYPES = (
     'patient_chart', 'grouped',
     'page_index',
 )
-FIELD_TYPES = (
+_LOCAL_FIELD_TYPES = (
     'text', 'textarea', 'number', 'email', 'tel', 'url', 'password',
     'date', 'time', 'datetime-local', 'select', 'multiselect',
     'autocomplete', 'checkbox', 'checkbox_group', 'radio', 'file',
     'repeater', 'selection_rows', 'static', 'hidden',
+    # rich/composite types (P1.19)
+    'currency', 'quantity', 'unit', 'address', 'color',
+    'richtext', 'markdown', 'json', 'json_schema',
+    'duration', 'timezone', 'geolocation', 'coded', 'secret', 'masked',
 )
+try:  # Runtime is the source of truth.
+    from hms.services.qf_language import FIELD_TYPES as _runtime_field_types
+    FIELD_TYPES = tuple(_runtime_field_types)
+except (ImportError, AttributeError):
+    FIELD_TYPES = _LOCAL_FIELD_TYPES
 QUERY_MODES = (
     'rows', 'single', 'summary', 'compose', 'switch', 'series', 'union',
     'board', 'expand', 'aggregate', 'context', 'constant', 'service',
@@ -835,6 +844,10 @@ FIELD_KEYS = (
     'default', 'filter', 'empty', 'banner', 'expandable', 'group_unit',
     'metrics', 'back_page', 'action_url', 'item_label', 'item_page',
     'item_param', 'summary_layout', 'chart', 'table', 'row_endpoint',
+    # rich/composite field metadata (P1.19)
+    'schema', 'currencies', 'currency_placeholder', 'unit_placeholder',
+    'min', 'max', 'step', 'pattern', 'max_length', 'maxlength', 'integer',
+    'mask', 'subfields',
 )
 
 
@@ -853,6 +866,10 @@ FIELD_MANAGED_KEYS = (
     'fixed_by_permission', 'readonly_by_permission', 'required_by_permission',
     'options_by_permission', 'options_permission', 'access', 'field_rules',
     'default', 'filter', 'empty', 'use', 'with',
+    # rich/composite field metadata (P1.19)
+    'schema', 'currencies', 'currency_placeholder', 'unit_placeholder',
+    'min', 'max', 'step', 'pattern', 'max_length', 'maxlength', 'integer',
+    'mask', 'subfields',
 )
 
 

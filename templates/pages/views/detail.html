@@ -4,9 +4,19 @@
   {% if value is boolean %}
     <span class="badge text-bg-{{ 'success' if value else 'secondary' }}">{{ 'Yes' if value else 'No' }}</span>
   {% elif value is mapping %}
-    {% for sub_key, sub_value in value.items() %}
-      <div><span class="text-muted">{{ sub_key|replace('_', ' ')|title }}:</span> {{ sub_value }}</div>
-    {% endfor %}
+    {% if 'amount' in value and 'currency' in value %}
+      {{ value.currency }} {{ value.amount }}
+    {% elif 'value' in value and 'unit' in value %}
+      {{ value.value }} {{ value.unit }}
+    {% elif 'lat' in value and 'lng' in value %}
+      {{ value.lat }}, {{ value.lng }}{% if value.lat not in (none, '') and value.lng not in (none, '') %} <span class="text-muted small">(lat, lng)</span>{% endif %}
+    {% elif 'line1' in value or 'city' in value or 'postal_code' in value or 'country' in value %}
+      {{ [value.line1, value.line2, value.city, value.state, value.postal_code, value.country]|select|map('string')|reject('equalto','')|join(', ') }}
+    {% else %}
+      {% for sub_key, sub_value in value.items() %}
+        <div><span class="text-muted">{{ sub_key|replace('_', ' ')|title }}:</span> {{ sub_value }}</div>
+      {% endfor %}
+    {% endif %}
   {% elif value is sequence and value is not string %}
     {% if value and value[0] is mapping %}
     <div class="table-responsive">

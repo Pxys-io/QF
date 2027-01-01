@@ -59,6 +59,20 @@
       </div>
       <hr>
       <div class="row g-2">
+        <div class="col-md-2"><label class="form-label">Min</label><input class="form-control" name="min" value="{{ field.get('min', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Max</label><input class="form-control" name="max" value="{{ field.get('max', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Step</label><input class="form-control" name="step" value="{{ field.get('step', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Max length</label><input class="form-control" name="max_length" value="{{ field.get('max_length', field.get('maxlength', '')) }}"></div>
+        <div class="col-md-2"><label class="form-label">Pattern</label><input class="form-control" name="pattern" value="{{ field.get('pattern', '') }}"></div>
+        <div class="col-md-2"><label class="form-label">Mask</label><input class="form-control" name="mask" value="{{ field.get('mask', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Currencies (YAML/CSV)</label><textarea class="form-control font-monospace" name="currencies_yaml" rows="2">{{ field.get('currencies')|tojson(indent=2) if field.get('currencies') else '' }}</textarea></div>
+        <div class="col-md-3"><label class="form-label">Currency placeholder</label><input class="form-control" name="currency_placeholder" value="{{ field.get('currency_placeholder', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Unit placeholder</label><input class="form-control" name="unit_placeholder" value="{{ field.get('unit_placeholder', '') }}"></div>
+        <div class="col-md-3"><label class="form-label">Subfields (YAML)</label><textarea class="form-control font-monospace" name="subfields_yaml" rows="2">{{ field.get('subfields')|tojson(indent=2) if field.get('subfields') else '' }}</textarea></div>
+        <div class="col-12"><label class="form-label">JSON schema (YAML, for <code>json_schema</code>)</label><textarea class="form-control font-monospace" name="schema_yaml" rows="4" placeholder="type: object&#10;required: [name]&#10;properties:&#10;  name: {type: string}">{{ field.get('schema')|tojson(indent=2) if field.get('schema') else '' }}</textarea></div>
+      </div>
+      <hr>
+      <div class="row g-2">
         <div class="col-md-4"><label class="form-label">Permission (view)</label><textarea class="form-control font-monospace" name="permission_yaml" rows="2">{{ field.get('permission')|tojson if field.get('permission') else '' }}</textarea></div>
         <div class="col-md-4"><label class="form-label">Edit permission</label><textarea class="form-control font-monospace" name="edit_permission_yaml" rows="2">{{ field.get('edit_permission')|tojson if field.get('edit_permission') else '' }}</textarea></div>
         <div class="col-md-4"><label class="form-label">Required permission</label><textarea class="form-control font-monospace" name="required_permission_yaml" rows="2">{{ field.get('required_permission')|tojson if field.get('required_permission') else '' }}</textarea></div>

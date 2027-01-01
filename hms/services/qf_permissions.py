@@ -374,11 +374,15 @@ def enforce_payload(view: dict, data: dict, actor) -> list[str]:
         policy = field_access(field, actor)
         key = field.get('key')
         payload_key = (field.get('name') or key or '').replace('[]', '')
+        ftype = (field.get('type') or 'text')
         if not policy['visible']:
             if key:
                 data.pop(key, None)
             if payload_key:
                 data.pop(payload_key, None)
+            # remove composite subkeys too
+            for sk in ('amount','currency','value','unit','line1','line2','city','state','postal_code','country','lat','lng'):
+                data.pop(f'{key}__{sk}', None)
             continue
         if policy['value'] is not None and payload_key:
             data[payload_key] = policy['value']
@@ -391,6 +395,8 @@ def enforce_payload(view: dict, data: dict, actor) -> list[str]:
                 sub_key = (sub.get('name') or sub.get('key') or '').replace('[]', '')
                 if sub_key:
                     data.pop(sub_key, None)
+            for sk in ('amount','currency','value','unit','line1','line2','city','state','postal_code','country','lat','lng'):
+                data.pop(f'{key}__{sk}', None)
             continue
         for sub in field.get('fields') or []:
             sub_key = (sub.get('name') or sub.get('key') or '').replace('[]', '')
@@ -405,6 +411,47 @@ def enforce_payload(view: dict, data: dict, actor) -> list[str]:
             if (sub_policy['required'] and sub_key in data
                     and data.get(sub_key) in (None, '', [])):
                 errors.append(f"{sub.get('label') or sub_key} is required.")
+        # Type-aware coercion/validation (also composes composite subkeys).
+        try:
+            from hms.services.qf_language import coerce_field_value, COMPOSITE_FIELD_TYPES, _json_dumps, _is_empty_composite, COMPOSITE_FIELD_SUBKEYS
+            if ftype in COMPOSITE_FIELD_TYPES:
+                value, err = coerce_field_value(field, data.get(payload_key), data)
+                if err:
+                    errors.append(err)
+                else:
+                    if isinstance(value, dict):
+                        if payload_key:
+                            data[payload_key] = value
+                        if key and key != payload_key:
+                            data[key] = value
+                        # clear subkeys
+                        for sk in COMPOSITE_FIELD_SUBKEYS.get(ftype, []):
+                            data.pop(f'{key}__{sk["key"]}', None)
+                    elif value in (None, ''):
+                        if payload_key:
+                            data[payload_key] = ''
+                    # required check for composite
+                    if policy['required']:
+                        v = value if isinstance(value, dict) else {}
+                        if _is_empty_composite(ftype, v):
+                            errors.append(f"{field.get('label') or key} is required.")
+                continue
+            # simple/structured (non-composite) types
+            if payload_key in data or (key and key in data):
+                raw = data.get(payload_key) if payload_key in data else data.get(key)
+                # skip file/repeater/selection_rows/checkbox_group which have special payload shapes
+                if ftype not in ('file', 'repeater', 'selection_rows', 'checkbox_group', 'static', 'hidden'):
+                    value, err = coerce_field_value(field, raw, data)
+                    if err:
+                        errors.append(err)
+                    elif value is not raw and not (value is None and raw in (None, '')):
+                        if payload_key:
+                            data[payload_key] = value
+                        if key and key != payload_key:
+                            data[key] = value
+        except Exception:
+            # Never block submission on validator internals; type validation is best-effort.
+            pass
         if policy['required']:
             submitted = (payload_key in data) if payload_key else (key in data)
             value = data.get(payload_key) if payload_key else data.get(key)
