@@ -27,7 +27,7 @@ python app.py                      # http://127.0.0.1:5000 (admin / admin123)
 | Area | Docs |
 |---|---|
 | Start here | [Getting started](docs/getting-started.md) · [Architecture](docs/architecture.md) |
-| Language | [Overview](docs/language/overview.md) · [Pages/views/fields](docs/language/pages-views-fields.md) · [Widgets](docs/language/widgets.md) · [Queries/expressions](docs/language/queries-expressions.md) · [Commands/services](docs/language/commands-services.md) |
+| Language | [Overview](docs/language/overview.md) · [Pages/views/fields](docs/language/pages-views-fields.md) · [Widgets](docs/language/widgets.md) · [Queries/expressions](docs/language/queries-expressions.md) · [Commands/services](docs/language/commands-services.md) · [Sequences & IDs](docs/language/sequences.md) |
 | Data & security | [Database/migrations/versioning](docs/language/database-migrations.md) · [Permissions/access](docs/language/permissions-access.md) · [Platform features](docs/language/platform-features.md) |
 | Building & running | [Builder](docs/builder.md) · [Operations](docs/operations.md) · [CLI reference](docs/reference/cli.md) · [Glossary](docs/reference/glossary.md) |
 | Guides | [Build an ERP module](docs/qf-erp-guide.md) · [Metering reference](docs/reference/metering.md) |

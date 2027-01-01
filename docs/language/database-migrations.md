@@ -72,7 +72,7 @@ Relation names must match `^[A-Za-z_][A-Za-z0-9_]*$` (no dots). `from`, `to` mus
 `qf/db/migrations/NNNN-slug.yaml` is the ordered migration registry and apply history:
 
 ```yaml
-id: 0009-patients-middle-name
+id: 0010-patients-middle-name
 description: Add optional middle name to patients
 operations:
   - {type: add_column, table: patients,

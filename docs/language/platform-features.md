@@ -57,6 +57,7 @@ See [Metering reference](../reference/metering.md). Summary:
   - `GET /api/entities/` (no trailing slash alias) — registered entities list
   - `GET/POST /api/query/<name>`, `/api/queries/<name>` — query execution
   - `POST /api/command/<name>`, `/api/commands/<name>` — command execution
+  - `POST /api/sequences/<name>` — allocate a declarative sequence/ID (idempotent via `Idempotency-Key` header or body `idempotency_key`; see [Sequences](sequences.md))
   - `POST/GET /api/graphql` — GraphQL facade
   - `GET /api/openapi.json`, `/api/openapi.yaml`, `/api/schema`, `/api/schema.json` — schema docs
   - `GET /api/docs`, `/api/docs/`, `/api/swagger` — interactive docs

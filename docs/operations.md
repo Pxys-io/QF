@@ -9,6 +9,7 @@
 | `QF_DB_DIR`, `QF_DB_MANIFEST` | project database definitions/manifest path |
 | `QF_PAGES_DIR` | page directory (os.pathsep/comma separated list overrides) |
 | `QF_PACKS` | enabled connector packs, default `core_platform,healthcare` |
+| `QF_DEVICE_ID` | device token used by sequence `{device}` tokens (offline multi-device identifiers; default `local`) |
 | `QF_AUTO_MIGRATE` | `0` disables startup additive schema sync |
 | `QF_DB_VERSION_STRICT` | `1` fails app startup unless `db_version()` is in sync (pending/failed/checksum mismatch) |
 | `QF_BEND_REQUIRED` | `0` explicit degraded mode when Bend missing (default fail-closed) |

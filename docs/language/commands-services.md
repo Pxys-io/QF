@@ -31,7 +31,7 @@ commands:
 | `permission`, `all_permissions`, `any_permissions` | action permission gate |
 | `required` | required params; missing raises friendly validation message |
 | `validate` / `validate_fields` | list of `{expr, message}` / field checks |
-| `fields` | mapping of output field → source spec: `field`/`value`/`expr`/`default`/`transform`/`create_only`/`when`/etc. |
+| `fields` | mapping of output field → source spec: `field`/`value`/`expr`/`sequence`/`default`/`transform`/`create_only`/`when`/etc. Use `{sequence: key, idempotency_key: '$request_id'}` for offline-idempotent IDs (see [Sequences](sequences.md)). |
 | `defaults`, `set` | static/default values or expressions |
 | `lookup` | update/upsert record lookup: `{param, field}` |
 | `upsert`, `upsert_key`, `create_only` | upsert by id/lookup or tuple of fields; create-only fields skip updates |
@@ -123,7 +123,7 @@ Steps are ordered items under `spec.steps`:
 | `set` | compute `vars` |
 | `assert` | fail with message when expr false |
 | `return` | construct response |
-| `primitive` | call platform primitive: `number`, `audit`, `event`, `bend_law`, `queue`, `encounter`, `billing`, `rcm`, `dynamic_table`, `form`, `workflow`, `deposit_balance`, `number_series`, etc. |
+| `primitive` | call platform primitive: `sequence` (`key`, optional `idempotency_key`/`scope`/`device`/`meta`), `number`, `audit`, `event`, `bend_law`, `queue`, `encounter`, `billing`, `rcm`, `dynamic_table`, `form`, `workflow`, `deposit_balance`, `number_series`, etc. |
 | `with_lock` | serialize concurrent operations by model/key/domain lock |
 
 Expressions in steps reference `data` (payload), `vars`/`steps` (prior results), `context` (`actor`/`session`), `params`. `@name` references a bound step result.

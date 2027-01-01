@@ -65,6 +65,7 @@ Structured editor while preserving raw YAML:
 | Queries | all 14 modes; rows mapping, filters/operators, order, search, pagination, mode block YAML |
 | Commands | all 7 operations; field mapping, defaults, validate, key generation, unique, lookup, related/children, events, session, result, audit, settings |
 | Widgets | page-level widget library: create/edit/delete; type, title, query, permission, col, link, per-type keys, full YAML |
+| Sequences | page-level ID rules: key, format, reset, scope, device, permission, description, token hints, full YAML |
 | Exports | query, formats, filename, title, columns, permission |
 | Field sets | reusable field lists |
 

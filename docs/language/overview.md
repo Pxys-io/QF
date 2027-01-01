@@ -11,6 +11,7 @@ QF is a YAML-first declarative application language. Everything a business app n
 | Pages | `pages/*.yaml` (or `hms/pages/definitions/`) | screens: tabs → views → fields/columns/widgets → actions |
 | Fragments | `pages/_*.yaml` | shared `definitions:`, `widgets:`, global `queries:`/`commands:` |
 | Services | `qf/services/*.yaml` | named query/command services and multi-step QF steps |
+| Sequences | `pages/*.yaml` `sequences:`, `qf/sequences/*.yaml` | offline-idempotent ID/number formats (RNG, dates, counters) |
 | Database | `qf/db/tables/*.yaml` | table/column/index/FK/unique definitions |
 | Relations | `qf/db/relations/*.yaml` | named belongs_to/has_many/many_to_many relations |
 | Migrations | `qf/db/migrations/NNNN-*.yaml` | ordered schema/data changes + ledger/checksum versioning |
@@ -39,6 +40,7 @@ QF is a YAML-first declarative application language. Everything a business app n
 16. **Job / reporting definition** — async exports/schedules/cache metadata (reporting primitives).
 17. **Locale/translation** — i18n keys/strings and RTL support.
 18. **Pack** — versioned bundle of models/connectors/pages/services/assets installed by lockfile.
+19. **Sequence** — named ID format (random digits, dates, counters, ULID/UUID/device) with offline idempotent allocation ledger.
 
 ## Design rules (must follow)
 
@@ -74,6 +76,7 @@ commands: { <name>: <command spec> }
 actions: { <name>: <action spec> }
 exports: { <name>: <export spec> }
 search_indexes: { <name>: <search index spec> }
+sequences: { <name>: <sequence format spec> }
 ```
 
 Next: [Pages, views & fields](pages-views-fields.md).

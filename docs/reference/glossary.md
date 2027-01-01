@@ -25,6 +25,9 @@
 | **Backfill** | Data migration operation updating matching rows with literal/expression values; dry-run supported. |
 | **Ledger** | `qf_schema_migrations` table storing append-only migration/schema change entries with success/checksum metadata. |
 | **Checksum drift** | Applied migration file changed after apply (recorded SHA-256 differs); `in_sync` false. |
+| **Sequence** | Named declarative ID/number rule (`sequences:` / `qf/sequences/*.yaml`) with format tokens, reset, scope, device and optional permission. |
+| **Sequence allocation ledger** | `qf_sequence_allocations` rows storing every value plus optional idempotency key and payload fingerprint; counters live in `qf_sequence_counters`. |
+| **Idempotency key** | Caller-retry key for sequence allocation; same key + same payload replays the stored value, different payload raises conflict. |
 | **DB version** | `current` applied migration vs `head` latest declared migration; pending/failed/drift make out of sync. |
 | **Bend** | External proof-oriented language used for fail-closed domain law validation (`qf/bend/*.bend`). |
 | **Law / proof** | Pure Bend invariant (`placings/laws`) and executable proof aggregated by `PROOF.bend`. |

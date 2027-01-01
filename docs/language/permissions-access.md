@@ -110,7 +110,7 @@ The generated API blueprint (`hms/views/api.py`) is mounted at `/api`, `/q/api`,
 
 ## Testing gates
 
-- `tests/qf_crud_permissions.py` — 96 tables × 4 ops × 8 roles coverage, fail-closed validation
+- `tests/qf_crud_permissions.py` — 98 tables × 4 ops × 8 roles coverage, fail-closed validation
 - `tests/qf_rules.py` — every table/op/field equation parse/evaluate, deny semantics
 - `tests/qf_permissions.py` / permission UI tests — field/action/tab policies and tampered POST refusals
 - `tests/qf_access_scopes.py` — record scopes/ACL/delegation/simulator

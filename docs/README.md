@@ -13,6 +13,7 @@ QF (“Qflow”) is a declarative, metadata-driven low-code application DSL and 
 | [Widgets](language/widgets.md) | Metric/list/chart/detail/quick-action/custom/search widgets |
 | [Queries & expressions](language/queries-expressions.md) | 14 query modes, filters, catalogs, safe expressions, formatters |
 | [Commands & services](language/commands-services.md) | Command operations, step engine, service bridge |
+| [Sequences & offline IDs](language/sequences.md) | Format rules, random/sequential/date tokens, idempotent offline allocation |
 | [Database, migrations & versioning](language/database-migrations.md) | `qf/db` tables/relations, migration ledger, checksums, backfills |
 | [Permissions & access](language/permissions-access.md) | CRUD/row/field rules, record scopes, sharing, delegation |
 | [Platform features](language/platform-features.md) | i18n/RTL, global search, reporting/jobs, metering, generated API, packs, Bend |

@@ -37,7 +37,7 @@ QF separates **metadata** (YAML definitions) from the **runtime** (Python interp
 | App factory/config | `hms/__init__.py`, `config.py`, `extensions.py`, `utils.py` |
 | Language/interpreter | `services/qf_language.py`, `services/qf_queries.py`, `services/qf_services.py`, `services/qf_steps.py`, `services/qf_bend.py` |
 | Page runtime | `services/pages.py`, `views/pages.py`, `views/api.py`, `widgets/__init__.py` |
-| Database/schema | `services/qf_schema.py`, `services/qf_migrations.py`, `services/qf_db.py`, `services/qf_crud.py`, `services/qf_models.py` |
+| Database/schema | `services/qf_schema.py`, `services/qf_migrations.py`, `services/qf_db.py`, `services/qf_crud.py`, `services/qf_models.py`, `services/qf_sequences.py` |
 | Permissions | `permissions.py`, `services/qf_permissions.py`, `services/qf_rules.py`, `services/qf_access.py`, `services/qf_permission_catalog.py` |
 | Search/i18n/reporting | `services/qf_search.py`, `services/qf_i18n.py` (+ compat aliases), `services/qf_reporting.py`, `services/qf_jobs.py` |
 | Metering/packs | `services/qf_metering.py`, `services/qf_packs.py`, `services/qf_connectors.py` |
@@ -63,6 +63,7 @@ Domain models, permissions and connectors live in **packs**:
 - Page directories come from `QF_PAGES_DIR` (os.pathsep/comma separated), otherwise project/default pages.
 - `QF_PACKS` (default `core_platform,healthcare`) controls loaded connector packs.
 - `QF_DB_MANIFEST` / `QF_DB_DIR` / `QF_APP_DIR` resolve project database definitions.
+- `QF_DEVICE_ID` supplies the `{device}` token for offline sequence/ID rules; `qf/sequences/*.yaml` and page `sequences:` declarations are loaded alongside pages.
 - `DATABASE_URL` is SQLite or PostgreSQL; `QF_AUTO_MIGRATE=0` disables startup schema sync.
 
 ## Builder architecture

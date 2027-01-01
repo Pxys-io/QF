@@ -106,7 +106,7 @@ Expressions appear in `expr:` fields across queries/commands/widgets/fields/acti
 
 - literals, arithmetic, comparisons, boolean `and/or/not`, ternary (`a if cond else b`)
 - indexing `d['key']`, attributes/methods on safe values (str/list/dict/date/datetime methods like `.lower()`, `.replace()`, `.title()`, `.split()`, `.isoformat()`)
-- named functions: `abs`, `age`, `all`, `any`, `chips`, `coalesce`, `collect`, `date`, `datetime`, `days_ago`, `days_between`, `decimal`, `elapsed`, `first_where`, `flatten_dict`, `int`, `float`, `join_parts`, `join_with`, `len`, `lower`, `max`, `min`, `minutes_since`, `money`, `now`, `number_series`, `round`, `setting`, `split_list`, `str`, `summary`, `medication_summary`, `title`, `to_json`, `today`, `upper`, `deposit_balance`, `page_url`, `audit_detail`, etc.
+- named functions: `abs`, `age`, `all`, `any`, `chips`, `coalesce`, `collect`, `date`, `datetime`, `days_ago`, `days_between`, `decimal`, `elapsed`, `first_where`, `flatten_dict`, `int`, `float`, `join_parts`, `join_with`, `len`, `lower`, `max`, `min`, `minutes_since`, `money`, `now`, `number_series`, `sequence(key, idempotency_key=None, scope=None)` (offline-idempotent sequence IDs, see [Sequences](sequences.md)), `round`, `setting`, `split_list`, `str`, `summary`, `medication_summary`, `title`, `to_json`, `today`, `upper`, `deposit_balance`, `page_url`, `audit_detail`, etc.
 - common safe helpers: `summary(...)` for readable clinical JSON, `string`/list/dict/date methods.
 
 Rejected: imports, arbitrary function calls, lambda/exec/eval/dunder escapes.

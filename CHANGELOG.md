@@ -3,6 +3,7 @@
 ## Unreleased — 2026-12-31
 
 ### Added
+- Offline-idempotent sequence/ID generator: declarative `sequences:` formats (`####` random digits, `{seq:04}` counters, `YYYY/MM/DD`, `{uuid}`, `{ulid}`, `{device}`, `{hex:N}`), daily/monthly/yearly reset, scoped counters, idempotency-key ledger with conflict detection, command field source, `sequence` step primitive, safe-expression helper, `POST /api/sequences/<name>`, Page Studio Sequences editor, tables/migration `0009-platform-sequences`.
 - Migration & DB versioning: SHA-256 checksums on migrations, checksum-drift detection, `db_version()`/`db-version` CLI, schema-migrate `--dry-run`, declarative `backfill` data migrations, `schema-migration-new` helper, `QF_DB_VERSION_STRICT`. `reset-db`/`init-db` now sync the migration ledger so fresh DBs start at head.
 - Page widgets runtime: top-level `widgets:` library, shared `_*.yaml` widgets, view `widgets:`/`widget:` refs, inline/override widgets, `page.header_widgets`, widget types `metric`, `list`, `chart`, `detail`, `quick_actions`, `custom` (sandboxed iframe) and `search`.
 - Builder: Page Studio Widgets editor, view widget wiring, header-widgets editor, widget vocabulary/parity manifest.

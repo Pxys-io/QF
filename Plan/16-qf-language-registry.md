@@ -108,6 +108,7 @@ If a migration needs a new QF primitive:
 | Relation existence filter | Delivered | `filters: [{field: relation, mode: exists|empty, where: [{field, op, value}]}]` |
 | Board query | Delivered | `board: {model, group_by, filters, lanes, item, stats}` returns `{lanes, stats}` |
 | Number series | Delivered | `number_series(prefix, model=None, field='number', width=4)` builds a dated unique number |
+| Sequences / offline IDs | Delivered | `sequences:` / `qf/sequences/*.yaml` formats (`####` RNG, `{seq:04}`, date tokens, `{uuid}`, `{ulid}`, `{device}`), reset/scope/device/permission, local counter + idempotency ledger (`qf_sequence_counters`/`qf_sequence_allocations`, migration 0009), command field `{sequence: ...}`, `sequence` step primitive, `sequence()` expression, `POST /api/sequences/<name>`, Page Studio Sequences editor. Evidence: `tests/qf_sequences.py` |
 | Window filters | Delivered | `op: within` with `windows` map (24h/48h/72h/7d/30d) against a datetime column |
 | Lookup filters/preference | Delivered | `lookups` accept `where` (ops incl. `in`) and `prefer: {field, order}` before the date order |
 | Filtered relation slices | Delivered | `relations` accept `where`, `order` and `limit` for one projection of a related list |
