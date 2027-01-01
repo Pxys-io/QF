@@ -35,6 +35,15 @@ def proof() -> Bool:
     D.prescription_ok(1000, 365),
     Bool.not(D.prescription_ok(0, 0)),
     Bool.not(D.prescription_ok(1001, 0)),
-    Bool.not(D.prescription_ok(1, 366))
+    Bool.not(D.prescription_ok(1, 366)),
+    D.inventory_tracking_ok(5, 3, 2027, 2026, 1, 1, 1),
+    D.inventory_tracking_ok(0, 0, 2026, 2026, 0, 0, 0),
+    Bool.not(D.inventory_tracking_ok(0, 3, 2027, 2026, 1, 1, 1)),
+    Bool.not(D.inventory_tracking_ok(5, 0, 2027, 2026, 1, 1, 1)),
+    Bool.not(D.inventory_tracking_ok(5, 3, 2025, 2026, 1, 0, 1)),
+    D.inventory_valuation_ok(10, 1000, 10000),
+    D.inventory_valuation_ok(1, 100000, 100000),
+    Bool.not(D.inventory_valuation_ok(10, 1000, 9999)),
+    Bool.not(D.inventory_valuation_ok(0, 1000, 0))
   ]
   List.all(&1, Bool, b => b, checks)

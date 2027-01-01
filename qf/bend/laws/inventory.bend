@@ -46,3 +46,19 @@ def medication_stock_ok(stock: U32, reorder_level: U32) -> Bool:
 def prescription_ok(+quantity: U32, duration_days: U32) -> Bool:
   Bool.and(Bool.and(U32.is_ge(quantity, 1), U32.is_le(quantity, 1000)),
     U32.is_le(duration_days, 365))
+
+# Inventory depth (E2): traceability and valuation invariants.
+# Tracking: a tracked item must carry the required batch/serial/expiry metadata.
+def inventory_tracking_ok(+batch_len: U32, +serial_len: U32,
+                         +expiry_year: U32, +current_year: U32,
+                         +track_batch: U32, +track_serial: U32,
+                         +track_expiry: U32) -> Bool:
+  Bool.and(Bool.or(U32.is_eq(track_batch, 0), C.positive(batch_len)),
+    Bool.and(Bool.or(U32.is_eq(track_serial, 0), C.positive(serial_len)),
+      Bool.or(U32.is_eq(track_expiry, 0), U32.is_ge(expiry_year, current_year))))
+
+# Valuation: total cost must equal quantity * unit cost.
+def inventory_valuation_ok(+quantity: U32, +unit_cost_cents: U32,
+                          +total_cents: U32) -> Bool:
+  Bool.and(C.positive(quantity),
+    U32.is_eq(total_cents, (quantity * unit_cost_cents : U32)))

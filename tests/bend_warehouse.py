@@ -297,4 +297,26 @@ assert guard_args('warehouse.shipment.status', {'shipment_id': '1',
     'u32', 4)
 print(f'OK {len(guarded)} warehouse commands are guarded by matching Bend laws')
 
+# Inventory depth (E2) laws: traceability and valuation.
+inventory_law_cases = [
+    ('inventory_tracking_ok', [('u32', 5), ('u32', 3), ('u32', 2027), ('u32', 2026),
+                              ('u32', 1), ('u32', 1), ('u32', 1)], True),
+    ('inventory_tracking_ok', [('u32', 0), ('u32', 0), ('u32', 2026), ('u32', 2026),
+                              ('u32', 0), ('u32', 0), ('u32', 0)], True),
+    ('inventory_tracking_ok', [('u32', 0), ('u32', 3), ('u32', 2027), ('u32', 2026),
+                              ('u32', 1), ('u32', 1), ('u32', 1)], False),
+    ('inventory_tracking_ok', [('u32', 5), ('u32', 0), ('u32', 2027), ('u32', 2026),
+                              ('u32', 1), ('u32', 1), ('u32', 1)], False),
+    ('inventory_tracking_ok', [('u32', 5), ('u32', 3), ('u32', 2025), ('u32', 2026),
+                              ('u32', 0), ('u32', 0), ('u32', 1)], False),
+    ('inventory_valuation_ok', [('u32', 10), ('u32', 1000), ('u32', 10000)], True),
+    ('inventory_valuation_ok', [('u32', 1), ('u32', 100000), ('u32', 100000)], True),
+    ('inventory_valuation_ok', [('u32', 10), ('u32', 1000), ('u32', 9999)], False),
+    ('inventory_valuation_ok', [('u32', 0), ('u32', 1000), ('u32', 0)], False),
+]
+for law, args, expected in inventory_law_cases:
+    observed = qf_bend.check_law(law, args)
+    assert observed is expected, (law, args, observed, expected)
+print(f'OK {len(inventory_law_cases)} inventory depth law checks match proof outcomes')
+
 print('BEND WAREHOUSE LAWS PASSED')

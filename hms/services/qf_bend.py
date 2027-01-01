@@ -181,6 +181,7 @@ LAW_MODULE = {
     'movement_ok': 'In', 'dispense_status_ok': 'In',
     'administration_ok': 'In', 'medication_stock_ok': 'In',
     'prescription_ok': 'In',
+    'inventory_tracking_ok': 'In', 'inventory_valuation_ok': 'In',
     # platform
     'workflow_ok': 'Pl', 'workflow_task_ok': 'Pl',
     'workflow_transition_ok': 'Pl', 'workflow_start_ok': 'Pl',

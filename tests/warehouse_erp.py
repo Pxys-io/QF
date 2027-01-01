@@ -225,5 +225,86 @@ post('/q/warehouse.stock/action/warehouse.stocktake.approve', {'stocktake_id': s
 post('/q/warehouse.stock/action/warehouse.reorder.suggest', {
     'item_id': str(item_id), 'location_id': str(location_id), 'suggested_quantity': '7', 'reason': 'low',
 })
+
+# Tracked item transfer preserves batch/serial/expiry metadata end to end.
+post('/q/warehouse.items/action/warehouse.item.create', {
+    'sku': 'TRACK-1', 'name': 'Tracked Widget', 'uom': 'unit', 'unit_cost': '10',
+    'track_batch': '1', 'track_serial': '1', 'track_expiry': '1', 'is_active': '1',
+})
+Items = get_model('Items')
+with app.app_context():
+    tracked_item_id = Items.query.filter_by(sku='TRACK-1').one().id
+post('/q/warehouse.stock/action/warehouse.stock.receive', {
+    'item_id': str(tracked_item_id), 'location_id': str(location_id),
+    'quantity': '3', 'batch_number': 'TRK-BATCH', 'lot_number': 'TRK-SERIAL',
+    'expiry_date': '2027-06-01', 'unit_cost': '10',
+})
+StockBatches = get_model('StockBatches')
+with app.app_context():
+    tracked_batch_id = StockBatches.query.filter_by(batch_number='TRK-BATCH').one().id
+post('/q/warehouse.warehouses/action/warehouse.location.create', {
+    'warehouse_id': str(warehouse_id), 'code': 'T2', 'name': 'Tracked aisle 2', 'is_active': '1',
+})
+Locations = get_model('Locations')
+with app.app_context():
+    tracked_loc2_id = Locations.query.filter_by(code='T2').one().id
+post('/q/warehouse.stock/action/warehouse.transfer.create', {
+    'transfer_number': 'TRF-TRACKED', 'item_id': str(tracked_item_id),
+    'from_location_id': str(location_id), 'to_location_id': str(tracked_loc2_id),
+    'quantity': '2', 'batch_id': str(tracked_batch_id),
+})
+StockTransfers = get_model('StockTransfers')
+with app.app_context():
+    tracked_tid = StockTransfers.query.filter_by(transfer_number='TRF-TRACKED').one().id
+post('/q/warehouse.stock/action/warehouse.transfer.ship', {'transfer_id': str(tracked_tid)})
+post('/q/warehouse.stock/action/warehouse.transfer.receive', {'transfer_id': str(tracked_tid)})
+with app.app_context():
+    dest_batch = StockBatches.query.filter_by(location_id=tracked_loc2_id,
+                                            batch_number='TRK-BATCH').one()
+    assert dest_batch.lot_number == 'TRK-SERIAL', dest_batch.lot_number
+    assert dest_batch.expiry_date is not None
+    assert dest_batch.quantity_remaining == 2
+    ValuationLayers = get_model('ValuationLayers')
+    assert ValuationLayers.query.filter_by(location_id=tracked_loc2_id,
+                                          batch_id=dest_batch.id).count() == 1
+print('OK tracked transfer preserves batch/serial/expiry and valuation')
+
+# Fail-closed: tracked item transfer without source batch metadata is refused.
+post('/q/warehouse.items/action/warehouse.item.create', {
+    'sku': 'TRACK-2', 'name': 'Tracked Widget 2', 'uom': 'unit', 'unit_cost': '10',
+    'track_batch': '1', 'track_serial': '1', 'track_expiry': '1', 'is_active': '1',
+})
+with app.app_context():
+    tracked2_item_id = Items.query.filter_by(sku='TRACK-2').one().id
+before = 0
+with app.app_context():
+    before = StockTransfers.query.count()
+response = client.post('/q/warehouse.stock/action/warehouse.transfer.create', data={
+    'transfer_number': 'TRF-TRACKED-FAIL', 'item_id': str(tracked2_item_id),
+    'from_location_id': str(location_id), 'to_location_id': str(tracked_loc2_id),
+    'quantity': '1',
+}, follow_redirects=False)
+with app.app_context():
+    assert StockTransfers.query.count() == before, 'fail-closed transfer created a row'
+print('OK tracked transfer without source batch is fail-closed')
+
+# Stocktake approval does not create tracking-incomplete STK-LOT batches.
+Stocktakes = get_model('Stocktakes')
+StocktakeLines = get_model('StocktakeLines')
+post('/q/warehouse.stock/action/warehouse.stocktake.create', {
+    'stocktake_number': 'ST-TRACKED', 'warehouse_id': str(warehouse_id),
+})
+with app.app_context():
+    tracked_sid = Stocktakes.query.filter_by(stocktake_number='ST-TRACKED').one().id
+post('/q/warehouse.stock/action/warehouse.stocktake.count', {
+    'stocktake_id': str(tracked_sid), 'item_id': str(item_id),
+    'location_id': str(location_id), 'counted_quantity': '999',
+})
+post('/q/warehouse.stock/action/warehouse.stocktake.approve', {'stocktake_id': str(tracked_sid)})
+with app.app_context():
+    bad = StockBatches.query.filter(StockBatches.batch_number.like('STK-%')).count()
+    assert bad == 0, bad
+print('OK stocktake approval creates no tracking-incomplete batches')
+
 print('OK E2 inventory depth flows')
 print('WAREHOUSE ERP TESTS PASSED')
