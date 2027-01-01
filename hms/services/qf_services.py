@@ -29,7 +29,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 KINDS = ('query', 'command')
-PROVIDERS = ('qf', 'connector')
+PROVIDERS = ('qf', 'connector', 'plugin')
 _CACHE: dict[str, tuple[tuple, dict]] = {}
 
 
@@ -140,9 +140,14 @@ def validate_definition(name: str, entry: dict) -> list[str]:
                     errors.append(f'{name}: provider qf both needs {key} mapping')
         elif not isinstance(entry.get('spec'), dict) or not entry['spec']:
             errors.append(f'{name}: provider qf needs a spec mapping')
-    else:
+    elif provider == 'connector':
         if not entry.get('service'):
             errors.append(f'{name}: connector needs a service/domain')
+    elif provider == 'plugin':
+        if not entry.get('plugin'):
+            errors.append(f'{name}: plugin needs a plugin name')
+        if not entry.get('capability'):
+            errors.append(f'{name}: plugin needs a capability name')
     if entry.get('result') is not None and not isinstance(entry['result'], dict):
         errors.append(f'{name}: result must be a mapping')
     return errors
@@ -241,6 +246,19 @@ def run_query(name: str, context: dict, params: dict | None = None):
         from hms.services.qf_language import run_query_spec
         result = run_query_spec(_connector_spec(name, entry), context, params,
                                 _skip_service=True)
+    elif entry.get('provider') == 'plugin':
+        from hms.services.qf_plugin import get_plugin
+        pname = entry.get('plugin')
+        cap = entry.get('capability') or name
+        # ensure loaded/enabled
+        try:
+            rec = get_plugin(pname)
+            if not rec.get('enabled', True):
+                raise QFServiceError(f'plugin {pname!r} is disabled')
+        except Exception as exc:
+            raise QFServiceError(str(exc)) from exc
+        from hms.services.qf_queries import run_query as _rq
+        result = _rq(cap, context, params)
     else:
         from hms.services.qf_language import run_query_spec
         result = run_query_spec(entry['spec'], context, params,
@@ -263,6 +281,18 @@ def run_command(name: str, context: dict, data: dict | None = None):
         from hms.services.qf_language import run_command_spec
         result = run_command_spec(_connector_spec(name, entry), context, data,
                                   _skip_service=True)
+    elif entry.get('provider') == 'plugin':
+        from hms.services.qf_plugin import get_plugin
+        pname = entry.get('plugin')
+        cap = entry.get('capability') or name
+        try:
+            rec = get_plugin(pname)
+            if not rec.get('enabled', True):
+                raise QFServiceError(f'plugin {pname!r} is disabled')
+        except Exception as exc:
+            raise QFServiceError(str(exc)) from exc
+        from hms.capabilities.registry import run_command as _rc
+        result = _rc(cap, context, data or {})
     else:
         from hms.services.qf_language import run_command_spec
         result = run_command_spec(_service_spec(entry), context, data,
