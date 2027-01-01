@@ -211,16 +211,25 @@ def generate_patient_number():
 
     Numbers are never reused: the sequence starts above the highest numeric
     number already issued and skips values with three equal digits in a row.
+    Tenant-scoped when the Patient model is tenant-owned.
     """
     from hms.services.qf_models import get_model
     Patient = get_model('Patient')
     from hms.services.qf_settings import get_int
+    try:
+        from hms.services.qf_tenancy import tenant_owned, current_tenant_id
+        tid = current_tenant_id()
+    except Exception:
+        tenant_owned = lambda m: False
+        tid = None
 
     first = get_int('mrn_first_number', 80000000)
     digits = max(get_int('mrn_digits', 8), 4)
     highest = first - 1
-    for (number,) in (db.session.query(Patient.patient_number)
-                      .filter(Patient.patient_number.like('PT%')).all()):
+    q = db.session.query(Patient.patient_number).filter(Patient.patient_number.like('PT%'))
+    if tenant_owned(Patient) and tid is not None:
+        q = q.filter(Patient.tenant_id == tid)
+    for (number,) in q.all():
         try:
             highest = max(highest, int(str(number)[2:]))
         except (TypeError, ValueError):
@@ -230,7 +239,10 @@ def generate_patient_number():
         formatted = str(candidate).zfill(digits)
         if not _has_repeated_digits(formatted):
             number = f'PT{formatted}'
-            if Patient.query.filter_by(patient_number=number).first() is None:
+            exists_q = Patient.query.filter_by(patient_number=number)
+            if tenant_owned(Patient) and tid is not None:
+                exists_q = exists_q.filter_by(tenant_id=tid)
+            if exists_q.first() is None:
                 return number
         candidate += 1
 

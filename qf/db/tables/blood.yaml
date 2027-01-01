@@ -9,7 +9,8 @@ tables:
   blood_units:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
-      donation_number: {type: "string(40)", nullable: false, unique: true}
+      tenant_id: {type: "integer", nullable: true}
+      donation_number: {type: "string(40)", nullable: false}
       blood_type: {type: "string(5)", nullable: false}
       component: {type: "string(30)", default: "packed_cells"}
       volume_ml: {type: "integer", default: 450}
@@ -25,11 +26,12 @@ tables:
       - {name: "ix_blood_units_status", columns: ["status"]}
       - {name: "ix_blood_units_expires_on", columns: ["expires_on"]}
     unique_constraints:
-      - {name: "uq_blood_unit_donation", columns: ["donation_number"]}
+      - {name: "uq_t_blood_unit_donation", columns: ["tenant_id", "donation_number"]}
 
   blood_crossmatches:
     columns:
       id: {type: "integer", primary_key: true, autoincrement: true}
+      tenant_id: {type: "integer", nullable: true}
       blood_request_id: {type: "integer", nullable: false}
       blood_unit_id: {type: "integer", nullable: false}
       compatibility: {type: "string(20)", default: "compatible"}

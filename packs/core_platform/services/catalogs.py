@@ -291,17 +291,57 @@ DEFAULT_CATALOGS = [
 ]
 
 
-def ensure_catalogs() -> None:
+def _tenant_id():
+    try:
+        from hms.services.qf_tenancy import tenant_owned, current_tenant_id
+        if tenant_owned(Catalog):
+            return current_tenant_id()
+    except Exception:
+        return None
+    return None
+
+
+def _scoped_catalog_query(key=None, tenant_id=None):
+    q = Catalog.query
+    try:
+        from hms.services.qf_tenancy import tenant_owned
+        if tenant_owned(Catalog):
+            tid = tenant_id if tenant_id is not None else _tenant_id()
+            if tid is None:
+                return q.filter(Catalog.id == -1)
+            q = q.filter_by(tenant_id=tid)
+    except Exception:
+        pass
+    if key is not None:
+        q = q.filter_by(key=key)
+    return q
+
+
+def ensure_catalogs(tenant_id=None) -> None:
     """Seed the default catalogs once; never overwrite tenant edits."""
     try:
+        try:
+            from hms.services.qf_tenancy import tenant_owned
+            scoped = tenant_owned(Catalog)
+        except Exception:
+            scoped = False
+            tenant_owned = lambda m: False
+        tid = tenant_id if tenant_id is not None else (_tenant_id() if scoped else None)
+        if scoped and tid is None:
+            return
         created = False
         for order, spec in enumerate(DEFAULT_CATALOGS):
-            if Catalog.query.filter_by(key=spec['key']).first() is not None:
+            q = Catalog.query.filter_by(key=spec['key'])
+            if scoped:
+                q = q.filter_by(tenant_id=tid)
+            if q.first() is not None:
                 continue
             catalog = Catalog(key=spec['key'], name=spec['name'],
                               description=spec.get('description'),
                               scope=spec.get('scope', 'clinical'),
                               sort_order=order, is_active=True)
+            if scoped:
+                catalog.tenant_id = tid
             db.session.add(catalog)
             db.session.flush()
             for index, item in enumerate(spec['items']):
@@ -309,9 +349,12 @@ def ensure_catalogs() -> None:
                     name, code = item
                 else:
                     name, code = item, ''
-                db.session.add(CatalogItem(
+                row = CatalogItem(
                     catalog_id=catalog.id, name=name, code=code or '',
-                    sort_order=index, is_active=True))
+                    sort_order=index, is_active=True)
+                if tenant_owned(CatalogItem):
+                    row.tenant_id = tid
+                db.session.add(row)
             created = True
         if created:
             db.session.commit()
@@ -322,7 +365,7 @@ def ensure_catalogs() -> None:
 
 def catalog_item_names(key: str) -> list[str]:
     ensure_catalogs()
-    catalog = Catalog.query.filter_by(key=key).first()
+    catalog = _scoped_catalog_query(key).first()
     if catalog is None:
         return []
     return [item.name for item in catalog.items if item.is_active]

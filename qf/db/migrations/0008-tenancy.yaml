@@ -1,0 +1,7 @@
+# Multi-tenancy foundation (issue #3).
+id: 0008-tenancy
+description: Tenant/org/facility hierarchy and tenant_id isolation columns
+operations:
+  - {type: create_table, table: tenants}
+  - {type: create_table, table: organizations}
+  - {type: create_table, table: facilities}
