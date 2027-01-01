@@ -1,0 +1,30 @@
+name: demo
+description: Demo warehouse data.
+seed: 2025
+records:
+  - ref: main_warehouse
+    model: Warehouses
+    key: [code]
+    values:
+      code: MAIN
+      name: Main Warehouse
+      city: Cairo
+      country: Egypt
+      is_active: true
+  - ref: general_category
+    model: ItemCategories
+    key: [code]
+    values:
+      code: GEN
+      name: General
+      is_active: true
+  - model: Items
+    key: [sku]
+    values:
+      sku: SKU-001
+      name: Demo Item
+      category_id: {$ref: general_category.id}
+      uom: unit
+      unit_cost: 10
+      sale_price: 15
+      is_active: true

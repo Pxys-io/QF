@@ -561,6 +561,21 @@ def main():
     parser.add_argument('--keep-data', action='store_true', help='Keep owned data/tables on uninstall/disable')
     parser.add_argument('--drop-data', action='store_true', help='Drop owned tables on uninstall when safe')
     parser.add_argument('--refresh', action='store_true', help='Rebuild lockfile from disk')
+    parser.add_argument('--profile', help='Seed profile name or path')
+    parser.add_argument('--seed', type=int, default=None,
+                        help='Deterministic random seed for seed profiles')
+    parser.add_argument('--list', action='store_true', dest='list_seed_profiles',
+                        help='List available seed profiles')
+    parser.add_argument('--reset-project', action='store_true',
+                        help='Reset project seed state before seeding')
+    parser.add_argument('--project', help='Builder project slug for project seeding')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='Validate/count seed changes without committing')
+    parser.add_argument('--validate', action='store_true',
+                        help='Validate a seed profile without running it')
+    parser.add_argument('--tenant', help='Tenant key to stamp on seeded records')
+    parser.add_argument('profile_name', nargs='?',
+                        help='Seed profile name (positional)')
     args = parser.parse_args()
 
     if args.command == 'init-db':
@@ -568,13 +583,70 @@ def main():
     elif args.command == 'reset-db':
         init_db(reset=True)
     elif args.command == 'seed':
+        # Project context: allow running against a builder project.
+        if args.project:
+            from hms.services import qf_builder
+            if args.list_seed_profiles:
+                print('\n'.join(qf_builder.list_seed_profiles(args.project)))
+                return 0
+            if args.validate:
+                profile = args.profile or args.profile_name
+                if not profile:
+                    print('seed --validate requires --profile <name>')
+                    return 2
+                result = qf_builder.validate_seed_profile(args.project, profile)
+                print(json.dumps(result, indent=2, default=str))
+                return 0 if result.get('ok') else 1
+            profile = args.profile or args.profile_name
+            result = qf_builder.seed_project(
+                args.project, profile=profile, seed=args.seed,
+                dry_run=args.dry_run, reset=args.reset_project,
+                tenant_key=args.tenant)
+            print(json.dumps(result, indent=2, default=str))
+            return 0 if result.get('ok', True) else 1
+
+        # List profiles without touching the database.
+        if args.list_seed_profiles:
+            from hms.services import qf_seeds
+            profiles = qf_seeds.list_seed_profiles()
+            for name in profiles:
+                print(name)
+            return 0
+
+        profile = args.profile or args.profile_name
+        if args.validate:
+            if not profile:
+                print('seed --validate requires --profile <name>')
+                return 2
+            from hms.services import qf_seeds
+            result = qf_seeds.validate_seed_profile(profile)
+            print(json.dumps(result, indent=2, default=str))
+            return 0 if result.get('ok') else 1
+
         with create_app(auto_migrate=False).app_context():
             from hms.services.qf_schema import auto_migrate
 
             result = auto_migrate(db.engine)
             if result['applied']:
                 print(f"  schema: {result['applied']} change(s) applied")
-            seed_all()
+
+            if args.reset_project:
+                init_db(reset=True)
+
+            if profile:
+                from hms.services import qf_seeds
+                run_result = qf_seeds.run_seed_profile(
+                    profile, seed=args.seed, dry_run=args.dry_run,
+                    tenant_key=args.tenant, reset=args.reset_project)
+                print(f"  profile: {run_result.get('profile')}")
+                print(f"  seed: {run_result.get('seed')}")
+                print(f"  created: {run_result.get('created')}")
+                print(f"  updated: {run_result.get('updated')}")
+                print(f"  skipped: {run_result.get('skipped')}")
+                if args.dry_run:
+                    print('  dry-run: no changes committed')
+            else:
+                seed_all()
     elif args.command == 'schema-check':
         return schema_check()
     elif args.command == 'schema-sync':

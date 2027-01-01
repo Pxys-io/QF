@@ -1,0 +1,5 @@
+name: demo
+description: Demo seed profile (deterministic demo data).
+seed: 42
+extends: [base]
+records: []

@@ -23,6 +23,8 @@ from __future__ import annotations
 import copy
 import io
 import os
+import subprocess
+import sys
 import re
 import shutil
 import threading
@@ -2025,3 +2027,81 @@ def import_project(data: bytes, name: str | None = None) -> dict:
             shutil.rmtree(target, ignore_errors=True)
             raise QFBuilderError(f'Imported project has invalid qf/packs.lock.yaml: {exc}')
     return project_summary(slug)
+
+
+# ---------------------------------------------------------------------------
+# Declarative seed profiles (issue #56)
+# ---------------------------------------------------------------------------
+
+def list_seed_profiles(slug: str) -> list[str]:
+    from hms.services import qf_seeds
+    return qf_seeds.list_seed_profiles(_project_path(slug))
+
+
+def validate_seed_profile(slug: str, profile: str) -> dict:
+    from hms.services import qf_seeds
+    return qf_seeds.validate_seed_profile(profile, base=_project_path(slug))
+
+
+def seed_project(slug: str, *, profile: str | None = None,
+                 seed: int | None = None, dry_run: bool = False,
+                 reset: bool = False, tenant_key: str | None = None) -> dict:
+    from hms.services import qf_seeds
+    path = _project_path(slug)
+    if reset:
+        db_path = path / 'app.db'
+        for suffix in ('', '-wal', '-shm', '-journal'):
+            try:
+                (Path(str(db_path) + suffix)).unlink(missing_ok=True)
+            except Exception:
+                pass
+    # Ensure schema exists.
+    try:
+        apply_schema(slug, allow_destructive=True)
+    except Exception as exc:
+        return {'ok': False, 'error': f'schema apply failed: {exc}'}
+    if not profile:
+        profile = 'base' if 'base' in qf_seeds.list_seed_profiles(path) else None
+        if profile is None:
+            profiles = qf_seeds.list_seed_profiles(path)
+            profile = profiles[0] if profiles else None
+    if not profile:
+        return {'ok': True, 'seeded': False, 'message': 'no seed profile found'}
+    env = os.environ.copy()
+    env['QF_APP_DIR'] = str(path / 'qf')
+    env['QF_DB_DIR'] = str(path / 'qf' / 'db')
+    env['QF_DB_MANIFEST'] = str(path / 'qf' / 'db' / 'manifest.yaml')
+    env['QF_PAGES_DIR'] = str(path / 'pages')
+    env['QF_PACKS'] = env.get('QF_PACKS', 'core_platform')
+    env['DATABASE_URL'] = f'sqlite:///{path / "app.db"}'
+    env['QF_AUTO_MIGRATE'] = '0'
+    cmd = [sys.executable, str(ROOT / 'manage.py'), 'seed']
+    if profile:
+        cmd += ['--profile', str(profile)]
+    if seed is not None:
+        cmd += ['--seed', str(seed)]
+    if dry_run:
+        cmd += ['--dry-run']
+    if tenant_key is not None:
+        cmd += ['--tenant', str(tenant_key)]
+    try:
+        result = subprocess.run(cmd, cwd=ROOT, env=env,
+                                capture_output=True, text=True, timeout=300)
+    except Exception as exc:
+        return {'ok': False, 'error': str(exc)}
+    ok = result.returncode == 0
+    return {
+        'ok': ok,
+        'profile': profile,
+        'seed': seed,
+        'dry_run': dry_run,
+        'stdout': result.stdout,
+        'stderr': result.stderr,
+        'returncode': result.returncode,
+    }
+
+
+def reset_project_seed_state(slug: str, *, profile: str | None = None,
+                            seed: int | None = None, tenant_key: str | None = None) -> dict:
+    return seed_project(slug, profile=profile, seed=seed, reset=True,
+                        tenant_key=tenant_key)
