@@ -1,7 +1,7 @@
 """RCM regression: automatic charges, scrub, submit, denial, resubmit, auth, invoice."""
 import os
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import app
@@ -101,7 +101,7 @@ print('OK prior-auth hold')
 # 6. Approve authorization, scrub passes.
 client.post('/q/rcm.overview/action/rcm.auth.decide',
             data={'auth_id': auth_id, 'status': 'approved', 'auth_number': 'AUTH-1',
-                  'valid_until': '2026-12-31'})
+                  'valid_until': (date.today() + timedelta(days=30)).isoformat()})
 with app.app_context():
     assert db.session.get(PriorAuthorization, auth_id).status == 'approved'
 client.post('/q/rcm.overview/action/rcm.scrub', data={'claim_id': claim_id})
