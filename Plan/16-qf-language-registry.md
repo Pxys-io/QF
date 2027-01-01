@@ -197,6 +197,7 @@ If a migration needs a new QF primitive:
 | 2026-12-01 | lead | Native role permission matrix and table/module permission options | (this batch) | tests/post_flows_extended.py, tests/qf_language.py |
 | 2026-12-01 | lead | Dynamic MetaTable queries (`core.records`, `core.record`, `core.list_columns`, `core.form_fields`) | (this batch) | tests/qf_language.py, tests/post_flows.py, tests/post_flows_extended.py |
 | 2026-12-02 | qf-q1 | QF service bridge (query + command), `PYTHON_QUERIES`/`PYTHON_COMMANDS` snapshots, connector-aware purity report | 6d193c9 | tests/qf_language.py, tests/qf_global_queries.py, scripts/qf_purity_report.py |
+| 2026-12-30 | qf-7 | Release/environment promotion service: immutable snapshots, env/tenant pointers, diff/impact, validation+migration gate, rollback, builder/CLI surfaces | (this PR) | tests/qf_releases.py |
 | 2026-12-02 | qf-q1 | 46 global query specs: 14 declarative, 32 service-wrapped; `clinical.lab_types`, `clinical.medications`, `financial.services`, `financial.patient_bills`, `financial.bill_context`, `rcm.claim_context`, `core.relationships`, `patient.medications_summary`, `system.quick_actions_api`, `system.tables_api`, `workflow.definitions/instances/start_fields/widget_form` | (this batch) | tests/qf_global_queries.py, tests/qf_language.py, tests/permission_coverage.py |
 
 ## 9. Localization / i18n / RTL (issue #8)

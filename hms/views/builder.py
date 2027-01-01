@@ -254,6 +254,100 @@ def manifest(slug):
                            manifest_text=_dump(qf_builder.load_manifest(slug)))
 
 
+# ---------------------------------------------------------------------------
+# Releases / environments / publish / rollback
+# ---------------------------------------------------------------------------
+
+@builder_bp.route('/<slug>/releases')
+def releases(slug):
+    from hms.services import qf_releases
+    project = _project(slug)
+    root = qf_builder._project_path(slug)
+    envs = []
+    for env in qf_releases.list_environments(root):
+        active = qf_releases.active_snapshot(root, env['name'])
+        envs.append({**env, 'active': active,
+                     'history': qf_releases.list_history(root, env['name'], limit=20)})
+    drafts = qf_releases.draft_diff(root, environment='dev')
+    return render_template('builder/releases.html', project=project, envs=envs,
+                           draft_diff=drafts,
+                           environments=qf_releases.list_environments(root))
+
+
+@builder_bp.route('/<slug>/releases/publish', methods=['POST'])
+def releases_publish(slug):
+    from hms.services import qf_releases
+    root = qf_builder._project_path(slug)
+    env = (request.form.get('environment') or 'dev').strip()
+    tenant = (request.form.get('tenant') or '').strip() or None
+    notes = (request.form.get('release_notes') or '').strip()
+    approve = bool(request.form.get('approve_migrations'))
+    try:
+        result = qf_releases.publish(root, environment=env, tenant=tenant,
+                                     actor=getattr(current_user, 'username', None),
+                                     release_notes=notes, project_slug=slug,
+                                     db_path=root / 'app.db',
+                                     approve_migrations=approve)
+        snap = result['snapshot']
+        flash(f"Published {snap['id']} to {env}" + (f" (tenant {tenant})" if tenant else "") + '.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug, env=env))
+
+
+@builder_bp.route('/<slug>/releases/rollback', methods=['POST'])
+def releases_rollback(slug):
+    from hms.services import qf_releases
+    root = qf_builder._project_path(slug)
+    env = (request.form.get('environment') or 'dev').strip()
+    tenant = (request.form.get('tenant') or '').strip() or None
+    snapshot_id = (request.form.get('snapshot_id') or '').strip()
+    notes = (request.form.get('release_notes') or '').strip()
+    try:
+        qf_releases.rollback(root, environment=env, snapshot_id=snapshot_id,
+                             tenant=tenant, actor=getattr(current_user, 'username', None),
+                             release_notes=notes)
+        flash(f'Rolled back {env} to {snapshot_id}.', 'success')
+    except Exception as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('builder.releases', slug=slug, env=env))
+
+
+@builder_bp.route('/<slug>/releases/diff')
+def releases_diff(slug):
+    from hms.services import qf_releases
+    project = _project(slug)
+    root = qf_builder._project_path(slug)
+    snapshot_id = (request.args.get('snapshot_id') or '').strip()
+    against = (request.args.get('against') or '').strip() or None
+    env = (request.args.get('env') or 'dev').strip()
+    if snapshot_id:
+        data = qf_releases.snapshot_diff(root, environment=env, snapshot_id=snapshot_id, against=against)
+        diff = data['diff']
+        title = f'Snapshot {snapshot_id}'
+    else:
+        data = qf_releases.draft_diff(root, environment=env, tenant=(request.args.get('tenant') or None))
+        diff = data['diff']
+        title = f'Draft vs {env} active'
+    return render_template('builder/release_diff.html', project=project, diff=diff,
+                           title=title, env=env, snapshot_id=snapshot_id,
+                           active_snapshot=data.get('active_snapshot'))
+
+
+@builder_bp.route('/<slug>/releases/preview')
+def releases_preview(slug):
+    from hms.services import qf_releases
+    project = _project(slug)
+    root = qf_builder._project_path(slug)
+    env = (request.args.get('env') or 'dev').strip()
+    tenant = (request.args.get('tenant') or '').strip() or None
+    diff = qf_releases.draft_diff(root, environment=env, tenant=tenant)
+    validation = qf_releases.validate_for_publish(root, project_slug=slug, db_path=root / 'app.db',
+                                                  approve_migrations=False)
+    return render_template('builder/release_preview.html', project=project, diff=diff,
+                           validation=validation, env=env, tenant=tenant)
+
+
 @builder_bp.route('/<slug>/schema')
 def schema(slug):
     data = qf_builder.load_project(slug)

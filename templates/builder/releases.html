@@ -1,0 +1,107 @@
+{% extends "builder/base.html" %}
+{% block builder %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h5 class="mb-0">Environments &amp; releases</h5>
+    <div class="text-muted small">Draft edits stay in the workspace until published. Publishing creates an immutable snapshot and atomically switches the environment pointer.</div>
+  </div>
+  <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.releases_preview', slug=project.slug, env='dev') }}">Preview draft publish</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-semibold">Publish draft</div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('builder.releases_publish', slug=project.slug) }}" class="row g-2 align-items-end">
+      <div class="col-md-2">
+        <label class="form-label small">Environment</label>
+        <select class="form-select form-select-sm" name="environment">
+          {% for e in environments %}<option value="{{ e.name }}">{{ e.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small">Tenant (optional)</label>
+        <input class="form-control form-control-sm" name="tenant" placeholder="all tenants">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small">Release notes</label>
+        <input class="form-control form-control-sm" name="release_notes" placeholder="What changed">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small d-block">Migrations</label>
+        <label class="small"><input type="checkbox" name="approve_migrations" value="1"> Approve pending</label>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-primary w-100" type="submit"><i class="fas fa-rocket me-1"></i>Publish</button>
+      </div>
+    </form>
+    <div class="small text-muted mt-2">Publish is blocked when validation or migrations fail. Pending migrations require explicit approval.</div>
+  </div>
+</div>
+
+{% for env in envs %}
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div>
+      <span class="fw-semibold">{{ env.name }}</span>
+      {% if env.active %}
+        <span class="badge text-bg-success ms-2">active {{ env.active.id }}</span>
+        <span class="text-muted small ms-2">{{ env.active.created_at }} by {{ env.active.author }}</span>
+      {% else %}
+        <span class="badge text-bg-secondary ms-2">no published snapshot</span>
+      {% endif %}
+    </div>
+    <div>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.releases_diff', slug=project.slug, env=env.name) }}">Diff draft</a>
+      <a class="btn btn-sm btn-outline-primary" href="{{ url_for('builder.releases_preview', slug=project.slug, env=env.name) }}">Preview publish</a>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm mb-0 align-middle">
+        <thead><tr><th>Time</th><th>Action</th><th>Snapshot</th><th>Actor</th><th>Notes</th><th></th></tr></thead>
+        <tbody>
+        {% for h in env.history %}
+          <tr>
+            <td class="small text-muted">{{ h.ts }}</td>
+            <td><span class="badge {{ 'text-bg-success' if h.action == 'publish' else ('text-bg-warning' if h.action == 'rollback' else 'text-bg-danger') }}">{{ h.action }}</span></td>
+            <td class="small"><code>{{ h.snapshot_id or '' }}</code>{% if h.parent_snapshot_id %}<div class="text-muted">parent {{ h.parent_snapshot_id }}</div>{% endif %}</td>
+            <td class="small">{{ h.actor or '' }}</td>
+            <td class="small">{{ h.release_notes or '' }}{% if h.errors %}<div class="text-danger">{{ h.errors|join('; ') }}</div>{% endif %}</td>
+            <td class="text-end">
+              {% if h.snapshot_id %}
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('builder.releases_diff', slug=project.slug, env=env.name, snapshot_id=h.snapshot_id) }}">Diff</a>
+              <form method="post" action="{{ url_for('builder.releases_rollback', slug=project.slug) }}" class="d-inline">
+                <input type="hidden" name="environment" value="{{ env.name }}">
+                <input type="hidden" name="snapshot_id" value="{{ h.snapshot_id }}">
+                <button class="btn btn-sm btn-outline-warning" type="submit">Rollback</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-muted small p-3">No release history yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<div class="card">
+  <div class="card-header fw-semibold">Draft vs active (dev)</div>
+  <div class="card-body">
+    {% set s = draft_diff.diff.summary %}
+    <div class="small mb-2">Added {{ s.added }}, modified {{ s.modified }}, removed {{ s.removed }}, unchanged {{ s.unchanged }}.</div>
+    {% if draft_diff.diff.has_changes %}
+      <ul class="small mb-0">
+      {% for c in draft_diff.diff.changes[:20] %}
+        <li><code>{{ c.status }}</code> {{ c.kind }} <code>{{ c.path }}</code></li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <div class="text-muted small">No draft changes relative to active dev snapshot.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
