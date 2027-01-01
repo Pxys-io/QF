@@ -2,6 +2,8 @@
 
 import logging
 import os
+import sys
+from pathlib import Path
 
 try:
     from dotenv import load_dotenv
@@ -18,8 +20,28 @@ from hms.config import DevelopmentConfig, ProductionConfig, TestingConfig, confi
 from hms.extensions import csrf, db, login_manager, migrate
 
 
+def _resolve_resource_dir(name: str) -> str:
+    """Resolve a resource dir (templates/static/qf) for source and installed modes."""
+    here = Path(__file__).resolve().parent
+    # Source checkout / editable: repo root/<name>
+    candidate = here.parent / name
+    if candidate.is_dir():
+        return str(candidate)
+    # Non-editable install: sys.prefix/share/qf/<name>
+    for prefix in (getattr(sys, 'prefix', None), getattr(sys, 'base_prefix', None)):
+        if not prefix:
+            continue
+        p = Path(prefix) / 'share' / 'qf' / name
+        if p.is_dir():
+            return str(p)
+    # Fallback to the source-layout path (keeps error messages familiar).
+    return str(candidate)
+
+
 def create_app(config_name=None, auto_migrate=True):
-    app = Flask(__name__, template_folder='../templates', static_folder='../static')
+    app = Flask(__name__,
+                template_folder=_resolve_resource_dir('templates'),
+                static_folder=_resolve_resource_dir('static'))
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
     config_name = config_name or os.environ.get('FLASK_ENV', 'development')

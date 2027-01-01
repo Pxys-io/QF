@@ -940,11 +940,50 @@ def validate_page(data: dict, extra_queries=None,
                                  widgets, known_queries)
 
 
+_RUNTIME_PAGE_CACHE = {}
+
+
+class _RuntimePage:
+    """Lightweight page wrapper when QrokflowPage model/table is unavailable."""
+
+    def __init__(self, data):
+        self.key = data.get('key')
+        self.version = int(data.get('version') or 1)
+        self.name = data.get('name')
+        self.description = data.get('description')
+        self.status = data.get('status', 'published')
+        self.definition = data
+
+
+def _runtime_page_fallback(key):
+    data = _RUNTIME_PAGE_CACHE.get(key)
+    if data:
+        return _RuntimePage(data)
+    try:
+        library = _merged_library()
+        for path in page_files():
+            with open(path, encoding='utf-8') as handle:
+                raw = yaml.load(handle, Loader=_YAML_LOADER) or {}
+            doc = resolve_document(raw, library)
+            k = doc.get('key')
+            if k:
+                _RUNTIME_PAGE_CACHE[k] = doc
+            if k == key:
+                return _RuntimePage(doc)
+    except Exception:
+        return None
+    return None
+
+
 def sync_pages(actor_id: int | None = None):
     from hms.services.qf_models import get_model
     QrokflowPage = get_model('QrokflowPage')
     pages = []
     for data in register_page_runtime():
+        _RUNTIME_PAGE_CACHE[data['key']] = data
+        if QrokflowPage is None:
+            pages.append(_RuntimePage(data))
+            continue
         page = QrokflowPage.query.filter_by(key=data['key'], version=int(data['version'])).first()
         if page is None:
             page = QrokflowPage(key=data['key'], version=int(data['version']),
@@ -955,7 +994,8 @@ def sync_pages(actor_id: int | None = None):
         page.status = data.get('status', 'published')
         page.definition = data
         pages.append(page)
-    db.session.flush()
+    if QrokflowPage is not None:
+        db.session.flush()
     return pages
 
 
@@ -963,11 +1003,14 @@ def published_page(key: str):
     from hms.services.qf_models import get_model
     QrokflowPage = get_model('QrokflowPage')
     if QrokflowPage is None:
-        return None
-    return (QrokflowPage.query
-            .filter_by(key=key, status='published')
-            .order_by(QrokflowPage.version.desc())
-            .first())
+        return _runtime_page_fallback(key)
+    row = (QrokflowPage.query
+           .filter_by(key=key, status='published')
+           .order_by(QrokflowPage.version.desc())
+           .first())
+    if row is not None:
+        return row
+    return _runtime_page_fallback(key)
 
 
 def _permitted(item: dict, actor) -> bool:

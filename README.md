@@ -32,6 +32,28 @@ python app.py                      # http://127.0.0.1:5000 (admin / admin123)
 | Building & running | [Builder](docs/builder.md) · [Operations](docs/operations.md) · [CLI reference](docs/reference/cli.md) · [Glossary](docs/reference/glossary.md) |
 | Guides | [Build an ERP module](docs/qf-erp-guide.md) · [Metering reference](docs/reference/metering.md) |
 
+## QF CLI
+
+Install the package and use the `qf` command to scaffold and work with QF projects:
+
+```bash
+pip install -e .
+qf --help
+```
+
+Create and validate a starter project (uses an isolated SQLite DB configured by the project):
+
+```bash
+qf new demo
+cd demo
+qf validate
+qf test
+```
+
+Available commands include `qf new/init`, `qf validate`, `qf test`, `qf dev`, `qf db reset|migrate|status`, `qf doctor`, `qf lint/fmt`, `qf build/export`, `qf pack install|list`, and `qf deploy`. Commands support `--json` where applicable and exit non-zero on failure.
+
+Starter templates: `starter` (default) and `warehouse_erp`.
+
 ## Reference application — HealthOS HMS
 
 A modular, customisable hospital information system. This is the clean rewrite of
