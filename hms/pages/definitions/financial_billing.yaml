@@ -1,5 +1,6 @@
 key: financial.billing
 version: 1
+spec_version: "1.1"
 status: published
 name: Billing
 description: Qrokflow billing register, invoice creation, payments and financial reports.

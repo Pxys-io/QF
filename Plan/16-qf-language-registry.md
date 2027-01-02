@@ -132,6 +132,7 @@ If a migration needs a new QF primitive:
 | Global search index | Delivered | `search_indexes:` in YAML declares searchable models (`model`, `fields`, `title`, `subtitle`, `page`, `params`, `permission`, `tenant_scope`); engine builds SQLite FTS5 index, syncs on QF command create/update/delete, rebuilds via CLI |
 | Global search query | Delivered | `global_search: true|suggest|status` in a query spec returns permission-filtered grouped results with snippets/deep links; exposed via generic `/api/query/<name>` |
 | Faceted list queries | Delivered | `facets: [{field, label, catalog}]` on a list query returns facet counts alongside rows; list view renders facet links; filter params apply normally |
+| DSL versioning/upgrade | Delivered | `spec_version` contract (N/N-1), deprecation diagnostics (code/location/replacement/issue/removal), `qf-validate`/`qf-upgrade` codemods (`hms/services/qf_dsl_upgrade.py`), strict mode |
 
 ## 6. Primitive requests
 

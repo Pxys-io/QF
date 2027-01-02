@@ -1,5 +1,6 @@
 key: oncology.labs
 version: 1
+spec_version: "1.1"
 status: published
 name: Laboratory
 description: Lab orders (grouped), catalogue-driven ordering, and result entry.

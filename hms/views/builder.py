@@ -1149,7 +1149,13 @@ def page_designer_validate(slug, filename):
     try:
         data = qf_builder.load_page(slug, filename)
         qf_builder.save_page(slug, filename, data, validate=True)
-        flash('Page validates against the QF language.', 'success')
+        result = qf_builder.validate_page_definition(slug, filename)
+        warnings = result.get('warnings') or []
+        if warnings:
+            flash(f'Page validates with {len(warnings)} deprecation or '
+                  'upgrade warning(s); see the validation panel.', 'warning')
+        else:
+            flash('Page validates against the QF language.', 'success')
     except Exception as exc:
         flash(str(exc), 'error')
     return redirect(url_for('builder.page_designer', slug=slug,

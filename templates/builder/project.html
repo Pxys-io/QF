@@ -33,7 +33,10 @@
       </div>
     </div>
     {% if not validation.ok %}
-    <div class="card border-danger mt-3"><div class="card-header text-danger fw-semibold">Validation</div><div class="card-body small"><ul class="mb-0">{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>
+    <div class="card border-danger mt-3"><div class="card-header text-danger fw-semibold">Validation</div><div class="card-body small"><ul class="mb-0">{% for e in validation.errors %}<li style="white-space: pre-line">{{ e }}</li>{% endfor %}</ul></div></div>
+    {% endif %}
+    {% if validation.warnings %}
+    <div class="card border-warning mt-3"><div class="card-header text-warning-emphasis fw-semibold">DSL deprecation/upgrade diagnostics</div><div class="card-body small"><ul class="mb-0">{% for w in validation.warnings %}<li style="white-space: pre-line">{{ w }}</li>{% endfor %}</ul></div></div>
     {% endif %}
   </div>
 </div>

@@ -1,5 +1,6 @@
 key: warehouse.purchase_orders
 version: 1
+spec_version: "1.1"
 status: published
 name: Purchase orders
 description: Purchase orders and supplier receiving.

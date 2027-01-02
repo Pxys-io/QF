@@ -506,6 +506,22 @@ def schema_migration_new_cmd(slug: str, description: str | None = None):
     return 0
 
 
+def _default_qf_dsl_paths():
+    """Default YAML locations validated/upgraded by qf-validate/qf-upgrade."""
+    root = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(root, 'hms', 'pages', 'definitions'),
+        os.path.join(root, 'qf'),
+        os.path.join(root, 'examples'),
+        os.path.join(root, 'projects'),
+    ]
+    paths = []
+    for path in candidates:
+        if os.path.isdir(path):
+            paths.append(path)
+    return paths or [root]
+
+
 def schema_migration_status():
     """Print applied / pending / failed migration specs."""
     with create_app(auto_migrate=False).app_context():
@@ -540,6 +556,7 @@ def main():
         'schema-migrate', 'schema-migration-status', 'schema-migration-new',
         'db-version', 'schema-version',
         'search-reindex', 'search-status',
+        'qf-validate', 'qf-upgrade',
         'create-admin', 'shell',
         'pack-validate', 'pack-install', 'pack-upgrade', 'pack-uninstall',
         'pack-disable', 'pack-enable', 'pack-list', 'pack-lock',
@@ -549,7 +566,13 @@ def main():
                         help='schema-sync / schema-migrate: allow SQLite table '
                              'rebuilds (never drops data without this flag)')
     parser.add_argument('--dry-run', action='store_true',
-                        help='schema-migrate: report planned changes without applying')
+                        help='schema-migrate/qf-upgrade: report planned changes without applying')
+    parser.add_argument('--strict', action='store_true',
+                        help='qf-validate: fail on deprecated/compatibility warnings')
+    parser.add_argument('--no-backup', action='store_true',
+                        help='qf-upgrade: do not write .bak backup files')
+    parser.add_argument('--path', action='append', dest='paths',
+                        help='qf-validate/qf-upgrade: file or directory to scan (repeatable; defaults to known QF page dirs)')
     parser.add_argument('--slug', help='schema-migration-new: migration slug (lowercase-hyphens)')
     parser.add_argument('--description', help='schema-migration-new: migration description')
     parser.add_argument('--source', help='Pack source (path/URL/name) for pack commands')
@@ -587,6 +610,35 @@ def main():
         return db_version_cmd()
     elif args.command == 'schema-migration-new':
         return schema_migration_new_cmd(args.slug or '', args.description)
+    elif args.command == 'qf-validate':
+        from hms.services.qf_dsl_upgrade import (
+            format_validation_report, strict_mode_enabled, validate_tree,
+        )
+        paths = args.paths or _default_qf_dsl_paths()
+        strict = bool(args.strict) or strict_mode_enabled()
+        report = validate_tree(paths, strict=strict)
+        print(format_validation_report(report))
+        return 0 if report['ok'] else 1
+    elif args.command == 'qf-upgrade':
+        from hms.services.qf_dsl_upgrade import (
+            DSLDiagnostic, upgrade_tree,
+        )
+        paths = args.paths or _default_qf_dsl_paths()
+        report = upgrade_tree(paths, dry_run=bool(args.dry_run), backup=not bool(args.no_backup))
+        has_failures = False
+        for item in report['files']:
+            status = 'changed' if item['changed'] else 'ok'
+            mode = ' (dry-run)' if item['dry_run'] else ''
+            print(f"  {status}{mode}: {item['path']}")
+            if item['dry_run'] and item.get('diff'):
+                print(item['diff'].rstrip())
+            for diagnostic in item.get('diagnostics') or []:
+                if diagnostic.get('severity') != 'error':
+                    continue
+                has_failures = True
+                print('  error: ' + DSLDiagnostic(**diagnostic).format())
+        print(f"qf-upgrade: {len(report['changed'])} changed, {len(report['unchanged'])} unchanged")
+        return 1 if has_failures else 0
     elif args.command == 'search-reindex':
         with create_app(auto_migrate=False).app_context():
             from hms.services.pages import register_page_runtime

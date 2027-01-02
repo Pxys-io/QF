@@ -257,7 +257,8 @@ def create_project(name: str, slug: str | None = None,
         'operations': [],
     })
     _write_yaml(path / 'pages/home_dashboard.yaml', {
-        'key': 'home.dashboard', 'version': 1, 'status': 'published',
+        'key': 'home.dashboard', 'version': 1, 'spec_version': '1.1',
+        'status': 'published',
         'name': f'{name} home', 'description': 'Project home dashboard.',
         'page': {'title': name, 'tabs': [{
             'key': 'overview', 'label': 'Overview', 'view': 'home.overview',
@@ -871,11 +872,19 @@ def _page_doc(slug: str, filename: str) -> dict:
     return data
 
 
+def _normalize_for_save(data: dict) -> dict:
+    """Apply generic DSL codemods so builder writes stay current."""
+    from hms.services.qf_dsl_upgrade import upgrade_document
+    upgraded, _changes = upgrade_document(data, source='<builder>')
+    return upgraded if isinstance(upgraded, dict) else data
+
+
 def _save_page_doc(slug: str, filename: str, data: dict,
                    validate: bool = False) -> dict:
     from hms.services.pages import (
         load_library_definitions, resolve_document, validate_page,
     )
+    data = _normalize_for_save(data)
     if validate:
         library = load_library_definitions(str(_pages_dir(slug)))
         resolved = resolve_document(data, library)
@@ -1396,6 +1405,7 @@ def save_fragment(slug: str, filename: str, data: dict) -> dict:
         validate_sequences_document(data)
     except QFSequenceError as exc:
         raise QFBuilderError(str(exc)) from exc
+    data = _normalize_for_save(data)
     _write_yaml(_pages_dir(slug) / filename, data)
     return data
 
@@ -1504,8 +1514,8 @@ def save_page(slug: str, filename: str, data: dict,
         raise QFBuilderError('invalid page filename')
     if not isinstance(data, dict):
         raise QFBuilderError('page must be a mapping')
-    _save_page_doc(slug, filename, data, validate=validate)
-    return {'filename': filename, 'page': data}
+    saved = _save_page_doc(slug, filename, data, validate=validate)
+    return {'filename': filename, 'page': saved}
 
 
 def delete_page(slug: str, filename: str) -> None:
@@ -1748,10 +1758,12 @@ def generate_baseline_migration(slug: str) -> dict:
 
 def validate_page_definition(slug: str, filename: str) -> dict:
     """Validate one page against its project-local and runtime functions."""
+    from hms.services.qf_dsl_upgrade import strict_mode_enabled
     page_path = _pages_dir(slug) / filename
     signature = (_dir_signature(_pages_dir(slug)),
                  _files_signature([page_path]),
-                 _files_signature([_project_path(slug) / 'qf' / 'runtime.yaml']))
+                 _files_signature([_project_path(slug) / 'qf' / 'runtime.yaml']),
+                 strict_mode_enabled())
     return _cached(('validate_page', slug, filename), signature,
                    lambda: _validate_page_definition_uncached(slug, filename))
 
@@ -1760,25 +1772,50 @@ def _validate_page_definition_uncached(slug: str, filename: str) -> dict:
     from hms.services.pages import (
         load_library_definitions, resolve_document, validate_page,
     )
+    from hms.services.qf_dsl_upgrade import (
+        strict_mode_enabled, validate_dsl, yaml_key_lines,
+    )
+    strict = strict_mode_enabled()
+    counts = {'tables': len(table_names(slug)), 'pages': 1,
+              'relations': len(load_relations(slug))}
+    warnings: list[str] = []
+    diagnostics: list[dict] = []
     try:
+        page_path = _pages_dir(slug) / filename
         data = load_page(slug, filename)
+        raw_diags = validate_dsl(
+            data, source=str(page_path), strict=strict,
+            key_lines=yaml_key_lines(page_path.read_text(encoding='utf-8')))
+        diagnostics = [item.as_dict() for item in raw_diags]
+        dsl_errors: list[str] = []
+        for item in raw_diags:
+            if item.severity == 'error':
+                dsl_errors.append(item.format())
+            else:
+                warnings.append(item.format())
+        if dsl_errors:
+            return {'ok': False, 'errors': dsl_errors,
+                    'warnings': warnings, 'diagnostics': diagnostics,
+                    'counts': counts}
         library = load_library_definitions(str(_pages_dir(slug)))
         resolved = resolve_document(data, library)
         queries, commands = _project_page_runtime(slug)
+        # Raw-document DSL checks above already cover spec_version and
+        # deprecations; resolve_document defaults spec_version for runtime use.
         validate_page(resolved,
                       extra_queries={**queries, **(data.get('queries') or {})},
                       extra_commands={**commands,
-                                      **(data.get('commands') or {})})
-        return {'ok': True, 'errors': [], 'warnings': [],
-                'counts': {'tables': len(table_names(slug)),
-                           'pages': 1, 'relations': len(load_relations(slug))}}
+                                      **(data.get('commands') or {})},
+                      strict=False)
+        return {'ok': True, 'errors': [], 'warnings': warnings,
+                'diagnostics': diagnostics, 'counts': counts}
     except Exception as exc:
-        return {'ok': False, 'errors': [str(exc)], 'warnings': [],
-                'counts': {'tables': len(table_names(slug)), 'pages': 1,
-                           'relations': len(load_relations(slug))}}
+        return {'ok': False, 'errors': [str(exc)], 'warnings': warnings,
+                'diagnostics': diagnostics, 'counts': counts}
 
 
 def validate_project(slug: str) -> dict:
+    from hms.services.qf_dsl_upgrade import strict_mode_enabled
     qf_root = _project_path(slug) / 'qf'
     sequence_files = [path for path in (
         qf_root / 'sequences.yaml', qf_root / 'sequences.yml') if path.is_file()]
@@ -1789,7 +1826,8 @@ def validate_project(slug: str) -> dict:
                  _files_signature(sequence_files),
                  _files_signature([_project_path(slug) / 'app.yaml',
                                    _project_path(slug) / 'navigation.yaml',
-                                   _project_path(slug) / 'qf' / 'runtime.yaml']))
+                                   _project_path(slug) / 'qf' / 'runtime.yaml']),
+                 strict_mode_enabled())
     return _cached(('validate_project', slug), signature,
                    lambda: _validate_project_uncached(slug))
 
@@ -1799,8 +1837,31 @@ def _validate_project_uncached(slug: str) -> dict:
     from hms.services.pages import (
         load_library_definitions, resolve_document, validate_page,
     )
+    from hms.services.qf_dsl_upgrade import (
+        strict_mode_enabled, validate_dsl, yaml_key_lines,
+    )
+    strict = strict_mode_enabled()
     errors: list[str] = []
     warnings: list[str] = []
+    diagnostics: list[dict] = []
+
+    def _collect_dsl(filename: str, data: Any, label: str):
+        path = _pages_dir(slug) / filename
+        try:
+            key_lines = yaml_key_lines(path.read_text(encoding='utf-8'))
+        except OSError:
+            key_lines = {}
+        items = validate_dsl(data, source=str(path), strict=strict,
+                             key_lines=key_lines)
+        diagnostics.extend(item.as_dict() for item in items)
+        for item in items:
+            text = f'{label}: {item.format()}'
+            if item.severity == 'error':
+                errors.append(text)
+            else:
+                warnings.append(text)
+        return items
+
     manifest = _manifest(slug)
     db_dir = _db_dir(slug)
     tables = table_names(slug)
@@ -1847,6 +1908,10 @@ def _validate_project_uncached(slug: str) -> dict:
     library = load_library_definitions(str(_pages_dir(slug)))
     global_queries, global_commands = _project_page_runtime(slug)
     for item in list_pages(slug):
+        raw_diags = _collect_dsl(
+            item['filename'], item['data'], f"page {item['filename']}")
+        if any(diag.severity == 'error' for diag in raw_diags):
+            continue
         try:
             resolved = resolve_document(item['data'], library)
             validate_page(
@@ -1854,7 +1919,8 @@ def _validate_project_uncached(slug: str) -> dict:
                 extra_queries={**global_queries,
                                **(resolved.get('queries') or {})},
                 extra_commands={**global_commands,
-                                **(resolved.get('commands') or {})})
+                                **(resolved.get('commands') or {})},
+                strict=False)
             pages.append(item['key'])
         except Exception as exc:
             errors.append(f"page {item['filename']}: {exc}")
@@ -1869,6 +1935,8 @@ def _validate_project_uncached(slug: str) -> dict:
         if not isinstance(payload, dict):
             errors.append(f"fragment {fragment['filename']}: must be a mapping")
             continue
+        _collect_dsl(fragment['filename'], payload,
+                     f"fragment {fragment['filename']}")
         for key in ('definitions', 'queries', 'commands'):
             if key in payload and not isinstance(payload[key], dict):
                 errors.append(
@@ -1882,6 +1950,7 @@ def _validate_project_uncached(slug: str) -> dict:
         'ok': not errors,
         'errors': errors,
         'warnings': warnings,
+        'diagnostics': diagnostics,
         'counts': {'tables': len(tables), 'pages': len(pages),
                    'relations': len(load_relations(slug))},
     }

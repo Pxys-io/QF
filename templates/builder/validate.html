@@ -7,6 +7,13 @@
   <div class="col-md-3"><div class="card p-3"><div class="small text-muted">Result</div><div class="h4 mb-0 {{ 'text-success' if validation.ok else 'text-danger' }}">{{ 'OK' if validation.ok else 'Invalid' }}</div></div></div>
 </div>
 <div class="card"><div class="card-header fw-semibold">Validation</div><div class="card-body">
-{% if validation.errors %}<ul class="text-danger">{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% else %}<p class="text-success mb-0">All tables, relations, permissions, rules, pages and migrations validate.</p>{% endif %}
+{% if validation.errors %}<ul class="text-danger">{% for e in validation.errors %}<li style="white-space: pre-line">{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% if validation.warnings %}
+<div class="alert alert-warning py-2 small mt-2">
+  <div class="fw-semibold"><i class="fas fa-code-branch me-1"></i>DSL deprecation/upgrade diagnostics ({{ validation.warnings|length }})</div>
+  <ul class="mb-0">{% for w in validation.warnings %}<li style="white-space: pre-line">{{ w }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if not validation.errors and not validation.warnings %}<p class="text-success mb-0">All tables, relations, permissions, rules, pages and migrations validate.</p>{% endif %}
 </div></div>
 {% endblock %}
