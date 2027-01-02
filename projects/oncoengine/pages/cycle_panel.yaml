@@ -1,5 +1,6 @@
 key: oncology.cycle
 version: 1
+spec_version: "1.1"
 status: published
 name: Chemotherapy cycle
 description: Cycle panel — calculated drugs, dose reduction, protocol and regimen editing.

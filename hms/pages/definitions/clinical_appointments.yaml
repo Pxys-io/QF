@@ -1,5 +1,6 @@
 key: clinical.appointments
 version: 1
+spec_version: "1.1"
 status: published
 name: Appointments
 description: Qrokflow appointment schedule, booking and editing.

@@ -1,5 +1,6 @@
 key: clinical.queue
 version: 1
+spec_version: "1.1"
 status: published
 name: Service queue
 description: WF-08 automatic service queues. Registration, check-in, laboratory, radiology, pharmacy and emergency events enqueue patients; staff call and complete them here.

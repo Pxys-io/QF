@@ -1,5 +1,6 @@
 key: oncology.masters
 version: 1
+spec_version: "1.1"
 status: published
 name: Masters
 description: Clinics, clinicians, insurers, plans and price lists.

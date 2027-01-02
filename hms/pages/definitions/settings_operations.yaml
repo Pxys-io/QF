@@ -1,5 +1,6 @@
 key: settings.operations
 version: 1
+spec_version: "1.1"
 status: published
 name: Operations settings
 description: Waiting-room alarms, task-monitoring windows and the organisation time zone.

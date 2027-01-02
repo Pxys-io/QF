@@ -1,4 +1,5 @@
 version: 1
+spec_version: "1.1"
 description: Shared warehouse widgets reused by multiple warehouse pages.
 
 widgets:

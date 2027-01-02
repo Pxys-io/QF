@@ -1,5 +1,6 @@
 key: home.dashboard
 version: 1
+spec_version: "1.1"
 status: published
 name: Dashboard
 description: Qrokflow home dashboard with metrics, recent activity and tabbed views.

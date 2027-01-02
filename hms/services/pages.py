@@ -80,6 +80,7 @@ def _register_document_runtime(data: dict) -> None:
 def load_page_file(path: str) -> dict:
     with open(path, encoding='utf-8') as handle:
         data = yaml.load(handle, Loader=_YAML_LOADER) or {}
+    _validate_dsl_document(data, path)
     library = _merged_library()
     data = resolve_document(data, library)
     _register_document_runtime(data)
@@ -130,6 +131,7 @@ def register_page_runtime() -> list[dict]:
     for path in global_runtime_files():
         with open(path, encoding='utf-8') as handle:
             shared = yaml.load(handle, Loader=_YAML_LOADER) or {}
+        _validate_dsl_document(shared, path)
         if (shared.get('queries') or shared.get('commands')
                 or shared.get('search_indexes') or shared.get('sequences')):
             _register_document_runtime(shared)
@@ -137,6 +139,7 @@ def register_page_runtime() -> list[dict]:
     for path in page_files():
         with open(path, encoding='utf-8') as handle:
             raw = yaml.load(handle, Loader=_YAML_LOADER) or {}
+        _validate_dsl_document(raw, path)
         documents.append(resolve_document(raw, library))
     for document in documents:
         _register_document_runtime(document)
@@ -842,11 +845,29 @@ def resolve_widgets(page_def: dict, widget_refs, actor, context: dict,
     return resolved
 
 
+def _validate_dsl_document(data: dict, source: str, *,
+                           strict: bool | None = None) -> list[dict]:
+    from hms.services.qf_dsl_upgrade import (
+        format_diagnostics, strict_mode_enabled, validate_dsl,
+    )
+    strict_mode = bool(strict) if strict is not None else strict_mode_enabled()
+    diagnostics = validate_dsl(data, source=source, strict=strict_mode)
+    errors = [item for item in diagnostics if item.severity == 'error']
+    if errors:
+        raise PageError('DSL compatibility check failed:\n'
+                        + format_diagnostics(errors))
+    return [item.as_dict() for item in diagnostics]
+
+
 def validate_page(data: dict, extra_queries=None,
-                  extra_commands=None) -> None:
+                  extra_commands=None, strict: bool | None = None) -> list[dict]:
     for field in ('key', 'name', 'version', 'page', 'views'):
         if field not in data:
             raise PageError(f'Page definition is missing {field!r}.')
+    # DSL versioning / deprecation policy (QF 1.1). Warnings are returned to
+    # the caller instead of mutating the resolved document.
+    diagnostics = _validate_dsl_document(
+        data, str(data.get('key') or '<page>'), strict=strict)
     from hms.services.qf_sequences import validate_sequences_document, QFSequenceError
     try:
         validate_sequences_document(data)
@@ -938,6 +959,7 @@ def validate_page(data: dict, extra_queries=None,
         else:
             _validate_widget_ref(header_refs, 'Page header widget',
                                  widgets, known_queries)
+    return diagnostics
 
 
 def sync_pages(actor_id: int | None = None):

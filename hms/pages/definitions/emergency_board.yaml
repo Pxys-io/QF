@@ -1,5 +1,6 @@
 key: emergency.board
 version: 1
+spec_version: "1.1"
 status: published
 name: Emergency board
 description: Qrokflow emergency department board, triage, zone moves, orders, admissions and discharge.

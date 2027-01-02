@@ -1,5 +1,6 @@
 key: system.search
 version: 1
+spec_version: "1.1"
 status: published
 name: Search
 description: Global search across indexed records.

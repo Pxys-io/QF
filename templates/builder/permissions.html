@@ -35,7 +35,10 @@
     </div>
   </div>
   {% if not validation.ok %}
-  <div class="alert alert-danger"><ul class="mb-0">{% for e in validation.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  <div class="alert alert-danger"><ul class="mb-0">{% for e in validation.errors %}<li style="white-space: pre-line">{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  {% if validation.warnings %}
+  <div class="alert alert-warning"><div class="fw-semibold">DSL deprecation/upgrade diagnostics</div><ul class="mb-0 small">{% for w in validation.warnings %}<li style="white-space: pre-line">{{ w }}</li>{% endfor %}</ul></div>
   {% endif %}
   <button class="btn btn-primary"><i class="fas fa-save me-1"></i>Save permissions</button>
 </form>

@@ -51,6 +51,12 @@
       <ul class="mb-0">{% for error in validation.errors[:4] %}<li>{{ error }}</li>{% endfor %}</ul>
     </div>
     {% endif %}
+    {% if validation.warnings %}
+    <div class="alert alert-warning py-2 small">
+      <div class="fw-semibold"><i class="fas fa-code-branch me-1"></i>DSL deprecation/upgrade diagnostics ({{ validation.warnings|length }})</div>
+      <ul class="mb-0">{% for warning in validation.warnings[:6] %}<li style="white-space: pre-line">{{ warning }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
     {% set partial = 'tabs' if section == 'page_actions' else section %}
     {% include 'builder/designer/' ~ partial ~ '.html' %}
   </div>

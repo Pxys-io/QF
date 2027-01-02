@@ -1,5 +1,6 @@
 key: warehouse.shipments
 version: 1
+spec_version: "1.1"
 status: published
 name: Shipments
 description: Outbound shipments.
